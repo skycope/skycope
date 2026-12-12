@@ -29,7 +29,7 @@ export function createWeather(core) {
   let rig = null;
   let dryFor = 0;
   let nextGutter = 0;
-  const set = (param, value, time = 0.4) => param.setTargetAtTime(value, ctx.currentTime, time);
+  const set = core.follow;
 
   function chain(input, nodes) {
     nodes.reduce((a, b) => a.connect(b), input);

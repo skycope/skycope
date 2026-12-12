@@ -61,8 +61,19 @@ export function noiseData(colour, length, random) {
   return data;
 }
 
-export function createCore(ctx, mix, { seed = 1 } = {}) {
+// Generate the noise loops during loading without opening an AudioContext.
+// Preserve RNG state so eager and gesture-time generation sound identical.
+export function prepareNoise(seed, sampleRate) {
   const random = rngFrom(seed);
+  const channels = {};
+  for (const colour of ["white", "pink", "brown"]) {
+    channels[colour] = noiseData(colour, Math.round(sampleRate * 2), random);
+  }
+  return { sampleRate, channels, random };
+}
+
+export function createCore(ctx, mix, { seed = 1, prepared = null } = {}) {
+  const { channels, random } = prepared?.sampleRate === ctx.sampleRate ? prepared : prepareNoise(seed, ctx.sampleRate);
   const stats = { created: 0, voices: 0, peak: 0, refused: 0, stolen: 0, culled: 0, loops: 0, window: [] };
   // Every node made through `make` (and `counted`, for calls.js) is counted.
   const counted = new Proxy(ctx, {
@@ -80,9 +91,19 @@ export function createCore(ctx, mix, { seed = 1 } = {}) {
   for (const colour of ["white", "pink", "brown"]) {
     const length = Math.round(ctx.sampleRate * 2);
     const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
-    buffer.getChannelData(0).set(noiseData(colour, length, random));
+    buffer.getChannelData(0).set(channels[colour]);
     buffers[colour] = buffer;
   }
+  // Long-lived beds already slew to their targets in the audio thread.
+  // Repeating the same automation event at display rate just fills the
+  // timeline. Retain only the last target per parameter, never a node.
+  const targets = new WeakMap();
+  function follow(param, value, seconds = 0.4) {
+    if (targets.get(param) === value) return;
+    targets.set(param, value);
+    param.setTargetAtTime(value, ctx.currentTime, seconds);
+  }
+
   const live = new Set();
   let listener = null;
 
@@ -398,6 +419,7 @@ export function createCore(ctx, mix, { seed = 1 } = {}) {
     rand,
     vary,
     buffers,
+    follow,
     stats,
     live,
     filter,

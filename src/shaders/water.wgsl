@@ -28,6 +28,10 @@ import { lightning_bolt, meteor_light, satellite_light } from "./phenomena.wgsl"
 // The distant islands' skylines (src/archipelago.js, archipelago.wgsl).
 @group(0) @binding(15) var islandTable: texture_2d<f32>;
 
+@group(0) @binding(16) var worldLayer: texture_2d<f32>;
+
+@group(0) @binding(17) var coverageLayer: texture_2d<f32>;
+
 @fragment
 fn fs_main(@location(0) uv: vec2f) -> @location(0) vec4f {
   let ray = view_ray(uv, atmosphere.resolution, atmosphere.pointer, atmosphere.flight.w, atmosphere.pitch);
@@ -47,8 +51,17 @@ fn fs_main(@location(0) uv: vec2f) -> @location(0) vec4f {
     atmosphere.lantern,
     // waking: the wave.
     atmosphere.wakingWave, atmosphere.wakingTint);
+  let extent = textureDimensions(worldLayer);
+  let pixel = vec2i(min(vec2u(uv * vec2f(extent)), extent - 1u));
+  // Unpremultiply both radiance and distance at multisampled silhouettes.
+  let mask = textureLoad(coverageLayer, pixel, 0);
+  let coverage = mask.r;
+  var surface = textureLoad(worldLayer, pixel, 0) / max(coverage, 0.25);
+  if (surface.w > 0.0 && surface.w < 16.0) {
+    surface = vec4f(surface.rgb * contact_light(pixel, surface.w, vec2i(extent)), surface.w);
+  }
   var color = ocean_view(ray, light, sky, settings, cloudNoise, filtering, skyTexture,
-    waves0, waves1, waves2, waves3, foamLayer, shoreRocks, shoreGrid, skyTable, landField, catWake, islandTable);
+    waves0, waves1, waves2, waves3, foamLayer, shoreRocks, shoreGrid, skyTable, landField, catWake, islandTable, surface);
   // The direct disc is composited through cloud transmission. Water uses its
   // integrated BRDF instead of reflecting a low-resolution disc a second time.
   let sun_distance = length(ray - atmosphere.sun);
@@ -57,34 +70,52 @@ fn fs_main(@location(0) uv: vec2f) -> @location(0) vec4f {
   // Clip each point of the disc against the actual sea horizon, not its centre.
   let horizon_edge = max(fwidth(ray.y), 0.00001);
   let above_sea = smoothstep(-horizon_edge * 0.5, horizon_edge * 0.5, ray.y);
-  // The disc is the sun's true radiance through the air and clouds; the
-  // filmic shoulder turns it white-hot at noon and deep orange at sunset.
-  var sun_colour = atmosphere.light.rgb * 60.0;
-  // sky-events: the green flash. Air is a weak prism: low on the horizon
-  // it lifts the sun's green image a little above its red one, so the
-  // upper limb wears a green rim and the last sliver over a clean sea
-  // horizon turns green before it goes (scaled with the enlarged disc).
-  if (atmosphere.optics.z > 0.0 && disc > 0.0) {
-    let limb = smoothstep(0.0044, 0.0057, ray.y - atmosphere.sun.y);
-    // The last ~10 s: only the green image is left above the sea.
-    let sliver = 1.0 - smoothstep(0.0017, 0.0034, atmosphere.sun.y + 0.006);
-    // Faint beside the full disc: a green that the tonemap keeps green.
-    let green = vec3f(0.06, 1.0, 0.3) * 3.0;
-    sun_colour = mix(sun_colour, green, atmosphere.optics.z * max(limb * 0.6 * sliver, sliver * sliver));
+  if (surface.w == 0.0) {
+    // The disc is the sun's true radiance through the air and clouds; the
+    // filmic shoulder turns it white-hot at noon and deep orange at sunset.
+    var sun_colour = atmosphere.light.rgb * 60.0;
+    // sky-events: the green flash. Air is a weak prism: low on the horizon
+    // it lifts the sun's green image a little above its red one, so the
+    // upper limb wears a green rim and the last sliver over a clean sea
+    // horizon turns green before it goes (scaled with the enlarged disc).
+    if (atmosphere.optics.z > 0.0 && disc > 0.0) {
+      let limb = smoothstep(0.0044, 0.0057, ray.y - atmosphere.sun.y);
+      // The last ~10 s: only the green image is left above the sea.
+      let sliver = 1.0 - smoothstep(0.0017, 0.0034, atmosphere.sun.y + 0.006);
+      // Faint beside the full disc: a green that the tonemap keeps green.
+      let green = vec3f(0.06, 1.0, 0.3) * 3.0;
+      sun_colour = mix(sun_colour, green, atmosphere.optics.z * max(limb * 0.6 * sliver, sliver * sliver));
+    }
+    color = mix(color, sun_colour, disc * above_sea * sky_sample.a * (1.0 - night));
+    // A soft aureole around the disc: forward scattering in hazy coastal air.
+    color += atmosphere.light.rgb * exp(-sun_distance * 90.0) * 0.12 * above_sea * sky_sample.a * (1.0 - night);
+    if (ray.y > -0.001) {
+      color += night_sky(ray, night, sky_sample.a * above_sea, dot(sky, vec3f(0.2126, 0.7152, 0.0722)));
+    } else if (MAGIC_AWAKE && atmosphere.magic.y > 0.0 && night > 0.01) {
+      // sea-sky-magic: the stars gift on a calm night: bright stars mirrored
+      // in the sea as a broken path, each row of swell tilting them aside.
+      color += star_path(ray, night, sky_sample.a);
+    }
+    // sky-events: sharp transient lights, each skipped unless it is happening.
+    if (atmosphere.bolt.w > 0.0 || atmosphere.meteor.w > 0.0 || atmosphere.trail.w > 0.0 || atmosphere.satellite.w > 0.0) {
+      color += sky_events(ray, sky_sample.a * above_sea);
+    }
   }
-  color = mix(color, sun_colour, disc * above_sea * sky_sample.a * (1.0 - night));
-  // A soft aureole around the disc: forward scattering in hazy coastal air.
-  color += atmosphere.light.rgb * exp(-sun_distance * 90.0) * 0.12 * above_sea * sky_sample.a * (1.0 - night);
-  if (ray.y > -0.001) {
-    color += night_sky(ray, night, sky_sample.a * above_sea, dot(sky, vec3f(0.2126, 0.7152, 0.0722)));
-  } else if (MAGIC_AWAKE && atmosphere.magic.y > 0.0 && night > 0.01) {
-    // sea-sky-magic: the stars gift on a calm night: bright stars mirrored
-    // in the sea as a broken path, each row of swell tilting them aside.
-    color += star_path(ray, night, sky_sample.a);
+  if (coverage > 0.0 && coverage < 1.0 && ray.y > 0.0) {
+    color = mix(sky, color, coverage);
   }
-  // sky-events: sharp transient lights, each skipped unless it is happening.
-  if (atmosphere.bolt.w > 0.0 || atmosphere.meteor.w > 0.0 || atmosphere.trail.w > 0.0 || atmosphere.satellite.w > 0.0) {
-    color += sky_events(ray, sky_sample.a * above_sea);
+  if (extent.x > 1u && atmosphere.wisp.w > 0.0) {
+    let coast = vec3f((ray.x + ray.z) * 0.707107, ray.y, (ray.z - ray.x) * 0.707107);
+    let offset = atmosphere.wisp.xyz - atmosphere.flight.xyz;
+    let along = dot(coast, offset);
+    if (along > 0.0 && (surface.w == 0.0 || along < surface.w)) {
+      let r = length(offset - along * coast) / max(0.035, along * 0.004);
+      color += atmosphere.wispColour.rgb * atmosphere.wisp.w * (5.0 * exp(-r*r) + 0.65 * exp(-0.55*r));
+    }
+  }
+  if (mask.a > 0.0) {
+    let fill = atmosphere.ambient.rgb + atmosphere.light.rgb * max(light.y, 0.0) * 0.31831;
+    color = color * (1.0-mask.a) + fill * (mask.g*vec3f(0.84,0.94,1.0) + mask.b*vec3f(0.52,0.37,0.2));
   }
   // One-level dither against banding in the sky gradients.
   let dither = (hash2(floor(uv * atmosphere.resolution)).x - 0.5) / 255.0;
@@ -192,4 +223,22 @@ fn hash2(p: vec2f) -> vec2f {
   var q = fract(vec3f(p.x, p.y, p.x) * vec3f(0.1031, 0.1030, 0.0973));
   q += dot(q, q.yzx + 33.33);
   return fract((q.xx + q.yz) * q.zy);
+}
+
+// Paired taps cancel the depth gradient of a plane. Only concave
+// neighbourhoods darken, fading to zero at large depth discontinuities.
+fn contact_light(pixel: vec2i, depth: f32, extent: vec2i) -> f32 {
+  let span = clamp(0.08 * f32(extent.y) / depth, 2.0, 36.0);
+  let taps = array<vec2f,4>(vec2f(0.19,0.08),vec2f(-0.15,0.39),vec2f(0.58,-0.36),vec2f(0.55,0.82));
+  var occ = 0.0;
+  for (var i = 0; i < 4; i++) {
+    let d = vec2i(round(taps[i] * span));
+    let a = textureLoad(worldLayer, clamp(pixel+d,vec2i(0),extent-1), 0).w;
+    let b = textureLoad(worldLayer, clamp(pixel-d,vec2i(0),extent-1), 0).w;
+    let delta = vec2f(depth-a, depth-b);
+    let weights = 1.0-smoothstep(vec2f(0.08),vec2f(0.44),abs(delta));
+    let angle = clamp(delta / (0.02 + f32(i)*0.02), vec2f(-1), vec2f(1));
+    occ += max(0.0, dot(weights,angle)-0.08);
+  }
+  return 1.0-min(0.42,occ*0.115);
 }

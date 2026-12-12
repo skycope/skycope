@@ -134,6 +134,7 @@ const catWake = gpu.gpu.createTexture({
   format: "rgba32float",
   usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
 });
+const worldLayer = gpu.gpu.createTexture({size:[1,1],format:"rgba16float",usage:GPUTextureUsage.TEXTURE_BINDING}).createView();
 const waterSource = (
   await resolveShader({
     entry: fileURLToPath(new URL("../src/shaders/water.wgsl", import.meta.url)),
@@ -157,7 +158,7 @@ const waterEffect = (awake) => effect(
       shoreGrid: shore.grid.createView(),
       landField: land.createView(),
       catWake: catWake.createView(),
-      islandTable: islandTable.createView(),
+      worldLayer, coverageLayer: worldLayer, islandTable: islandTable.createView(),
       skyTable: tableTarget.color,
       filtering: sampler(gpu, {
         minFilter: "linear",
@@ -193,7 +194,7 @@ const baseWater = process.env.AB_MAGIC
         shoreGrid: shore.grid.createView(),
         landField: land.createView(),
         catWake: catWake.createView(),
-        islandTable: islandTable.createView(),
+        worldLayer, coverageLayer: worldLayer, islandTable: islandTable.createView(),
         skyTable: tableTarget.color,
         filtering: sampler(gpu, { minFilter: "linear", magFilter: "linear", addressModeU: "repeat", addressModeV: "repeat", addressModeW: "repeat" }),
       },

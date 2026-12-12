@@ -419,14 +419,16 @@ export function createLoadingScreen({ document: doc = globalThis.document, stora
     // slow machine, and fading the veil then showed the sea where the land
     // was about to appear. So the veil waits for a fence on the land
     // canvas's context to pass (polled, never blocking), and two frames.
-    ready({ view: camera = null, cat = null } = {}) {
+    ready({ view: camera = null, cat = null, submitted = null } = {}) {
       if (state !== "loading") return;
       state = "arriving";
       view.performance?.mark?.("loading:ready", { detail: { pitch: camera?.pitch ?? null, veilPitch: (tween?.to ?? scene.view).pitch } });
       setProgress(1);
       // The real first camera, if it has moved since: the horizon follows it.
       if (camera) setView(camera, 0.3);
-      const land = doc.querySelector?.("#landscape")?.getContext?.("webgl2") ?? null;
+      let complete = !submitted;
+      submitted?.then(() => { complete = true; }, () => { complete = true; });
+      const land = submitted ? null : doc.querySelector?.("#landscape")?.getContext?.("webgl2") ?? null;
       let fence = null;
       try {
         fence = land?.fenceSync(land.SYNC_GPU_COMMANDS_COMPLETE, 0) ?? null;
@@ -439,7 +441,7 @@ export function createLoadingScreen({ document: doc = globalThis.document, stora
       const wait = () => {
         pullFrame = 0;
         if (state !== "arriving") return;
-        let done = !fence;
+        let done = complete && !fence;
         if (fence) {
           const status = land.clientWaitSync(fence, 0, 0);
           done = status === land.ALREADY_SIGNALED || status === land.CONDITION_SATISFIED || status === land.WAIT_FAILED;

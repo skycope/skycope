@@ -11,7 +11,7 @@
 import { createScore, createReverb, moodFor } from "../score.js";
 import { playCall, CALL_BUS } from "../calls.js";
 import { createMix } from "./mix.js";
-import { createCore } from "./core.js";
+import { createCore, prepareNoise } from "./core.js";
 import { listenerFrom, placeSource } from "./space.js";
 import { createBeds } from "./beds.js";
 import { createFoley } from "./foley.js";
@@ -27,6 +27,7 @@ export { WAKING_CUES, STORY_CUES };
 
 export function createSound({ context = null, storage = defaultStorage(), seed = 1, perf = false } = {}) {
   let ctx = null;
+  let prepared = null;
   let enabled = readPref(storage, PREFS.sound, true);
   let musicOn = readPref(storage, PREFS.music, true);
   let mix, core, beds, foley, weather, world, cues, score, musicSend, reverb, fauna;
@@ -67,7 +68,8 @@ export function createSound({ context = null, storage = defaultStorage(), seed =
 
   function build() {
     mix = createMix(ctx, { on: enabled });
-    core = createCore(ctx, mix, { seed });
+    core = createCore(ctx, mix, { seed, prepared });
+    prepared = null;
     // The score: its own reverb (4.8 s), on the music bus; its ceremony
     // phrases on the magic bus so they play with the music off.
     musicSend = core.counted.createGain();
@@ -168,6 +170,9 @@ export function createSound({ context = null, storage = defaultStorage(), seed =
   }
 
   const api = {
+    prepare() {
+      if (!ctx && enabled && !prepared) prepared = prepareNoise(seed, 48000);
+    },
     start,
     get started() {
       return !!ctx;

@@ -4,6 +4,8 @@
 // over the shore, and crickets at night from fixed spots in the grass
 // round the cat that hush as it walks near.
 
+import { shoreAlong, swashState } from "../sea-surface.js";
+import { panToward } from "./space.js";
 import { animalPlace } from "./fauna.js";
 
 export function createBeds(core, { gate = null } = {}) {
@@ -24,22 +26,13 @@ export function createBeds(core, { gate = null } = {}) {
     lfo.connect(amount).connect(beds.sea.swell.gain);
     lfo.start();
   }
-  // The swash's run-up and back (a 0.11 Hz raised cosine: the surf
-  // shader's phase is not on the CPU).
-  const swashLfo = core.counted.createOscillator();
-  swashLfo.frequency.value = 0.11;
-  const swashDepth = core.counted.createGain();
-  swashDepth.gain.value = 0.5;
-  beds.swash.swell.gain.value = 0.5;
-  swashLfo.connect(swashDepth).connect(beds.swash.swell.gain);
-  swashLfo.start();
-  const windLfo = core.counted.createOscillator();
-  windLfo.frequency.value = 0.13;
-  const windDepth = core.counted.createGain();
-  windDepth.gain.value = 180;
-  windLfo.connect(windDepth).connect(beds.wind.filter.frequency);
-  windLfo.start();
-
+  // Swash and gust envelopes follow the world at 20 Hz. AudioParams
+  // interpolate between samples, independently of the display refresh.
+  let nextSample = 0;
+  let previousFlow = 0;
+  let windPan = 0;
+  let nearSwash = 0;
+  let breakLevel = 0;
   let nextWave = ctx.currentTime + 1;
   let nextGull = ctx.currentTime + 8;
   let nextGust = ctx.currentTime + 6;
@@ -48,7 +41,7 @@ export function createBeds(core, { gate = null } = {}) {
   let lastFizz = -Infinity;
   let crickets = [];
   let lastCat = null;
-  const set = (param, value, time = 0.4) => param.setTargetAtTime(value, ctx.currentTime, time);
+  const set = core.follow;
 
   // Five to seven cricket spots in the grass round the cat, re-seeded as
   // it moves on. Each keeps a `quiet` clock: hushed while the cat moves
@@ -80,36 +73,62 @@ export function createBeds(core, { gate = null } = {}) {
     update(c) {
       const now = ctx.currentTime;
       const sea = c.sea ?? 0;
-      set(beds.sea.gain.gain, 0.05 + sea * 0.3);
-      set(beds.sea.pan.pan, (c.seaPan ?? 0) * 0.6);
-      set(beds.surf.gain.gain, sea * sea * 0.1);
-      set(beds.surf.pan.pan, (c.seaPan ?? 0) * 0.7);
-      // The swash: brighter and closer at the edge, not just louder.
-      const shore = Math.abs(c.shore ?? 30);
-      const nearSwash = 1 - Math.min(1, Math.max(0, shore / 6)) ** 2 * (3 - 2 * Math.min(1, Math.max(0, shore / 6)));
-      set(beds.swash.gain.gain, 0.05 * nearSwash);
-      set(beds.swash.pan.pan, (c.seaPan ?? 0) * 0.5);
       const wind = c.wind ?? 0;
-      set(beds.wind.gain.gain, Math.min(0.2, 0.012 + wind * 0.012) * (1 - 0.37 * (c.sheltered ?? 0)));
-      set(beds.wind.filter.Q, 0.8 + wind * 0.05);
-      // Wind in leaves scales with the real wind, under the trees.
-      set(beds.leaves.gain.gain, (c.trees ?? 0) * Math.min(0.06, 0.003 + wind * 0.005));
-      // The fizz at the top of each run-up, close to the swash.
-      if (nearSwash > 0.2) {
-        const phase = ((now - swashPhase0) * 0.11) % 1;
-        if (phase > 0.48 && phase < 0.52 && now - lastFizz > 5) {
+      const shore = c.shore ?? 30;
+      const pan = c.seaPan ?? 0;
+      const synced = !!(c.swell && c.cat && Number.isFinite(c.time) && Math.abs(shore) < 30);
+      const shelter = c.sheltered ?? 0;
+      let breaking = false;
+      if (now >= nextSample) {
+        nextSample = now + 0.05;
+        const t = Math.min(1, Math.abs(shore) / 6);
+        nearSwash = 1 - t * t * (3 - 2 * t);
+        // Sample the shore directly opposite the listener. The front
+        // races in then drains away more slowly, with a lower, grainier
+        // wash. The audition page can run without a simulated sea.
+        const sw = synced ? swashState(shoreAlong(c.cat.x, c.cat.z), 0, c.time, c.swell) : null;
+        const phase = (now - swashPhase0) * 0.11;
+        const surge = sw ? Math.min(1, sw.depth / Math.max(0.1, sw.reach)) : 0.5 + 0.5 * Math.sin(phase * Math.PI * 2);
+        const flow = sw ? sw.flow : Math.cos(phase * Math.PI * 2);
+        breaking = flow > 0 && previousFlow <= 0;
+        const retreat = flow <= 0 && previousFlow > 0;
+        previousFlow = flow;
+        // Out at sea the shore recedes behind the boat. Keep the deep
+        // water all around, but let the hull replace the close breakers.
+        const offshore = Math.max(0, -shore) / 18;
+        const coast = 1 / (1 + offshore * offshore);
+        const coastPan = pan * (shore < 0 ? 2 * coast - 1 : 1);
+        breakLevel = sea * sea * coast;
+        set(beds.sea.gain.gain, 0.05 + sea * (0.24 + 0.06 * coast));
+        set(beds.sea.pan.pan, pan * 0.6 * coast);
+        set(beds.surf.gain.gain, breakLevel * (0.088 + 0.024 * surge));
+        set(beds.surf.pan.pan, coastPan * 0.7);
+        set(beds.swash.gain.gain, 0.05 * nearSwash * surge, 0.14);
+        set(beds.swash.pan.pan, pan * 0.5);
+        if (nearSwash > 0) set(beds.swash.filter.frequency, flow > 0 ? 2800 : 1750, 0.22);
+        // Gusts through grass, leaves and open air share one movement.
+        // Wind uses the renderer's mirrored z. Pan towards its source.
+        windPan = c.windVector ? panToward(core.listener, -c.windVector[0], c.windVector[1]) : 0;
+        const gust = 0.6 * Math.sin(now * 0.81) + 0.4 * Math.sin(now * 1.37 + 1);
+        const exposed = 1 - 0.37 * shelter;
+        set(beds.wind.gain.gain, Math.min(0.2, 0.012 + wind * 0.012) * exposed * (1 + 0.12 * gust));
+        set(beds.wind.filter.frequency, (410 + Math.min(200, wind * 16) + 155 * gust) * (1 - 0.22 * shelter));
+        set(beds.wind.filter.Q, 0.8 + wind * 0.05);
+        set(beds.wind.pan.pan, windPan * 0.32);
+        set(beds.leaves.pan.pan, -windPan * 0.18);
+        set(beds.leaves.gain.gain, (c.trees ?? 0) * Math.min(0.06, 0.003 + wind * 0.005) * (1 + 0.24 * gust));
+        if (nearSwash > 0.2 && retreat && surge > 0.5 && now - lastFizz > 5) {
           lastFizz = now;
-          const v = core.voice({ bus: "amb", pan: (c.seaPan ?? 0) * 0.5 });
+          const v = core.voice({ bus: "amb", pan: pan * 0.5 });
           core.noise(v, { colour: "white", type: "highpass", f: 5000, q: 0, attack: 0.3, tail: 1.4, gain: 0.012 * nearSwash });
           v?.done();
         }
       }
-      // A wave breaks every several seconds, timed with the swash run-up.
-      if (now > nextWave) {
+      if (now > nextWave && (breaking || !synced)) {
         nextWave = now + 5 + core.random() * 5;
-        const level = 0.02 + sea * sea * 0.18;
-        if (level > 0.025) {
-          const v = core.voice({ bus: "amb", pan: (c.seaPan ?? 0) * 0.6 });
+        if (breakLevel > 0.028) {
+          const level = 0.02 + breakLevel * 0.18;
+          const v = core.voice({ bus: "amb", pan: pan * (shore < -18 ? -0.6 : 0.6) });
           core.noise(v, { colour: "pink", type: "lowpass", f: 2200, to: 300, q: 0, attack: 0.5, tail: 2.8, gain: level });
           core.noise(v, { colour: "white", type: "highpass", f: 3000, q: 0, attack: 0.9, tail: 1.8, gain: level * 0.25, at: 0.4 });
           v?.done();
@@ -119,9 +138,9 @@ export function createBeds(core, { gate = null } = {}) {
       if (now > nextGust) {
         nextGust = now + 6 + core.random() * 14;
         if (wind > 3) {
-          const v = core.voice({ bus: "amb", pan: core.rand(-0.5, 0.5) });
+          const v = core.voice({ bus: "amb", pan: windPan * 0.6 + core.rand(-0.3, 0.3) });
           const len = core.rand(2, 4);
-          core.noise(v, { colour: "pink", type: "bandpass", f: 350, to: 900, q: 0.9, attack: len * 0.45, tail: len * 0.55, gain: Math.min(0.03, (0.02 * wind) / 10) });
+          core.noise(v, { colour: "pink", type: "bandpass", f: 350, to: 900, q: 0.9, attack: len * 0.45, tail: len * 0.55, gain: Math.min(0.03, (0.02 * wind) / 10) * (1 - 0.6 * shelter) });
           v?.done();
         }
       }
@@ -155,7 +174,7 @@ export function createBeds(core, { gate = null } = {}) {
     // A kelp gull from over the shore, 30–60 m seaward (or at `at`):
     // soft and far, and only when the fauna governor allows.
     gull(cat, seaPan = 0, at = null) {
-      const bearing = Math.atan2(seaPan, 1) + core.rand(-0.6, 0.6);
+      const bearing = (core.listener?.yaw ?? 0) + Math.asin(Math.max(-1, Math.min(1, seaPan))) + core.rand(-0.6, 0.6);
       const d = core.rand(30, 60);
       at ??= { x: cat.x + Math.sin(bearing) * d, z: cat.z + Math.cos(bearing) * d, y: (cat.y ?? 0) + 15 };
       const rule = gate ? gate("gull:idle", at) : { ref: 12, level: 1 };

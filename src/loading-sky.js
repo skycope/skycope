@@ -74,7 +74,7 @@ export function wispRise(cat) {
 // ---- The light -------------------------------------------------------------
 
 // tone.wgsl's tone_curve, for one colour (tests check the constants agree).
-export const TONE = { gain: 1.6, vibrance: 0.04, overcastBalance: [0.97, 1, 1.045], overcastVibrance: 0.065 };
+export const TONE = { gain: 1.6, vibrance: 0.14, overcastBalance: [0.97, 1, 1.045], overcastVibrance: 0.22 };
 
 export function toneCurve(hdr, adapt) {
   return toneInto(hdr[0], hdr[1], hdr[2], adapt, [0, 0, 0]);

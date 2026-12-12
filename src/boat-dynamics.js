@@ -40,6 +40,7 @@ export const BOAT = {
 // The hull's outline for contact, in the boat's frame: [along, across,
 // keel height above the keel's lowest point].
 const HALF = BOAT.length / 2;
+const INERTIA = BOAT.mass * BOAT.length * BOAT.length / 14;
 const CONTACT = [
   [HALF, 0, 0.12],
   [HALF * 0.62, 0.55, 0.12],
@@ -71,6 +72,9 @@ export function createBoatDynamics({ sea, bed, solids = null } = {}) {
     vx: 0,
     vz: 0,
     r: 0,
+    // Force at the bow, in newtons. The same direction feeds the tow light.
+    towX: 0,
+    towZ: 0,
     // Surge and sway through the water (boat frame), for the wake and feel.
     u: 0,
     v: 0,
@@ -129,7 +133,9 @@ export function createBoatDynamics({ sea, bed, solids = null } = {}) {
     s.x = x;
     s.z = z;
     s.heading = heading;
-    s.vx = s.vz = s.r = s.u = s.v = 0;
+    s.vx = s.vz = s.r = s.u = s.v = s.towX = s.towZ = 0;
+    s.bowGrounded = false;
+    s.slopeX = s.slopeZ = s.chop = s.breaking = 0;
     s.vy = s.vp = s.vr = 0;
     s.y = levelAt(x, z);
     s.level = s.y;
@@ -161,7 +167,7 @@ export function createBoatDynamics({ sea, bed, solids = null } = {}) {
   // One contact pass at a candidate pose: the deepest point in the bed or a
   // solid, its outward normal (world, horizontal) and kind. Returns depth
   // (m, ≤ 0 when clear).
-  const contact = { depth: 0, nx: 0, nz: 0, rock: false, bow: false };
+  const contact = { depth: 0, nx: 0, nz: 0, rock: false, bow: false, lever: 0 };
   // The candidate stays intact when a sand contact needs a comparison
   // against the original pose in the same trough.
   const resting = { ...contact };
@@ -212,6 +218,8 @@ export function createBoatDynamics({ sea, bed, solids = null } = {}) {
         contactOut.nz = nz / m;
         contactOut.rock = isRock;
         contactOut.bow = u > HALF * 0.5;
+        // Signed moment arm along the normal, positive for starboard yaw.
+        contactOut.lever = (pz - z) * contactOut.nx - (px - x) * contactOut.nz;
       }
     }
     return contactOut.depth;
@@ -227,7 +235,7 @@ export function createBoatDynamics({ sea, bed, solids = null } = {}) {
     return s;
   }
 
-  function substep(dt, { dir = null, throttle = 0, hurry = false, moor = null, load = 0, tether = null } = {}) {
+  function substep(dt, { dir = null, throttle = 0, hurry = false, moor = null, load = 0, tether = null, brake = 0 } = {}) {
     s.clock += dt;
     s.bumpAge += dt;
     const fx = Math.sin(s.heading), fz = Math.cos(s.heading);
@@ -257,10 +265,18 @@ export function createBoatDynamics({ sea, bed, solids = null } = {}) {
       if (dl > 1e-6) {
         dx /= dl;
         dz /= dl;
-        // Dead astern: pull a little to one side, so it comes round.
-        if (dx * fx + dz * fz < -0.94) {
-          dx += sx * 0.35;
-          dz += sz * 0.35;
+        // There is no turning moment exactly astern. Bias the tow toward
+        // the shorter turn, keeping the existing swing through dead centre.
+        const astern = smooth(0.72, 1, -(dx * fx + dz * fz));
+        if (astern > 0) {
+          const side = dx * sx + dz * sz;
+          const sign = Math.abs(side) < 0.08 ? (s.r < 0 ? -1 : 1) : Math.sign(side);
+          const turn = sign * astern * 0.92;
+          dx += sx * turn;
+          dz += sz * turn;
+          const inv = 1 / Math.sqrt(dx * dx + dz * dz);
+          dx *= inv;
+          dz *= inv;
         }
         // Outward past the soft limit, the thread will not pull.
         const out = Math.max(0, dx * ox + dz * oz);
@@ -269,6 +285,13 @@ export function createBoatDynamics({ sea, bed, solids = null } = {}) {
         tz = dz * pull;
       }
     }
+    // The thread takes a fraction of a second to tighten. Ease the force
+    // vector itself so reversing the helm cannot instantly reverse torque.
+    const k = 1 - Math.exp(-dt * (throttle > 0 ? 12 : 10));
+    s.towX += (tx - s.towX) * k;
+    s.towZ += (tz - s.towZ) * k;
+    tx = s.towX;
+    tz = s.towZ;
     // On its painter: the line pulls the stem toward what it is made fast
     // to once it comes taut (a stiff spring with damping, never a push), and
     // the stem fends off the post. Left to itself the boat drifts on the
@@ -332,6 +355,11 @@ export function createBoatDynamics({ sea, bed, solids = null } = {}) {
     s.r += (yaw / inertia) * dt;
     s.r = clamp(s.r, -1.2, 1.2);
 
+    if (brake > 0) {
+      const drag = Math.exp(-1.5 * dt * clamp(brake, 0, 1));
+      s.vx *= drag;
+      s.vz *= drag;
+    }
     // Move, then resolve contact with the bed, boulders and landmarks.
     let nx = s.x + s.vx * dt;
     let nz = s.z + s.vz * dt;
@@ -376,13 +404,17 @@ export function createBoatDynamics({ sea, bed, solids = null } = {}) {
       const push = rock ? Math.min(0.3, depth * 2 + 0.01) : Math.min(0.2, depth * 3 + 0.005);
       nx += cnx * push;
       nz += cnz * push;
-      const vn = s.vx * cnx + s.vz * cnz;
+      // Resolve the velocity of the point that struck, not just the
+      // centre. A glancing blow pivots the hull around the obstacle.
+      const arm = rock ? contact.lever : 0;
+      const vn = s.vx * cnx + s.vz * cnz + arm * s.r;
       if (vn < 0) {
         const impact = -vn;
         // Rock: a bump and a small rebound. Sand: the keel slides and stops.
-        const bounce = rock ? 1.25 : 1.0;
-        s.vx -= cnx * vn * bounce;
-        s.vz -= cnz * vn * bounce;
+        const impulse = impact * (rock ? 1.18 : 1) / (1 / BOAT.mass + arm * arm / INERTIA);
+        s.vx += cnx * impulse / BOAT.mass;
+        s.vz += cnz * impulse / BOAT.mass;
+        s.r = clamp(s.r + arm * impulse / INERTIA, -1.2, 1.2);
         if (rock && impact > 0.15 && s.bumpAge > 0.4) {
           s.bump = Math.min(1, impact / 1.6);
           s.bumpAge = 0;
@@ -390,8 +422,7 @@ export function createBoatDynamics({ sea, bed, solids = null } = {}) {
         }
         if (!rock && impact > 0.25 && s.grounded < 0.2) events.push({ type: "ground", gain: Math.min(1, impact / 1.4) });
       }
-      if (rock) s.r *= 0.6;
-      else groundedNow = 1;
+      if (!rock) groundedNow = 1;
       poseDepth = depth = probe(nx, nz, nh, keelY);
     }
     if (depth > 0.02) {
@@ -453,7 +484,8 @@ export function createBoatDynamics({ sea, bed, solids = null } = {}) {
     const heel = clamp(-s.u * s.r * 0.12, -0.12, 0.12);
     const sit = -s.grounded * 0.04;
     const targetP = Math.atan(along) * 0.85 + clamp(s.u * 0.012, -0.02, 0.03) + sit;
-    const targetR = Math.atan(across) * 0.8 + heel;
+    const windHeel = (driftX * sx + driftZ * sz) * 0.0009;
+    const targetR = Math.atan(across) * 0.8 + heel + windHeel;
     // Damped against the water's own motion (the hull's relative velocity),
     // so it rides a rising swell without lagging below it.
     const rate = Number.isFinite(lastTarget.y) ? clamp((targetY - lastTarget.y) / dt, -3, 3) : 0;

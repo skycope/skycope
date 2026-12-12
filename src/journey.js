@@ -143,7 +143,8 @@ export function createJourney({ state, card, findLine, now, onChange = () => {},
   function camAim(yaw, elevation, distance, rate, dt) {
     if (!cam.free) return;
     const k = 1 - Math.exp(-dt * rate);
-    const dy = wrap(yaw - cam.yaw) * k;
+    const limit = 1.45 * dt;
+    const dy = Math.max(-limit, Math.min(limit, wrap(yaw - cam.yaw) * k));
     const de = (elevation - cam.elevation) * k;
     const target = cam.distance + (distance - cam.distance) * k;
     state.walker.orbit(dy, de);

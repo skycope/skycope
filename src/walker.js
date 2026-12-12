@@ -180,6 +180,9 @@ export function createWalker(obstacles, sea = null, wake = null) {
   let free = false;
   // A point the view turns partly toward ({ x, y, z, share }), or null.
   let look = null;
+  // Preserve the world bearing of a held direction as the boom turns.
+  // A new direction, or a manual orbit, steers relative to the new view.
+  let inputYaw = 0, heldX = 0, heldZ = 0;
   let last = null;
   const lastWater = { level: -Infinity, flowX: 0, flowZ: 0, breaking: 0 };
   // The last rock face the body met: outward normal, when, which way round
@@ -228,6 +231,7 @@ export function createWalker(obstacles, sea = null, wake = null) {
     orbit(dx, dy) {
       goal = null;
       aim.yaw += dx;
+      heldX = heldZ = 0;
       aim.elevation = free ? clamp(aim.elevation + dy, FREE.low, FREE.high) : clamp(aim.elevation + dy, 0.06, 1.2);
       if (!free) rt.lastDrag = rt.clock;
     },
@@ -284,14 +288,20 @@ export function createWalker(obstacles, sea = null, wake = null) {
       if (ride && ride.update(dt, input, cat, camera.yaw)) {
         target = null;
         rt.jumpUntil = rt.ledgeUntil = -1;
+        heldX = heldZ = 0;
         updateCamera(cameraDt, false);
         return cat;
       }
       let mx = input.move[0];
       let mz = input.move[1];
       if (mx || mz) target = null;
-      const forwardX = Math.sin(camera.yaw);
-      const forwardZ = Math.cos(camera.yaw);
+      if ((heldX === 0 && heldZ === 0) || Math.abs(mx - heldX) + Math.abs(mz - heldZ) > 0.5 || camera.yaw !== rig.wrote[0] || rt.clock - rt.lastDrag < 0.32) {
+        inputYaw = camera.yaw;
+      }
+      heldX = mx;
+      heldZ = mz;
+      const forwardX = Math.sin(inputYaw);
+      const forwardZ = Math.cos(inputYaw);
       let dirX = forwardX * mz + forwardZ * mx;
       let dirZ = forwardZ * mz - forwardX * mx;
       let want = Math.min(1, hyp(dirX, dirZ));
@@ -591,9 +601,7 @@ export function createWalker(obstacles, sea = null, wake = null) {
       cat.tilt += ((cat.sit > 0.8 ? Math.sin(rt.clock * 0.21) * 0.25 : 0) - cat.tilt) * Math.min(1, dt * 2);
       cat.swish += ((interest && interest.near ? 1 : input.rain ? 0.6 : 0) - cat.swish) * Math.min(1, dt * 1.5);
 
-      // Lateral and backward keys are camera-relative. Chasing the
-      // heading while holding them turns a straight path into a circle.
-      updateCamera(cameraDt, want > 0.01 && (target !== null || (mz > 0 && Math.abs(mx) < 0.08)));
+      updateCamera(cameraDt, want > 0.01);
       return cat;
     },
   };
@@ -830,8 +838,9 @@ export function createWalker(obstacles, sea = null, wake = null) {
       // Swing round behind the cat while it walks, unless the viewer is
       // steering the camera themselves.
       if (moving && !free && rt.clock - rt.lastDrag > 1.2) {
-        const rate = 1.4 * Math.min(1, Math.abs(cat.speed) / WALK_SPEED);
-        aim.yaw += wrap(cat.heading - aim.yaw) * Math.min(1, dt * rate);
+        const speed = Math.min(1, Math.abs(cat.speed) / WALK_SPEED);
+        const turn = wrap(cat.heading - aim.yaw);
+        aim.yaw += clamp(turn * 1.65, -1.35, 1.35) * speed * dt;
       }
     }
     // 2. The view follows the aim (afloat, more calmly).
@@ -947,7 +956,15 @@ export function createWalker(obstacles, sea = null, wake = null) {
     let azimuth = Math.atan2(dx, dz);
     let pitch = Math.atan2(ty - camera.y, hyp(dx, dz)) + LOOK_LIFT * (afloat ? 0.6 : 1);
     const share = spring(rig.look, look ? look.share : 0, 3, dt);
-    if (look) rig.lookAt = look;
+    if (look) {
+      // The wide shot may choose a different line past an obstacle.
+      // Ease its actual focal point, even when the look weight is already 1.
+      if (!rig.lookAt || share < 0.001) rig.lookAt = { ...look };
+      const k = 1 - Math.exp(-dt * 3.5);
+      rig.lookAt.x += (look.x - rig.lookAt.x) * k;
+      rig.lookAt.y += (look.y - rig.lookAt.y) * k;
+      rig.lookAt.z += (look.z - rig.lookAt.z) * k;
+    }
     if (share > 1e-4 && rig.lookAt) {
       const p = rig.lookAt;
       const lx = p.x - camera.x, lz = p.z - camera.z;
@@ -1032,6 +1049,10 @@ export function createWalker(obstacles, sea = null, wake = null) {
     for (const dy of [0, 0.3, -0.3, 0.6, -0.6, 0.95, -0.95, 1.4, -1.4])
       for (const de of [0, 0.12, 0.26, -0.06])
         for (const kd of [1, 0.75, 1.3, 0.55]) {
+          // All remaining penalties are non-negative. Skip the collision
+          // traces entirely when this shot already loses on composition.
+          let score = Math.abs(dy) * 0.8 + Math.abs(de) * 1.5 + Math.abs(Math.log(kd)) * 0.8;
+          if (best && score >= best.score) continue;
           const yaw = yaw0 + dy;
           const elevation = clamp(el0 + de, 0.04, 1.1);
           const distance = clamp(dist0 * kd, 2.5, FREE.max);
@@ -1043,8 +1064,8 @@ export function createWalker(obstacles, sea = null, wake = null) {
           const lz = tz - Math.cos(yaw) * horizontal * reach;
           const ground = lensGround(lx, lz);
           const ly = Math.max(ty + (rise + lift) * reach, ground + 0.45, 0.9);
-          let score = Math.abs(dy) * 0.8 + Math.abs(de) * 1.5 + Math.abs(Math.log(kd)) * 0.8;
           score += (1 - reach) * 4;
+          if (best && score >= best.score) continue;
           // The lens in a crown, beside a trunk, in a solid.
           for (const c of near) {
             const d = hyp(hyp(lx - c.x, lz - c.z), ly - c.y);
@@ -1053,6 +1074,7 @@ export function createWalker(obstacles, sea = null, wake = null) {
           const n = grid.trunksNear(lx, lz, 1);
           for (let i = 0; i < n; i++) if (hyp(lx - grid.found[i].x, lz - grid.found[i].z) < grid.found[i].r + 0.5 && ly < trunkTop(grid.found[i])) score += 2;
           if (solids.distance(lx, ly, lz, 1) < 0.5) score += 3;
+          if (best && score >= best.score) continue;
           // The subject seen past everything (its top counts most).
           for (let i = 0; i < points.length; i++) score += blocked(lx, ly, lz, points[i].x, points[i].y, points[i].z) * (i === 2 ? 1.2 : 0.8);
           // The cat seen too (plants on that line fold away; not trunks or rock).

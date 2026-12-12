@@ -65,33 +65,35 @@ const TWILIGHT_TINT = [0.797, 1.036, 1.245];
 // Geometry shares the sky shader's 315° heading, 6° pitch, and projection.
 // WebGL handles mesh depth/shadows; WebGPU handles the sky and water behind it.
 // `light` budgets (phones): no MSAA, a smaller shadow map.
-export function createLandscape(canvas, seed, { light = false } = {}) {
-  const renderer = new THREE.WebGLRenderer({
-    canvas,
-    alpha: true,
-    // msaa: the canvas itself is single-sampled; the scene renders into a
-    // multisampled framebuffer whose sample count the render budget sets
-    // (quality.js msaa), resolved onto the canvas by one blit.
-    antialias: false,
-    // The cat's see-through silhouette uses the stencil buffer (cat.js).
-    stencil: true,
-    // Same GPU as the WebGPU passes (see main.js), and the quiet one.
-    powerPreference: "low-power",
-  });
-  // stability: a lost WebGL context shows as the land vanishing for seconds;
-  // three keeps the context restorable (it prevents the default) and rebuilds
-  // its state on restore. Say so, so a blank can be traced.
-  canvas.addEventListener("webglcontextlost", () => { note("webgl-lost"); console.warn("land layer: WebGL context lost"); });
-  canvas.addEventListener("webglcontextrestored", () => { note("webgl-restored"); console.warn("land layer: WebGL context restored"); });
-  renderer.setClearColor(0x000000, 0);
-  renderer.setPixelRatio(1);
-  renderer.toneMapping = THREE.CustomToneMapping;
-  renderer.toneMappingExposure = 1;
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = THREE.PCFShadowMap;
-  renderer.shadowMap.autoUpdate = false;
-  renderer.localClippingEnabled = true;
-
+export function createLandscape(canvas, seed, { light = false, worldFactory = null } = {}) {
+  let renderer;
+  if (!worldFactory) {
+    renderer = new THREE.WebGLRenderer({
+      canvas,
+      alpha: true,
+      // msaa: the canvas itself is single-sampled; the scene renders into a
+      // multisampled framebuffer whose sample count the render budget sets
+      // (quality.js msaa), resolved onto the canvas by one blit.
+      antialias: false,
+      // The cat's see-through silhouette uses the stencil buffer (cat.js).
+      stencil: true,
+      // Same GPU as the WebGPU passes (see main.js), and the quiet one.
+      powerPreference: "low-power",
+    });
+    // stability: a lost WebGL context shows as the land vanishing for seconds;
+    // three keeps the context restorable (it prevents the default) and rebuilds
+    // its state on restore. Say so, so a blank can be traced.
+    canvas.addEventListener("webglcontextlost", () => { note("webgl-lost"); console.warn("land layer: WebGL context lost"); });
+    canvas.addEventListener("webglcontextrestored", () => { note("webgl-restored"); console.warn("land layer: WebGL context restored"); });
+    renderer.setClearColor(0x000000, 0);
+    renderer.setPixelRatio(1);
+    renderer.toneMapping = THREE.CustomToneMapping;
+    renderer.toneMappingExposure = 1;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
+    renderer.shadowMap.autoUpdate = false;
+    renderer.localClippingEnabled = true;
+  }
   const scene = new THREE.Scene();
   scene.fog = new THREE.FogExp2(0x8fb0b8, 0.0032);
   const camera = new THREE.PerspectiveCamera(
@@ -156,7 +158,7 @@ export function createLandscape(canvas, seed, { light = false } = {}) {
   const archipelago = createArchipelago(seed, { light });
   // Veiling glare, over both layers.
   const lens = createLens();
-  renderer.info.autoReset = false;
+  if (renderer) renderer.info.autoReset = false;
   const precipitation = createPrecipitation(scene, seed, { light, habitat: forest.habitat, obstacles: forest.obstacles });
   let cloudBeam = null, cloudTarget = 1, beamAt = 0, cloudTime = -Infinity, cloudKey = "";
   let rainRate = 0;
@@ -167,7 +169,7 @@ export function createLandscape(canvas, seed, { light = false } = {}) {
   // small equirect map prefiltered by PMREM. Every standard material then
   // takes directional skylight and rough sky reflections from it, instead of
   // one hemisphere colour. Rebuilt only when the lighting key changes.
-  const pmrem = new THREE.PMREMGenerator(renderer);
+  const pmrem = renderer && new THREE.PMREMGenerator(renderer);
   const envWidth = 64;
   const envData = new Uint16Array(envWidth * (envWidth / 2) * 4);
   const envSource = new THREE.DataTexture(envData, envWidth, envWidth / 2, THREE.RGBAFormat, THREE.HalfFloatType);
@@ -207,6 +209,7 @@ export function createLandscape(canvas, seed, { light = false } = {}) {
     near: 1,
     far: 160,
   });
+  sun.shadow.camera.updateProjectionMatrix();
   // The sun is half a degree wide: shadows soften with distance from their
   // caster. A small PCF radius gives leaf shadows their penumbra.
   sun.shadow.radius = light ? 1.5 : 2.2;
@@ -227,16 +230,18 @@ export function createLandscape(canvas, seed, { light = false } = {}) {
   // use, so a refresh never shows half the casters, and never costs a
   // frame the whole caster set (about a million triangles). A jump (home,
   // a teleport) or the first frame renders it at once.
-  const drawShadows = renderer.shadowMap.render.bind(renderer.shadowMap);
-  renderer.shadowMap.render = (lights, target, eye) => {
-    // The cat's own shadow pass renders this scene too: it never draws the
-    // sun's map (a slice belongs to the frame's main render only, or two
-    // run in one frame, and an unsliced redraw there would bypass the
-    // bookkeeping).
-    if (shadows.catPass) return;
-    if (target !== scene || !shadows.pending) return drawShadows(lights, target, eye);
-    renderShadowSlice(() => drawShadows(lights, target, eye));
-  };
+  if (renderer) {
+    const drawShadows = renderer.shadowMap.render.bind(renderer.shadowMap);
+    renderer.shadowMap.render = (lights, target, eye) => {
+      // The cat's own shadow pass renders this scene too: it never draws the
+      // sun's map (a slice belongs to the frame's main render only, or two
+      // run in one frame, and an unsliced redraw there would bypass the
+      // bookkeeping).
+      if (shadows.catPass) return;
+      if (target !== scene || !shadows.pending) return drawShadows(lights, target, eye);
+      renderShadowSlice(() => drawShadows(lights, target, eye));
+    };
+  }
   const shadows = { key: "", anchor: null, pending: false, again: false, jump: false, catPass: false, slice: 0, count: 1, casters: [], cast: [], back: null, light: new THREE.Vector3(), target: new THREE.Vector3(), centre: [0, 0], matrix: new THREE.Matrix4() };
   let environmentKey = "";
   let environmentTime = -Infinity;
@@ -253,12 +258,13 @@ export function createLandscape(canvas, seed, { light = false } = {}) {
   // (no refresh) | "whole" (unsliced); false freezes the canopy light, the
   // line-of-sight fold, the vegetation LOD packing, or the wind.
   const debug = perf ? { shadows: "live", canopy: true, fold: true, lod: true, wind: true } : null;
-  const profiler = createMeshProfiler(renderer, canvas, perf);
+  const native = worldFactory?.({ scene, camera, sun, archipelago, cat, shared: land.userData.forestShared, light });
+  const profiler = renderer && createMeshProfiler(renderer, canvas, perf);
   // quality: the render budget's settings for this layer (quality.js).
   let quality = null;
   const lodEase = { eased: 1, at: null };
   const drawingBuffer = new THREE.Vector2();
-  const msaa = createMsaa(renderer);
+  const msaa = renderer && createMsaa(renderer);
 
   const sunWorld = new THREE.Vector3(0, 1, 0);
   const sunView = new THREE.Vector3();
@@ -285,7 +291,8 @@ export function createLandscape(canvas, seed, { light = false } = {}) {
     // `?perf` QA: lets the console toggle scene parts and time the mesh
     // layer on its own (renderer and camera are only exposed then).
     scene,
-    renderer: perf ? renderer : null,
+    native,
+    renderer: perf ? renderer ?? native : null,
     camera: perf ? camera : null,
     surf: perf ? forest.surf : null,
     obstacles: forest.obstacles,
@@ -336,6 +343,7 @@ export function createLandscape(canvas, seed, { light = false } = {}) {
     // time (src/prewarm.js). Lights are read from the scene as it is (their
     // count is part of every program). Resolves when every program is in.
     prewarm({ idle = prewarmIdle, sliceMs = 4 } = {}) {
+      if (native) return native.ready;
       const holder = new THREE.Scene(); // compile walks only its children
       return runPrewarm(prewarmWork(scene), {
         idle,
@@ -494,7 +502,7 @@ export function createLandscape(canvas, seed, { light = false } = {}) {
       sunView.copy(sunWorld).transformDirection(camera.matrixWorldInverse);
       forest.updateSun(sunView);
       // Pixels per metre at one metre: how big things are on screen.
-      const pixelScale = renderer.domElement.height / (2 * Math.tan((camera.fov * Math.PI) / 360));
+      const pixelScale = (native?.height ?? renderer.domElement.height) / (2 * Math.tan((camera.fov * Math.PI) / 360));
       flyPixels = pixelScale; // land-magic:
       cat.update(pose, dt, time, surface, onStep, {
         night,
@@ -525,11 +533,15 @@ export function createLandscape(canvas, seed, { light = false } = {}) {
       const lw = landMagic.state.wave, wk = magic?.waking;
       const moteWave = lw && lw.presence > 0 && wk ? Object.assign(moteWaveRecord, { x: wk.x, y: wk.y, z: -wk.z, radius: lw.radius, tail: lw.tail, presence: lw.presence, tint: WAKE_LIGHT[wk.gift]?.tint ?? [1, 1, 1], light: 0.8 + 1.5 * night }) : null;
       motes.update(time, wind, camera.position, sunWorld, moteLight, pixelScale, moteWave);
-      wisp.update(time, night, renderer.domElement.height); // wisp:
+      wisp.update(time, night, (native?.height ?? renderer.domElement.height)); // wisp:
+      if (native) {
+        native.render({time, wind, rain, pose, wet:precipitation.surface.wetness, magic, shadows, night, moteWave, gifts, skyFlash});
+        return;
+      }
       lens.update({
         camera, sunDirection: sunWorld, sunColour: sun.color,
         sunVisible: cloudBeam * THREE.MathUtils.smoothstep(sunWorld.y, -0.01, 0.06) * (1 - night),
-        width: renderer.domElement.width, height: renderer.domElement.height,
+        width: renderer?.domElement.width, height: (native?.height ?? renderer.domElement.height),
       });
       profiler.render(() => {
         renderer.info.reset();
@@ -574,7 +586,7 @@ export function createLandscape(canvas, seed, { light = false } = {}) {
     },
     // quality: the mesh layer's GPU time (ms, null where unmeasurable).
     get gpuMs() {
-      return profiler.gpuMs;
+      return profiler?.gpuMs ?? null;
     },
     // quality: `width`/`height` are the CSS size (the camera's aspect);
     // `pixels` ([w, h]) is the render size quality.js decided.
@@ -584,6 +596,7 @@ export function createLandscape(canvas, seed, { light = false } = {}) {
       archipelago.camera.fov = camera.fov;
       archipelago.camera.aspect = camera.aspect;
       archipelago.camera.updateProjectionMatrix();
+      if (native) { native.resize(w,h); return; }
       const size = renderer.getDrawingBufferSize(drawingBuffer);
       if (size.x !== w || size.y !== h) renderer.setSize(w, h, false);
       msaa.set(w, h, quality?.msaa ?? (light ? 0 : 2));
@@ -592,12 +605,14 @@ export function createLandscape(canvas, seed, { light = false } = {}) {
     // quality: this level's settings (quality.js baseSettings).
     setQuality(settings) {
       quality = settings;
+      if (native) return;
       const size = renderer.getDrawingBufferSize(drawingBuffer);
       msaa.set(size.x, size.y, settings.msaa);
     },
     dispose() {
-      profiler.dispose();
-      msaa.dispose();
+      native?.dispose();
+      profiler?.dispose();
+      msaa?.dispose();
       // The cat owns render targets (its shadow map, the coat bakes) and a
       // build worker the scene traversal below cannot reach.
       cat.dispose();
@@ -623,8 +638,8 @@ export function createLandscape(canvas, seed, { light = false } = {}) {
       shadows.back?.dispose();
       envTarget?.dispose();
       envSource.dispose();
-      pmrem.dispose();
-      renderer.dispose();
+      pmrem?.dispose();
+      renderer?.dispose();
     },
   };
 
@@ -821,7 +836,7 @@ export function createLandscape(canvas, seed, { light = false } = {}) {
     // Night vision (by moonlight the eye sees with rods, colour fades to a
     // blue-grey) and the overcast white balance: the tonemap reads both from
     // the exposure uniform (tone.wgsl).
-    renderer.toneMappingExposure = 1 + toneAdapt(night, cover);
+    if (renderer) renderer.toneMappingExposure = 1 + toneAdapt(night, cover);
     scene.environmentIntensity = exposure * nightFill;
     const sky = lighting.sky.map((v, i) => v * (domeMean[i] * (1 - uniform) + uniform) * (1 + cover * 0.45));
     // Ground bounce: the island's mean albedo (sand, soil and leaves) under
@@ -851,7 +866,7 @@ export function createLandscape(canvas, seed, { light = false } = {}) {
     const key = skyEnvironmentKey(domeKey, uniform, skyUnit, bounceUnit);
     const now = performance.now();
     // (A fresh dome after a jump rebuilds now, with the sun it belongs to.)
-    if (key !== environmentKey && domeRatio && (domeFresh || now - environmentTime >= 250)) {
+    if (!native && key !== environmentKey && domeRatio && (domeFresh || now - environmentTime >= 250)) {
       domeFresh = false;
       environmentKey = key;
       environmentTime = now;

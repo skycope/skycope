@@ -340,11 +340,13 @@ test('jumps keep their height at different frame rates and accept a press just b
   }
 });
 
-test('holding a sideways key does not spin the camera', () => {
+test('holding a sideways key turns the camera behind the cat only once', () => {
   const w = createWalker({ trunks: [], domes: [] });
   const yaw = w.camera.yaw;
   for (let i = 0; i < 180; i++) w.update(1 / 60, { move: [1, 0] });
-  assert.equal(w.camera.yaw, yaw);
+  const turn = w.camera.yaw - yaw;
+  assert.ok(turn > 1.1 && turn < 1.7, 'camera settles behind the new direction ' + turn);
+  assert.ok(Math.abs(Math.sin(w.cat.heading - yaw - Math.PI / 2)) < 0.1);
 });
 
 test('crossing a pool in midair neither soaks the cat nor starts a swimming stroke', () => {

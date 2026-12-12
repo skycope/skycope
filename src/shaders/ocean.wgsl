@@ -88,34 +88,36 @@ export fn ocean_view(
   waves0: texture_2d<f32>, waves1: texture_2d<f32>, waves2: texture_2d<f32>, waves3: texture_2d<f32>,
   foam_layer: texture_2d<f32>, shore_rocks: texture_2d<f32>, shore_grid: texture_2d<u32>,
   sky_table: texture_2d<f32>, land_field: texture_2d<f32>, cat_wake: texture_2d<f32>,
-  island_table: texture_2d<f32>,
+  island_table: texture_2d<f32>, surface: vec4f,
 ) -> vec3f {
+  let background = select(sky, surface.rgb, surface.w > 0.0);
+  if (surface.w > 0.0 && settings.eye.y + ray.y * surface.w > 1.5) { return background; }
   let right = vec3f(0.707107, 0.0, 0.707107);
   let forward = vec3f(-0.707107, 0.0, 0.707107);
   let direction = vec3f(dot(ray, right), ray.y, dot(ray, forward));
   // The ocean is boundless: every ray below the horizon meets water. The
   // island's terrain mesh covers the sea surface it stands on.
-  if (direction.y >= -0.0001) { return sky; }
+  if (direction.y >= -0.0001) { return background; }
   let light = vec3f(dot(sunlight, right), sunlight.y, dot(sunlight, forward));
   let eye = settings.eye;
-  if (eye.y <= 0.2) { return sky; }
+  if (eye.y <= 0.2) { return background; }
   var distance = -eye.y / direction.y;
   // A high camera may see a distant island below the mathematical horizon;
   // the land layer draws it. Traced only up to this ray's sea hit.
   let distant_land = archipelago_hit(eye, direction, island_table, distance);
-  if (distant_land.distance > 0.0) { return sky; }
+  if (distant_land.distance > 0.0) { return background; }
   // Sea the island stands on is hidden by its terrain mesh on the land
   // layer (terrain is above sea level everywhere inland), so a ray whose
   // calm-sea hit lies clearly inland is never seen: skip its shading. The
   // margin keeps the soft waterline band, where the ground fades out, shaded.
   let calm = (eye + direction * distance).xz;
   let calm_metrics = shore_metrics(calm);
-  if (calm_metrics.x < -1.5) { return sky; }
+  if (calm_metrics.x < -1.5) { return background; }
   // Sea behind a boulder is hidden by the rock mesh too.
   var slots = vec4u(0u);
   if (calm_metrics.x < 14.0) {
     slots = rock_slots(calm, shore_grid);
-    if (slots.x != 0u && rock_hides(eye, direction, distance, slots, shore_rocks)) { return sky; }
+    if (slots.x != 0u && rock_hides(eye, direction, distance, slots, shore_rocks)) { return background; }
   }
   // Only broad swells displace the intersection. Fine waves shade its normal;
   // tracing them with Newton steps produces discontinuous roots and dotted bands.
@@ -144,6 +146,7 @@ export fn ocean_view(
     if (abs(correction) < tolerance) { break; }
   }
   let p = eye + direction * distance;
+  if (surface.w > 0.0 && surface.w <= distance) { return background; }
   var sea = wave_surface(p.xz, metrics, footprint, settings, false, waves0, waves1, waves2, waves3, filtering);
   // Near the eye, the capillary ripples themselves (a few centimetres, too
   // fine for the cascades), riding the wind; elsewhere they stay roughness.
@@ -211,8 +214,15 @@ export fn ocean_view(
       if (MAGIC_AWAKE) { stir = max(stir, clamp(max(cat.foam, cat.bubbles) + length(cat.slope) * 3.0, 0.0, 1.5)); }
     }
   }
-  return ocean(p, metrics, direction, light, sky, sea, footprint, distance, settings, noise, filtering, sky_texture,
+  let water = ocean(p, metrics, direction, light, sky, sea, footprint, distance, settings, noise, filtering, sky_texture,
     waves1, waves2, waves3, foam_layer, rock, slots, shore_rocks, sky_table, land_field, island_table, stir, hull);
+  if (surface.w <= 0.0) { return water; }
+  // Beer-Lambert attenuation through the actual submerged path, in metres.
+  let path = surface.w - distance;
+  let incidence = clamp(-direction.y, 0.0, 1.0);
+  let transmission = exp(-path * vec3f(2.4, 1.1, 0.86))
+    * (1.0 - 0.98 * pow(1.0 - incidence, 5.0)) * (1.0 - clamp(rock.foam, 0.0, 1.0));
+  return mix(water, background, transmission);
 }
 
 fn ocean(

@@ -75,6 +75,7 @@ const WALK_KEYS = new Set([
 ]);
 
 // Phones and small or low-core machines get a lighter budget throughout.
+const unified = new URLSearchParams(location.search).get("renderer") === "unified";
 const LIGHT =
   window.matchMedia("(pointer: coarse)").matches ||
   (navigator.hardwareConcurrency ?? 8) <= 4 ||
@@ -86,10 +87,7 @@ const LIGHT =
 // keeps vsync jitter from skipping frames.
 const ACTIVE_FPS = 60;
 const IDLE_FPS = 30;
-// The reveal: the world comes into focus as the veil hands over, one smooth
-// pull from soft to sharp (a compositor blur on both canvases, eased out),
-// not resolution steps. The canvases render at their final size from the
-// first frame, so nothing is resized or re-rendered in front of the visitor.
+// Fade the veil over full-size canvases without reallocating them.
 const REVEAL_MS = 1400;
 
 const canvas = document.querySelector("#sky");
@@ -698,9 +696,15 @@ async function startAtmosphere() {
   state.water = water;
   // Let the loading veil paint before synchronous seeded geometry preparation.
   await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-  const { createLandscape } = await import("./landscape.js");
+  const [{ createLandscape }, world] = await Promise.all([
+    import("./landscape.js"), unified ? import("./gpu-world.js") : null,
+  ]);
+  const layer = document.querySelector("#landscape");
+  layer.hidden = unified;
+  document.body.dataset.pipeline = unified ? "unified" : "classic";
   if (state.disposed) return;
   loading.progress("island");
+  state.sound.prepare();
   // Pipeline layouts are fixed before the shore textures are bound.
   // Start the driver work alongside CPU island generation. All six passes
   // compile independently and only need to meet before the first draw.
@@ -712,7 +716,11 @@ async function startAtmosphere() {
     foamPass.compile(foamTarget.write),
     water.compile({ colors: [output.format] }),
     Promise.resolve().then(() => {
-      state.landscape = createLandscape(document.querySelector("#landscape"), state.seed, { light: LIGHT });
+      state.landscape = createLandscape(layer, state.seed, {
+        light: LIGHT, worldFactory: unified ? options => world.createGpuWorld(gpu.gpu,options) : null,
+      });
+      state.landscape.resize(window.innerWidth,window.innerHeight,state.sizes.land);
+      return state.landscape.native?.ready;
     }),
   ]);
   if (state.disposed) return;
@@ -735,6 +743,12 @@ async function startAtmosphere() {
   });
   updateIslandTable(islandTable, state.flight ?? HOME_VIEW, state.celestial);
   Object.assign(waterSet, { shoreRocks: shore.rocks.createView(), shoreGrid: shore.grid.createView(), landField: land.createView(), catWake: state.wakeTexture.createView(), islandTable: islandTable.createView() });
+  // The reference renderer draws land in a separate canvas. One empty
+  // pixel preserves that path and offline ocean-only fixtures.
+  waterSet.worldLayer = state.landscape.native?.view ?? gpu.gpu.createTexture({
+    size: [1,1], format: "rgba16float", usage: GPUTextureUsage.TEXTURE_BINDING,
+  }).createView();
+  waterSet.coverageLayer = state.landscape.native?.coverage ?? waterSet.worldLayer;
   water.set(waterSet);
   state.sea = createSea(state.seed, waveModes.data);
   state.walker = createWalker(state.landscape.obstacles, state.sea, state.wake);
@@ -765,55 +779,28 @@ async function startAtmosphere() {
   gpu.gpu.lost.then((info) => {
     if (!state.disposed && state.gpu === gpu) useFallback(info.message);
   });
-  // sea-sky-magic: build and compile the awake sky and water pipelines once,
-  // off the frame; until they are ready the asleep ones keep drawing.
-  const magicPipelines = { started: false, sky: null, water: null };
-  const wakeMagicPasses = () => {
-    if (magicPipelines.started) return;
-    magicPipelines.started = true;
-    note("magic-pipelines");
-    // The render targets may have been resized since start: bind today's.
-    let sky, sea;
-    try {
-    sky = effect(gpu, magicVariant(skyShader, true), {
+  // Compile both variants behind the veil. A first discovery can happen
+  // immediately on a restored game. Never start driver work in that frame.
+  note("prewarm-start");
+  const magicPipelines = {
+    sky: effect(gpu, magicVariant(skyShader, true), {
       label: "skycope-cape-town-magic",
       set: { ...skySet, cloudLayer: cloudTarget.color, cloudHistory: skyTarget.read.colors[1] },
-    });
-    sea = effect(gpu, magicVariant(waterShader, true), {
+    }),
+    water: effect(gpu, magicVariant(waterShader, true), {
       label: "skycope-water-magic",
       set: { ...waterSet, skyTexture: skyTarget.write.color, foamLayer: foamTarget.read.color },
-    });
-    } catch (error) {
-      // The gifts stay unseen rather than the sky failing.
-      console.error("sea-sky-magic: awake pipelines", error);
-      return;
-    }
-    Promise.all([sky.compile(skyTarget.write), sea.compile({ colors: [output.format] })]).then(() => {
-      if (state.gpu !== gpu || state.disposed) return;
-      magicPipelines.sky = sky;
-      magicPipelines.water = sea;
-    }, useFallback);
+    }),
   };
-  // hitch: build the awake sky/sea pipelines and the land layer's sleeping
-  // programs in the first idle moment after the scene is up, not in the
-  // frame a gift first wakes. stability: only once the reveal is whole and
-  // has had a few seconds (it raced the first frame under load and froze
-  // the reveal half-sharp), the land's programs one at a time, then the
-  // sky and sea's (one queue of driver work at a time).
-  const warm = () => {
-    if (state.gpu !== gpu || state.disposed) return;
-    if (state.revealedAt === undefined || performance.now() - state.revealedAt < 3000) {
-      setTimeout(warm, 1000);
-      return;
-    }
-    note("prewarm-start");
-    const land = state.landscape?.prewarm?.() ?? Promise.resolve();
-    land.then(() => {
-      note("prewarm-end");
-      if (state.gpu === gpu && !state.disposed) wakeMagicPasses();
-    }, () => note("prewarm-end", { failed: true }));
-  };
-  setTimeout(warm, 4000);
+  await Promise.all([
+    magicPipelines.sky.compile(skyTarget.write),
+    magicPipelines.water.compile({ colors: [output.format] }),
+    // Do not hold the first frame hostage to every hidden WebGL variant.
+    // The reference path continues linking in idle slices after this budget.
+    Promise.race([state.landscape.prewarm(), new Promise(resolve => setTimeout(resolve, 400))]),
+  ]);
+  if (state.disposed || state.gpu !== gpu) return;
+  note("prewarm-end");
   const gpuClock = clock(gpu);
   // quality: one span per WebGPU pass; their sum is the sky and sea's cost.
   const passTimer = timed ? timer(gpu) : null;
@@ -847,9 +834,8 @@ async function startAtmosphere() {
     // sea-sky-magic: each pass's awake pipeline only while a gift it draws
     // shows (the wisp wakes the water's, not the sky's).
     const awake = magicPasses(uniforms);
-    if (awake.sky || awake.water) wakeMagicPasses();
-    const skyPass = awake.sky && magicPipelines.sky ? magicPipelines.sky : atmosphere;
-    const waterPass = awake.water && magicPipelines.water ? magicPipelines.water : water;
+    const skyPass = awake.sky ? magicPipelines.sky : atmosphere;
+    const waterPass = awake.water ? magicPipelines.water : water;
     const wind = uniforms.wind;
     modes.write(waveModes.update(state.time, wind));
     // Whitecaps need wind; once the last foam has long decayed in a calm,
@@ -887,7 +873,29 @@ async function startAtmosphere() {
     });
     if (stepFoam) foamPass.set({ atmosphere: seaUniforms, foamHistory: foamTarget.read.color });
     // Between steps the water reads the history last written.
-    waterPass.set({ atmosphere: seaUniforms, skyTexture: skyTarget.write.color, foamLayer: stepFoam ? foamTarget.write.color : foamTarget.read.color });
+    waterPass.set({ coverageLayer: state.landscape.native?.coverage ?? waterSet.coverageLayer, worldLayer: state.landscape.native?.view ?? waterSet.worldLayer, atmosphere: seaUniforms, skyTexture: skyTarget.write.color, foamLayer: stepFoam ? foamTarget.write.color : foamTarget.read.color });
+    state.landscape.render({
+      celestial: state.celestial,
+      cover: state.weather?.cover ?? 0,
+      time: state.time,
+      wind: state.weather?.wind ?? [0, 0],
+      rain: state.weather?.rain ?? 0,
+      weather: state.weather,
+      weatherDt,
+      reducedMotion: motionPreference.matches,
+      view: state.flight,
+      lighting: state.lighting,
+      pose: state.walker.cat,
+      dt: motionPreference.matches ? 0 : dt,
+      surface: state.walker.surface,
+      water: state.walker.water,
+      onStep: footstep,
+      // sky-events: a lightning flash lights the land for a few frames.
+      skyFlash: state.skyFrame?.landFlash ?? 0,
+      // magic: the awakenings' levels and wake times, for the land layer.
+      magic: state.magic,
+      wake: state.wake,
+    });
     updateIslandTable(islandTable, state.flight, state.celestial);
     const wake = state.wake.pack();
     if (wake) gpu.gpu.queue.writeTexture({ texture: state.wakeTexture }, wake, { bytesPerRow: 64 * 16 }, [64, 1]);
@@ -915,28 +923,6 @@ async function startAtmosphere() {
       pitch: state.flight.pitch,
       pointer: [...state.pointer],
     };
-    state.landscape.render({
-      celestial: state.celestial,
-      cover: state.weather?.cover ?? 0,
-      time: state.time,
-      wind: state.weather?.wind ?? [0, 0],
-      rain: state.weather?.rain ?? 0,
-      weather: state.weather,
-      weatherDt,
-      reducedMotion: motionPreference.matches,
-      view: state.flight,
-      lighting: state.lighting,
-      pose: state.walker.cat,
-      dt: motionPreference.matches ? 0 : dt,
-      surface: state.walker.surface,
-      water: state.walker.water,
-      onStep: footstep,
-      // sky-events: a lightning flash lights the land for a few frames.
-      skyFlash: state.skyFrame?.landFlash ?? 0,
-      // magic: the awakenings' levels and wake times, for the land layer.
-      magic: state.magic,
-      wake: state.wake,
-    });
     const cpuMs = performance.now() - cpuStarted;
     if (!motionPreference.matches) adaptQuality(gpuClock.deltaTime, cpuMs);
     if (PERF) {
@@ -950,7 +936,7 @@ async function startAtmosphere() {
       note("first-frame");
       state.loadingRaf = requestAnimationFrame(() => {
         note("veil-ready");
-        loading.ready({ view: state.flight, cat: state.walker.cat });
+        loading.ready({ view: state.flight, cat: state.walker.cat, submitted: unified ? gpu.gpu.queue.onSubmittedWorkDone() : null });
         state.thread.arrive(); // thread: the name, as the world sharpens
         sharpen();
       });
@@ -1145,6 +1131,7 @@ function updateCat(dt, realDt = dt) {
   const yaw = state.flight.azimuth + Math.PI / 4;
   const wind = state.weather?.wind ?? [0, 0];
   state.sound.update({
+    time: state.time, swell: swellUniform(state.seed, wind), windVector: wind,
     sea: 1 - smooth(0, 30, inland),
     seaPan: (seaX / r) * Math.cos(yaw) - (seaZ / r) * Math.sin(yaw),
     wind: Math.hypot(wind[0], wind[1]),
@@ -1341,7 +1328,7 @@ function applyQuality() {
 }
 
 function currentSizes() {
-  return renderSizes({
+  const sizes = renderSizes({
     width: window.innerWidth,
     height: window.innerHeight,
     dpr: window.devicePixelRatio || 1,
@@ -1349,6 +1336,10 @@ function currentSizes() {
     reveal: state.reveal,
     photo: state.photoPixels,
   }, state.settings);
+  // The unified canvas presents the land as well as the sea. Never
+  // downsample the silhouette edges to the lower ocean budget.
+  if (unified) sizes.sea = sizes.land;
+  return sizes;
 }
 
 // Resizes only the layers whose size changed: a land or sea step keeps the
@@ -1409,7 +1400,7 @@ function capturePhoto() {
   resetSkyHistory();
   for (let i = 0; i < 4; i++) frame(state.gpu, state.renderFrame);
   return {
-    layers: [canvas, document.querySelector("#landscape")],
+    layers: state.landscape.native ? [canvas] : [canvas, document.querySelector("#landscape")],
     width: pixels[0],
     height: pixels[1],
     restore() {

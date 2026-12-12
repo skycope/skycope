@@ -26,9 +26,9 @@
 // and shade lit by the sky comes up out of the toe, blue.
 // glsl: begin
 const TONE_GAIN: f32 = 1.6;
-const VIBRANCE: f32 = 0.04;
+const VIBRANCE: f32 = 0.14;
 const OVERCAST_BALANCE: vec3f = vec3f(0.97, 1.0, 1.045);
-const OVERCAST_VIBRANCE: f32 = 0.065;
+const OVERCAST_VIBRANCE: f32 = 0.22;
 fn tone_curve(hdr: vec3f, adapt: f32) -> vec3f {
   let rods: f32 = clamp(adapt, 0.0, 1.0);
   let overcast: f32 = clamp(-adapt, 0.0, 1.0);
