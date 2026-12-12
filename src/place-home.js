@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { groundHeight, shoreDistance, islandPoint, ISLAND } from "./terrain.js";
+import { groundHeight, shoreDistance, islandPoint, ISLAND, HOME_START, HOME_THETA } from "./terrain.js";
 import { cylinder } from "./blockers.js";
 import { part, merge, sweep, place, srgb, staticMesh, prop } from "./place-kit.js";
 import { haloMesh } from "./place-shore.js";
@@ -15,12 +15,7 @@ import { lampCatch } from "./waking.js";
 //   homeLanternSite(obstacles) → { x, z, ground, facing } in coast metres
 //   buildHomeLantern(site) → prop() plus { lamp: { x, y, z }, update(...) }
 
-// Where the cat starts (walker.js home()), and the way it faces.
-const HOME_THETA = Math.atan2(0 - ISLAND.z, 6 - ISLAND.x);
-export const HOME_START = (() => {
-  const p = islandPoint(HOME_THETA, 3.2);
-  return { x: p.x, z: p.z, heading: HOME_THETA + Math.PI / 2 + 0.35 };
-})();
+export { HOME_START };
 // How far from the start it stands, and how high the lamp hangs.
 export const HOME_LANTERN = { distance: 8, post: 1.15, lamp: 0.82, colour: [1.0, 0.6, 0.24], reach: 2.6, power: 0.6 };
 

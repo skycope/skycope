@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { terrainHeight, groundHeight } from "./terrain.js";
+import { terrainHeight, groundHeight, HOME_START } from "./terrain.js";
 import { seededRandom } from "./random.js";
 import { layoutFor, placeClearance } from "./place-layout.js";
 import { ROCK_VARIANTS, bedHeight, bedRocks } from "./rocks.js";
@@ -12,14 +12,15 @@ import { ROCK_VARIANTS, bedHeight, bedRocks } from "./rocks.js";
 // heap of river cobbles.)
 export function placeRocks(seed, rocks) {
   const layout = layoutFor(seed);
-  const kept = rocks.filter((r) => placeClearance(layout, r.position.x, r.position.z, "clear") > Math.max(r.scale.x, r.scale.z) * 0.8);
+  const kept = rocks.filter(({ position: { x, z }, scale }) => {
+    const radius = Math.max(scale.x, scale.z);
+    return Math.hypot(x - HOME_START.x, z - HOME_START.z) > 1.6 + radius
+      && placeClearance(layout, x, z, "clear") > radius * 0.8;
+  });
   const random = seededRandom((seed ^ 0x3c6ef372) >>> 0 || 1);
   for (const p of layout) {
-    if (p.kind === "pool") kept.push(...poolBoulders(p, random));
+    if (p.kind === "pool") kept.push(...bedRocks(poolBoulders(p, random)));
   }
-  // The pool's boulders bedded like any stone
-  // (the layout's own are already).
-  bedRocks(kept.filter((r) => !rocks.includes(r) && (r.cluster !== undefined || r.onGround)));
   return kept;
 }
 

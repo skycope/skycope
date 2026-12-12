@@ -173,23 +173,40 @@ export function createContactShadow(parent, uniforms) {
   mesh.frustumCulled = false;
   mesh.renderOrder = 2;
   parent.add(mesh);
-  let lastKey = "";
+  // A world-locked lattice keeps a rock edge in the same place as the cat
+  // walks. Scroll the previous heights, sampling only the entering strips.
+  // The deck moves independently, so refresh the whole patch aboard.
+  let lastX, lastZ, lastSize, lastGround;
+  const side = GRID + 1;
+  const previous = new Float32Array(side * side);
+  const current = new Float32Array(side * side);
   return {
     mesh,
     local,
-    // centre (coast), size (m) and heading of the patch; ground(x, z).
-    place(cx, cz, size, ground) {
-      const key = `${cx.toFixed(3)}:${cz.toFixed(3)}:${size.toFixed(2)}`;
-      if (key === lastKey) return;
-      lastKey = key;
+    place(cx, cz, size, ground, moving = false) {
+      const step = size / GRID;
+      const ix = Math.round(cx / step);
+      const iz = Math.round(cz / step);
+      const reuse = !moving && size === lastSize && ground === lastGround;
+      if (reuse && ix === lastX && iz === lastZ) return;
+      const dx = ix - lastX, dz = iz - lastZ;
       const p = geometry.attributes.position;
-      for (let j = 0; j <= GRID; j++)
-        for (let i = 0; i <= GRID; i++) {
-          const k = j * (GRID + 1) + i;
-          const x = cx + (i / GRID - 0.5) * size;
-          const z = cz + (j / GRID - 0.5) * size;
-          p.setXYZ(k, x, ground(x, z) + 0.003, z);
+      for (let j = 0; j < side; j++) {
+        const z = (iz + j - GRID / 2) * step;
+        const oldRow = reuse && j + dz >= 0 && j + dz < side;
+        for (let i = 0; i < side; i++) {
+          const k = j * side + i;
+          const x = (ix + i - GRID / 2) * step;
+          current[k] = oldRow && i + dx >= 0 && i + dx < side
+            ? previous[(j + dz) * side + i + dx] : ground(x, z) + 0.003;
+          p.setXYZ(k, x, current[k], z);
         }
+      }
+      previous.set(current);
+      lastX = ix;
+      lastZ = iz;
+      lastSize = size;
+      lastGround = moving ? null : ground;
       p.needsUpdate = true;
     },
     dispose() {
@@ -339,8 +356,7 @@ export function createPawPrints(parent) {
   mesh.frustumCulled = false;
   mesh.receiveShadow = true;
   mesh.renderOrder = 1;
-  const hidden = new THREE.Matrix4().makeScale(0, 0, 0);
-  for (let i = 0; i < PRINT_COUNT; i++) mesh.setMatrixAt(i, hidden);
+  mesh.count = 0;
   parent.add(mesh);
   // At night, a fresh print in wet sand flashes blue: the pressure lights up
   // the bioluminescent plankton the swash left in the sand (ocean.wgsl).
@@ -413,6 +429,7 @@ export function createPawPrints(parent) {
     }),
     PRINT_COUNT,
   );
+  glow.count = 0;
   glow.instanceMatrix = mesh.instanceMatrix;
   glow.frustumCulled = false;
   glow.renderOrder = 2;
@@ -448,6 +465,7 @@ export function createPawPrints(parent) {
         a.addUpdateRange(next * n, n);
         a.needsUpdate = true;
       }
+      glow.count = mesh.count = Math.min(PRINT_COUNT, mesh.count + 1);
       next = (next + 1) % PRINT_COUNT;
     },
     dispose() {
@@ -528,7 +546,14 @@ export function createDust(parent, { water = false, grains = GRAINS, maxPixels =
           float k = 3.0;
           float g = 4.0;
         #endif
-        float travel = ( 1.0 - exp( -k * t ) ) / k;
+        // Spent and delayed slots never need projection or streak math.
+        if ( t <= 0.0 || t >= life ) {
+          gl_Position = vec4( 0.0, 0.0, -2.0, 1.0 );
+          gl_PointSize = 1.0;
+          return;
+        }
+        float attenuation = exp( -k * t );
+        float travel = ( 1.0 - attenuation ) / k;
         p += velocity * travel;
         p.y -= g * ( t - travel ) / k;
         vAlpha = ( t > 0.0 && t < life ) ? ( 1.0 - t / life ) * 0.8 : 0.0;
@@ -538,7 +563,11 @@ export function createDust(parent, { water = false, grains = GRAINS, maxPixels =
           size *= 1.0 + clump * t * 2.2;
           vClump = clump;
           vAlpha = alive ? mix( 0.9, 0.85, clump ) * ( 1.0 - smoothstep( life * mix( 0.6, 0.25, clump ), life, t ) ) : 0.0;
-          vGlint = step( 0.82, fract( birth.y * 17.3 + t * 3.0 ) ) * ( 1.0 - clump );
+          // A brief continuous catchlight and a soft re-entry into the sea.
+          float flash = abs( fract( birth.y * 17.3 + t * 2.0 ) - 0.5 );
+          vGlint = ( 1.0 - smoothstep( 0.0, 0.17, flash ) ) * ( 1.0 - clump );
+          vAlpha *= smoothstep( 0.0, 0.012 + 0.18 * size, p.y - birth.w );
+          vAlpha *= 1.0 - 0.64 * smoothstep( 0.09, 0.38, size );
         #endif
         vec4 mv = modelViewMatrix * vec4( p, 1.0 );
         gl_Position = vAlpha > 0.0 ? projectionMatrix * mv : vec4( 0.0, 0.0, -2.0, 1.0 );
@@ -551,8 +580,8 @@ export function createDust(parent, { water = false, grains = GRAINS, maxPixels =
           px = min( px, dustMax );
           // Motion blur: a flying drop is seen as a streak along its path
           // over about one frame, which is most of what makes spray read.
-          vec3 vel = velocity * exp( -k * t );
-          vel.y -= g * ( 1.0 - exp( -k * t ) ) / k;
+          vec3 vel = velocity * attenuation;
+          vel.y -= g * travel;
           vec4 a = gl_Position;
           vec4 b = projectionMatrix * ( modelViewMatrix * vec4( p - vel * 0.02, 1.0 ) );
           vec2 streak = ( a.xy / a.w - b.xy / max( b.w, 1e-4 ) ) * 0.5 * dustViewport;
@@ -583,9 +612,12 @@ export function createDust(parent, { water = false, grains = GRAINS, maxPixels =
           float h = clamp( dot( c + hs, hs ) / max( dot( hs, hs ) * 2.0, 1e-5 ), 0.0, 1.0 );
           vec2 q = ( c + hs - 2.0 * hs * h ) / vStreak.z;
           r = dot( q, q );
+          if ( r >= 1.0 ) discard;
           // A clear drop: a bright rim, and now and then the sun in it.
           float drop = 1.0 - smoothstep( 0.4, 1.0, r );
-          vec3 dropColour = dustLight * ( 0.7 + 0.5 * smoothstep( 0.2, 0.8, r ) + vGlint * 2.5 );
+          float rim = smoothstep( 0.15, 0.78, r );
+          vec3 dropColour = dustLight * ( vec3( 0.48, 0.63, 0.72 ) + rim * 0.61 + vGlint * ( 1.0 - q.y ) * 1.65 );
+          drop *= 0.55 + rim * 0.4 + vGlint * 0.05;
           // A clump: two or three soft lobes of white water, not a disc.
           vec2 o = vec2( cos( vSeed * 40.0 ), sin( vSeed * 40.0 ) ) * 0.35;
           float lobes = max( exp( -dot( q - o, q - o ) * 2.6 ), max( exp( -dot( q + o * 0.8, q + o * 0.8 ) * 3.2 ), exp( -r * 1.7 ) * 0.9 ) );
@@ -638,7 +670,9 @@ export function createDust(parent, { water = false, grains = GRAINS, maxPixels =
     }
     written = 0;
   };
+  let populated = 0;
   const add = (time, x, y, z, vx, vy, vz, size, floor) => {
+    if (time > lastAlive && !written) next = populated = 0;
     if (!written) from = next;
     origin[next * 3] = x;
     origin[next * 3 + 1] = y;
@@ -652,6 +686,7 @@ export function createDust(parent, { water = false, grains = GRAINS, maxPixels =
     birth[next * 4 + 2] = size;
     birth[next * 4 + 3] = floor;
     next = (next + 1) % GRAINS;
+    populated = Math.min(populated + 1, GRAINS);
     written++;
   };
   return {
@@ -659,6 +694,7 @@ export function createDust(parent, { water = false, grains = GRAINS, maxPixels =
     // light: a brightness, or (water) the foam's colour.
     update(time, light, pixelScale) {
       flush();
+      geometry.setDrawRange(0, populated);
       points.visible = !compiled || time < lastAlive;
       compiled = true;
       material.uniforms.dustTime.value = time;
@@ -714,7 +750,7 @@ export function createSpray(parent, { grains = 2048, maxPixels = 64 } = {}) {
           time + Math.random() * delay,
           x + ca * r, y + 0.004, z + sa * r,
           ca * s + carry[0], range(up), sa * s + carry[1],
-          Math.exp(range([logLo, logHi])),
+          Math.exp(logLo + (logHi - logLo) * Math.random()),
           floor,
         );
       }

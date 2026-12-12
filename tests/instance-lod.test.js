@@ -149,3 +149,22 @@ test("through a sliced shadow refresh, packing serves the held shadow eye as wel
   // And for the camera too.
   distances.forEach((d, i) => assert.ok(drawn(chunk, i, Math.abs(d - 6)).reduce((a, b) => a + b, 0) >= 1 - 1e-6, `camera sees ${d} m`));
 });
+
+test("static output rows are reused across movement and dormant rows respect bias changes", () => {
+  const distances = [3, 5, 9, 11, 13, 15, 57, 60, 71];
+  const chunk = row(distances);
+  for (const [x, bias] of [[0, 1], [0.01, 1], [45, 1], [90, 0.8], [0, 0.8], [0, 1]]) {
+    const reference = row(distances);
+    const before = chunk.outputs.map(out => out.fade.slice());
+    packChunk(chunk, [x, 0, 0], bias);
+    packChunk(reference, [x, 0, 0], bias);
+    for (let level = 0; level < LEVELS.length; level++) {
+      const count = chunk.counts[level];
+      const from = chunk.dirtyFrom[level], to = chunk.dirtyTo[level];
+      if (x === 0.01) assert.ok(from >= to, "no upload needed");
+      if (from < to) before[level].set(chunk.outputs[level].fade.subarray(4 * from, 4 * to), 4 * from);
+      assert.deepEqual(before[level].subarray(0, count * 4), reference.outputs[level].fade.subarray(0, count * 4));
+      assert.deepEqual(chunk.outputs[level].matrix.subarray(0, count * 16), reference.outputs[level].matrix.subarray(0, count * 16));
+    }
+  }
+});

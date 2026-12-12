@@ -1,4 +1,4 @@
-import { shoreRadius, shoreDistance, islandPoint, terrainHeight, ISLAND } from "./terrain.js";
+import { shoreRadius, shoreDistance, islandPoint, terrainHeight, ISLAND, HOME_START as HOME } from "./terrain.js";
 import { seededRandom } from "./random.js";
 
 // Where the island's landmarks stand. Pure data, no three.js: vegetation,
@@ -9,10 +9,6 @@ import { seededRandom } from "./random.js";
 // the island, every one visible from somewhere else.
 
 const TAU = Math.PI * 2;
-const HOME_THETA = Math.atan2(0 - ISLAND.z, 6 - ISLAND.x);
-// Where the cat starts (walker.js home()): nothing is built on top of it.
-const HOME = islandPoint(HOME_THETA, 3.2);
-
 let features = null;
 function islandFeatures() {
   if (features) return features;

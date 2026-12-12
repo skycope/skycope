@@ -40,7 +40,7 @@ fn fs_main(@location(0) uv: vec2f) -> @location(0) vec4f {
     atmosphere.weather.w, atmosphere.resolution, atmosphere.seed,
     atmosphere.flight.xyz, atmosphere.flight.w, atmosphere.pitch,
     atmosphere.light.rgb, atmosphere.ambient.rgb, atmosphere.swell, atmosphere.light.w, atmosphere.rain,
-    atmosphere.ocean.z, atmosphere.ocean.w, atmosphere.pointer,
+    atmosphere.ocean.y, atmosphere.ocean.z, atmosphere.ocean.w, atmosphere.pointer,
     // sea-sky-magic: the awakened gifts (view.wgsl).
     atmosphere.magic, atmosphere.waking, atmosphere.wakingLight, atmosphere.lamp, atmosphere.wisp, atmosphere.wispColour,
     // boat: the lantern.
@@ -86,9 +86,7 @@ fn fs_main(@location(0) uv: vec2f) -> @location(0) vec4f {
   if (atmosphere.bolt.w > 0.0 || atmosphere.meteor.w > 0.0 || atmosphere.trail.w > 0.0 || atmosphere.satellite.w > 0.0) {
     color += sky_events(ray, sky_sample.a * above_sea);
   }
-  // Rain streaks, vignette and film grain are one lens pass over both
-  // layers, drawn last by the land layer (landscape.js). This keeps only a
-  // one-level dither against banding in the sky's gradients.
+  // One-level dither against banding in the sky gradients.
   let dither = (hash2(floor(uv * atmosphere.resolution)).x - 0.5) / 255.0;
   return vec4f(tonemap(color, tone_adapt(night, atmosphere.weather.w)) + dither, 1.0);
 }
@@ -190,8 +188,6 @@ fn sky_events(ray: vec3f, clear: f32) -> vec3f {
   return light;
 }
 
-// For the dither and the bolt's broken reflection (rain streaks moved to the
-// lens pass, src/lens.js).
 fn hash2(p: vec2f) -> vec2f {
   var q = fract(vec3f(p.x, p.y, p.x) * vec3f(0.1031, 0.1030, 0.0973));
   q += dot(q, q.yzx + 33.33);

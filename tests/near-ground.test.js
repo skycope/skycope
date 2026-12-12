@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { NEAR_GROUND, NEAR_KIND, nearCell, nearGroundInstances, clumpGeometry } from "../src/near-ground.js";
+import * as THREE from "three";
+import { createNearGround, NEAR_GROUND, NEAR_KIND, nearCell, nearGroundInstances, clumpGeometry } from "../src/near-ground.js";
 import { groundHeight, islandPoint } from "../src/terrain.js";
 
 // A ground whose masks are set by hand: grass everywhere, or bare sand.
@@ -8,8 +9,8 @@ const field = (masks) => ({ sample: () => ({ grass: 0, litter: 0, rocky: 0, scru
 
 test("near-ground carpet stays within its triangle budget on both quality levels", () => {
   // Worst case: every slot of both windows grows (packing draws live clumps only).
-  const desktop = nearGroundInstances(false).reduce((a, b) => a + b, 0) * clumpGeometry(4).index.count / 3;
-  const light = nearGroundInstances(true).reduce((a, b) => a + b, 0) * clumpGeometry(3).index.count / 3;
+  const desktop = nearGroundInstances(false).reduce((a, b) => a + b, 0) * clumpGeometry(NEAR_GROUND.desktopBlades).index.count / 3;
+  const light = nearGroundInstances(true).reduce((a, b) => a + b, 0) * clumpGeometry(NEAR_GROUND.lightBlades).index.count / 3;
   assert.ok(desktop <= 80000, `desktop worst case ${desktop}`);
   assert.ok(light <= 30000, `phone worst case ${light}`);
   assert.ok(light < desktop / 2);
@@ -51,4 +52,41 @@ test("near-ground cells are deterministic, grounded and follow the ground's mask
   // Nothing grows in the swash.
   const beach = islandPoint(1, 0.5);
   assert.equal(nearCell(grassy, Math.floor(beach.x / 0.15), Math.floor(beach.z / 0.15), 0.15, 0).kind, NEAR_KIND.none);
+});
+
+test("slope-aligned ground cover keeps signed gradients and tint in a compact stream", () => {
+  const scene = new THREE.Scene();
+  const cover = field({ grass: 1, slopeX: -0.75, slopeZ: 0.375 });
+  const p = islandPoint(-2.2, 25);
+  const camera = new THREE.PerspectiveCamera();
+  camera.position.set(p.x, 5, -p.z + 2);
+  const ring = createNearGround(scene, cover, () => {}, { light: true });
+  ring.mesh.onBeforeRender(null, scene, camera);
+  ring.setCat(p.x, p.z);
+  const g = ring.mesh.geometry;
+  assert.ok(g.instanceCount > 0);
+  const tint = g.attributes.ringTint;
+  assert.equal(tint.array.byteLength / tint.count, 8);
+  for (let i = 0; i < g.instanceCount; i++) {
+    const packed = Math.round(tint.getW(i) * 65535);
+    assert.equal(((packed & 255) - 128) / 64, -0.75);
+    assert.equal(((packed >>> 8) - 128) / 64, 0.375);
+    assert.ok(tint.getY(i) > 0 && tint.getY(i) < 1);
+  }
+  g.dispose();
+  ring.mesh.material.dispose();
+});
+
+test("dense sour fig grows succulent leaves above the painted ground", () => {
+  const cover = field({ sourfig: 1 });
+  const p = islandPoint(-2.2, 10);
+  let plants = 0;
+  for (let i = 0; i < 100; i++) {
+    const c = nearCell(cover, Math.floor(p.x / .15) + i % 10, Math.floor(p.z / .15) + Math.floor(i / 10), .15, 0);
+    if (c.kind === NEAR_KIND.none) continue;
+    assert.equal(c.kind, NEAR_KIND.fig);
+    assert.equal(c.y, groundHeight(c.x, c.z));
+    plants++;
+  }
+  assert.ok(plants > 0);
 });

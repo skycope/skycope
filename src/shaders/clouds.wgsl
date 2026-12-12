@@ -71,16 +71,28 @@ fn render_clouds(eye: vec3f, ray: vec3f, sun: vec3f, moon: vec3f, sky: vec3f, ni
   let dim = 1.0 - atmosphere.weather.w * 0.45;
   let steps = u32(atmosphere.steps);
 
+  // Start at the first occupied deck but retain the original quadrature
+  // positions. On clear days only high cirrus can be present.
+  let floor_y = select(select(4.0, 1.5, atmosphere.weather.y >= 0.01), -3.8, atmosphere.weather.x >= 0.01);
+  let ceiling = select(select(3.2, 4.6, atmosphere.weather.y >= 0.01), 7.5, atmosphere.weather.z >= 0.01);
+  var first = 0u;
+  if (eye.y < floor_y) {
+    if (eye.y + max(ray.y, 0.0) * 45.0 <= floor_y) {
+      return cloud_deck(ray, sky, radiance, transmission);
+    }
+    let entry = (floor_y - eye.y) / ray.y;
+    first = u32(sqrt(max(0.0, (entry - 1.0) / 44.0)) * atmosphere.steps);
+  }
   // Quadratic spacing resolves nearby billows; far clouds cost fewer samples.
   // Empty space is cheap, opaque rays terminate early, and a ray stops as
   // soon as it leaves the slab holding the three decks.
-  for (var i = 0u; i < 64u; i++) {
+  for (var i = first; i < 64u; i++) {
     if (i >= steps || transmission < 0.018) { break; }
     let fraction = (f32(i) + 0.5) / atmosphere.steps;
     let distance = 1.0 + fraction * fraction * 44.0;
     let step_size = (2.0 * fraction * 44.0) / atmosphere.steps;
     let position = eye + ray * distance;
-    if (position.y > 8.0 && ray.y >= 0.0) { break; }
+    if (position.y > ceiling && ray.y >= 0.0) { break; }
     if (position.y < -4.0) {
       if (ray.y <= 0.0) { break; }
       continue;

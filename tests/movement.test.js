@@ -4,7 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import v8 from 'node:v8';
-import { spring } from '../src/walker.js';
+import { spring, createWalker } from '../src/walker.js';
 import { island, walkerFor } from './interaction-harness.js';
 import { ISLAND, islandPoint } from '../src/terrain.js';
 
@@ -326,4 +326,38 @@ test('no plant roots inside a boulder', async () => {
   console.log(`plants rooted in a boulder: ${before} before, ${plants} after; grass clumps: ${turf}`);
   assert.equal(plants, 0);
   assert.equal(turf, 0);
+});
+
+test('jumps keep their height at different frame rates and accept a press just before landing', () => {
+  for (const fps of [30, 60, 120]) {
+    const w = createWalker({ trunks: [], domes: [] });
+    const y = w.cat.y;
+    for (let i = 0; i < fps; i++) {
+      w.update(1 / fps, { move: [0, 0], jump: i === 0 || i === Math.round(0.78 * fps) });
+      if (i + 1 === fps * 0.4) assert.ok(Math.abs(w.cat.y - y - 0.856) < 1e-6);
+    }
+    assert.deepEqual(w.events.map(e => e.type), ['jump', 'land', 'jump']);
+  }
+});
+
+test('holding a sideways key does not spin the camera', () => {
+  const w = createWalker({ trunks: [], domes: [] });
+  const yaw = w.camera.yaw;
+  for (let i = 0; i < 180; i++) w.update(1 / 60, { move: [1, 0] });
+  assert.equal(w.camera.yaw, yaw);
+});
+
+test('crossing a pool in midair neither soaks the cat nor starts a swimming stroke', () => {
+  const sea = { at: (x, z, bed) => ({ level: bed + 0.4, flowX: 0, flowZ: 0, breaking: 0 }) };
+  const w = createWalker({ trunks: [], domes: [] }, sea);
+  w.cat.y += 0.68;
+  w.cat.speed = 2;
+  w.cat.air = 0.68;
+  w.update(1 / 60, { move: [0, 1] });
+  assert.equal(w.cat.swim, 0);
+  assert.equal(w.cat.water, 0);
+  assert.equal(w.cat.shaken, true);
+  assert.equal(w.events.length, 0);
+  for (let i = 0; i < 30; i++) w.update(1 / 60, { move: [0, 0] });
+  assert.deepEqual(w.events.map(e => e.type), ['splash']);
 });

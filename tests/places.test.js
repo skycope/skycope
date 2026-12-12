@@ -70,6 +70,10 @@ test('nothing grows or lies inside a landmark', () => {
   for (const r of rocks) {
     assert.ok([r.position.x, r.position.y, r.position.z, r.scale.x, r.scale.y, r.scale.z, r.ground].every(finite));
   }
+  for (const { position, scale } of rocks) {
+    assert.ok(Math.hypot(position.x - PLACES_HOME.x, position.z - PLACES_HOME.z)
+      > Math.max(scale.x, scale.z) + 1.6, 'opening camera clears the rock rim');
+  }
   // Scattered boulders are kept out of every zone.
   const scattered = rocks.filter((r) => original.includes(r));
   assert.ok(scattered.length > 150 && scattered.length < original.length);

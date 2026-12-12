@@ -20,7 +20,8 @@ import { LOD_BAYER_GLSL } from "./instance-lod.js";
 export const NEAR_GROUND = {
   // cell (m), radius (m) and how far ahead of the cat the window sits (m):
   // a dense window round the cat, a coarse one out to ~9 m. Phones get
-  // coarser cells and three blades per clump instead of four.
+  // coarser cells and three blades per clump instead of five.
+  desktopBlades: 5, lightBlades: 3,
   desktop: [
     { cell: 0.15, radius: 3.4, ahead: 1.0 },
     { cell: 0.27, radius: 7.5, ahead: 1.5 },
@@ -44,32 +45,6 @@ const SHADE_HERB = new THREE.Color("#2e4a26");
 const FIG = [new THREE.Color("#3f5a28"), new THREE.Color("#6a4a2a")];
 const GRASS = new THREE.Color("#556b33");
 const GRASS_FRESH = new THREE.Color("#6f8a3a"); // land-look
-
-// The ground shader's value noise (forest.js dHash/dNoise), so geometry can
-// follow what the shader paints.
-const fract = (v) => v - Math.floor(v);
-function dHash(x, y) {
-  let qx = fract(x * 0.1031), qy = fract(y * 0.1031), qz = fract(x * 0.1031);
-  const d = qx * (qy + 33.33) + qy * (qz + 33.33) + qz * (qx + 33.33);
-  qx += d; qy += d; qz += d;
-  return fract((qx + qy) * qz);
-}
-export function dNoise(x, y) {
-  const ix = Math.floor(x), iy = Math.floor(y);
-  const fx = x - ix, fy = y - iy;
-  const ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy);
-  const a = dHash(ix, iy) + (dHash(ix + 1, iy) - dHash(ix, iy)) * ux;
-  const b = dHash(ix, iy + 1) + (dHash(ix + 1, iy + 1) - dHash(ix, iy + 1)) * ux;
-  return a + (b - a) * uy;
-}
-// Whether a point lies inside one of the painted sour-fig mats
-// (GROUND_COLOUR_GLSL), 0-1.
-function figMat(x, z, sourfig) {
-  const lobes = dNoise(x * 5 + 1, z * 5 + 1);
-  const matN = dNoise(x * 0.8 + 21, z * 0.8 + 21) * 0.62 + dNoise(x * 2.1 + 3, z * 2.1 + 3) * 0.26 + lobes * 0.12;
-  const edge = 0.84 + (0.66 - 0.84) * sourfig;
-  return smoothstep(edge - 0.02, edge + 0.04, matN + (lobes - 0.5) * 0.06);
-}
 
 function hash(x, z, k) {
   const n = Math.sin(x * 127.1 + z * 311.7 + k * 74.7) * 43758.5453;
@@ -99,25 +74,17 @@ export function nearCell(field, ix, iz, cell, layer, out = {}) {
   // Dry dune grass thins out over the open sand of the dune band.
   const dune = (1 - smoothstep(2.5, 8, inland)) * smoothstep(1.6, 2.8, inland);
   const sandy = 1 - smoothstep(4, 9, inland);
-  const weights = [
-    // On the dune sand only right round the tufts (where their splat is
-    // strong): the beach stays open sand between them.
-    Math.min(1, m.grass * 1.8 + m.moss * 1.2) * clumped * (1 - sandy * (1 - smoothstep(0.55, 0.72, patch) * smoothstep(0.3, 0.8, m.tufted))),
-    // Under the crowns the floor is not bare litter: seedlings and low
-    // shade herbs grow through it in patches, the leaves lying between.
-    m.scrub * 0.85 * clumped + m.litter * 0.7 * Math.max(0.35, clumped),
-    // Sour fig only inside its painted mats, and densely there.
-    // (Off: as separate little rosettes the fingers read as rows of stamped
-    // stars on the sand, worse than the painted mat alone. figMat stays for
-    // when they can be grown as one creeping mat.)
-    0 * figMat(x, z, m.sourfig),
-    m.litter * (1 - m.grass * 0.5) * 0.6,
-  ];
-  const total = weights[0] + weights[1] + weights[2] + weights[3];
-  if (hash(ix, iz, 3 + layer * 7) > Math.min(1, total) * (1 - m.rocky)) return out;
-  let pick = hash(ix, iz, 4 + layer * 7) * total;
-  let kind = 0;
-  while (kind < 3 && pick > weights[kind]) pick -= weights[kind++];
+  // Draw from the habitat mix without allocating a weights array for
+  // every cell. The creeping mat sprouts fleshy leaves in its denser patches.
+  const grass = Math.min(1, m.grass * 1.8 + m.moss * 1.2) * clumped
+    * (1 - sandy * (1 - smoothstep(0.55, 0.72, patch) * smoothstep(0.3, 0.8, m.tufted)));
+  const sprig = m.scrub * 0.85 * clumped + m.litter * 0.7 * Math.max(0.35, clumped);
+  const fig = m.sourfig * smoothstep(0.32, 0.68, patch);
+  const total = grass + sprig + fig + m.litter * (1 - m.grass * 0.5) * 0.6;
+  if (hash(ix, iz, 3 + layer * 7) >= Math.min(1, total) * (1 - m.rocky)) return out;
+  const pick = hash(ix, iz, 4 + layer * 7) * total;
+  const kind = pick < grass ? NEAR_KIND.grass : pick < grass + sprig ? NEAR_KIND.sprig
+    : pick < grass + sprig + fig ? NEAR_KIND.fig : NEAR_KIND.litter;
   out.kind = kind;
   // land-look: grass grows in tussocks, not as an even sprinkle of blades.
   // Each grass cell's clump is drawn toward the nearest tussock centre on a
@@ -129,8 +96,9 @@ export function nearCell(field, ix, iz, cell, layer, out = {}) {
     const T = 0.5;
     const tx = Math.floor(x / T), tz = Math.floor(z / T);
     const cx = (tx + 0.3 + hash(tx, tz, 21) * 0.4) * T, cz = (tz + 0.3 + hash(tx, tz, 22) * 0.4) * T;
-    out.x = x + (cx - x) * 0.6;
-    out.z = z + (cz - z) * 0.6;
+    const pull = 0.6 - 0.48 * smoothstep(0.25, 0.85, m.grass);
+    out.x = x + (cx - x) * pull;
+    out.z = z + (cz - z) * pull;
     heart = 1 - Math.min(1, Math.hypot(out.x - cx, out.z - cz) / (T * 0.45));
     tussock = hash(tx, tz, 23);
   }
@@ -138,6 +106,8 @@ export function nearCell(field, ix, iz, cell, layer, out = {}) {
   out.yaw = hash(ix, iz, 5) * Math.PI * 2;
   out.seed = hash(ix, iz, 6 + layer);
   out.shade = m.shade;
+  out.slopeX = m.slopeX ?? 0;
+  out.slopeZ = m.slopeZ ?? 0;
   const v = 0.8 + hash(ix, iz, 8) * 0.4;
   const c = (out.colour ??= new THREE.Color());
   if (kind === NEAR_KIND.grass) {
@@ -171,7 +141,7 @@ export function nearCell(field, ix, iz, cell, layer, out = {}) {
 const RING_VERTEX_GLSL = /* glsl */ `
 attribute vec4 ringA;   // x, y, z (coast metres, on the ground), yaw
 attribute vec4 ringB;   // kind (+ 8 in the coarse window), size, seed, canopy shade
-attribute vec3 ringTint;
+attribute vec4 ringTint; // RGB and packed ground slope (two signed bytes)
 attribute vec4 blade;   // t along the blade, across (-1..1), azimuth, lean
 attribute vec2 blade2;  // length scale, root radius
 uniform vec3 ringInner; // the dense window's centre (x, z) and radius
@@ -210,6 +180,8 @@ void ringSetup() {
   vec3 out1 = vec3( cos( az ), 0.0, sin( az ) );
   vec3 side = vec3( -out1.z, 0.0, out1.x );
   vec3 up = vec3( 0.0, 1.0, 0.0 );
+  float packedSlope = floor( ringTint.w * 65535.0 + 0.5 );
+  vec2 slope = ( vec2( mod( packedSlope, 256.0 ), floor( packedSlope / 256.0 ) ) - 128.0 ) / 64.0;
   vec3 root = vec3( base.x, ringA.y, base.y ) + out1 * blade2.y * size;
   if ( kind > 2.5 ) {
     // Fallen leaf: a pointed oval lying on the ground, edges curling up,
@@ -225,24 +197,29 @@ void ringSetup() {
     vec3 c = root + out1 * ( 0.02 + h * 0.05 ) * size;
     ringPosition = c + axis * ( t - 0.5 ) * len + across3 * across * width
       + up * ( 0.003 + across * across * width * 0.35 + t * t * len * 0.12 );
-    ringNormal = normalize( up - across3 * across * 0.35 );
+    ringPosition.y += dot( ringPosition.xz - base, slope );
+    ringNormal = normalize( vec3( -slope.x, 1.0, -slope.y ) - across3 * across * 0.35 );
     ringWind = 0.0;
   } else {
     // A blade (grass), a leafy sprig (fynbos) or a fleshy finger (sour fig),
     // rising from the clump's root and arching out under its own weight.
+    // Bury the base a few millimetres so the downhill edge cannot hover.
+    root.y += dot( root.xz - base, slope ) - 0.007;
     float height = kind < 0.5 ? 0.08 + h * 0.15 : kind < 1.5 ? 0.09 + h * 0.1 : 0.06 + h * 0.05;
     height *= size * blade2.x;
     // Sour-fig leaves: fleshy fingers splayed from a creeping stem, curving
     // up at the tip.
-    float bend = kind < 0.5 ? lean * 0.7 : kind < 1.5 ? 0.2 + lean * 0.4 : 0.55 + lean * 0.3;
-    float width = kind < 0.5 ? 0.0045 + h * 0.003 : kind < 1.5 ? 0.0045 + h * 0.003 : 0.011 + h * 0.004;
-    width *= ( kind < 1.5 ? 1.0 - t * 0.8 : 1.0 - t * 0.4 );
+    float bend = kind < 0.5 ? lean * 1.12 : kind < 1.5 ? 0.2 + lean * 0.4 : 0.55 + lean * 0.3;
+    float width = kind < 0.5 ? 0.005 + h * 0.004 : kind < 1.5 ? 0.009 + h * 0.009 : 0.011 + h * 0.004;
+    width *= kind < 0.5 ? 1.0 - t * 0.65 : 0.38 + 2.5 * t * (1.0 - t);
     float twist = ( h - 0.5 ) * 1.6 * t;
     vec3 across3 = side * cos( twist ) + out1 * sin( twist );
     ringPosition = root + out1 * ( bend * height * t * t ) + up * ( height * ( t - bend * 0.55 * t * t ) )
       + across3 * across * width;
     vec3 along = normalize( out1 * ( 2.0 * bend * t ) + up * ( 1.0 - bend * 1.1 * t ) );
-    ringNormal = normalize( cross( across3, along ) );
+    // The winding follows the blade, then crosses it. Slightly roll
+    // the normals around the long axis to catch light along each edge.
+    ringNormal = normalize( cross( along, across3 ) + across3 * across * 0.32 );
     ringWind = kind < 0.5 ? 1.0 : kind < 1.5 ? 0.5 : 0.25;
   }
   // Leaves on the ground are lit as the ground is, not darkened as the
@@ -252,7 +229,7 @@ void ringSetup() {
   // Colour along the organ: dark at the root, a dry straw tip on some grass
   // blades, figs reddening at the tips, leaves mottled.
   float k = 0.42 + 0.58 * smoothstep( 0.0, 0.6, t );
-  vec3 tint = ringTint * k;
+  vec3 tint = ringTint.rgb * k;
   if ( kind < 0.5 ) tint = mix( tint, vec3( 0.36, 0.3, 0.17 ) * k, step( 0.62, h ) * smoothstep( 0.45, 1.0, t ) * 0.8 );
   else if ( kind > 1.5 && kind < 2.5 ) tint = mix( tint, vec3( 0.2, 0.06, 0.04 ), smoothstep( 0.6, 1.0, t ) * 0.5 );
   else if ( kind > 2.5 ) tint *= 0.8 + 0.4 * h;
@@ -329,15 +306,15 @@ export function createNearGround(scene, field, patch, { light = false } = {}) {
     const n = Math.ceil((2 * spec.radius) / spec.cell);
     centres[layer].value.z = spec.radius;
     // Every cell of the window, by slot (CPU only).
-    return { spec, layer, n, a: new Float32Array(n * n * 4), b: new Float32Array(n * n * 4).fill(-1), tint: new Float32Array(n * n * 3), ox: null, oz: null, cx: 0, cz: 0 };
+    return { spec, layer, n, a: new Float32Array(n * n * 4), b: new Float32Array(n * n * 4).fill(-1), tint: new Uint16Array(n * n * 4), ox: null, oz: null, cx: 0, cz: 0 };
   });
   // Both windows draw as one mesh, with only the clumps that grow packed
   // in: open sand and rock cost nothing, and triangles follow the cover.
   const total = windows.reduce((sum, w) => sum + w.n * w.n, 0);
-  const geometry = clumpGeometry(light ? 3 : 4);
+  const geometry = clumpGeometry(light ? NEAR_GROUND.lightBlades : NEAR_GROUND.desktopBlades);
   const attrA = new THREE.InstancedBufferAttribute(new Float32Array(total * 4), 4).setUsage(THREE.DynamicDrawUsage);
   const attrB = new THREE.InstancedBufferAttribute(new Float32Array(total * 4), 4).setUsage(THREE.DynamicDrawUsage);
-  const attrT = new THREE.InstancedBufferAttribute(new Float32Array(total * 3), 3).setUsage(THREE.DynamicDrawUsage);
+  const attrT = new THREE.InstancedBufferAttribute(new Uint16Array(total * 4), 4, true).setUsage(THREE.DynamicDrawUsage);
   geometry.setAttribute("ringA", attrA);
   geometry.setAttribute("ringB", attrB);
   geometry.setAttribute("ringTint", attrT);
@@ -353,6 +330,7 @@ export function createNearGround(scene, field, patch, { light = false } = {}) {
   mesh.castShadow = false;
   scene.add(mesh);
   const scratch = {};
+  const slopeByte = (v) => Math.max(0, Math.min(255, Math.round(v * 64) + 128));
   const fill = (w, ix, iz) => {
     const slot = (((iz % w.n) + w.n) % w.n) * w.n + (((ix % w.n) + w.n) % w.n);
     const c = nearCell(field, ix, iz, w.spec.cell, w.layer, scratch);
@@ -364,7 +342,13 @@ export function createNearGround(scene, field, patch, { light = false } = {}) {
     w.b[slot * 4 + 1] = c.size ?? 0;
     w.b[slot * 4 + 2] = c.seed ?? 0;
     w.b[slot * 4 + 3] = c.shade ?? 0;
-    if (c.kind >= 0) w.tint.set([c.colour.r, c.colour.g, c.colour.b], slot * 3);
+    if (c.kind >= 0) {
+      const i = slot * 4;
+      w.tint[i] = Math.min(65535, c.colour.r * 65535);
+      w.tint[i + 1] = Math.min(65535, c.colour.g * 65535);
+      w.tint[i + 2] = Math.min(65535, c.colour.b * 65535);
+      w.tint[i + 3] = slopeByte(c.slopeX) + 256 * slopeByte(c.slopeZ);
+    }
   };
   const place = (w, cx, cz) => {
     const ox = Math.floor(cx / w.spec.cell) - (w.n >> 1);
@@ -398,9 +382,9 @@ export function createNearGround(scene, field, patch, { light = false } = {}) {
         for (let k = 0; k < 4; k++) {
           pa[live * 4 + k] = w.a[slot * 4 + k];
           pb[live * 4 + k] = w.b[slot * 4 + k];
+          pt[live * 4 + k] = w.tint[slot * 4 + k];
         }
         pb[live * 4] += w.layer * 8;
-        for (let k = 0; k < 3; k++) pt[live * 3 + k] = w.tint[slot * 3 + k];
         live++;
       }
     }

@@ -92,12 +92,16 @@ export function createCat(parent, { light = false, sync = typeof Worker === "und
   const debug = { meshes, shells: null, blink: null, healed: 0, uniforms, legs: rig.legs };
   root.userData.debug = debug;
   let shellGeometry = null;
-  const maxShells = light ? 4 : 5;
+  let caster;
+  // A shell at 100% of strand length has zero coverage. Stop one
+  // layer earlier, keeping the other layers at their original depths.
+  const maxShells = light ? 3 : 4;
+  uniforms.shellCount.value = maxShells + 1;
 
   let lods = null;
   let baked = null;
   let shadowFrame = 0;
-  let shadowKey = "";
+  const shadowPosition = new THREE.Vector3(Infinity, Infinity, Infinity);
   let still = false;
   function attach(geometries) {
     lods = geometries;
@@ -124,7 +128,7 @@ export function createCat(parent, { light = false, sync = typeof Worker === "und
     skinned(shellGeometry, fur, 11);
     skinned(lods.far, ghost, 20).receiveShadow = false;
     // The shadow map sees only this coarse copy.
-    const caster = skinned(lods.far, depth, 0);
+    caster = skinned(lods.far, depth, 0);
     caster.layers.set(SHADOW_LAYER);
   }
   const toGeometry = ({ attributes, index }) => {
@@ -134,16 +138,28 @@ export function createCat(parent, { light = false, sync = typeof Worker === "und
     geometry.computeBoundingSphere();
     return geometry;
   };
-  if (sync) attach(buildCatGeometry(createRig(), { light }));
-  else {
-    const worker = new Worker(new URL("./cat-worker.js", import.meta.url), { type: "module" });
-    worker.onmessage = ({ data }) => {
-      worker.terminate();
-      if (!disposed) attach(Object.fromEntries(Object.entries(data).map(([lod, g]) => [lod, toGeometry(g)])));
-    };
-    worker.postMessage({ light });
+  let disposed = false, worker = null;
+  // A blocked module worker must not leave an invisible playable cat.
+  function buildHere() {
+    worker?.terminate();
+    worker = null;
+    if (!disposed && !lods) attach(buildCatGeometry(createRig(), { light }));
   }
-  let disposed = false;
+  if (sync) buildHere();
+  else {
+    try {
+      worker = new Worker(new URL("./cat-worker.js", import.meta.url), { type: "module" });
+      worker.onerror = worker.onmessageerror = buildHere;
+      worker.onmessage = ({ data }) => {
+        worker?.terminate();
+        worker = null;
+        if (!disposed && !lods) attach(Object.fromEntries(Object.entries(data).map(([lod, g]) => [lod, toGeometry(g)])));
+      };
+      worker.postMessage({ light });
+    } catch {
+      buildHere();
+    }
+  }
 
   const whisk = whiskers();
   b.head.add(whisk.lines);
@@ -190,6 +206,7 @@ export function createCat(parent, { light = false, sync = typeof Worker === "und
     gait: 0,
     blinkTimer: 2,
     blinkT: 0,
+    blinkLen: 0.16,
     lie: 0,
     crouch: 0,
     dip: 0,
@@ -310,7 +327,11 @@ export function createCat(parent, { light = false, sync = typeof Worker === "und
       const step = Math.min(dt, 1 / 30);
       still = pose.gaitAmp < 0.02 && pose.air === 0 && Math.abs(pose.turn) < 0.05;
       const speed = Math.abs(pose.speed);
-      const amp = pose.gaitAmp;
+      const aboard = !!light.aboard;
+      // In flight the back extends as the hind paws leave the ground.
+      // Keep the running cycle out of the ballistic part of the jump.
+      const airborne = smooth(pose.air, 0, 0.12);
+      const amp = pose.gaitAmp * (1 - airborne);
       const { x, z, heading } = pose;
       const sin = Math.sin(heading);
       const cos = Math.cos(heading);
@@ -387,7 +408,7 @@ export function createCat(parent, { light = false, sync = typeof Worker === "und
       // The gallop's spine: stretched long as the front paws reach to land
       // (+1), gathered, back arched and hind paws under the chest, in the
       // flight before the hind paws land (−1).
-      const ext = Math.cos((state.gait - 0.47) * Math.PI * 2) * gallop * amp;
+      const ext = Math.cos((state.gait - 0.47) * Math.PI * 2) * gallop * amp + airborne * 0.42;
       state.exertion += ((pose.running ? 1 : 0) - state.exertion) * Math.min(1, step * (pose.running ? 0.15 : 0.04));
 
       // Landing: the legs take the impact and the body dips, then recovers.
@@ -414,7 +435,7 @@ export function createCat(parent, { light = false, sync = typeof Worker === "und
         return (state.settle[key] += (target - state.settle[key]) * Math.min(1, step * rate));
       };
       // In the air the support is the flight itself: follow it closely.
-      const support = ease("support", (gf + gh) / 2 + pose.air, pose.air > 0 ? 60 : 18);
+      const support = ease("support", (gf + gh) / 2 + pose.air, pose.air > 0 || aboard ? 60 : 18);
       const slopePitch = ease("pitch", Math.atan2(gf - gh, 2 * span), 14) * (1 - lieW * 0.5);
       const roll = ease("roll", Math.atan2(gl - gr, 0.1 * S), 14) * 0.5;
       // The body dips as each foot takes weight, sways toward the
@@ -561,13 +582,15 @@ export function createCat(parent, { light = false, sync = typeof Worker === "und
       // saccades; the slit pupil opens in the dark.
       state.blinkTimer -= step;
       if (state.blinkTimer < 0) {
-        state.blinkT = pose.sit > 0.9 && Math.random() < 0.3 ? 0.9 : 0.16;
+        state.blinkLen = state.blinkT = pose.sit > 0.9 && Math.random() < 0.3 ? 0.9 : 0.16;
         state.blinkTimer = 1.5 + Math.random() * 4.5;
-        if (Math.random() < 0.2) state.blinkTimer = 0.3;
+        if (Math.random() < 0.2) state.blinkTimer = state.blinkLen + 0.14;
       }
-      const blinkLen = state.blinkT > 0.5 ? 0.9 : 0.16;
       state.blinkT = Math.max(0, state.blinkT - step);
-      const blink = state.blinkT > 0 ? Math.sin((state.blinkT / blinkLen) * Math.PI) : 0;
+      // A quick close and slower release. Keep the chosen duration through
+      // the entire blink, including the second half of a slow blink.
+      const progress = 1 - state.blinkT / state.blinkLen;
+      const blink = smooth(progress, 0, 0.36) * (1 - smooth(progress, 0.44, 1));
       uniforms.catBlink.value = debug.blink ?? Math.min(1, Math.max(blink, pose.sleepy * (1 + state.lie * 0.9), yawn * 0.8, (light.rain ?? 0) * 0.25));
       uniforms.catPupil.value = pupilResponse(uniforms.catPupil.value, light, step);
       uniforms.catEyeshine.value = light.night;
@@ -606,16 +629,17 @@ export function createCat(parent, { light = false, sync = typeof Worker === "und
       // where it will be under the hip at mid-stance, so nothing slides,
       // even in turns. At a walk the hind paw lands in the front paw's
       // print on its side, as cats' do ("direct register").
-      const offsets = {};
-      for (const name of ["lf", "rf", "lh", "rh"]) offsets[name] = lerp(lerp(WALK[name], TROT[name], trot), GALLOP[name], gallop);
       const stanceReach = stride * duty * 0.5;
-      const rising = state.airVel > 0;
+      // The vertical velocity crosses zero continuously at the apex.
+      // Height above the changing terrain can reverse in mid-air.
+      const descent = 1 - smooth(pose.vy ?? state.airVel, -1.4, 1.4);
       toCoast.copy(parent.matrixWorld).invert();
       let legIndex = -1;
       for (const leg of rig.legs) {
         legIndex++;
         const { spec } = leg;
-        const q = (((state.gait + offsets[spec.name]) % 1) + 1) % 1;
+        const offset = lerp(lerp(WALK[spec.name], TROT[spec.name], trot), GALLOP[spec.name], gallop);
+        const q = (state.gait + offset) % 1;
         // Neutral paw position for the current posture (body frame).
         const [sx0, sz0] = neutralFoot(spec);
         const sitAt = spec.front ? POSTURE.sit.front : POSTURE.sit.hind;
@@ -630,13 +654,12 @@ export function createCat(parent, { light = false, sync = typeof Worker === "und
         let wx, wz;
         let lift = 0;
         leg.swing = 0;
-        if (pose.air > 0.01) {
-          // Airborne: the paws hang toward the neutral stance.
-          const k = Math.min(1, step * 6);
-          leg.plant.x += (nx - leg.plant.x) * k;
-          leg.plant.z += (nz - leg.plant.z) * k;
-          wx = leg.plant.x;
-          wz = leg.plant.z;
+        if (pose.air > 0.01 || aboard) {
+          // A moving deck carries planted feet. In flight, prepare the
+          // next plant under the body instead of trailing metres behind.
+          const reach = spec.front && !aboard ? 0.045 * S * descent * smooth(speed, 0, 1) : 0;
+          wx = leg.plant.x = nx + sin * reach;
+          wz = leg.plant.z = nz + cos * reach;
           leg.stance = true;
           leg.settle = null;
         } else if (amp < 0.04) {
@@ -750,10 +773,10 @@ export function createCat(parent, { light = false, sync = typeof Worker === "und
         if (pose.air > 0.01) {
           // In the air: pushing off, the hind legs trail and the front tuck;
           // coming down, the front legs reach for the ground.
-          const reachDown = spec.front ? (rising ? -0.12 : -0.19) : rising ? -0.18 : -0.11;
-          const reachFwd = spec.front ? (rising ? -0.01 : 0.05) : rising ? -0.07 : 0.03;
+          const reachDown = spec.front ? lerp(-0.12, -0.19, descent) : lerp(-0.18, -0.11, descent);
+          const reachFwd = spec.front ? lerp(-0.01, 0.05, descent) : lerp(-0.07, 0.03, descent);
           local.set(0, reachDown, reachFwd);
-          flexLeg = spec.front ? (rising ? 1.3 : 0.2) : rising ? -0.1 : 0.6;
+          flexLeg = spec.front ? lerp(1.3, 0.2, descent) : lerp(-0.1, 0.6, descent);
         } else {
           temp.set(wx, gy + PAW_LIFT * S + lift, wz);
           // A paw left behind past the leg's reach peels straight up where it
@@ -922,7 +945,8 @@ export function createCat(parent, { light = false, sync = typeof Worker === "und
       // The cat's shadow: a view from the sun fit round the cat.
       const sun = light.sun;
       const direct = light.direct;
-      uniforms.catShadowOn.value = direct > 0.02 && sun && sun.y > 0.02 ? 1 : 0;
+      contact.mesh.visible = whisk.lines.visible = Boolean(lods);
+      uniforms.catShadowOn.value = lods && direct > 0.02 && sun && sun.y > 0.02 ? 1 : 0;
       b.chest.getWorldPosition(centre);
       if (sun) {
         shadowCamera.position.copy(centre).addScaledVector(sun, 2);
@@ -940,10 +964,10 @@ export function createCat(parent, { light = false, sync = typeof Worker === "und
       const hz = light.sunZ ?? 0;
       const hl = Math.hypot(hx, hz) || 1;
       contact.place(
-        Math.round((x - (hx / hl) * length * 0.5) * 50) / 50,
-        Math.round((z - (hz / hl) * length * 0.5) * 50) / 50,
+        x - (hx / hl) * length * 0.5,
+        z - (hz / hl) * length * 0.5,
         Math.ceil((0.9 * S + length) * 10) / 10,
-        ground,
+        ground, aboard,
       );
       contact.local.catBody.value.set(x - sin * 0.01, z - cos * 0.01, heading, Math.max(0, (1 - pose.air * 6) * lerp(1, 1.4, pose.sit) * (1 - swim)));
       rig.legs.forEach((leg, i) => {
@@ -955,8 +979,8 @@ export function createCat(parent, { light = false, sync = typeof Worker === "und
       // Fewer shells as the cat gets smaller on screen.
       if (shellGeometry && light.eye) {
         const d = light.eye.distanceTo(centre);
-        // Two at play distance (each shell is a skinned, blended pass).
-        const count = this.debug.shells ?? Math.round(clamp(8.4 - d * 2, 2, maxShells));
+        // One at play distance (each shell is a skinned, blended pass).
+        const count = this.debug.shells ?? Math.round(clamp(7.4 - d * 2, 1, maxShells));
         const body = meshes[0];
         // Beyond ~2 m the stripes span a few pixels: paint the body per vertex.
         // Beyond ~2.6 m the coarse mesh's chords are under a pixel beneath
@@ -968,7 +992,7 @@ export function createCat(parent, { light = false, sync = typeof Worker === "und
         body.geometry = perVertex && ready && coarse ? lods.far : lods.mid;
         shellGeometry.instanceCount = count;
         uniforms.catPixelAngle.value = 1 / (light.pixelScale ?? 500);
-        uniforms.shellCount.value = count;
+        uniforms.shellCount.value = count + 1;
       }
       // The shake flings water off the coat, tangent to the roll.
       if (shaking > 0 && Math.max(shakeHead, shakeBody) > 0.3) {
@@ -1091,7 +1115,7 @@ export function createCat(parent, { light = false, sync = typeof Worker === "und
     },
     // Renders the cat's shadow map. Called by the landscape before the
     // frame.
-    renderShadow(renderer, scene) {
+    renderShadow(renderer) {
       if (!meshes.length) return;
       if (!baked) {
         baked = { mid: bakeShellColours(renderer, lods.mid), far: bakeShellColours(renderer, lods.far) };
@@ -1101,19 +1125,23 @@ export function createCat(parent, { light = false, sync = typeof Worker === "und
       if (uniforms.catShadowOn.value < 0.5) return;
       // A still cat (breathing, twitching) needs its shadow redrawn less often.
       shadowFrame = (shadowFrame + 1) % 3;
-      const key = `${shadowCamera.position.x.toFixed(3)}:${shadowCamera.position.y.toFixed(3)}:${shadowCamera.position.z.toFixed(3)}`;
-      if (still && shadowFrame !== 0 && key === shadowKey) return;
-      shadowKey = key;
+      if (still && shadowFrame !== 0 && shadowCamera.position.distanceToSquared(shadowPosition) < 1e-6) return;
+      shadowPosition.copy(shadowCamera.position);
       const target = renderer.getRenderTarget();
-      const override = scene.overrideMaterial;
-      scene.overrideMaterial = depth;
+      // Only the coarse depth caster belongs to this pass. Render it as
+      // its own root so the island is neither visited nor matrix-updated
+      // twice. Refresh the skeleton first, including the new tail pose.
+      root.updateWorldMatrix(true, true);
       renderer.setRenderTarget(shadowTarget);
-      renderer.render(scene, shadowCamera);
-      renderer.setRenderTarget(target);
-      scene.overrideMaterial = override;
+      try {
+        renderer.render(caster, shadowCamera);
+      } finally {
+        renderer.setRenderTarget(target);
+      }
     },
     dispose() {
       disposed = true;
+      worker?.terminate();
       if (lods) Object.values(lods).forEach((g) => g.dispose());
       shellGeometry?.dispose();
       coat.dispose();
@@ -1202,18 +1230,19 @@ function whiskers() {
       const flutter = Math.sin(time * 30 + w.phase) * 0.14 * mood.sniff;
       const drift = Math.sin(time * (0.8 + w.phase * 0.07) + w.phase) * 0.07 + Math.sin(time * 2.1 + w.phase * 1.7) * 0.025;
       const fan = w.spread - mood.alert * 0.45 + mood.back * 0.7 + twitch[key] + flutter + drift;
+      const breath = Math.sin(time * 1.3 + w.phase * 0.2) * 0.008 + Math.sin(time * 0.9 + w.phase) * 0.004;
       q.copy(w.root);
       for (let k = 1; k <= SEGMENTS; k++) {
         const t = k / SEGMENTS;
         const bend = fan + t * t * (mood.back * 0.5 + w.side * (lag + swing.x) * 1.5);
         const s = w.length / SEGMENTS;
-        const breath = Math.sin(time * 1.3 + w.phase * 0.2) * 0.008 + Math.sin(time * 0.9 + w.phase) * 0.004;
         p.set(
           q.x + w.side * Math.sin(bend) * s,
           q.y + (w.droop * 0.07 * (1 - mood.alert * 0.4) - t * 0.025 + (bounce.x + breath) * t * 2) / SEGMENTS,
           q.z + Math.cos(bend) * s - 0.01 / SEGMENTS,
         );
-        positions.set([q.x, q.y, q.z, p.x, p.y, p.z], o);
+        q.toArray(positions, o);
+        p.toArray(positions, o + 3);
         o += 6;
         q.copy(p);
       }

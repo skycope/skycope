@@ -232,26 +232,29 @@ export function createSurf(group, rocks, shared, { light = false } = {}) {
       [30, [0.25, 0.5], [1.2, 2.4 + 2.4 * strength], [0.1, 0.5], 1.0, false, 0.4],
     ]) {
       const count = Math.round(n * g);
-      for (let k = 0; k < count; k++) {
-        // On the face: carried on landward over the top (a few flung back
-        // out to sea). On a flank: past it, outward and landward.
-        const side = Math.random() < 0.5 ? -1 : 1;
-        const a = flank ? face + side * (1.2 + Math.random() * arc) : face + (Math.random() * 2 - 1) * arc;
-        const back = !flank && Math.random() < 0.2 ? -1 : 1;
-        const dir = flank ? [Math.cos(a) * 0.7 - sx * 0.7, Math.sin(a) * 0.7 - sz * 0.7] : [-sx * back, -sz * back];
-        spray.burst(time, {
-          x: rock.x + Math.cos(a) * rock.r * 0.95,
-          y: level,
-          z: rock.z + Math.sin(a) * rock.r * 0.95,
-          n: 1,
-          dir,
-          spread: flank ? 0.4 : 0.9,
-          speed: out,
-          up,
+      // A breaker hits the nose first. Adjacent drops launch in sheets
+      // from a shared patch, peeling around the sides a moment later.
+      // Batch the fine spray instead of allocating a burst per particle.
+      const packets = Math.min(count, Math.ceil(10 + 16 * rock.r * lod));
+      for (let k = 0; k < packets; k++) {
+        const u = 2 * (k + Math.random()) / packets - 1;
+        const angle = flank ? Math.sign(u) * (1.12 + Math.abs(u) * arc) : u * arc;
+        const a = face + angle;
+        const nx = Math.cos(a), nz = Math.sin(a);
+        const deflect = flank ? 0.85 : 0.42;
+        const crest = 1 - 0.42 * u * u;
+        const arrival = Math.min(0.32, rock.r * (1 - Math.cos(angle)) / 3.2);
+        const spill = rock.top - level < up[1] * up[1] * 0.036;
+        const inward = spill ? 0.92 : 0.25;
+        spray.burst(time + arrival, {
+          x: rock.x + nx * rock.r, y: level, z: rock.z + nz * rock.r,
+          n: Math.floor((k + 1) * count / packets) - Math.floor(k * count / packets),
+          dir: [nx * deflect - sx * inward, nz * deflect - sz * inward],
+          spread: flank ? 0.34 : 0.55,
+          speed: out, up: [up[0] * crest, up[1] * crest],
           size: [size[0] * grow, size[1] * grow],
-          radius: 0.05,
-          floor,
-          delay,
+          radius: Math.min(0.12, 0.02 + rock.r / packets),
+          floor, delay: delay * 0.52,
         });
       }
     }
@@ -271,17 +274,18 @@ export function createSurf(group, rocks, shared, { light = false } = {}) {
     sections,
     // eye: the camera (coast metres). water(x, z) → { level }.
     update(time, eye, pixelScale, water) {
-      spray.update(time, shared.foamLight.value, pixelScale);
       const dt = last === null ? 0 : clamp(time - last, 0, 0.1);
       last = time;
       for (const rock of sections) {
         // Far off, the spray is too small to be worth its particles.
-        const far = Math.hypot(rock.x - eye[0], rock.z - eye[2]);
+        const dx = rock.x - eye[0], dz = rock.z - eye[2];
+        const distance2 = dx * dx + dz * dz;
+        if (distance2 > 3600) { rock.wave = null; continue; }
+        const far = Math.sqrt(distance2);
         const cycle = -breakerTheta(rock.along * swell.x - swell.y * time + swell.z, 0.65, 0.75) + 0.4;
         const wave = Math.floor(cycle / 6.283185);
-        const fresh = rock.wave !== null && wave !== rock.wave;
+        const fresh = dt > 0 && rock.wave !== null && wave === rock.wave + 1;
         rock.wave = wave;
-        if (far > 60) continue;
         const lod = clamp(12 / far, 0.2, 1);
         // The set and the swash's reach up the beach (swash above).
         const envelope = 0.72 + 0.19 * Math.sin(rock.along * 0.032258 - time * 0.061 + 1.3) + 0.1 * Math.sin(rock.along * 0.016129 + time * 0.023) + 0.12 * Math.sin(rock.along * 0.112903 - time * 0.13 + 2.4);
@@ -305,6 +309,7 @@ export function createSurf(group, rocks, shared, { light = false } = {}) {
           slap(time, rock, exposure * (0.35 + Math.random() * 0.6), sample(), lod);
         }
       }
+      spray.update(time, shared.foamLight.value, pixelScale);
     },
     dispose() {
       spray.dispose();

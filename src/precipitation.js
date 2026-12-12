@@ -25,11 +25,29 @@ export function advanceRainSurface(surface, dt, rain, exposure = 1, paused = fal
 export function createPrecipitation(scene, seed, { light = false, habitat = null, obstacles = {} } = {}) {
   const count = light ? 320 : 700;
   const random = seededRandom(seed ^ 0x65abef11);
-  const traits = Array.from({ length: count }, () => [random(), random(), random(), 7 + random() * 4]);
+  const traits = Array.from({ length: count }, () => [random(), random(), random(), 7 + random() * 4, random()]);
   const positions = new Float32Array(count * 6);
   const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-  const material = new THREE.LineBasicMaterial({ color: 0xa5b6bb, transparent: true, opacity: .22, depthTest: true, depthWrite: false, toneMapped: false });
+  geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3).setUsage(THREE.DynamicDrawUsage));
+  const material = new THREE.ShaderMaterial({
+    transparent: true, depthTest: true, depthWrite: false,
+    uniforms: { intensity: { value: 0 } },
+    vertexShader: `
+      varying float alpha;
+      void main() {
+        vec4 p = modelViewMatrix * vec4(position, 1.);
+        gl_Position = projectionMatrix * p;
+        // Feather the shutter trail. Drops fade at the lens and before
+        // wrapping back across the camera-centred rain volume.
+        float distanceM = length(p.xyz);
+        alpha = smoothstep(.18, .85, -p.z) * (1. - smoothstep(4., 9., distanceM))
+              * (gl_VertexID % 2 == 0 ? 1. : .08);
+      }`,
+    fragmentShader: `
+      uniform float intensity;
+      varying float alpha;
+      void main(){gl_FragColor=vec4(.73,.81,.85,alpha * intensity);}`,
+  });
   const streaks = new THREE.LineSegments(geometry, material);
   streaks.frustumCulled = false;
   scene.add(streaks);
@@ -37,7 +55,9 @@ export function createPrecipitation(scene, seed, { light = false, habitat = null
   const surface = { wetness: 0, film: 0, exposure: 1, impacts: [] };
   const columns = new Map();
   let clock = 0, impactCredit = 0;
+  let driftX = 0, driftZ = 0;
   let cacheAnchor = '';
+  const forward = new THREE.Vector3();
   let serial = 0;
 
   return {
@@ -47,6 +67,10 @@ export function createPrecipitation(scene, seed, { light = false, habitat = null
       if (!camera) return;
       const elapsed = paused ? 0 : Math.max(0, Math.min(.1, dt));
       clock += elapsed;
+      // Integrate advection. Multiplying the entire scene age by a new
+      // wind vector used to teleport every drop on a weather update.
+      driftX = wrap(driftX + wind[0] * elapsed * .45, 18);
+      driftZ = wrap(driftZ + wind[1] * elapsed * .45, 18);
       const originX = camera.position.x, originZ = -camera.position.z;
       const anchor = `${Math.floor(originX / 4)},${Math.floor(originZ / 4)},${Math.round(wind[0])},${Math.round(wind[1])}`;
       if (anchor !== cacheAnchor) { columns.clear(); cacheAnchor = anchor; }
@@ -56,34 +80,43 @@ export function createPrecipitation(scene, seed, { light = false, habitat = null
       // Consumers apply local canopy exposure to this shared forcing history.
       advanceRainSurface(surface, dt, rain, 1, paused);
       streaks.visible = rain > .02 && !reducedMotion;
-      material.opacity = Math.min(.35, .11 + rain * .018) * Math.min(1, Math.max(.12, brightness));
+      material.uniforms.intensity.value = Math.min(.44, .17 + rain * .03) * Math.min(1, Math.max(.12, brightness));
       const active = Math.floor(count * Math.min(1, rain / 5));
-      geometry.setDrawRange(0, active * 2);
       if (streaks.visible) {
+        camera.getWorldDirection(forward);
+        let written = 0;
         for (let i = 0; i < active; i++) {
           const trait = traits[i], fall = trait[3];
-          const x = originX - 14 + wrap(trait[0] * 28 + wind[0] * clock * .45 - originX + 14, 28);
-          const z = originZ - 14 + wrap(trait[2] * 28 + wind[1] * clock * .45 - originZ + 14, 28);
+          const x = originX - 9 + wrap(trait[0] * 18 + driftX - originX + 9, 18);
+          const z = originZ - 9 + wrap(trait[2] * 18 + driftZ - originZ + 9, 18);
           const y = camera.position.y - 2 + wrap(trait[1] * 13 - clock * fall - camera.position.y + 2, 13);
-          const ground = groundHeight(x, z);
-          const visible = y > ground + .05 && trait[0] < sampleShelter(x, z, y, wind);
-          const at = i * 6;
-          positions[at] = x; positions[at + 1] = visible ? y : -100; positions[at + 2] = -z;
-          const length = .13 + rain * .012;
-          positions[at + 3] = x - wind[0] * length * .45 / fall;
-          positions[at + 4] = visible ? y + length : -100;
-          positions[at + 5] = -z + wind[1] * length * .45 / fall;
+          const dx = x - originX, dz = z - originZ, dy = y - camera.position.y;
+          if (dx * dx + dz * dz + dy * dy > 81 || dx * forward.x - dz * forward.z + dy * forward.y < -.35) continue;
+          if (y <= Math.max(0, groundHeight(x, z)) + .01 || trait[4] >= sampleShelter(x, z, y, wind)) continue;
+          const at = written++ * 6;
+          positions[at] = x; positions[at + 1] = y; positions[at + 2] = -z;
+          const shutter = .009 + .008 * trait[4] + Math.min(8, rain) * .0007;
+          positions[at + 3] = x - wind[0] * shutter * .45;
+          positions[at + 4] = y + fall * shutter;
+          positions[at + 5] = -z + wind[1] * shutter * .45;
         }
-        geometry.attributes.position.needsUpdate = true;
+        geometry.setDrawRange(0, written * 2);
+        const attribute = geometry.attributes.position;
+        attribute.clearUpdateRanges();
+        if (written) {
+          attribute.addUpdateRange(0, written * 6);
+          attribute.needsUpdate = true;
+        }
       }
-      surface.impacts = surface.impacts.filter(event => clock - event.time < .45);
+      while (surface.impacts.length && clock - surface.impacts[0].time >= .45) surface.impacts.shift();
       if (!paused && !reducedMotion && rain > .1) {
         impactCredit += elapsed * Math.min(36, rain * 5);
         while (impactCredit >= 1 && surface.impacts.length < 128) {
           impactCredit--;
           const x = originX + (random() - .5) * 18, z = originZ + (random() - .5) * 18;
-          if (random() > sampleShelter(x, z, groundHeight(x, z) + .05, wind)) continue;
-          surface.impacts.push({ id: `${seed}:rain:${serial++}`, x, z, time: clock, strength: .3 + random() * .7 });
+          const y = groundHeight(x, z);
+          if (y < 0 || random() > sampleShelter(x, z, y + .05, wind)) continue;
+          surface.impacts.push({ id: `${seed}:rain:${serial++}`, x, z, y, time: clock, strength: .3 + random() * .7 });
         }
       }
       impacts.update(surface.impacts, clock, camera, reducedMotion || rain < .02, brightness);
@@ -92,7 +125,7 @@ export function createPrecipitation(scene, seed, { light = false, habitat = null
   };
 
   function sampleShelter(x, z, y, wind = [0, 0]) {
-    const key = `${Math.floor(x)},${Math.floor(z)}`;
+    const key = Math.floor(x) * 65536 + Math.floor(z);
     let column = columns.get(key);
     if (!column) {
       const cx = Math.floor(x / 8), cz = Math.floor(z / 8);
@@ -143,7 +176,8 @@ function createImpacts(scene) {
     update(events, time, camera, hidden, brightness) {
       points.visible = !hidden && events.length > 0;
       geometry.setDrawRange(0, events.length);
-      events.forEach((event, i) => { positions[i * 3] = event.x; positions[i * 3 + 1] = groundHeight(event.x, event.z) + .025; positions[i * 3 + 2] = -event.z; ages[i] = Math.min(1, (time - event.time) / .45); });
+      if (!points.visible) return;
+      events.forEach((event, i) => { positions[i * 3] = event.x; positions[i * 3 + 1] = event.y + .012; positions[i * 3 + 2] = -event.z; ages[i] = Math.min(1, (time - event.time) / .45); });
       geometry.attributes.position.needsUpdate = true; geometry.attributes.age.needsUpdate = true;
       material.uniforms.pixelScale.value = 500 / Math.tan(camera.fov * Math.PI / 360);
       material.uniforms.brightness.value = Math.min(1, Math.max(.1, brightness));

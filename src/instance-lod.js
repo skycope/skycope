@@ -10,16 +10,9 @@
 // Ground chunks still group instances for culling and draw calls, but the
 // level is chosen per instance, by its own distance.
 //
-// Nothing may be seen to swap. Over a band before each boundary an instance
-// is drawn at BOTH levels: the coarser one already there, just inside (90%
-// of its size, growing to full), the finer one shrinking away round it, so
-// the plant's outline never jumps and the change is spread over metres.
-// An instance a coarser level drops shrinks to nothing over the band; one
-// that first appears at a level (a far level keeping a subset, or none
-// before) grows in from nothing. The vertex shader evaluates all of this
-// from the live eye (`lodFade`; forest.js LOD_FADE_GLSL), and an instance is
-// packed into every level it could be in before the next re-pack (a margin
-// as large as the eye may move meanwhile), so a late re-pack is never seen.
+// Levels dissolve on complementary pixels over a band before each
+// boundary. The vertex shader evaluates coverage from the live eye, so
+// packing can run ahead by the distance the eye may move before repacking.
 
 // The fade band before a level's start: a tenth of the distance, 1–4 m.
 // (Both levels are drawn across it: wider costs triangles.)
@@ -69,6 +62,8 @@ export function createLodChunk({ positions, radii, kept, fields, levels }) {
   });
   return {
     count, positions, radii, kept, fields, levels, capacity, maxRadius, min, max,
+    // Half-open ranges of rows that actually changed in each live buffer.
+    dirtyFrom: new Uint32Array(levels.length), dirtyTo: new Uint32Array(levels.length),
     // What is packed: never (-2), a whole-chunk level (≥ 0) or per instance
     // (-1), from which eye and bias.
     state: -2, eye: [0, 0, 0], bias: 1,
@@ -133,7 +128,7 @@ export function packUrgency(chunk, eye, bias, eye2 = null, lead = 0) {
   if (chunk.state !== -1) return 1;
   // Per instance: again once the eye has moved part of the margin the
   // windows were packed with.
-  const m = packMargin(chunkRange(chunk, chunk.eye)[0]);
+  const m = chunk.margin;
   const dx = eye[0] - chunk.eye[0], dy = eye[1] - chunk.eye[1], dz = eye[2] - chunk.eye[2];
   // (`lead`: how far the eye moved last frame, so a fast eye is packed a
   // frame before it would outrun the margin, not a frame after.)
@@ -166,12 +161,23 @@ export function packChunk(chunk, eye, bias = 1, eye2 = null) {
   const L = levels.length;
   const counts = (chunk.counts ??= new Array(L));
   counts.fill(0);
-  const m = packMargin(Math.min(chunkRange(chunk, eye)[0], eye2 ? chunkRange(chunk, eye2)[0] : Infinity));
+  const range = chunkRange(chunk, eye);
+  let near = range[0], far = range[1];
+  if (eye2) {
+    chunkRange(chunk, eye2);
+    near = Math.min(near, range[0]);
+    far = Math.max(far, range[1]);
+  }
+  const m = chunk.margin = packMargin(near);
+  const { dirtyFrom, dirtyTo } = chunk;
+  dirtyFrom.fill(count);
+  dirtyTo.fill(0);
   // Per level: its window (instance distance, margin included), its band
   // edges and growth, and where each field goes. (It runs for thousands of
   // instances a frame: no per-instance lookups by name.)
   const plan = (chunk.plan ??= makePlan(chunk));
-  const { from, to, inAt, inWidth, outAt, outWidth } = plan;
+  const { from, to, inAt, inWidth, outAt, outWidth, rows } = plan;
+  let first = L, last = -1;
   for (let l = 0; l < L; l++) {
     const start = levels[l].start * bias, width = fadeWidth(start);
     from[l] = l > 0 ? start - width - m : -Infinity;
@@ -188,11 +194,21 @@ export function packChunk(chunk, eye, bias = 1, eye2 = null) {
       outWidth[l] = 1;
     }
     if (whole >= 0) { from[l] = l === whole ? -Infinity : Infinity; to[l] = l === whole ? Infinity : -Infinity; }
+    // The bounds include all possible instance distances, even through
+    // a held shadow refresh. Distant chunks often have no survivors.
+    if (chunk.capacity[l] && near <= to[l] && far >= from[l]) {
+      first = Math.min(first, l);
+      last = l;
+    }
   }
   const { matrixData, otherData, otherSize, otherOut } = plan;
   const F = otherData.length;
   const e2 = !!eye2 && whole < 0;
-  for (let i = 0; i < count; i++) {
+  // A bias change moves the fade windows even when membership is unchanged.
+  // Invalidate dormant slots too, since they can be reused after a turn.
+  if (chunk.bias !== bias) for (const row of rows) row.fill(0);
+  const end = first <= last ? count : 0;
+  for (let i = 0; i < end; i++) {
     let d = 0, d2 = 0;
     if (whole < 0) {
       const x = positions[i * 3], y = positions[i * 3 + 1], z = positions[i * 3 + 2];
@@ -200,13 +216,19 @@ export function packChunk(chunk, eye, bias = 1, eye2 = null) {
       if (e2) d2 = Math.sqrt((x - eye2[0]) ** 2 + (y - eye2[1]) ** 2 + (z - eye2[2]) ** 2) - radii[i];
     }
     const keep = kept[i], r = radii[i];
-    for (let level = 0; level < L; level++) {
+    for (let level = first; level <= last; level++) {
       // Its window: from the start of the band into it to the end of the
       // band out of it, with the margin (for either eye).
       if (!(keep & (1 << level))) continue;
       if ((d < from[level] || d > to[level]) && (!e2 || d2 < from[level] || d2 > to[level])) continue;
       const out = outputs[level];
       const k = counts[level]++;
+      // Static instance data. The source row uniquely identifies the
+      // output for a given bias, even when two shoots share a position.
+      if (rows[level][k] === i + 1) continue;
+      rows[level][k] = i + 1;
+      if (k < dirtyFrom[level]) dirtyFrom[level] = k;
+      dirtyTo[level] = k + 1;
       if (matrixData) {
         const g = levels[level].grow, t = out.matrix, s = i * 16, o = k * 16;
         t[o] = matrixData[s] * g; t[o + 1] = matrixData[s + 1] * g; t[o + 2] = matrixData[s + 2] * g; t[o + 3] = matrixData[s + 3];
@@ -247,6 +269,7 @@ function makePlan(chunk) {
   const L = chunk.levels.length;
   const others = chunk.fields.filter((f) => f.name !== "matrix");
   return {
+    rows: chunk.capacity.map(n => chunk.count < 65536 ? new Uint16Array(n) : new Uint32Array(n)),
     from: new Float64Array(L), to: new Float64Array(L),
     inAt: new Float64Array(L), inWidth: new Float64Array(L), outAt: new Float64Array(L), outWidth: new Float64Array(L),
     matrixData: chunk.fields.find((f) => f.name === "matrix")?.data ?? null,

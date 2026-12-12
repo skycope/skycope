@@ -119,3 +119,37 @@ test('the lighthouse foundations reach into the ground at every footprint corner
     }
   }
 });
+
+test('walkers sharing the same walls do not drop each other’s contacts', () => {
+  const wall = box(0, 0, 0, 0.05, 1, 0, 2);
+  const a = createBlockers([wall]), b = createBlockers([wall]);
+  for (const solids of [a, b]) assert.ok(solids.touches(0, 0.3, 0.1, 0.15));
+});
+
+test('a fast orbit cannot put a thin wall between the cat and lens', () => {
+  const { x, y, z } = createWalker({ trunks: [], domes: [] }).cat;
+  const wall = box(x, z - 1.8, 0, 0.04, 0.5, y - 1, y + 6);
+  const w = createWalker({ trunks: [], domes: [], blockers: [wall] });
+  w.camera.yaw = -1.1;
+  w.update(0, NO_INPUT);
+  w.orbit(2.2, 0);
+  for (let i = 0; i < 40; i++) {
+    w.update(1 / 60, NO_INPUT);
+    const c = w.camera;
+    assert.equal(w.solids.trace(x, y + 0.36, z, c.x, c.y, c.z, 0.025), 1);
+  }
+});
+
+test('the muzzle meets a wall before the chest clips into it', () => {
+  const { x, y, z } = createWalker({ trunks: [], domes: [] }).cat;
+  const wall = box(x, z + 1, 0, 0.05, 2, y - 1, y + 2);
+  const w = createWalker({ trunks: [], domes: [], blockers: [wall] });
+  w.camera.yaw = w.cat.heading = 0;
+  let closest = Infinity;
+  for (let i = 0; i < 35; i++) {
+    w.update(1 / 60, { move: [0, 1], run: true });
+    const c = w.cat;
+    closest = Math.min(closest, z + 0.95 - c.z - 0.29 * Math.cos(c.heading));
+  }
+  assert.ok(closest > 0.06 && closest < 0.2, closest);
+});

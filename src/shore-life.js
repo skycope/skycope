@@ -93,7 +93,7 @@ vec3 animalPaint( vec3 p, vec3 n, vec4 tags ) {
   // Marginals: barred.
   float margin = 1.0 - smoothstep( 0.04, 0.055, p.y );
   shell = mix( shell, mix( straw, dark, step( 0.5, fract( atan( p.x, p.z ) * 5.0 ) ) ), margin * top );
-  vec3 plastron = mix( srgb( vec3( 0.82, 0.72, 0.5 ) ), dark, smoothstep( 0.06, 0.03, length( p.xz * vec2( 1.2, 0.8 ) ) ) * 0.6 );
+  vec3 plastron = mix( srgb( vec3( 0.82, 0.72, 0.5 ) ), dark, ( 1.0 - smoothstep( 0.03, 0.06, length( p.xz * vec2( 1.2, 0.8 ) ) ) ) * 0.6 );
   vec3 c = mix( plastron, shell, top );
   vec3 skin = srgb( vec3( 0.62, 0.5, 0.3 ) ) * ( 0.8 + 0.4 * vnoise( p * 400.0 ) );
   c = mix( c, skin, smoothstep( 0.4, 0.6, tags.y + tags.z ) );
@@ -273,12 +273,21 @@ export function oystercatcherGeometry({ light = false } = {}) {
     ellipsoid("head", [0, 0.29, 0.12], [0.032, 0.032, 0.038], { k: 0.025 }),
     capsule("tail", [0, 0.2, -0.1], [0, 0.185, -0.2], 0.035, 0.012, { k: 0.02, squash: [1.4, 0.4] }),
   ];
-  for (const s of [-1, 1]) {
-    const side = s < 0 ? "L" : "R";
-    // Folded wings, lying along the back to the tail.
-    prims.push(capsule(`wing${side}`, [s * 0.045, 0.235, 0.06], [s * 0.03, 0.215, -0.19], 0.03, 0.012, { k: 0.012, squash: [1.6, 0.45], blend: 0.006 }));
-  }
+  // Keep wings separate from the torso. A welded wing dragged the
+  // whole flank across the breast when the bird flushed. The folded
+  // airfoil widens into a fan as the wrist extends.
   const extras = [];
+  for (const s of [-1, 1]) {
+    const wing = new THREE.SphereGeometry(1, 8, 5);
+    const pos = wing.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const t = (1 - pos.getZ(i)) * 0.5;
+      pos.setXYZ(i, s * (0.047 - 0.026 * t * t) + pos.getX(i) * (0.043 - t * 0.022),
+        0.227 + 0.017 * pos.getY(i) - 0.019 * t * t, 0.068 - t * 0.265);
+    }
+    wing.computeVertexNormals();
+    extras.push({ geometry: wing, colour: [1, 1, 1], weights: { wing: s } });
+  }
   // The long, blade-like coral-red bill.
   const bill = new THREE.CylinderGeometry(0.004, 0.0085, 0.085, 6);
   bill.rotateX(Math.PI / 2 + 0.12);
@@ -300,14 +309,14 @@ export function oystercatcherGeometry({ light = false } = {}) {
   return sculpt({
     prims,
     cell: light ? 0.009 : 0.007,
-    triangles: light ? 500 : 900,
+    triangles: light ? 420 : 760,
     blend: 0.01,
     aoRadius: 0.02,
     paint: (p, n, w) => [w.ao, w.ao, w.ao].map((v) => v ** (1 / 2.2)),
     attributes: {
       // x: head (and bill), y: wing (signed), z: leg (signed), w: -.
-      part: { size: 4, value: (p, n, w) => [w.head + w.neck * 0.6 + (w.bill ?? 0), (w.wingR - w.wingL), (w.legR ?? 0) - (w.legL ?? 0), 0] },
-      tags: { size: 4, value: (p, n, w) => [w.bill ?? 0, w.leg ?? 0, w.eye ?? 0, 0] },
+      part: { size: 4, value: (p, n, w) => [w.head + w.neck * 0.6, w.wing ?? 0, (w.legR ?? 0) - (w.legL ?? 0), 0] },
+      tags: { size: 4, value: (p, n, w) => [w.bill ?? 0, w.leg ?? 0, w.eye ?? 0, Math.abs(w.wing ?? 0)] },
     },
     extras,
   });
@@ -315,17 +324,18 @@ export function oystercatcherGeometry({ light = false } = {}) {
 
 export const OYSTERCATCHER_PAINT = `
 vec3 animalPaint( vec3 p, vec3 n, vec4 tags ) {
-  vec3 c = srgb( vec3( 0.03, 0.03, 0.035 ) ) * ( 0.85 + 0.3 * vnoise( p * 300.0 ) );
+  float barb = vnoise( p * vec3( 225.0, 175.0, 38.0 ) );
+  vec3 c = mix( srgb( vec3( 0.069, 0.075, 0.082 ) ), srgb( vec3( 0.115, 0.122, 0.14 ) ), tags.w ) * ( 0.8 + 0.4 * barb );
   c = mix( c, srgb( vec3( 0.88, 0.22, 0.1 ) ), step( 0.5, tags.x ) );
   c = mix( c, srgb( vec3( 0.86, 0.55, 0.55 ) ), step( 0.5, tags.y ) );
-  // Eye: red ring round a red iris.
-  return mix( c, srgb( vec3( 0.75, 0.12, 0.08 ) ), step( 0.5, tags.z ) );
+  float iris = aaStep( 0.0031, length( p.yz - vec2( 0.298, 0.137 ) ) );
+  return mix( c, srgb( vec3( 0.02 ) + iris * vec3( 0.73, 0.12, 0.07 ) ), tags.z );
 }`;
 
 export const OYSTERCATCHER_DEFORM = `${DEFORM_GLSL}
 attribute vec4 part;
 // pose: head pitch (+ up; probing is strongly down), head yaw, gait phase,
-// gait amplitude; pose2: flight (0 folded … 1 spread), -, -, -.
+// gait amplitude; pose2: flight (0 folded … 1 spread), wing phase, -, -.
 attribute vec4 pose;
 attribute vec4 pose2;
 uniform float time;
@@ -333,18 +343,22 @@ void animalDeform( inout vec3 p, inout vec3 n ) {
   float leg = part.z;
   if ( abs( leg ) > 0.01 ) {
     float ph = pose.z + ( leg > 0.0 ? 0.0 : 3.14159 );
-    // Knee-less: the whole leg swings from the hip.
-    turnAbout( p, n, vec3( sign( leg ) * 0.022, 0.15, 0.0 ), rotX( sin( ph ) * 0.45 * pose.w ), abs( leg ) * ( 1.0 - pose2.x ) );
-    // Tucked under in flight.
-    turnAbout( p, n, vec3( sign( leg ) * 0.022, 0.15, 0.0 ), rotX( -1.3 ), abs( leg ) * pose2.x );
+    // Keep the planted foot level. Fold back at take-off.
+    float ankle = clamp( ( 0.15 - p.y ) / 0.13, 0.0, 1.0 ) * pose.w * ( 1.0 - pose2.x );
+    p.z -= cos( ph ) * ankle * 0.055;
+    p.y += max( 0.0, sin( ph ) ) * ankle * 0.028;
+    turnAbout( p, n, vec3( sign( leg ) * 0.022, 0.15, 0.0 ), rotX( 1.3 ), abs( leg ) * pose2.x );
   }
   float wing = part.y;
   if ( abs( wing ) > 0.01 ) {
     float s = sign( wing );
-    float beat = sin( time * 16.0 + pose.z ) * 0.9 * pose2.x;
-    // Spread from folded: swing out about the shoulder, then beat.
-    vec3 shoulder = vec3( s * 0.045, 0.235, 0.05 );
-    turnAbout( p, n, shoulder, rotZ( s * ( beat + 0.2 * pose2.x ) ) * rotY( s * 1.45 * pose2.x ), abs( wing ) );
+    float t = clamp( ( 0.068 - p.z ) / 0.265, 0.0, 1.0 );
+    float beat = sin( pose2.y - t * 0.64 ) * 0.9 * pose2.x;
+    vec3 shoulder = vec3( s * 0.045, 0.227, 0.055 );
+    float fan = 1.0 + pose2.x * 0.85;
+    p.x = shoulder.x + ( p.x - shoulder.x ) * fan;
+    n.x /= fan;
+    turnAbout( p, n, shoulder, rotZ( s * ( beat + 0.2 * pose2.x ) ) * rotY( -s * 1.45 * pose2.x ), abs( wing ) );
   }
   float h = part.x;
   if ( h > 0.01 ) turnAbout( p, n, vec3( 0.0, 0.25, 0.07 ), rotY( pose.y ) * rotX( -pose.x ), clamp( h, 0.0, 1.0 ) );
@@ -356,12 +370,10 @@ export function createOystercatchers(group, { seed, theta, light = false, blobs 
   const count = 2;
   const geometry = formGeometry("oystercatcher", { light }, oystercatcherGeometry);
   const shared = { time: { value: 0 } };
-  const material = animalMaterial({ name: "oystercatcher", uniforms: shared, pars: OYSTERCATCHER_DEFORM, paint: OYSTERCATCHER_PAINT, roughness: 0.55, sheen: 0.3 });
+  const material = animalMaterial({ name: "oystercatcher", uniforms: shared, pars: OYSTERCATCHER_DEFORM, paint: OYSTERCATCHER_PAINT, eyeMask: "z", roughness: 0.55, sheen: 0.3 });
   const { mesh, attrs } = animalMesh(group, geometry, material, count, { pose: 4, pose2: 4 });
-  // lod: a 260-triangle body beyond 16 m (900 near).
+  // lod: a 260-triangle body beyond 16 m (760 near), plus the wings.
   const bounds = herdBounds(mesh, { coarse: formGeometry("oystercatcher", { light, coarse: 260 }, oystercatcherGeometry), far: 16 });
-  // A beat of shore they work, and where they go when flushed.
-  let beat = theta;
   const birds = Array.from({ length: count }, (_, i) => {
     const p = islandPoint(theta + i * 0.008, 0.6);
     return {
@@ -372,7 +384,8 @@ export function createOystercatchers(group, { seed, theta, light = false, blobs 
       heading: random() * Math.PI * 2,
       state: "forage",
       timer: random() * 2,
-      probe: 0,
+      probing: 0,
+      bank: 0,
       gait: 0,
       gaitAmp: 0,
       fly: 0,
@@ -409,16 +422,17 @@ export function createOystercatchers(group, { seed, theta, light = false, blobs 
         let speed = 0;
         let pitch = 0.05;
         let yaw = 0;
+        let bank = 0;
         if (b.state !== "fly") {
           if (dc < 3.2 + Math.abs(pose.speed) * 0.6) {
             // Flush: up and away low along the shore, the pair together.
+            const side = Math.sign(Math.sin(Math.atan2(b.z - ISLAND.z, b.x - ISLAND.x) - Math.atan2(pose.z - ISLAND.z, pose.x - ISLAND.x))) || 1;
+            const beat = Math.atan2(b.z - ISLAND.z, b.x - ISLAND.x) + side * (0.35 + random() * 0.25);
             for (const o of birds) {
               if (o.state === "fly") continue;
               o.state = "fly";
               o.flight = 0;
               o.vy = 1.5;
-              const side = Math.sign(Math.sin(Math.atan2(o.z - ISLAND.z, o.x - ISLAND.x) - Math.atan2(pose.z - ISLAND.z, pose.x - ISLAND.x))) || 1;
-              beat += side * (0.35 + random() * 0.25);
               o.target = landing(beat, o.i);
             }
             events.push({ type: "flush", x: b.x, z: b.z, d: dc, gain: clamp(1 - dc / 50, 0, 1) });
@@ -432,6 +446,8 @@ export function createOystercatchers(group, { seed, theta, light = false, blobs 
             b.heading = turnToward(b.heading, Math.atan2(dx, dz), dt * 4);
             speed = 0.5;
             pitch = 0.25;
+            // Present one eye as the bird edges away.
+            yaw = clamp(wrap(Math.atan2(-dx, -dz) - b.heading), -1.12, 1.12);
           } else if (b.state === "wary") b.state = "forage";
         }
         if (b.state === "forage") {
@@ -467,33 +483,41 @@ export function createOystercatchers(group, { seed, theta, light = false, blobs 
           const tx = b.target.x - b.x;
           const tz = b.target.z - b.z;
           const td = Math.hypot(tx, tz);
-          b.heading = turnToward(b.heading, Math.atan2(tx, tz), dt * 2.5);
+          const aim = Math.atan2(tx, tz);
+          bank = -clamp(wrap(aim - b.heading), -0.55, 0.55) * smooth(0.5, 2, td);
+          b.heading = turnToward(b.heading, aim, dt * 2.5);
           speed = Math.min(7, 2 + b.flight * 4, td * 1.5 + 0.5);
           const g = groundHeight(b.x, b.z);
-          const cruise = Math.max(g, 0) + Math.min(2.2, 0.4 + td * 0.12);
-          b.y += (cruise - b.y) * Math.min(1, dt * 2);
-          b.fly += (1 - b.fly) * Math.min(1, dt * 8);
+          // Flare and lower the feet over the last few metres. A fixed
+          // cruise-height floor used to snap birds down half a metre.
+          const cruise = Math.max(g, 0) + (2.1 + b.i * 0.15) * smooth(0.65, 9, td);
+          const climb = clamp((cruise - b.y) * 6, -3.2, 3.6);
+          b.vy += clamp(climb - b.vy, -dt * 14, dt * 14);
+          b.y = Math.max(g, b.y + dt * b.vy);
+          b.fly += (smooth(0.15, 1.1, td) - b.fly) * Math.min(1, dt * 8);
           pitch = 0.1;
           if (td < 0.3 && b.flight > 1) {
             b.state = "forage";
             b.timer = 1;
+            b.target = null;
             b.y = g;
           }
         } else {
           b.fly += (0 - b.fly) * Math.min(1, dt * 6);
-          b.y = groundHeight(b.x, b.z);
         }
         b.speed += (speed - b.speed) * Math.min(1, dt * 6);
         b.x += Math.sin(b.heading) * b.speed * dt;
         b.z += Math.cos(b.heading) * b.speed * dt;
-        b.gait += dt * (6 + b.speed * 30);
+        if (b.state !== "fly") b.y = groundHeight(b.x, b.z);
+        b.bank += (bank - b.bank) * Math.min(1, dt * 6);
+        b.gait += dt * b.speed * 25;
         b.gaitAmp += ((b.state !== "fly" && b.speed > 0.05 ? 1 : 0) - b.gaitAmp) * Math.min(1, dt * 8);
         b.pitch += (pitch - b.pitch) * Math.min(1, dt * 8);
         b.yaw += (yaw - b.yaw) * Math.min(1, dt * 6);
-        placeInstance(mesh, b.i, b.x, b.y + (b.state === "fly" ? 0 : Math.abs(Math.sin(b.gait)) * 0.005 * b.gaitAmp), b.z, b.heading, b.state === "fly" ? -0.1 : 0, 0, 1.1 * pairGrow);
+        placeInstance(mesh, b.i, b.x, b.y + (b.state === "fly" ? 0 : Math.abs(Math.sin(b.gait)) * 0.005 * b.gaitAmp), b.z, b.heading, -0.1 * b.fly, b.bank, 1.1 * pairGrow);
         bounds.add(b.x, b.y + (b.state === "fly" ? 0 : Math.abs(Math.sin(b.gait)) * 0.005 * b.gaitAmp), b.z, 0.8);
         attrs.pose.setXYZW(b.i, b.pitch, b.yaw, b.gait, b.gaitAmp);
-        attrs.pose2.setXYZW(b.i, b.fly, 0, 0, 0);
+        attrs.pose2.setXYZW(b.i, b.fly, b.flight * 22 + b.i * 1.7, 0, 0);
         if (b.state !== "fly") blobs?.add(b.x, b.y, b.z, b.heading, 0.18, 0.12, 0.8);
         if (dc < bestD && b.state !== "fly") {
           bestD = dc;
@@ -522,7 +546,7 @@ export function createOystercatchers(group, { seed, theta, light = false, blobs 
 
   function landing(t, i) {
     for (let k = 0; k < 12; k++) {
-      const p = islandPoint(t + i * 0.006 + k * 0.01, 0.8);
+      const p = islandPoint(t + i * 0.021 + k * 0.01, 0.8);
       if (!avoid(p.x, p.z)) return p;
     }
     return islandPoint(t, 0.8);

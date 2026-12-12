@@ -162,15 +162,18 @@ export function createBoatDynamics({ sea, bed, solids = null } = {}) {
   // solid, its outward normal (world, horizontal) and kind. Returns depth
   // (m, ≤ 0 when clear).
   const contact = { depth: 0, nx: 0, nz: 0, rock: false, bow: false };
-  function probe(x, z, h, keelY) {
-    contact.depth = 0;
-    contact.rock = false;
-    contact.bow = false;
+  // The candidate stays intact when a sand contact needs a comparison
+  // against the original pose in the same trough.
+  const resting = { ...contact };
+  function probe(x, z, h, keelY, contactOut = contact) {
+    const fx = Math.sin(h), fz = Math.cos(h);
+    contactOut.depth = 0;
+    contactOut.rock = false;
+    contactOut.bow = false;
     for (let i = 0; i < CONTACT.length; i++) {
       const c = CONTACT[i];
       const u = c[0], v = c[1], lift = c[2];
-      local(u, v, x, z, h);
-      const px = pt.x, pz = pt.z;
+      const px = x + fx * u + fz * v, pz = z + fz * u - fx * v;
       const rockerLift = BOAT.rocker * (u / HALF) * (u / HALF);
       const keel = keelY + lift + rockerLift;
       const b = bed(px, pz);
@@ -196,7 +199,7 @@ export function createBoatDynamics({ sea, bed, solids = null } = {}) {
           isRock = true;
         }
       }
-      if (depth > contact.depth) {
+      if (depth > contactOut.depth) {
         const n = Math.hypot(nx, nz);
         // No horizontal gradient (flat bed): push back toward open water.
         if (n < 1e-5) {
@@ -204,14 +207,14 @@ export function createBoatDynamics({ sea, bed, solids = null } = {}) {
           nz = pz - ISLAND.z;
         }
         const m = Math.hypot(nx, nz) || 1;
-        contact.depth = depth;
-        contact.nx = nx / m;
-        contact.nz = nz / m;
-        contact.rock = isRock;
-        contact.bow = u > HALF * 0.5;
+        contactOut.depth = depth;
+        contactOut.nx = nx / m;
+        contactOut.nz = nz / m;
+        contactOut.rock = isRock;
+        contactOut.bow = u > HALF * 0.5;
       }
     }
-    return contact.depth;
+    return contactOut.depth;
   }
 
   // input: { dir: [x, z] world direction the cat wants (or null), throttle
@@ -352,11 +355,13 @@ export function createBoatDynamics({ sea, bed, solids = null } = {}) {
     // in a trough sets it down on the sand where it is. Only motion that
     // drives it further in is pushed back (otherwise each trough at a
     // shallow mooring shoved it seaward, out past its painter).
-    const settled = probe(s.x, s.z, s.heading, keelY);
     let depth = probe(nx, nz, nh, keelY);
     let groundedNow = 0;
     let bowNow = false;
-    if (depth > 0.005 && !contact.rock && depth <= settled + 0.002) {
+    // Open water needs one hull sweep. Compare with the old pose only
+    // on sand, and keep the actual depth even if we accept a grounding.
+    let poseDepth = depth;
+    if (depth > 0.005 && !contact.rock && depth <= probe(s.x, s.z, s.heading, keelY, resting) + 0.002) {
       groundedNow = 1;
       bowNow = contact.bow;
       depth = 0;
@@ -387,14 +392,15 @@ export function createBoatDynamics({ sea, bed, solids = null } = {}) {
       }
       if (rock) s.r *= 0.6;
       else groundedNow = 1;
-      depth = probe(nx, nz, nh, keelY);
+      poseDepth = depth = probe(nx, nz, nh, keelY);
     }
     if (depth > 0.02) {
       // Could not get clear: stay where it last was (turning back too).
       nx = s.x;
       nz = s.z;
       nh = s.heading;
-      if (probe(nx, nz, nh, keelY) > 0.02) {
+      poseDepth = probe(nx, nz, nh, keelY);
+      if (poseDepth > 0.02) {
         nx = good.x;
         nz = good.z;
         nh = good.heading;
@@ -408,7 +414,7 @@ export function createBoatDynamics({ sea, bed, solids = null } = {}) {
     s.x = nx;
     s.z = nz;
     s.heading = nh;
-    if (probe(nx, nz, nh, keelY) <= 0.02) {
+    if (poseDepth <= 0.02) {
       good.x = nx;
       good.z = nz;
       good.heading = nh;

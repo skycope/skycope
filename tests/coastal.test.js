@@ -138,3 +138,38 @@ test("weather changes preserve wavevectors and phase and relax amplitudes", () =
   waves.update(10000, [0, 0]);
   for (let i = 0; i < 128; i++) assert.ok(Math.abs(waves.data[i * 4 + 2] - resumed[i * 4 + 2]) < 0.01);
 });
+
+test("boat and swimmer keep independent wake bounds and neither survives a rewind", () => {
+  const wake = createWake();
+  wake.tick(8);
+  wake.boat(60, 40, 1, 0, 2, 0, 0.5, 0);
+  const flow = (3 + WAKE.trail + WAKE.paws + WAKE.rings) * 4;
+  const paws = (3 + WAKE.trail) * 4;
+  assert.equal(wake.pack()[flow + 2], 0);
+  wake.tick(8.2);
+  wake.ring(0, 3, 1.5);
+  wake.paw(0, 1, 3, 0.07);
+  const data = wake.pack();
+  const x = data[paws + 3], z = data[paws + 7], r = data[flow + 2];
+  assert.ok(r > 0 && r < 2);
+  assert.ok(Math.hypot(1 - x, 3 - z) + 0.925 <= r + 1e-6);
+  assert.ok(Math.hypot(x, 3 - z) + 0.15 <= r + 1e-6);
+  assert.ok(data[10] > 30);
+  wake.tick(0);
+  assert.ok(wake.pack().every(v => v === 0));
+});
+
+test("shoaling crest slope matches its drawn height throughout the break", () => {
+  const wgsl = readFileSync(new URL("../src/shaders/ocean.wgsl", import.meta.url), "utf8");
+  const body = wgsl.match(/fn breaker_warp\([^]*?\{([^]*?)\n\}/)[1]
+    .replace(/return vec2f\((.*)\);/, "return [$1];");
+  const warp = new Function("psi", "beta", "q", "const {sin,cos} = Math;" + body);
+  for (const breaking of [0, 0.25, 0.75, 1]) {
+    const sample = psi => warp(psi, 0.08 + 0.57 * breaking, 0.25 + 0.5 * breaking);
+    for (let psi = -7; psi < 7; psi += 0.03) {
+      const [phase, derivative] = sample(psi);
+      const slope = (Math.cos(sample(psi + 1e-5)[0]) - Math.cos(sample(psi - 1e-5)[0])) / 2e-5;
+      assert.ok(Math.abs(slope + Math.sin(phase) * derivative) < 1e-7);
+    }
+  }
+});

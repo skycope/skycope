@@ -112,3 +112,11 @@ function vertexHeight(i, j, x, z) {
   }
   return h;
 }
+
+// Shared by the walker, the lantern and the procedural layout. Keep the
+// first camera sweep clear even when a seed puts an outcrop on this beach.
+export const HOME_THETA = Math.atan2(-ISLAND.z, 6 - ISLAND.x);
+export const HOME_START = {
+  ...islandPoint(HOME_THETA, 3.2),
+  heading: HOME_THETA + Math.PI / 2 + 0.35,
+};

@@ -31,7 +31,7 @@ fn fs_main(@builtin(position) position: vec4f, @location(0) uv: vec2f) -> SkyOut
   var clouds = vec4f(0.0, 0.0, 0.0, 1.0);
   // The sea covers everything below the horizon; just under it the far sea
   // fades into this colour, a cloud deck's underside when there is one.
-  if (ray.y >= -0.12) { clouds = reconstruct_clouds(floor(position.xy), ray); }
+  if (ray.y >= -0.12 && any(atmosphere.weather.xyz >= vec3f(0.01))) { clouds = reconstruct_clouds(floor(position.xy), ray); }
   var out: SkyOutput;
   // The distant archipelago is geometry in the land layer (archipelago.js),
   // drawn over this at full resolution; the sea traces it for reflections.
@@ -237,7 +237,10 @@ fn reconstruct_clouds(pixel: vec2f, ray: vec3f) -> vec4f {
   }
   let history = textureSampleLevel(cloudHistory, cloudSampler, previous.xy, 0.0);
   let margin = (high - low) * 0.1;
-  return clamp(history, low - margin, high + margin);
+  // History overshoot outside physical transmittance leaves dark outlines
+  // against the sun and negative radiance in the water's reflection.
+  let clipped = max(vec4f(0.0), clamp(history, low - margin, high + margin));
+  return vec4f(clipped.rgb, min(1.0, clipped.a));
 }
 
 fn noise3(p: vec3f) -> f32 {
@@ -251,7 +254,7 @@ fn atmosphere_color(ray: vec3f, sun: vec3f, moon: vec3f, night: f32, exposure: f
   color += vec3f(0.004, 0.007, 0.014) * night * (1.0 + (1.0 - clamp(ray.y, 0.0, 1.0)) * 1.5);
 
   // Thin ice-cloud veil at a distant altitude: different perspective and drift.
-  if (atmosphere.weather.z > 0.001) {
+  if (atmosphere.weather.z > 0.001 && ray.y > 0.03) {
     let high_position = ray.xz * (18.0 / max(ray.y + 0.23, 0.07));
     let wisps = noise3(vec3f(high_position * vec2f(0.065, 0.22), 7.0) + vec3f(atmosphere.time * 0.004, 0.0, 0.0))
       * 0.7 + noise3(vec3f(high_position * vec2f(0.21, 0.5), 3.0)) * 0.3;

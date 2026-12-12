@@ -57,7 +57,8 @@ export function primitiveDistance(p, x, y, z) {
     const wx = x - p.ax, wy = y - p.ay, wz = z - p.az;
     const l2 = vx * vx + vy * vy + vz * vz;
     const t = l2 > 1e-9 ? Math.max(0, Math.min(1, (wx * vx + wy * vy + wz * vz) / l2)) : 0;
-    return Math.hypot(wx - vx * t, wy - vy * t, wz - vz * t) - p.rad;
+    const dx = wx - vx * t, dy = wy - vy * t, dz = wz - vz * t;
+    return Math.sqrt(dx * dx + dy * dy + dz * dz) - p.rad;
   }
   if (p.k === 3) {
     const u = (x - p.x0) / p.cell, v = (z - p.z0) / p.cell;
@@ -66,7 +67,7 @@ export function primitiveDistance(p, x, y, z) {
       // Outside the grid: the distance to its footprint.
       const ox = Math.max(p.x0 - x, x - (p.x0 + p.n * p.cell), 0);
       const oz = Math.max(p.z0 - z, z - (p.z0 + p.n * p.cell), 0);
-      return Math.max(Math.hypot(ox, oz), p.cell * 0.25);
+      return Math.max(Math.sqrt(ox * ox + oz * oz), p.cell * 0.25);
     }
     const k = j * p.n + i;
     const lo = p.under[k], hi = p.over[k];
@@ -79,15 +80,19 @@ export function primitiveDistance(p, x, y, z) {
   const qy = Math.abs(y - (p.y0 + p.y1) / 2) - hy;
   const dx = x - p.x, dz = z - p.z;
   if (p.k === 1) {
-    const qr = Math.hypot(dx, dz) - p.rad;
+    const qr = Math.sqrt(dx * dx + dz * dz) - p.rad;
     const ox = Math.max(qr, 0), oy = Math.max(qy, 0);
-    return Math.hypot(ox, oy) + Math.min(Math.max(qr, qy), 0);
+    return Math.sqrt(ox * ox + oy * oy) + Math.min(Math.max(qr, qy), 0);
   }
   const qu = Math.abs(dx * p.ux + dz * p.uz) - p.hu;
   const qv = Math.abs(dx * p.uz - dz * p.ux) - p.hv;
   const ou = Math.max(qu, 0), ov = Math.max(qv, 0), oy = Math.max(qy, 0);
-  return Math.hypot(ou, ov, oy) + Math.min(Math.max(qu, qv, qy), 0);
+  return Math.sqrt(ou * ou + ov * ov + oy * oy) + Math.min(Math.max(qu, qv, qy), 0);
 }
+
+// Separate walkers can share a set of static primitives. Query IDs must
+// not collide or the second walker will miss an already marked wall.
+let queryId = 0;
 
 export function createBlockers(list = [], bodies = []) {
   const cells = new Map();
@@ -103,9 +108,10 @@ export function createBlockers(list = [], bodies = []) {
   // The primitives near a segment's footprint, gathered once per query.
   const near = [];
   let count = 0;
-  let stamp = 0;
   const gather = (x0, z0, x1, z1, margin, bodyOnly = false) => {
-    stamp++;
+    const stamp = ++queryId;
+    const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+    const rx = Math.abs(x1 - x0) / 2 + margin, rz = Math.abs(z1 - z0) / 2 + margin;
     count = 0;
     const i0 = Math.floor((Math.min(x0, x1) - margin) / CELL), i1 = Math.floor((Math.max(x0, x1) + margin) / CELL);
     const j0 = Math.floor((Math.min(z0, z1) - margin) / CELL), j1 = Math.floor((Math.max(z0, z1) + margin) / CELL);
@@ -116,13 +122,15 @@ export function createBlockers(list = [], bodies = []) {
         for (const p of c) {
           if (p.mark === stamp || (bodyOnly ? p.body === false : p.lens === false)) continue;
           p.mark = stamp;
+          // Cell overlap can gather the entire wreck for a single paw.
+          // Reject by the primitive's enclosing disc before SDF work.
+          if (Math.abs(p.x - cx) > rx + p.r || Math.abs(p.z - cz) > rz + p.r) continue;
           near[count++] = p;
         }
       }
     for (const p of bodies) {
       if (p.live === false || (bodyOnly ? p.body === false : p.lens === false)) continue;
-      if (Math.abs(p.x - (x0 + x1) / 2) > Math.abs(x1 - x0) / 2 + p.r + margin) continue;
-      if (Math.abs(p.z - (z0 + z1) / 2) > Math.abs(z1 - z0) / 2 + p.r + margin) continue;
+      if (Math.abs(p.x - cx) > rx + p.r || Math.abs(p.z - cz) > rz + p.r) continue;
       near[count++] = p;
     }
     return count;
@@ -156,9 +164,10 @@ export function createBlockers(list = [], bodies = []) {
       const p = hit.prim;
       hit.d = d;
       const e = 0.05;
-      const nx = nearestGathered(x + e, y, z) - nearestGathered(x - e, y, z);
-      const nz = nearestGathered(x, y, z + e) - nearestGathered(x, y, z - e);
-      hit.prim = p;
+      // Differentiate the actual contact. At a joint the nearest solid
+      // on either side can differ, spuriously steering into the corner.
+      const nx = primitiveDistance(p, x + e, y, z) - primitiveDistance(p, x - e, y, z);
+      const nz = primitiveDistance(p, x, y, z + e) - primitiveDistance(p, x, y, z - e);
       const n = Math.hypot(nx, nz);
       // Straight down onto a primitive (no horizontal gradient): away from its centre.
       hit.nx = n > 1e-6 ? nx / n : x - p.x;
@@ -178,13 +187,13 @@ export function createBlockers(list = [], bodies = []) {
       hit.prim = null;
       if (!gather(ox, oz, ex, ez, pad + 0.5)) return 1;
       const dx = ex - ox, dy = ey - oy, dz = ez - oz;
-      const length = Math.hypot(dx, dy, dz);
+      const length = Math.sqrt(dx * dx + dy * dy + dz * dz);
       if (length < 1e-4) return 1;
       const start = nearestGathered(ox, oy, oz);
       if (start <= 0) return 1;
       const r = Math.min(pad, start * 0.7);
       const minStep = Math.min(0.05, r * 0.5 + 0.01) / length;
-      let t = 0;
+      let t = Math.max((start - r) / length, minStep);
       let previous = 0;
       for (let i = 0; i < 160 && t < 1; i++) {
         const d = nearestGathered(ox + dx * t, oy + dy * t, oz + dz * t) - r;

@@ -1,5 +1,5 @@
 import { seededRandom } from "./random.js";
-import { ISLAND, islandPoint, groundHeight } from "./terrain.js";
+import { HOME_START, HOME_THETA, islandPoint, groundHeight } from "./terrain.js";
 import { createBlobs, createSpray, boulderClusters, angleBetween, domeHeight } from "./animal-forms.js";
 import { createPenguins } from "./penguins.js";
 import { createSeals } from "./seals.js";
@@ -18,7 +18,6 @@ import { cylinder, capsule, setCapsule } from "./blockers.js";
 // of each render), so read it between renders; each event is
 //   { type, x, z, d, gain, source }  (source: "penguins", "seals", ...)
 // See each module's header for its event types and the sounds they want.
-const HOME_THETA = Math.atan2(0 - ISLAND.z, 6 - ISLAND.x);
 
 export function createWildlife(group, seed, { obstacles, light = false }) {
   const { domes, flowers } = obstacles;
@@ -56,7 +55,7 @@ export function createWildlife(group, seed, { obstacles, light = false }) {
     modules.push(module);
     return module;
   };
-  const home = islandPoint(HOME_THETA, 3.2);
+  const home = HOME_START;
   const shared = { light, blobs, spray };
   const penguins = add("penguins", createPenguins(group, { seed, domes, cluster: colonyRock, ...shared }));
   const seals = add("seals", createSeals(group, { seed, domes, cluster: sealRock, ...shared }));

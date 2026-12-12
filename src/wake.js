@@ -4,9 +4,9 @@
 //   1  speed, half length and radius of the body's waterline capsule, trail count
 //   2  a bounding circle of everything below (x, z, radius; 0 = nothing), ring count
 //   3… the trail, newest first: x, z, birth time, strength
-//   …  four paws: x, z, depth in the water
+//   …  four paws: x, z, depth in the water (first two w: cat bound x, z)
 //   …  splash rings: x, z, birth time, strength
-//   …  the water's velocity past the cat: x, z
+//   …  the water's velocity past the cat: x, z, cat-only bound radius
 //   boat (boat.js; its own texels, so a cat can swim beside it):
 //   52 its bounding circle (x, z, radius; 0 = none), trail count
 //   53 the hull: x, z, heading, its waterline's height
@@ -55,7 +55,8 @@ export function createWake() {
       if (!Number.isFinite(time)) return;
       // A preview/reset clock must not expose future events to sqrt/decay.
       if (time < now) {
-        trail.length = rings.length = 0;
+        trail.length = rings.length = boatTrail.length = 0;
+        boat.on = false;
         body.immersion = body.speed = body.strength = 0;
         paws.forEach((p) => { p[2] = 0; });
       }
@@ -150,6 +151,16 @@ export function createWake() {
       // Paws in a passing wash trail froth downstream, farther the faster it runs.
       const rush = Math.min(Math.hypot(body.flow[0], body.flow[1]), 2.5);
       for (const p of paws) if (p[2] > 0.005) encloseSource(bound, p[0], p[1], 0.925 + 0.25 * rush);
+      // Keep the swimmer's own bounds too. A moored boat and distant
+      // swimmer can otherwise put most of the bay through both wake loops.
+      for (let i = 0; i < paws.length; i++) {
+        const offset = (PAWS + i) * 4;
+        data.set(paws[i], offset);
+        data[offset + 3] = i < 2 && bound[2] > 0 ? bound[i] : 0;
+      }
+      data[FLOW * 4] = body.flow[0];
+      data[FLOW * 4 + 1] = body.flow[1];
+      data[FLOW * 4 + 2] = Math.max(bound[2], 0);
       // The boat: its hull and reflection reach, and its wake's wedge
       // (spreading ~0.35 m a side per metre astern) out to where it fades.
       const boatBound = BOAT_BOUND;
@@ -173,9 +184,7 @@ export function createWake() {
       data.set(bound, 8);
       data[11] = rings.length;
       trail.forEach((t, i) => data.set(t, (3 + i) * 4));
-      paws.forEach((p, i) => data.set([p[0], p[1], p[2], 0], (PAWS + i) * 4));
       rings.forEach((r, i) => data.set(r, (RINGS + i) * 4));
-      data.set([body.flow[0], body.flow[1], 0, 0], FLOW * 4);
       return data;
     },
   };

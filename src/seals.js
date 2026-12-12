@@ -85,10 +85,12 @@ export const SEAL_PAINT = `
 vec3 animalPaint( vec3 p, vec3 n, vec4 tags ) {
   vec3 back = srgb( vec3( 0.25, 0.19, 0.14 ) );
   vec3 belly = srgb( vec3( 0.5, 0.42, 0.33 ) );
-  float under = smoothstep( 0.2, -0.5, n.y ) * smoothstep( 0.32, 0.12, p.y );
-  float throat = smoothstep( 0.45, 0.75, p.z ) * smoothstep( 0.05, -0.6, n.y + 0.2 );
+  float under = ( 1.0 - smoothstep( -0.5, 0.2, n.y ) ) * ( 1.0 - smoothstep( 0.12, 0.32, p.y ) );
+  float throat = smoothstep( 0.45, 0.75, p.z ) * ( 1.0 - smoothstep( -0.6, 0.05, n.y + 0.2 ) );
   vec3 c = mix( back, belly, max( under, throat ) );
-  float grizzle = vnoise( p * vec3( 40.0, 40.0, 14.0 ) ) * 0.6 + vnoise( p * 110.0 ) * 0.4;
+  float detail = 1.0 - smoothstep( 0.003, 0.015, length( fwidth( p ) ) );
+  float grizzle = vnoise( p * vec3( 40.0, 40.0, 14.0 ) ) * 0.6
+    + mix( 0.5, vnoise( p * vec3( 185.0, 160.0, 35.0 ) ), detail ) * 0.4;
   c *= 0.82 + 0.36 * grizzle;
   // Paler muzzle and brow.
   float muzzle = smoothstep( 0.82, 0.9, p.z );
@@ -109,7 +111,7 @@ attribute vec4 pose3;
 uniform float time;
 void animalDeform( inout vec3 p, inout vec3 n ) {
   // Breathing: the ribcage swells a little.
-  float breathe = sin( time * 1.3 + pose3.y ) * 0.012 * smoothstep( 0.6, 0.0, abs( p.z - 0.1 ) );
+  float breathe = sin( time * 1.3 + pose3.y ) * 0.012 * ( 1.0 - smoothstep( 0.0, 0.6, abs( p.z - 0.1 ) ) );
   p.xy *= 1.0 + breathe;
   // Hind flippers: scull when swimming; one swings forward to scratch.
   float hind = part.z;
@@ -133,7 +135,7 @@ void animalDeform( inout vec3 p, inout vec3 n ) {
   float front = smoothstep( 0.0, 0.4, p.z );
   turnAbout( p, n, vec3( 0.0, 0.06, 0.12 ), rotX( -pose.z ), front );
   p.x += pose.w * p.z * p.z * 0.6;
-  n = normalize( n + vec3( -pose.w * p.z * 1.2 * n.z, 0.0, 0.0 ) );
+  n = normalize( n + vec3( 0.0, 0.0, -pose.w * p.z * 1.2 * n.x ) );
   // Head and neck, about the base of the neck (where the lift left it).
   vec3 neck = vec3( pose.w * 0.16, 0.06 + cos( pose.z ) * 0.22 + sin( pose.z ) * 0.4, 0.12 + cos( pose.z ) * 0.4 - sin( pose.z ) * 0.22 );
   turnAbout( p, n, neck, rotY( pose.x ) * rotX( -pose.y ), clamp( part.x, 0.0, 1.0 ) );
@@ -210,7 +212,7 @@ export function createSeals(group, { seed, domes, cluster, light = false, blobs 
 
   const geometry = formGeometry("seal", { light }, sealGeometry);
   const shared = { time: { value: 0 } };
-  const material = animalMaterial({ name: "seal", uniforms: shared, pars: SEAL_DEFORM, paint: SEAL_PAINT, roughness: 0.7, sheen: 0.22 });
+  const material = animalMaterial({ name: "seal", uniforms: shared, pars: SEAL_DEFORM, paint: SEAL_PAINT, eyeMask: "z", roughness: 0.7, sheen: 0.22 });
   const { mesh, attrs } = animalMesh(group, geometry, material, count, { pose: 4, pose2: 4, pose3: 4 });
   // lod: a 420-triangle body beyond 26 m (2,000 near).
   const bounds = herdBounds(mesh, { coarse: formGeometry("seal", { light, coarse: 420 }, sealGeometry), far: 26 });
@@ -527,7 +529,8 @@ export function createSeals(group, { seed, domes, cluster, light = false, blobs 
           const e = s.spot.exit;
           s.x = w.x + (e.x - w.x) * k;
           s.z = w.z + (e.z - w.z) * k;
-          s.y = levelAt(w.x, w.z) - 0.2 + (e.y - levelAt(w.x, w.z) + 0.2) * Math.sin((k * Math.PI) / 2);
+          const startY = levelAt(w.x, w.z) - 0.2;
+          s.y = startY + (e.y - startY) * Math.sin((k * Math.PI) / 2);
           s.heading = turnToward(s.heading, s.spot.out + Math.PI, dt * 4);
           s.pitchTarget = -0.6 * (1 - k);
           lift = 0.5;
@@ -570,7 +573,7 @@ export function createSeals(group, { seed, domes, cluster, light = false, blobs 
         s.scratch += (scratch - s.scratch) * Math.min(1, dt * 4);
         s.gaitAmp += (gaitAmp - s.gaitAmp) * Math.min(1, dt * 6);
         s.scull += (scull - s.scull) * Math.min(1, dt * 2);
-        s.roll += ((s.state === "play" ? roll : roll) - s.roll) * Math.min(1, dt * (s.state === "play" ? 8 : 1.5));
+        s.roll += (roll - s.roll) * Math.min(1, dt * (s.state === "play" ? 8 : 1.5));
         s.pitch += ((s.pitchTarget ?? 0) - s.pitch) * Math.min(1, dt * 5);
         // Body pitch on a sloping rock.
         let slope = 0;
@@ -580,7 +583,7 @@ export function createSeals(group, { seed, domes, cluster, light = false, blobs 
           slope = Math.atan2(surface(s.x - fx, s.z - fz) - surface(s.x + fx, s.z + fz), 1.1);
         }
         placeInstance(mesh, s.i, s.x, s.y, s.z, s.heading, clamp(s.pitch + slope, -1.3, 1.3), s.roll, s.size * grow);
-        bounds.add(s.x, s.y, s.z, 1.2);
+        bounds.add(s.x, s.y, s.z, 1.15 * s.size);
         attrs.pose.setXYZW(s.i, s.headYaw, s.headPitch, s.lift, s.bend);
         attrs.pose2.setXYZW(s.i, s.fore, s.scratch, s.gait, s.gaitAmp);
         attrs.pose3.setXYZW(s.i, s.scull, s.breath, 0, 0);

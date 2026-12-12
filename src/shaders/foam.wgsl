@@ -31,15 +31,15 @@ fn fs_main(@location(0) uv: vec2f) -> @location(0) vec4f {
   let birth = smoothstep(threshold, threshold + 0.8, compression / sigma) * smoothstep(3.5, 6.0, wind) * 0.9;
   // Semi-Lagrangian drift downwind (a few cm/s per m/s of wind), plus a
   // little diffusion so patches spread and soften as they age.
-  let texel = 1.0 / 512.0;
-  let drift = atmosphere.wind * 0.03 * dt / SEA_TILE;
-  let back = uv - drift;
-  var previous = textureSampleLevel(foamHistory, filtering, back, 0.0).rgb * 0.6
-    + (textureSampleLevel(foamHistory, filtering, back + vec2f(texel, 0.0), 0.0).rgb
-      + textureSampleLevel(foamHistory, filtering, back - vec2f(texel, 0.0), 0.0).rgb
-      + textureSampleLevel(foamHistory, filtering, back + vec2f(0.0, texel), 0.0).rgb
-      + textureSampleLevel(foamHistory, filtering, back - vec2f(0.0, texel), 0.0).rgb) * 0.1;
-  previous *= atmosphere.ocean.y;
+  // Four bilinear reads in a square. Fractional offsets give 0.2
+  // texels² per axis at 30 Hz, and zero diffusion on a paused clock.
+  // A constant kernel per frame spread foam twice as fast at 120 Hz.
+  let delta = min(dt * 6.0, 0.6) / 512.0;
+  let back = uv - atmosphere.wind * (0.03 * dt / SEA_TILE);
+  let previous = (textureSampleLevel(foamHistory, filtering, back + vec2f(delta, delta), 0.0).rgb
+    + textureSampleLevel(foamHistory, filtering, back + vec2f(-delta, delta), 0.0).rgb
+    + textureSampleLevel(foamHistory, filtering, back + vec2f(delta, -delta), 0.0).rgb
+    + textureSampleLevel(foamHistory, filtering, back - vec2f(delta, delta), 0.0).rgb) * (0.25 * atmosphere.ocean.y);
   let decay = exp(-dt / vec2f(1.8, 4.5));
   let aged = previous.xy * decay;
   let foam = max(aged, vec2f(birth, birth * 0.8));

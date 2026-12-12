@@ -200,7 +200,8 @@ export function createWisp(group, { light = false } = {}) {
       vec3 wispTone( vec3 color ) {
         color = max( color * 1.35, vec3( 0.0 ) );
         float low = min( color.r, min( color.g, color.b ) );
-        color -= low < 0.08 ? low - 6.25 * low * low : 0.04;
+        float toe = min( low, 0.1 );
+        color -= toe * ( 0.8 - 4.0 * toe );
         float peak = max( color.r, max( color.g, color.b ) );
         if ( peak >= 0.76 ) {
           float newPeak = 1.0 - 0.0576 / ( peak - 0.52 );

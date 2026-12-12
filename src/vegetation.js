@@ -65,7 +65,7 @@ export function createVegetation(seed, { avoid = null } = {}) {
   const succulents = [];
   const needles = [];
   const reeds = [];
-  // Fynbos shrubs, each one rounded mass of foliage (plant-forms.js
+  // Fynbos shrubs, each a crown of forked stems (plant-forms.js
   // shrubMassGeometry): the understory that closes the ground.
   const masses = [];
   const parts = { wood, leaves, clusters, flowers, turf, fronds, succulents, needles, reeds, masses };
@@ -375,7 +375,7 @@ const SPECIES = {
 const HEATH = ["renoster", "renoster", "erica", "restiold", "renoster", "pelargonium", "renoster", "erica", "blombos", "restiold", "renoster", "erica"];
 const THICKET = ["blombos", "blombos", "pelargonium", "renoster", "erica"];
 
-// The understory: fynbos shrubs, one rounded mass each, closing the ground
+// The understory: fynbos shrubs, one instance each, closing the ground
 // between the trees on every slope, so soil shows only on paths, in
 // clearings and under the darkest crowns. Shrubs stand where the ground's
 // painted scrub is (ground-detail.js groundCover), so near and far agree;
@@ -669,7 +669,7 @@ function growTree(root, plant, traits, crowns, random, wood, clusters, fronds) {
   });
 }
 
-// A fynbos shrub: one rounded mass (shrubMassGeometry), seated in the
+// A fynbos shrub: a spray of leafy stems, seated in the
 // slope (sunk to the lowest ground under its rim, leaning a little with
 // the slope and away from the sea wind), in its species colour with its own
 // variation in value and hue; old or dry ones go toward straw. Flowering

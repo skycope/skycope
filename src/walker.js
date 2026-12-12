@@ -1,7 +1,7 @@
-import { groundHeight, shoreDistance, islandPoint, ISLAND } from "./terrain.js";
-import { CAT_SCALE, STAND_HEIGHT } from "./cat-rig.js";
+import { groundHeight, shoreDistance, HOME_START } from "./terrain.js";
+import { CAT_SCALE, STAND_HEIGHT, HEAD } from "./cat-rig.js";
 import { seabedDepth, shoreAlong } from "./sea-surface.js";
-import { createBlockers } from "./blockers.js";
+import { createBlockers, primitiveDistance } from "./blockers.js";
 
 // The cat's movement and the camera that follows it, in coast metres (x
 // right, z toward the home horizon; heading φ points along (sin φ, cos φ)).
@@ -13,12 +13,19 @@ const WALK_SPEED = 0.95;
 const RUN_SPEED = 3.4;
 const GRAVITY = 9.8;
 const JUMP_SPEED = 4.1;
+const JUMP_BUFFER = 0.13;
+const LEDGE_GRACE = 0.085;
+const DRY_FLOW = [0, 0];
 const CAT_RADIUS = 0.12 * CAT_SCALE;
 // Where the body meets solids: a sphere of CAT_RADIUS this far above the
 // paws (chest height, from the leg).
 const BODY_Y = STAND_HEIGHT * CAT_SCALE * 0.6;
+// A second, narrower contact at skull height keeps the muzzle out of
+// trunks and vertical walls while still letting a cat nose over a low step.
+const HEAD_FORWARD = HEAD[2] * CAT_SCALE;
+const HEAD_Y = (STAND_HEIGHT + HEAD[1]) * CAT_SCALE;
+const HEAD_RADIUS = 0.065 * CAT_SCALE;
 const LOOK_LIFT = 0.13;
-const HOME_THETA = Math.atan2(0 - ISLAND.z, 6 - ISLAND.x);
 // The body, not just its centre, meets a rock: points along the chest to the
 // chin and at the shoulders, [forward, right] in metres. A point may be
 // higher than the paws by a step plus a climbable slope to it; any higher
@@ -41,7 +48,7 @@ const SWIM_SPEED = 0.5;
 const SWIM_SPRINT = 0.78;
 export const SWIM_LIMIT = 24;
 
-export const CAMERA = { distance: 3.4, elevation: 0.38, min: 1.1, max: 8 };
+export const CAMERA = { distance: 3.0, elevation: 0.32, min: 1.1, max: 8 };
 // boat: the follow camera's range afloat (distance m, elevation rad).
 export const BOAT_VIEW = { distance: 7.2, elevation: 0.2, min: 4.5, max: 14, low: 0.07, high: 0.7 };
 // Photo mode frees the camera further round, lower, higher and wider.
@@ -166,7 +173,7 @@ export function createWalker(obstacles, sea = null, wake = null) {
   let target = null;
   // Running state kept in one object, not closure variables: a closure's
   // number is re-boxed on every write (an allocation a frame each).
-  const rt = { blocked: 0, armLift: 0, lastDrag: -10, clock: 0, escape: 0, escapeUntil: -1, pinX: 0, pinZ: 0, pinned: 0 };
+  const rt = { jumpUntil: -1, ledgeUntil: -1, blocked: 0, armLift: 0, lastDrag: -10, clock: 0, escape: 0, escapeUntil: -1, pinX: 0, pinZ: 0, pinned: 0 };
   // Where the aim is easing to when it is not simply following: the slow
   // drift of sitting to watch the sky. { yaw, elevation, distance, rate }
   let goal = null;
@@ -276,6 +283,7 @@ export function createWalker(obstacles, sea = null, wake = null) {
       // (Every frame, so the boat lives while the cat is ashore too.)
       if (ride && ride.update(dt, input, cat, camera.yaw)) {
         target = null;
+        rt.jumpUntil = rt.ledgeUntil = -1;
         updateCamera(cameraDt, false);
         return cat;
       }
@@ -393,20 +401,28 @@ export function createWalker(obstacles, sea = null, wake = null) {
       if (Math.abs(cat.speed) < 0.01 && want === 0) cat.speed = 0;
       cat.running = cat.speed > 1.7;
 
-      // Jump: straight up or forward, onto rocks if they are in reach.
-      if ((input.jump || hop) && cat.air === 0 && cat.sit < 0.5 && cat.shake === 0) {
+      // A press just before landing or while standing up should still
+      // launch. Only walking off a ledge gives grace, never a second leap.
+      if (input.jump) {
+        rt.jumpUntil = rt.clock + (cat.sit >= 0.5 ? 0.24 : JUMP_BUFFER);
+        cat.idle = 0;
+      }
+      const jump = rt.clock <= rt.jumpUntil;
+      if ((jump || hop) && (cat.air === 0 || rt.clock <= rt.ledgeUntil) && cat.sit < 0.5 && cat.shake === 0) {
+        rt.jumpUntil = rt.ledgeUntil = -1;
         // Afloat, only a scramble: enough to haul out onto a rock.
         cat.vy = JUMP_SPEED * lerp(1, 0.78, cat.swim);
         // A hop onto a rock goes only as high as it needs to.
-        if (hop && !input.jump) {
-          cat.vy = Math.min(cat.vy, Math.sqrt(2 * GRAVITY * (wall.top - cat.y + 0.12)));
+        if (hop && !jump) {
+          // Escaping a pin may have no measured wall (or a stale one).
+          const rise = wall.top - cat.y;
+          if (rise > 0) cat.vy = Math.min(cat.vy, Math.sqrt(2 * GRAVITY * (rise + 0.12)));
           cat.speed = Math.max(cat.speed, 1.1);
           wall.headOn = 0;
         }
         cat.air = 0.001;
         events.push({ type: "jump" });
       }
-      if (input.jump && cat.sit >= 0.5) cat.idle = 0;
 
       // Move, sliding along whatever blocks the way.
       const step = cat.speed * dt;
@@ -414,7 +430,7 @@ export function createWalker(obstacles, sea = null, wake = null) {
       const sz = Math.cos(cat.heading) * step;
       // Against a rock, slide along its outline (only the part of the step
       // into it is lost), so the cat brushes past instead of juddering.
-      let moved = tryMove(cat.x + sx, cat.z + sz);
+      let moved = step === 0 || tryMove(cat.x + sx, cat.z + sz);
       if (!moved && rt.clock === wall.at) {
         const into = sx * wall.x + sz * wall.z;
         if (into < 0) moved = tryMove(cat.x + sx - wall.x * into, cat.z + sz - wall.z * into);
@@ -453,7 +469,13 @@ export function createWalker(obstacles, sea = null, wake = null) {
       const bed = surface(cat.x, cat.z);
       // (sea.at reuses one result object: copy it before sampling again.)
       const water = (last = Object.assign(lastWater, waterAt(cat.x, cat.z, bed)));
-      const depth = Math.max(0, water.level - bed);
+      // Keep the flotation floor independent of leg contact. A leap
+      // across a pool should not wet the coat or produce a midair splash.
+      const floor = Math.max(bed, water.level - LEG - FLOAT);
+      // Use this step's paw position so even a shallow landing has a
+      // finite splash height on the exact frame that emits the event.
+      const dy = (cat.vy - 0.5 * GRAVITY * dt) * dt;
+      const depth = Math.max(0, water.level - (cat.air > 0 ? Math.max(floor, cat.y + dy) : bed));
       if (depth > 0) {
         // Over the sand, never a rock top: the film over a boulder beside
         // the cat read as a steep slope and tilted its waterline through
@@ -473,28 +495,30 @@ export function createWalker(obstacles, sea = null, wake = null) {
       cat.waterY = depth > 0 ? water.level : -Infinity;
       cat.wade += (Math.min(1, depth / LEG) - cat.wade) * Math.min(1, dt * 10);
       cat.swim += (smooth(0.22, 0.3, depth) - cat.swim) * Math.min(1, dt * 4);
-      if (entering && Math.abs(cat.speed) > 1.2) events.push({ type: "splash", speed: Math.abs(cat.speed) });
+      if (entering && cat.air === 0 && Math.abs(cat.speed) > 1.2) events.push({ type: "splash", speed: Math.abs(cat.speed) });
 
       // Vertical: stick to the ground (or float), or fly a ballistic arc.
-      const floor = depth > 0 ? Math.max(bed, water.level - LEG - FLOAT) : bed;
       if (cat.air > 0) {
+        // Integrate the arc exactly. Semi-implicit Euler used to shave
+        // almost 7 cm off a 30 Hz jump, changing which ledges were reachable.
         cat.vy -= GRAVITY * dt;
         // solid: a leap stops under a limb or a seal, not inside it (but
         // one that starts against a solid, out of a hull, goes on).
-        const rising = cat.vy > 0 && !solids.touches(cat.x, cat.y + BODY_Y, cat.z, CAT_RADIUS);
-        cat.y += cat.vy * dt;
+        const rising = dy > 0 && !solids.touches(cat.x, cat.y + BODY_Y, cat.z, CAT_RADIUS);
+        cat.y += dy;
         if (rising && solids.touches(cat.x, cat.y + BODY_Y, cat.z, CAT_RADIUS)) {
-          cat.y -= cat.vy * dt;
+          cat.y -= dy;
           cat.vy = 0;
         }
         if (cat.y <= floor && cat.vy < 0) {
           cat.y = floor;
-          events.push({ type: depth > 0.03 ? "splash" : "land", speed: -cat.vy });
+          events.push({ type: water.level > floor + 0.03 ? "splash" : "land", speed: -cat.vy });
           cat.vy = 0;
           cat.air = 0;
         }
       } else if (floor < cat.y - 0.12) {
         // Stepped off a rock.
+        rt.ledgeUntil = rt.clock + LEDGE_GRACE;
         cat.vy = 0;
         cat.air = 0.001;
       } else cat.y = floor;
@@ -530,7 +554,7 @@ export function createWalker(obstacles, sea = null, wake = null) {
         const strength = Math.max(immersion * (0.45 + 0.55 * Math.min(1, speed / 0.6)), churn);
         wake.body.half = 0.2 * CAT_SCALE * lerp(0.6, 1, cat.swim);
         wake.body.trailBack = 0; // boat: (the boat drops its trail from the transom)
-        wake.body.flow = depth > 0 ? cat.flow : [0, 0];
+        wake.body.flow = depth > 0 ? cat.flow : DRY_FLOW;
         wake.move(cat.x, cat.z, cat.heading, immersion, speed, cat.air > 0 ? 0 : strength, lerp(0.09, 0.075, cat.swim) * CAT_SCALE);
       }
 
@@ -567,30 +591,36 @@ export function createWalker(obstacles, sea = null, wake = null) {
       cat.tilt += ((cat.sit > 0.8 ? Math.sin(rt.clock * 0.21) * 0.25 : 0) - cat.tilt) * Math.min(1, dt * 2);
       cat.swish += ((interest && interest.near ? 1 : input.rain ? 0.6 : 0) - cat.swish) * Math.min(1, dt * 1.5);
 
-      updateCamera(cameraDt, want > 0.01);
+      // Lateral and backward keys are camera-relative. Chasing the
+      // heading while holding them turns a straight path into a circle.
+      updateCamera(cameraDt, want > 0.01 && (target !== null || (mz > 0 && Math.abs(mx) < 0.08)));
       return cat;
     },
   };
 
   function home() {
     // Just up the beach below the original view, walking along the sand.
-    const p = islandPoint(HOME_THETA, 3.2);
+    const p = HOME_START;
     cat.x = p.x;
     cat.z = p.z;
     cat.y = surface(p.x, p.z);
-    cat.heading = HOME_THETA + Math.PI / 2 + 0.35;
-    cat.speed = 0;
+    cat.heading = p.heading;
+    cat.speed = cat.turn = cat.gaitAmp = cat.airPitch = 0;
+    cat.running = false;
+    wall.at = rt.escapeUntil = rt.jumpUntil = rt.ledgeUntil = -1;
+    wall.headOn = rt.blocked = rt.pinned = 0;
     cat.air = 0;
     cat.vy = 0;
     cat.idle = 0;
     cat.sit = 0;
-    cat.swim = cat.wade = cat.water = 0;
+    cat.swim = cat.wade = cat.water = cat.rising = 0;
+    cat.flow[0] = cat.flow[1] = cat.waterSlope[0] = cat.waterSlope[1] = 0;
     cat.waterY = -Infinity;
     cat.shake = 0;
     cat.shaken = true;
     last = null;
     target = null;
-    camera.yaw = cat.heading;
+    camera.yaw = cat.heading - 0.54;
     camera.elevation = CAMERA.elevation;
     camera.distance = CAMERA.distance;
     camera.targetY = cat.y;
@@ -600,31 +630,22 @@ export function createWalker(obstacles, sea = null, wake = null) {
   }
 
   function tryMove(nx, nz, drift = false) {
-    // A trunk is a wall like any other: remember its face (outward from its
-    // centre), so the cat slides along it and walks round it instead of
-    // snagging on it. A step out of a trunk the cat is already inside (a
-    // teleport, a landing) is always free.
-    if (!grid.clearOfTrunks(nx, nz, CAT_RADIUS)) {
-      const t = grid.trunk;
-      const away = hyp(nx - t.x, nz - t.z);
-      if (!(away > hyp(cat.x - t.x, cat.z - t.z) && hyp(cat.x - t.x, cat.z - t.z) < t.r + CAT_RADIUS)) {
-        wall.x = away > 1e-6 ? (nx - t.x) / away : -Math.sin(cat.heading);
-        wall.z = away > 1e-6 ? (nz - t.z) / away : -Math.cos(cat.heading);
-        wall.top = Infinity;
-        wall.at = rt.clock;
-        return false;
-      }
-    }
+    const fx = Math.sin(cat.heading), fz = Math.cos(cat.heading);
+    const hx = HEAD_FORWARD * fx, hz = HEAD_FORWARD * fz;
+    if (trunkBlocks(nx, nz, CAT_RADIUS, 0, 0) ||
+        trunkBlocks(nx + hx, nz + hz, HEAD_RADIUS, hx, hz)) return false;
     // Out past the kelp is too far for a cat.
-    if (shoreDistance(nx, nz) < -SWIM_LIMIT) return false;
-    const next = surface(nx, nz);
+    const inland = shoreDistance(nx, nz);
+    if (inland < -SWIM_LIMIT) return false;
+    const ground = groundHeight(nx, nz);
+    const next = surface(nx, nz, inland, ground);
     // Rises are measured from where the cat is: afloat, a boulder's top
     // above the water needs a scramble.
     const rise = next - (cat.air > 0 || cat.swim > 0.5 ? cat.y : surface(cat.x, cat.z));
     if (drift && rise > 0.02) return false;
     const run = hyp(nx - cat.x, nz - cat.z) || 1e-4;
     // Pebbles are stepped over; a boulder's steep flank needs a jump.
-    const tall = next - groundHeight(nx, nz) > 0.12;
+    const tall = next - ground > 0.12;
     // (The slope over at least 6 cm: a rock tile is bilinear in 6 cm cells,
     // so over a slow step's millimetres its facets read as walls; a cat
     // pinned on a boulder top could not creep off it that way.)
@@ -634,23 +655,38 @@ export function createWalker(obstacles, sea = null, wake = null) {
       climb = (surface(cat.x + (nx - cat.x) * k, cat.z + (nz - cat.z) * k) - (next - rise)) / 0.06;
     }
     if (cat.air > 0 ? rise > 0.02 : tall && rise > 0.003 && climb > 1.6) return false;
-    if (!drift && !bodyClear(nx, nz, next - rise)) return false;
+    if (!drift && !bodyClear(nx, nz, next - rise, fx, fz)) return false;
     // solid: walls, the tank, the stem and the milkwood's resting limbs.
-    const bodyY = (cat.air > 0 ? Math.max(cat.y, next) : next) + BODY_Y;
-    if (solids.touches(nx, bodyY, nz, CAT_RADIUS)) {
-      const h = solids.hit;
-      // Only a step that goes deeper into it: free to back away or slide
-      // along (a step along a curved limb crept into it by the normal).
-      if (h.d < solids.distance(cat.x, bodyY, cat.z, CAT_RADIUS + 0.5) - 1e-4) {
-        wall.x = h.nx;
-        wall.z = h.nz;
-        wall.top = h.top;
-        wall.at = rt.clock;
-        return false;
-      }
-    }
+    const feet = cat.air > 0 || cat.swim > 0.5 ? Math.max(cat.y, next) : next;
+    if (solidBlocks(nx, feet + BODY_Y, nz, CAT_RADIUS, 0, 0) ||
+        solidBlocks(nx + hx, feet + HEAD_Y, nz + hz, HEAD_RADIUS, hx, hz)) return false;
     cat.x = nx;
     cat.z = nz;
+    return true;
+  }
+
+  // Compare a probe with its previous position at the same heading.
+  // If a turn or landing started inside a solid, allow movement back out.
+  function trunkBlocks(x, z, radius, hx, hz) {
+    if (grid.clearOfTrunks(x, z, radius)) return false;
+    const t = grid.trunk;
+    const away = hyp(x - t.x, z - t.z);
+    if (away > hyp(cat.x + hx - t.x, cat.z + hz - t.z)) return false;
+    wall.x = away > 1e-6 ? (x - t.x) / away : -Math.sin(cat.heading);
+    wall.z = away > 1e-6 ? (z - t.z) / away : -Math.cos(cat.heading);
+    wall.top = Infinity;
+    wall.at = rt.clock;
+    return true;
+  }
+
+  function solidBlocks(x, y, z, radius, hx, hz) {
+    if (!solids.touches(x, y, z, radius)) return false;
+    const h = solids.hit;
+    if (h.d >= primitiveDistance(h.prim, cat.x + hx, y, cat.z + hz) - 1e-4) return false;
+    wall.x = h.nx;
+    wall.z = h.nz;
+    wall.top = h.top;
+    wall.at = rt.clock;
     return true;
   }
 
@@ -670,9 +706,7 @@ export function createWalker(obstacles, sea = null, wake = null) {
 
   // Whether the chest and shoulders fit at (x, z), paws at height `feet`.
   // A blocking rock is remembered as the wall to slide along and walk round.
-  function bodyClear(x, z, feet) {
-    const sin = Math.sin(cat.heading);
-    const cos = Math.cos(cat.heading);
+  function bodyClear(x, z, feet, sin, cos) {
     const step = cat.air > 0 || cat.swim > 0.5 ? 0.03 : STEP_UP;
     for (let k = 0; k < PROBES.length; k++) {
       const probe = PROBES[k], f = probe[0], s = probe[1], d = probe[2];
@@ -721,8 +755,8 @@ export function createWalker(obstacles, sea = null, wake = null) {
   // Walkable height: the ground mesh, the top of a boulder, or under the
   // sea the seabed the water pass draws (ocean.wgsl seabed_depth), which the
   // land mesh fades out above.
-  function surface(x, z) {
-    const h = base(x, z);
+  function surface(x, z, inland = shoreDistance(x, z), ground = groundHeight(x, z)) {
+    const h = base(x, z, inland, ground);
     // boat: its deck, where it floats.
     return ride ? Math.max(h, ride.deck(x, z)) : h;
   }
@@ -743,9 +777,8 @@ export function createWalker(obstacles, sea = null, wake = null) {
     return { on, height, tile: on === "tile" || on === "rock" ? tile : null };
   }
 
-  function base(x, z) {
-    let h = Math.max(groundHeight(x, z), grid.domeHeight(x, z));
-    const inland = shoreDistance(x, z);
+  function base(x, z, inland = shoreDistance(x, z), ground = groundHeight(x, z)) {
+    let h = Math.max(ground, grid.domeHeight(x, z));
     if (inland < 0) h = Math.max(h, -seabedDepth(-inland, shoreAlong(x, z)));
     return h;
   }
@@ -884,12 +917,10 @@ export function createWalker(obstacles, sea = null, wake = null) {
     camera.x = x;
     camera.y = y;
     camera.z = z;
-    // solid: the lens never ends up in a wall or a timber. The springs can
-    // carry it into one for a moment; it is pulled in along the line to
-    // the cat, at once. (The springs keep their state: the pull eases off
-    // by itself as the unguarded lens comes clear, so it never steps;
-    // shortening the arm itself here left it stuck at the cat's back.)
-    if (solids.distance(camera.x, camera.y, camera.z, LENS_CLEARANCE) < LENS_GUARD) pullClear(tx, ty, tz);
+    // Sweep the actual spring-smoothed boom, not just the endpoint.
+    // A thin wall can pass entirely between the cat and a clear lens
+    // when orbiting. The ideal arm above already uses a wider margin.
+    pullClear(tx, ty, tz);
     // Pulled right in to the cat's back: look down on it from above
     // instead, as far up as is clear, blending in as the boom shortens
     // (a switch here flicked between the two views frame to frame).
@@ -935,7 +966,8 @@ export function createWalker(obstacles, sea = null, wake = null) {
   // ashore; at sea, only a moored or drifting hull (its deck raised to the
   // gunwale), never the sea surface (−∞).
   function lensGround(x, z) {
-    if (shoreDistance(x, z) > -1) return surface(x, z);
+    const inland = shoreDistance(x, z);
+    if (inland > -1) return surface(x, z, inland);
     if (!ride) return -Infinity;
     const deck = ride.deck(x, z);
     return deck > -Infinity ? deck + 0.5 : -Infinity;

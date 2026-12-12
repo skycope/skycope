@@ -52,6 +52,7 @@ import { CAT_SCALE } from "./cat-rig.js";
 import { reviewFixture, applyReviewFixture, storyFixture, applyStoryFixture } from "./review-fixtures.js";
 // The loading veil (index.html starts it before this module loads).
 import { loading } from "./loading-screen.js";
+import { HOME_VIEW } from "./loading-sky.js";
 // thread: discoveries, score inputs, photo mode, small moments (thread.js).
 import { createThread } from "./thread.js";
 // quality: render sizes and what to shed under load (src/quality.js).
@@ -700,11 +701,21 @@ async function startAtmosphere() {
   const { createLandscape } = await import("./landscape.js");
   if (state.disposed) return;
   loading.progress("island");
-  state.landscape = createLandscape(
-    document.querySelector("#landscape"),
-    state.seed,
-    { light: LIGHT },
-  );
+  // Pipeline layouts are fixed before the shore textures are bound.
+  // Start the driver work alongside CPU island generation. All six passes
+  // compile independently and only need to meet before the first draw.
+  await Promise.all([
+    tablePass.compile(skyTable),
+    cloudPass.compile(cloudTarget),
+    atmosphere.compile(skyTarget.write),
+    wavesPass.compile(wavesTarget),
+    foamPass.compile(foamTarget.write),
+    water.compile({ colors: [output.format] }),
+    Promise.resolve().then(() => {
+      state.landscape = createLandscape(document.querySelector("#landscape"), state.seed, { light: LIGHT });
+    }),
+  ]);
+  if (state.disposed) return;
   // The boulders the sea laps against, from the same seeded layout.
   const shore = createShoreTextures(gpu.gpu, state.landscape.shoreRocks);
   const land = createLandTexture(gpu.gpu, state.landscape.landField);
@@ -722,7 +733,7 @@ async function startAtmosphere() {
     format: "rgba32float",
     usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
   });
-  updateIslandTable(islandTable, state.flight ?? FIRST_VIEW, state.celestial);
+  updateIslandTable(islandTable, state.flight ?? HOME_VIEW, state.celestial);
   Object.assign(waterSet, { shoreRocks: shore.rocks.createView(), shoreGrid: shore.grid.createView(), landField: land.createView(), catWake: state.wakeTexture.createView(), islandTable: islandTable.createView() });
   water.set(waterSet);
   state.sea = createSea(state.seed, waveModes.data);
@@ -739,12 +750,6 @@ async function startAtmosphere() {
   state.landscape.resize(window.innerWidth, window.innerHeight, state.sizes.land);
   state.landscape.setQuality(state.settings);
   await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-  await tablePass.compile(skyTable);
-  await cloudPass.compile(cloudTarget);
-  await atmosphere.compile(skyTarget.write);
-  await wavesPass.compile(wavesTarget);
-  await foamPass.compile(foamTarget.write);
-  await water.compile({ colors: [output.format] });
   if (state.disposed) return;
   loading.progress("shaders");
   gpu.onError(useFallback);
@@ -819,6 +824,9 @@ async function startAtmosphere() {
     state.gpuMs = total;
   });
   const timedPass = (name, output) => (spans ? { target: output, timer: spans[name] } : output);
+  // The scattering table is in world directions. Only the astronomical
+  // clock changes it, regardless of camera motion, weather and resolution.
+  let tableSky = null;
   state.renderFrame = (currentFrame) => {
     state.inFrame = true;
     const cpuStarted = performance.now();
@@ -867,7 +875,8 @@ async function startAtmosphere() {
       temporal: [jitter[0], jitter[1], state.skyFrames > 0 ? 1 : 0, 0],
       previous: [view.azimuth, view.pitch, ...(view.pointer ?? state.pointer)],
     };
-    tablePass.set({ atmosphere: skyUniforms });
+    const refreshTable = tableSky !== state.celestial;
+    if (refreshTable) tablePass.set({ atmosphere: skyUniforms });
     cloudPass.set({ atmosphere: skyUniforms });
     // Textures are rebound every frame: the history alternates, and a resize
     // replaces the cloud layer's texture.
@@ -884,7 +893,10 @@ async function startAtmosphere() {
     if (wake) gpu.gpu.queue.writeTexture({ texture: state.wakeTexture }, wake, { bytesPerRow: 64 * 16 }, [64, 1]);
     currentFrame.pass(timedPass("waves", wavesTarget), wavesPass);
     if (stepFoam) currentFrame.pass(timedPass("foam", foamTarget.write), foamPass);
-    currentFrame.pass(timedPass("table", skyTable), tablePass);
+    if (refreshTable) {
+      currentFrame.pass(timedPass("table", skyTable), tablePass);
+      tableSky = state.celestial;
+    }
     currentFrame.pass(timedPass("clouds", cloudTarget), cloudPass);
     currentFrame.pass(timedPass("sky", skyTarget.write), skyPass);
     currentFrame.pass(timedPass("water", output), waterPass);
@@ -958,15 +970,16 @@ function sharpen() {
   note("reveal", { ms: REVEAL_MS });
 }
 
-// Until the walker exists (the landscape builds it), shaders compile against
-// the old home view.
-const FIRST_VIEW = { x: 6, y: 4.5, z: 0, azimuth: (315 * Math.PI) / 180, pitch: 0.10472 };
-
 function createUniforms() {
-  const view = state.flight ?? FIRST_VIEW;
+  const view = state.flight ?? HOME_VIEW;
   const sky = state.celestial;
   const weather = state.weather;
-  const light = (state.lighting = lightingAt(sky, weather));
+  if (state.lightSky !== sky || state.lightWeather !== weather) {
+    state.lighting = lightingAt(sky, weather);
+    state.lightSky = sky;
+    state.lightWeather = weather;
+  }
+  const light = state.lighting;
   return {
     resolution: state.output.size,
     pointer: state.pointer,

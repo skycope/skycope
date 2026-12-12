@@ -27,8 +27,8 @@
 // glsl: begin
 const TONE_GAIN: f32 = 1.6;
 const VIBRANCE: f32 = 0.04;
-const OVERCAST_BALANCE: vec3f = vec3f(0.94, 0.99, 1.08);
-const OVERCAST_VIBRANCE: f32 = 0.14;
+const OVERCAST_BALANCE: vec3f = vec3f(0.97, 1.0, 1.045);
+const OVERCAST_VIBRANCE: f32 = 0.065;
 fn tone_curve(hdr: vec3f, adapt: f32) -> vec3f {
   let rods: f32 = clamp(adapt, 0.0, 1.0);
   let overcast: f32 = clamp(-adapt, 0.0, 1.0);
@@ -43,11 +43,11 @@ fn tone_curve(hdr: vec3f, adapt: f32) -> vec3f {
   let cones: f32 = smoothstep(0.18, 0.55, warm) * smoothstep(0.08, 0.3, scotopic);
   color = mix(color, vec3f(0.72, 0.9, 1.35) * scotopic, rods * 0.6 * (1.0 - smoothstep(0.25, 1.5, scotopic)) * (1.0 - 0.9 * cones));
   let low: f32 = min(color.r, min(color.g, color.b));
-  if (low < 0.08) {
-    color -= low - 6.25 * low * low;
-  } else {
-    color -= 0.04;
-  }
+  // Retain a little response in the darkest channel. A zero slope at
+  // black turned cool shadows into saturated blue outlines. Keep the
+  // shoulder and the midtone offset unchanged, including at the join.
+  let toe: f32 = min(low, 0.1);
+  color -= toe * (0.8 - 4.0 * toe);
   let peak: f32 = max(color.r, max(color.g, color.b));
   if (peak >= 0.76) {
     let new_peak: f32 = 1.0 - 0.0576 / (peak - 0.52);

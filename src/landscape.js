@@ -154,7 +154,7 @@ export function createLandscape(canvas, seed, { light = false } = {}) {
   let flyPixels = 600, magicScan = 0, starLevel = 0;
   // The distant islands: their own scene and depth range, drawn first.
   const archipelago = createArchipelago(seed, { light });
-  // Vignette, rain on the lens, veiling glare and grain, over both layers.
+  // Veiling glare, over both layers.
   const lens = createLens();
   renderer.info.autoReset = false;
   const precipitation = createPrecipitation(scene, seed, { light, habitat: forest.habitat, obstacles: forest.obstacles });
@@ -182,7 +182,7 @@ export function createLandscape(canvas, seed, { light = false } = {}) {
   const skySH = new THREE.SphericalHarmonics3();
   const shBasis = new Array(9).fill(0);
   const shDirection = new THREE.Vector3();
-  let domeRatio = null;
+  let domeRatio = null, domeMean = [1, 1, 1];
   let domeKey = "";
   let domeTime = 0;
   // stability: the shadow anchor (with hysteresis), the sun of the last
@@ -424,6 +424,7 @@ export function createLandscape(canvas, seed, { light = false } = {}) {
         domeKey = sunKey;
         domeTime = now;
         domeRatio = skyDomeRatio(celestial.sun, envWidth);
+        domeMean = skyDomeMean(domeRatio, envWidth);
         domeFresh = sunMoved;
       }
       const cloudLight = celestial.sun.map((v, i) => v * (1 - night) + celestial.moon[i] * night);
@@ -505,6 +506,7 @@ export function createLandscape(canvas, seed, { light = false } = {}) {
         pixelScale,
         wind,
         rain,
+        aboard: Boolean(boat?.ride?.aboard),
         lamp: boat?.catLamp ?? null, // boat:
       }, wake);
       if (wake) forest.updateCatWater(wake.paws, wake.body.flow);
@@ -525,7 +527,7 @@ export function createLandscape(canvas, seed, { light = false } = {}) {
       motes.update(time, wind, camera.position, sunWorld, moteLight, pixelScale, moteWave);
       wisp.update(time, night, renderer.domElement.height); // wisp:
       lens.update({
-        camera, time, rain, wind, sky: lighting.sky, sunDirection: sunWorld, sunColour: sun.color,
+        camera, sunDirection: sunWorld, sunColour: sun.color,
         sunVisible: cloudBeam * THREE.MathUtils.smoothstep(sunWorld.y, -0.01, 0.06) * (1 - night),
         width: renderer.domElement.width, height: renderer.domElement.height,
       });
@@ -821,8 +823,7 @@ export function createLandscape(canvas, seed, { light = false } = {}) {
     // the exposure uniform (tone.wgsl).
     renderer.toneMappingExposure = 1 + toneAdapt(night, cover);
     scene.environmentIntensity = exposure * nightFill;
-    const mean = skyDomeMean(domeRatio, envWidth, uniform);
-    const sky = lighting.sky.map((v, i) => v * mean[i] * (1 + cover * 0.45));
+    const sky = lighting.sky.map((v, i) => v * (domeMean[i] * (1 - uniform) + uniform) * (1 + cover * 0.45));
     // Ground bounce: the island's mean albedo (sand, soil and leaves) under
     // sun and sky, at its true brightness relative to the sky, so undersides
     // stay darker than tops instead of being lifted to match them.

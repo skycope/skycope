@@ -7,7 +7,7 @@ import { seededRandom } from "./random.js";
 // recurve, needles spiral up a shoot. Vertex colour carries the organ's own
 // gradients (a dark sheath, a dry tip, a pale bract base) and multiplies the
 // instance colour; `leafFlutter` (phase, hinge weight) lets every blade or
-// leaflet flutter on its own stalk. No textures.
+// leaflet flutter on its own stalk.
 
 const GOLDEN_ANGLE = 2.39996;
 
@@ -56,7 +56,10 @@ export function tuftGeometry(blades = 24, levels = 3, heads = 0) {
   const v = new THREE.Vector3();
   for (let b = 0; b < blades; b++) {
     const azimuth = b * GOLDEN_ANGLE + random() * 0.5;
-    const outer = b / blades;
+    // A progressive radial sequence: even the first five tillers
+    // include both upright and arching blades. Their tips stay put as
+    // the outer LODs drop neighbours instead of restyling the whole tuft.
+    const outer = (0.1 + b * 0.41421356237) % 1;
     const lean = 0.05 + Math.pow(outer, 1.3) * 0.75 + random() * 0.15;
     const height = (0.45 + random() * 0.6) * (1 - outer * 0.3);
     const width = (0.009 + random() * 0.006) * widen;
@@ -112,11 +115,11 @@ export function tuftGeometry(blades = 24, levels = 3, heads = 0) {
       const angle = azimuth + s * GOLDEN_ANGLE;
       const at = top.clone().lerp(new THREE.Vector3(0, 0, 0), s * 0.022);
       const hang = new THREE.Vector3(Math.cos(angle) * 0.05, -0.05 - random() * 0.05, Math.sin(angle) * 0.05);
-      const start = at.clone().addScaledVector(hang, 0.3);
+      const start = at;
       const side = new THREE.Vector3(-Math.sin(angle), 0, Math.cos(angle)).multiplyScalar(0.005);
       const straw = [0.95, 0.85, 0.55];
-      const p0 = m.vertex(start.clone().sub(side), straw, phase, 1);
-      const p1 = m.vertex(start.clone().add(side), straw, phase, 1);
+      const p0 = m.vertex(start.clone().sub(side), straw, phase, 1 - s * 0.022);
+      const p1 = m.vertex(start.clone().add(side), straw, phase, 1 - s * 0.022);
       const p2 = m.vertex(at.clone().add(hang), straw, phase, 1);
       m.tri(p0, p2, p1);
     }
@@ -146,7 +149,11 @@ export function reedGeometry(culms = 30, detail = 1) {
     const sheath = [0.42, 0.32, 0.22];
     const culm = [0.85, 0.9, 0.8];
     const tan = [1.3, 1.05, 0.7];
+    // Slender stems arch outward near the tip. Keep their tips identical
+    // to the simple far version, where the bow is subpixel.
     const mid = base.clone().addScaledVector(dir, length * 0.5);
+    mid.x -= dir.x * length * 0.14;
+    mid.z -= dir.z * length * 0.14;
     const tip = base.clone().addScaledVector(dir, length);
     if (detail) {
       const a = m.vertex(base.clone().sub(side), sheath, phase, 0);
@@ -308,119 +315,121 @@ export function succulentGeometry(detail = 1) {
   return m.finish();
 }
 
-// A fynbos shrub as one mass of foliage (renosterbos, blombos, pelargonium;
-// a sour-fig mat when squashed flat), grown the way a bush looks from a few
-// metres: a cluster of rounded leafy lumps, one over each branch system,
-// crowding round a central one and piled a little higher in the middle, so
-// the outline is a run of soft bulges rather than one smooth dome. Small
-// leafy sprigs stand off the lumps near the cat. Unit size: about 1 across
-// and 1 tall, the lumps' feet a little below y = 0 so the bush sits in
-// sloping ground.
-//
-// Shading: every normal is bent halfway from its lump toward the whole
-// mass (radial from a point low in the bush), so the bush shades as one
-// volume with its lumps modelled inside it, not as cards. Vertex colour
-// bakes the occlusion: dark at the foot, darker still in the creases where
-// lumps meet and on a lump's inward side, light on the crown; and each
-// sprig's lighter midrib and, on a few, a dry tip. `leafFlutter` lets only
-// the sprig tips flutter. `detail` 3, 2, 1, 0: 501, 277, 140 and 24
-// triangles (the finest only within a few metres of the eye; eight sectors at the
-// coarse levels: six read as hexagonal pyramids from the beach).
-export function shrubMassGeometry(detail = 3) {
-  const m = mesher();
-  const random = seededRandom(67);
-  const centre = new THREE.Vector3(0, 0.15, 0);
-  // The lumps (centre x, y, z, radius), the same layout at every detail
-  // level; coarser levels keep the biggest and swell them to cover.
-  const lumps = [[0, 0.5, 0, 0.5]];
-  for (let i = 0; i < 5; i++) {
-    const a = i * 1.257 + 0.3 + (random() - 0.5) * 0.4;
-    const r = 0.36 + random() * 0.1;
-    lumps.push([Math.cos(a) * (0.98 - r), 0.24 + random() * 0.12, Math.sin(a) * (0.98 - r), r]);
-  }
-  lumps.push([0.12, 0.72, -0.1, 0.32]);
-  const [keep, sectors, rings, sprigs, grow] = [[7, 9, 3, 30, 1], [7, 7, 2, 16, 1], [5, 8, 1, 10, 1.1], [1, 8, 1, 0, 1.6]][3 - detail];
-  const occlusion = (p, n) => {
-    const foot = 0.46 + 0.54 * Math.pow(Math.min(1, Math.max(0, (p.y + 0.05) / 0.9)), 0.75);
-    // Facing into the bush (toward its axis) or down: a crease.
-    const out = p.clone().sub(centre).setY(0).normalize();
-    const crease = 0.72 + 0.28 * Math.min(1, Math.max(0, n.dot(out) * 0.7 + n.y * 0.6 + 0.35));
-    return foot * crease;
-  };
-  const normalsOut = [];
-  const vertex = (p, n, shade, tint = [1, 1, 1], phase = 0, hinge = 0) => {
-    normalsOut.push(n);
-    return m.vertex(p, [shade * tint[0], shade * tint[1], shade * tint[2]], phase, hinge);
-  };
-  const bent = (p, lumpNormal) => p.clone().sub(centre).normalize().add(lumpNormal).normalize();
-  for (const [cx, cy, cz, radius] of lumps.slice(0, keep)) {
-    const r0 = radius * grow;
-    const c = new THREE.Vector3(cx, keep === 1 ? 0.42 : cy, cz);
-    const rowsOut = [];
-    // From under the neighbours (e = -0.55) to near the top, then a cap.
-    for (let ring = 0; ring <= rings; ring++) {
-      // (One ring above the foot sits at ~30°: a single ring higher up
-      // made each lump a cone.)
-      const e = rings === 1 ? (ring ? 0.5 : -0.55) : -0.55 + (ring / (rings + 0.55)) * (Math.PI / 2 + 0.55);
-      const row = [];
-      for (let s = 0; s < sectors; s++) {
-        const a = (s / sectors) * Math.PI * 2 + ring * 0.45 + cx * 3;
-        const n = new THREE.Vector3(Math.cos(a) * Math.cos(e), Math.sin(e), Math.sin(a) * Math.cos(e));
-        const wobble = 1 + (random() - 0.5) * 0.16;
-        const p = c.clone().addScaledVector(n, r0 * wobble);
-        if (keep === 1) p.y = Math.max(-0.08, p.y);
-        const hue = (random() - 0.5) * 0.1;
-        row.push(vertex(p, bent(p, n), occlusion(p, n) * (0.9 + random() * 0.2), [1 + hue, 1, 1 - hue * 1.4]));
-      }
-      rowsOut.push(row);
+// A pinnate shoot in local coordinates. The opacity is shared by the colour
+// and depth passes so the same gaps admit sun and show through to the sky.
+// Bake once, in linear space. Every leaf has two flanks and a lighter rib.
+export function shootMap() {
+  const n = 256, pixels = new Uint8Array(n * n * 4), random = seededRandom(763);
+  function stroke(x, y, dx, dy, width, tint, stem = false) {
+    const len = Math.hypot(dx, dy);
+    const start = Math.max(0, Math.floor(Math.min(y, y + dy) - width));
+    const end = Math.min(n, Math.ceil(Math.max(y, y + dy) + width));
+    const left = Math.max(0, Math.floor(Math.min(x, x + dx) - width));
+    const right = Math.min(n, Math.ceil(Math.max(x, x + dx) + width));
+    for (let j = start; j < end; j++) for (let i = left; i < right; i++) {
+      const f = ((i - x) * dx + (j - y) * dy) / (len * len);
+      if (f < 0 || f > 1) continue;
+      const side = ((i - x) * dy - (j - y) * dx) / len;
+      const r = width * (stem ? 1 - f * .65 : Math.sqrt(f * (1 - f)) * 2);
+      if (Math.abs(side) > r) continue;
+      const k = (j * n + i) * 4;
+      const l = tint * (.68 + f * .32) * (Math.abs(side) < .8 ? 1.22 : side < 0 ? .81 : 1);
+      pixels[k] = Math.min(255, l * (stem ? 1.23 : .95 + .11 * f));
+      pixels[k + 1] = Math.min(255, l);
+      pixels[k + 2] = Math.min(255, l * (stem ? .72 : .9));
+      pixels[k + 3] = 255;
     }
-    const topN = new THREE.Vector3(0, 1, 0);
-    // The crown of a lump is flattened a little: leaves splay out on top.
-    const top = c.clone().addScaledVector(topN, r0 * (rings === 1 ? 0.86 : 0.94));
-    const cap = vertex(top, bent(top, topN), occlusion(top, topN) * 1.04);
-    for (let ring = 0; ring < rings; ring++)
-      for (let s = 0; s < sectors; s++) {
-        const s1 = (s + 1) % sectors;
-        m.tri(rowsOut[ring][s], rowsOut[ring + 1][s], rowsOut[ring][s1]);
-        m.tri(rowsOut[ring][s1], rowsOut[ring + 1][s], rowsOut[ring + 1][s1]);
-      }
-    for (let s = 0; s < sectors; s++) m.tri(rowsOut[rings][s], cap, rowsOut[rings][(s + 1) % sectors]);
   }
-  // Sprigs: small leafy shoots lying along the lumps and lifting off at the
-  // tip, so the outline frays near the cat. Two triangles each, a lighter
-  // midrib line from base to tip; a few dry tips.
-  for (let i = 0; i < sprigs; i++) {
-    const [cx, cy, cz, radius] = lumps[i % lumps.length];
-    const a = i * GOLDEN_ANGLE + random() * 0.8;
-    // On the sides of the lumps, where they fray the outline.
-    const e = 0.05 + random() * 0.75;
-    const n = new THREE.Vector3(Math.cos(a) * Math.cos(e), Math.sin(e), Math.sin(a) * Math.cos(e));
-    const base = new THREE.Vector3(cx, cy, cz).addScaledVector(n, radius * 0.93);
-    const along = new THREE.Vector3(0, 1, 0).addScaledVector(n, -n.y);
-    if (along.lengthSq() < 0.04) along.set(-Math.sin(a), 0, Math.cos(a));
-    along.normalize();
-    const dir = along.multiplyScalar(0.95).addScaledVector(n, 0.32).normalize();
-    const side = new THREE.Vector3().crossVectors(dir, n).normalize();
-    const length = 0.13 + random() * 0.09;
-    const width = length * (0.42 + random() * 0.12);
-    const dry = random() < 0.15;
+  stroke(128, 0, 0, 253, 6, 148, true);
+  for (let j = 0; j < 17; j++) {
+    const y = 20 + j * 11.5;
+    const sign = j % 2 ? 1 : -1;
+    const dx = sign * (62 + random() * 22) * (1 - (j / 18) ** 3);
+    const dy = 32 + random() * 15;
+    stroke(128, y, dx, dy, 3, 171, true);
+    for (let i = 0; i < 9; i++) {
+      const t = .12 + i * .102, side = i % 2 ? 1 : -1;
+      const reach = .6 + .4 * random();
+      stroke(128 + dx * t, y + dy * t, sign * (27 + side * 15) * reach,
+        (12 - side * 23) * reach, 4 + random() * 3, 148 + random() * 96);
+    }
+  }
+  // Dilate colour under the transparent border for bilinear filtering.
+  for (let k = 0; k < pixels.length; k += 4) if (!pixels[k + 3]) pixels.fill(155, k, k + 3);
+  const texture = new THREE.DataTexture(pixels, n, n);
+  texture.generateMipmaps = true;
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
+  texture.magFilter = THREE.LinearFilter;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+// Eleven persistent stems, forking into finer shoots near the eye. Each
+// spray folds about its midrib and then bends along the growth axis.
+// Farther out, fewer and wider fronds occupy the same crown.
+export function shrubMassGeometry(detail = 3) {
+  const m = mesher(), uv = [], normals = [];
+  const forks = [1, 2, 3, 4][detail];
+  const steps = [1, 1, 2, 2][detail];
+  const folded = detail >= 2;
+  const up = new THREE.Vector3(0, 1, 0);
+  const add = (p, n, u, v, colour, phase, hinge) => {
+    normals.push(n);
+    uv.push(u, v);
+    return m.vertex(p, colour, phase, hinge);
+  };
+  for (let j = 0; j < 11; j++) {
+    const random = seededRandom(67 + 541 * j);
+    const angle = j * GOLDEN_ANGLE + random() * .33;
+    const out = new THREE.Vector3(Math.cos(angle), 0, Math.sin(angle));
+    const across = new THREE.Vector3(-out.z, 0, out.x);
+    const radius = .08 + Math.sqrt(j / 10) * .78;
+    const height = (1.08 - radius ** 2 * .73) * (.86 + .19 * random());
+    const crown = out.clone().multiplyScalar(radius).setY(height);
+    const foot = out.clone().multiplyScalar(.12 * radius).setY(-.10);
+    const joint = foot.clone().lerp(crown, .35);
     const phase = random();
-    const normal = bent(base, n);
-    const shade = occlusion(base, n);
-    const hue = (random() - 0.5) * 0.14;
-    const leafTint = [1 + hue, 1, 1 - hue * 1.4];
-    const b = vertex(base, normal, shade * 0.85, leafTint, phase, 0);
-    const l = vertex(base.clone().addScaledVector(dir, length * 0.45).addScaledVector(side, -width), normal, shade * 0.9, leafTint, phase, 0.45);
-    const r = vertex(base.clone().addScaledVector(dir, length * 0.45).addScaledVector(side, width), normal, shade * 0.9, leafTint, phase, 0.45);
-    const tip = vertex(base.clone().addScaledVector(dir, length).addScaledVector(n, length * 0.15), normal, shade * 1.1, dry ? [1.55, 1.2, 0.62] : [1.06 + hue, 1.06, 0.92], phase, 1);
-    // Split along the midrib (base to tip), so it shades as a line.
-    m.tri(b, l, tip);
-    m.tri(b, tip, r);
+    const outer = out.clone().multiplyScalar(radius).addScaledVector(up, height).normalize();
+    if (detail) {
+      const wood = [.59, .42, .27];
+      const l = add(foot.clone().addScaledVector(across, -.024), outer, .5, .1, wood, phase, 0);
+      const r = add(foot.clone().addScaledVector(across, .024), outer, .5, .1, wood, phase, 0);
+      const a = add(joint.clone().addScaledVector(across, -.014), outer, .5, .3, wood, phase, 0);
+      const b = add(joint.clone().addScaledVector(across, .014), outer, .5, .3, wood, phase, 0);
+      m.tri(l, a, r); m.tri(r, a, b);
+    }
+    for (let f = 0; f < forks; f++) {
+      const root = detail ? joint : foot;
+      const tip = crown.clone();
+      if (f) tip.addScaledVector(across, (f === 1 ? 1 : f === 2 ? -1 : .22) * (.19 + random() * .17))
+        .addScaledVector(out, f === 3 ? -.26 : .035).addScaledVector(up, f === 3 ? .04 : -.12);
+      const axis = tip.clone().sub(root).normalize();
+      const side = across.clone().applyAxisAngle(axis, (f ? f * 1.29 : 0) + random() * .48 - .24);
+      const width = [.54, .34, .24, .205][detail] * (.88 + random() * .25);
+      const hue = random() * .26 - .09;
+      const segments = detail === 2 && f === 2 ? 1 : steps;
+      let prev;
+      for (let t = 0; t <= segments; t++) {
+        const v = t / segments, row = [];
+        const spine = root.clone().lerp(tip, v).addScaledVector(up, .08 * Math.sin(Math.PI * v));
+        for (let k = -1; k <= 1; k += folded ? 1 : 2) {
+          const p = spine.clone().addScaledVector(side, width * k * (.7 + .3 * v))
+            .addScaledVector(outer, -Math.abs(k) * width * .27 * v);
+          const normal = outer.clone().addScaledVector(side, k * .56).addScaledVector(up, .25 * v).normalize();
+          const b = (.74 + .99 * v) * (.86 + .24 * height);
+          row.push(add(p, normal, .5 + .5 * k, v, [b * (1 + hue), b, b * (1 - hue)], phase + f * .21, v * v));
+        }
+        if (prev) for (let i = 1; i < row.length; i++) {
+          m.tri(prev[i-1], row[i-1], prev[i]); m.tri(prev[i], row[i-1], row[i]);
+        }
+        prev = row;
+      }
+    }
   }
-  const geometry = m.finish();
-  const normal = geometry.attributes.normal;
-  normalsOut.forEach((n, i) => normal.setXYZ(i, n.x, n.y, n.z));
-  return geometry;
+  const g = m.finish();
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  normals.forEach((n, i) => g.attributes.normal.setXYZ(i, n.x, n.y, n.z));
+  return g;
 }
 
 // A heath shoot (erica, fine-leaved fynbos): needle leaves in a tight spiral

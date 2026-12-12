@@ -8,6 +8,7 @@ import {
   noise2,
   smoothstep,
 } from "./terrain.js";
+import { cloudNoiseData } from "./cloud-noise.js";
 import { seededRandom } from "./random.js";
 import { createVegetation } from "./vegetation.js";
 import { graniteAt } from "./habitat.js";
@@ -33,15 +34,33 @@ import {
   pincushionGeometry,
   proteaGeometry,
   daisyGeometry,
-  shrubMassGeometry,
+  shrubMassGeometry, shootMap,
 } from "./plant-forms.js";
 
-// All assets are built from geometry. No downloaded or generated images/textures.
+// Reuse the sky's seeded random bytes. One filtered lookup replaces the
+// 4 / 8 corner hashes per octave on ground / granite, including bark.
+// No mip chain: each material filters by its own projected footprint.
+function surfaceNoise(seed) {
+  const bytes = cloudNoiseData(seed);
+  const field = new THREE.DataTexture(bytes.subarray(0, 256 * 256), 256, 256, THREE.RedFormat);
+  const volume = new THREE.Data3DTexture(bytes, 64, 64, 64);
+  volume.format = THREE.RedFormat;
+  volume.wrapR = THREE.RepeatWrapping;
+  for (const map of [field, volume]) {
+    map.wrapS = map.wrapT = THREE.RepeatWrapping;
+    map.magFilter = map.minFilter = THREE.LinearFilter;
+    map.needsUpdate = true;
+  }
+  return { surfaceField: { value: field }, surfaceVolume: { value: volume } };
+}
+
+// All assets are procedural.
 // Materials share one uniform set: three wind bands in the vertex stage, and
 // translucency, sun glints and depth-graded fog in the fragment stage.
 export function createForest(scene, seed, { light = false } = {}) {
   const shared = {
     breezeTime: { value: 0 },
+    gustTravel: { value: 0 },
     breezeStrength: { value: 0.4 },
     breezeDir: { value: new THREE.Vector2(0.9, -0.436) },
     sunDirView: { value: new THREE.Vector3(0, 1, 0) },
@@ -58,6 +77,7 @@ export function createForest(scene, seed, { light = false } = {}) {
     catPush: { value: new THREE.Vector4(0, 0, 0.4, 0) },
     // move: where the cat has just been (x, z, how hard the plants there
     // are still bent: 1 pressed, then a damped swing back through upright).
+    pushBounds: { value: new THREE.Vector4() },
     catTrail: { value: Array.from({ length: 3 }, () => new THREE.Vector4()) },
     // move: the line of sight kept clear of leaves (FOLD_GLSL).
     sightLine: { value: new THREE.Vector4() },
@@ -80,6 +100,7 @@ export function createForest(scene, seed, { light = false } = {}) {
     groundField: { value: null },
     groundRect: { value: new THREE.Vector4() },
     // land-magic: the gifts' light on the land (land-magic.js).
+    ...surfaceNoise(seed),
     ...magicUniforms(),
   };
   // `?perf` QA: the console can read and tweak the shared lighting uniforms.
@@ -160,22 +181,16 @@ export function createForest(scene, seed, { light = false } = {}) {
     foliage: true,
     bent: 0.5,
   });
-  // The island carries ~200k shoots, and past ~60 m each covers only a few
-  // pixels: the layer was bound by vertex work on pixel-sized triangles, not
-  // by fill. Far levels keep a half, then a third, of the shoots (a stable
-  // per-shoot choice), grown so the canopy covers the same area. Near shoots
-  // are 10 small folded leaves (60 triangles, 70 vertices; 14 cost 84 and
-  // the extra four were hidden by their neighbours), only round the cat: past
-  // ~10 m a leaf is a few pixels and its folds are invisible. Then 7, 3 and 1
-  // larger leaf cards (28, 12, 4 vertices); from ~35 m every shoot is three
-  // cards (a shoot is ~10 px there), from 55 m half of them. (The levels cross-fade: instance-lod.js.)
+  // Keep the folds near the lens. shootGeometry scales each card by
+  // 1/sqrt(count), so fewer cards still cover the same area. At a distance
+  // also thin whole shoots, compensating for their area with grow.
   addInstances(scene, shootGeometry(10, 1), clusterMaterial, clusters, true, [
-    { geometry: shootGeometry(7, 0), grow: 1.12, distance: 10 },
+    { geometry: shootGeometry(6, 0), grow: 1.12, distance: 8 },
     // Shoots deep inside a crown (vegetation.js `inner`) are hidden by the
     // outer ones from anywhere but under the tree: drawn near only.
-    { geometry: shootGeometry(5, 0), grow: 1.2, keep: (c) => !c.inner, distance: 20 },
-    { geometry: shootGeometry(3, 0), grow: 1.35, keep: (c) => !c.inner, distance: 35 },
-    { geometry: shootGeometry(3, 0), grow: 1.35 * Math.SQRT2, keep: (c) => !c.inner && shootShare(c) < 0.5, distance: 55 },
+    { geometry: shootGeometry(4, 0), grow: 1.2, keep: (c) => !c.inner, distance: 16 },
+    { geometry: shootGeometry(3, 0), grow: 1.35, keep: (c) => !c.inner, distance: 29 },
+    { geometry: shootGeometry(2, 0), grow: 1.35 * Math.SQRT2, keep: (c) => !c.inner && shootShare(c) < 0.5, distance: 48 },
     { geometry: shootGeometry(1, 0), grow: 1.9 * Math.sqrt(3), keep: (c) => !c.inner && shootShare(c) < 0.34, distance: 100 },
   ], { shadowGrow: SHADOW_GROW });
   const bladeMaterial = new THREE.MeshStandardMaterial({
@@ -228,30 +243,22 @@ export function createForest(scene, seed, { light = false } = {}) {
     { geometry: needleGeometry(4), grow: 1.3, distance: 27 },
     { geometry: needleGeometry(4), grow: 1.5, keep: (c) => shootShare(c) < 0.5, distance: 60 },
   ], { shadowGrow: SHADOW_GROW, label: "needles" });
-  // Fynbos shrubs, one rounded mass each (plant-forms.js shrubMassGeometry):
-  // the understory. Leaves are drawn per pixel on the dome (MASS_LEAF_GLSL),
-  // sprigs break its outline near the cat; normals are baked to the mass,
-  // so the material bends them only a little toward the sky; the foot
-  // darkens into the soil (ROOTED and the baked occlusion). Past ~20 m a
-  // shrub is a lumpy 18-triangle dome, and from 70 m the painted scrub on
-  // the ground carries it alone.
+  // Forked fynbos shoots share one mipmapped cutout across every LOD.
+  // Depth writes stay on, including in the shadow pass.
+  const shootTexture = shootMap();
   const massMaterial = new THREE.MeshStandardMaterial({
-    name: "shrubs",
-    color: 0xffffff,
-    roughness: 0.75,
-    vertexColors: true,
-    side: THREE.DoubleSide,
+    name: "shrubs", color: 0xffffff, roughness: 0.71, vertexColors: true,
+    map: shootTexture, alphaTest: .37, side: THREE.DoubleSide,
   });
-  // (A dome is smooth at leaf scale: its sun sparkle would be one broad
-  // white highlight, so it barely mirrors.)
-  patchMaterial(massMaterial, shared, { sway: true, flutter: 0.04, foliage: true, bent: 0.2, rooted: 0.22, sheen: 0.1, mass: true });
+  massMaterial.addEventListener("dispose", () => shootTexture.dispose());
+  patchMaterial(massMaterial, shared, { sway: true, flutter: 0.023, foliage: true, bent: 0.21, rooted: 0.19, sheen: 0.27, mass: true });
   addInstances(scene, shrubMassGeometry(3), massMaterial, masses, true, [
-    { geometry: shrubMassGeometry(2), distance: 3.6 },
-    { geometry: shrubMassGeometry(1), distance: 8 },
-    { geometry: shrubMassGeometry(0), distance: 18 },
+    { geometry: shrubMassGeometry(2), distance: 4.8 },
+    { geometry: shrubMassGeometry(1), distance: 10 },
+    { geometry: shrubMassGeometry(0), distance: 21 },
     { geometry: shrubMassGeometry(0), keep: (m) => m.scale.x > 0.3 || shootShare(m) < 0.5, distance: 45 },
     { keep: () => false, distance: 75 },
-  ], { chunk: 40 });
+  ], { chunk: 20 });
   // Aloe leaves are thick and waxy, not translucent: plain lit, a little
   // glossy, stiff in the wind.
   const succulentMaterial = new THREE.MeshStandardMaterial({
@@ -311,10 +318,14 @@ export function createForest(scene, seed, { light = false } = {}) {
       surf.update(time, eye, pixelScale, water);
     },
     updateWind(time, wind) {
+      const elapsed = time - shared.breezeTime.value;
       shared.breezeTime.value = time;
       shared.swell.value.fromArray(swellUniform(seed, wind));
       const speed = Math.hypot(wind[0], wind[1]);
       shared.breezeStrength.value = Math.min(1.5, 0.15 + speed / 8);
+      // Integrate speed. Multiplying a long-running clock by the current
+      // wind speed teleports the gust front on every change of weather.
+      shared.gustTravel.value += elapsed * (2 + shared.breezeStrength.value * 3);
       if (speed > 0.5)
         shared.breezeDir.value.set(wind[0] / speed, wind[1] / speed);
     },
@@ -342,10 +353,21 @@ export function createForest(scene, seed, { light = false } = {}) {
         trail.age[trail.head] = 0;
         trail.from[trail.head] = push.w;
       }
+      const bounds = shared.pushBounds.value.set(x, z, x, z);
       for (let i = 0; i < points.length; i++) {
         trail.age[i] += dt;
         points[i].w = trail.from[i] * release(trail.age[i]);
+        const point = points[i];
+        if (point.w === 0) continue;
+        bounds.x = Math.min(bounds.x, point.x);
+        bounds.y = Math.min(bounds.y, point.y);
+        bounds.z = Math.max(bounds.z, point.x);
+        bounds.w = Math.max(bounds.w, point.y);
       }
+      bounds.x -= push.z;
+      bounds.y -= push.z;
+      bounds.z += push.z;
+      bounds.w += push.z;
     },
     updateNight(night) {
       shared.nightGlow.value = night;
@@ -401,11 +423,12 @@ export function createForest(scene, seed, { light = false } = {}) {
 const GUST_GLSL = /* glsl */ `
 uniform float breezeTime;
 uniform float breezeStrength;
+uniform float gustTravel;
 uniform vec2 breezeDir;
 float gustAt( vec2 p ) {
   float along = dot( p, breezeDir );
   float across = dot( p, vec2( -breezeDir.y, breezeDir.x ) );
-  float run = breezeTime * ( 2.0 + breezeStrength * 3.0 );
+  float run = gustTravel;
   float bendFront = 1.7 * sin( across * 0.045 + breezeTime * 0.06 );
   float front = sin( ( along - run ) * 0.16 + bendFront );
   float ripple = sin( ( along - run * 1.15 ) * 0.41 + across * 0.12 - bendFront * 1.4 );
@@ -424,6 +447,7 @@ const WIND_GLSL = /* glsl */ `
 ${GUST_GLSL}
 uniform vec4 catPush;
 uniform vec4 catTrail[ 3 ];
+uniform vec4 pushBounds;
 // move: the line of sight to the cat (world head position, cone radius at
 // the lens; w 0 off) and the eye it is seen from.
 uniform vec4 sightLine;
@@ -460,9 +484,12 @@ vec3 windOffset(vec3 p) {
   #ifdef PLIANT
     float blade = h * h / ( 0.25 + h ) * ( 1.0 - smoothstep( 1.2, 2.6, h ) );
     float lash = sin( breezeTime * 2.7 + p.x * 1.3 + p.z * 0.9 ) * ( 0.15 + 0.3 * gust );
-    vec2 push = breezeDir * ( blade * breezeStrength * ( 0.12 + gust * 0.55 + lash ) );
-    offset.xz += push;
-    offset.y -= dot( push, push ) / max( h, 0.05 ) * 0.5;
+    // Rotate the upright component downwind. The old small-angle
+    // approximation stretched long blades and drove them underground in storms.
+    float slope = blade * breezeStrength * ( 0.12 + gust * 0.55 + lash ) / max( h, 0.05 );
+    float rise = h * inversesqrt( 1.0 + slope * slope );
+    offset.xz += breezeDir * ( rise * slope );
+    offset.y += rise - h;
   #endif
   // waking: a breath of air runs out with the kindled light's front (a few
   // centimetres, inside its reach only). Land-group positions are coast
@@ -499,21 +526,25 @@ const PUSH_GLSL = /* glsl */ `
   #else
     vec2 pushRoot = mvPosition.xz;
   #endif
-  float above = max( mvPosition.y - anchorHeight, 0.0 );
-  float reach = catPush.z;
-  vec2 away = pushRoot - catPush.xy;
-  float d = length( away ) + 1e-4;
-  vec2 shove = away / d * ( catPush.w * ( 1.0 - smoothstep( reach * 0.3, reach, d ) ) );
-  for ( int i = 0; i < 3; i++ ) {
-    vec2 back = pushRoot - catTrail[ i ].xy;
-    float b = length( back ) + 1e-4;
-    shove += back / b * ( catTrail[ i ].w * ( 1.0 - smoothstep( reach * 0.3, reach, b ) ) );
+  // Almost all roots are outside the cat's entire trail. Skip all four
+  // radial falloffs for those plants, even when the trail crosses a chunk.
+  if ( all( greaterThanEqual( pushRoot, pushBounds.xy ) ) && all( lessThanEqual( pushRoot, pushBounds.zw ) ) ) {
+    float above = max( mvPosition.y - anchorHeight, 0.0 );
+    float reach = catPush.z;
+    vec2 away = pushRoot - catPush.xy;
+    float d = length( away ) + 1e-4;
+    vec2 shove = away / d * ( catPush.w * ( 1.0 - smoothstep( reach * 0.3, reach, d ) ) );
+    for ( int i = 0; i < 3; i++ ) {
+      vec2 back = pushRoot - catTrail[ i ].xy;
+      float b = length( back ) + 1e-4;
+      shove += back / b * ( catTrail[ i ].w * ( 1.0 - smoothstep( reach * 0.3, reach, b ) ) );
+    }
+    float amount = length( shove );
+    shove *= min( 1.0, 1.0 / max( amount, 1e-4 ) );
+    float lower = smoothstep( 0.0, 0.25, above ) * ( 1.0 - smoothstep( 0.35, 0.65, above ) );
+    mvPosition.xz += shove * lower * reach * 0.55;
+    mvPosition.y -= min( amount, 1.0 ) * lower * above * 0.35;
   }
-  float amount = length( shove );
-  shove *= min( 1.0, 1.0 / max( amount, 1e-4 ) );
-  float lower = smoothstep( 0.0, 0.25, above ) * ( 1.0 - smoothstep( 0.35, 0.65, above ) );
-  mvPosition.xz += shove * lower * reach * 0.55;
-  mvPosition.y -= min( amount, 1.0 ) * lower * above * 0.35;
 }`;
 
 // move: the cleared cone's radius at the lens (metres).
@@ -550,7 +581,7 @@ const FOLD_GLSL = /* glsl */ `
 {
   #ifdef USE_INSTANCING
     vec3 lensRest = instanceMatrix[3].xyz;
-    float lensSeed = fract( sin( dot( instanceMatrix[3].xz, vec2( 12.9898, 78.233 ) ) ) * 43758.5453 );
+    float lensSeed = vGlint;
   #else
     vec3 lensRest = transformed;
     float lensSeed = 0.5;
@@ -590,23 +621,6 @@ gl_Position = projectionMatrix * mvPosition;
 // Sky occlusion (canopyShade: 0 open sky, 1 buried in foliage), per vertex
 // for the ground and per instance for plants. Unset attributes read as 0.
 const OCCLUSION_VERTEX_GLSL = /* glsl */ `
-#ifdef MASS
-varying vec3 vMassP;
-float massVertexHash( vec3 p ) {
-  p = fract( p * 0.3183099 + 0.1 );
-  p *= 17.0;
-  return fract( p.x * p.y * p.z * ( p.x + p.y + p.z ) );
-}
-float massVertexNoise( vec3 p ) {
-  vec3 i = floor( p );
-  vec3 f = fract( p );
-  f = f * f * ( 3.0 - 2.0 * f );
-  return mix(
-    mix( mix( massVertexHash( i ), massVertexHash( i + vec3( 1, 0, 0 ) ), f.x ), mix( massVertexHash( i + vec3( 0, 1, 0 ) ), massVertexHash( i + vec3( 1, 1, 0 ) ), f.x ), f.y ),
-    mix( mix( massVertexHash( i + vec3( 0, 0, 1 ) ), massVertexHash( i + vec3( 1, 0, 1 ) ), f.x ), mix( massVertexHash( i + vec3( 0, 1, 1 ) ), massVertexHash( i + vec3( 1, 1, 1 ) ), f.x ), f.y ),
-    f.z );
-}
-#endif
 attribute float canopyShade;
 uniform vec3 shadowCentre;
 varying float vShade;
@@ -686,16 +700,26 @@ const FOLIAGE_GLSL = /* glsl */ `
   // A leaf transmits about as much as it reflects (PROSPECT: T ≈ 0.8 R in
   // the green), but the light has crossed the chlorophyll twice as far, so
   // it comes out deeper and yellower: red and blue absorbed on the way.
-  vec3 transmit = min( diffuseColor.rgb * vec3( 1.0, 1.25, 0.45 ), vec3( 0.3 ) );
+  // Pigment absorbs along a longer path at grazing incidence. Preserve
+  // pale petals and warm dry blades instead of tinting all tissue green.
+  float green = smoothstep( 0.0, 0.09, diffuseColor.g - diffuseColor.r );
+  float thin = mix( 0.66, 1.0, vGlint ) * ( 0.68 + 0.32 * behind );
+  vec3 filterRGB = mix( vec3( 1.12, 0.94, 0.76 ), vec3( 1.05, 1.27, 0.48 ), green );
+  vec3 transmit = min( diffuseColor.rgb * filterRGB, vec3( 0.42 ) ) * thin;
+  // Avoid adding an opaque diffuse face to the transmitted light when
+  // the crown normal bends across the terminator.
+  reflectedLight.directDiffuse *= 1.0 - behind * 0.74;
   reflectedLight.directDiffuse += leafSun * transmit * RECIPROCAL_PI
-    * behind * ( 0.55 + forward * 0.4 );
+    * behind * ( 0.72 + forward * 0.88 );
   // Glossy leaves mirror the sky (SKY_SH_GLSL). Deep in a crown the leaves
   // around each one hide most of it (canopyShade), and duller organs (grass
   // blades) reflect less: SHEEN is relative to a leaf's 0.6.
-  reflectedLight.indirectSpecular *= SHEEN / 0.6;
+  float beads = rainFilm * ( 1.0 - vShade ) * ( 0.35 + 0.65 * vGlint );
+  reflectedLight.indirectSpecular *= ( SHEEN / 0.6 ) * ( 1.0 + 0.65 * beads );
+  reflectedLight.indirectDiffuse *= 1.0 - 0.11 * beads;
   // Skylight through the canopy: undersides glow faintly green.
   reflectedLight.indirectDiffuse += transmit / max( diffuseColor.rgb, vec3( 0.001 ) ) * reflectedLight.indirectDiffuse
-    * clamp( -normal.y * 0.5 + 0.5, 0.0, 1.0 ) * 0.25;
+    * clamp( 0.5 - 0.5 * dot( leafN, viewMatrix[1].xyz ), 0.0, 1.0 ) * 0.25;
   // A thin leaf can only mirror the sun from its sunlit face: lit from
   // behind, the light reaches the eye by transmission alone. Two-sided
   // shading otherwise lets three's sun specular glare off the shaded face,
@@ -709,7 +733,9 @@ const FOLIAGE_GLSL = /* glsl */ `
   // cards: keep it to a sheen on the few leaves at the mirror angle.
   vec3 sparkleRay = reflect( -sunDirView, leafN );
   float sparkle = pow( clamp( dot( sparkleRay, toEye ), 0.0, 1.0 ), 64.0 ) * facing;
-  float gate = 0.2 + 0.8 * smoothstep( 0.7, 0.97, fract( vGlint * 9.173 + breezeTime * 0.11 ) );
+  // A passing glint ramps back down before its phase wraps.
+  float pulse = abs( fract( vGlint * 9.173 + breezeTime * 0.11 ) - 0.5 );
+  float gate = 1.0 - 0.8 * smoothstep( 0.02, 0.15, pulse );
   // waking: as the kindled light's front passes, the crowns shimmer in the
   // sun leaf by leaf, as when a gust turns them (land-magic.js).
   float wk = wakeFront.z + wakeEcho.w > 0.0 ? wakeBandAt( cameraPosition + ( vec4( -vViewPosition, 0.0 ) * viewMatrix ).xyz ) : 0.0;
@@ -725,78 +751,16 @@ const FOLIAGE_GLSL = /* glsl */ `
 }
 `;
 
-// A shrub mass is one smooth dome of geometry; its surface is drawn as
-// leaves per pixel: small leaves with dark gaps between them (the shade
-// inside the bush), each leaf a little lighter or yellower than the next.
-// World-space and footprint-filtered: where a leaf would be under a pixel
-// the pattern fades to its mean, so far shrubs do not shimmer.
-const MASS_LEAF_GLSL = /* glsl */ `
-varying vec3 vMassP;
-float massHash( vec3 p ) {
-  p = fract( p * 0.3183099 + 0.1 );
-  p *= 17.0;
-  return fract( p.x * p.y * p.z * ( p.x + p.y + p.z ) );
-}
-float massNoise( vec3 p ) {
-  vec3 i = floor( p );
+const SURFACE_VOLUME_GLSL = /* glsl */ `
+#ifndef SURFACE_VOLUME
+#define SURFACE_VOLUME
+uniform highp sampler3D surfaceVolume;
+float dNoise3( vec3 p ) {
   vec3 f = fract( p );
-  f = f * f * ( 3.0 - 2.0 * f );
-  return mix(
-    mix( mix( massHash( i ), massHash( i + vec3( 1, 0, 0 ) ), f.x ), mix( massHash( i + vec3( 0, 1, 0 ) ), massHash( i + vec3( 1, 1, 0 ) ), f.x ), f.y ),
-    mix( mix( massHash( i + vec3( 0, 0, 1 ) ), massHash( i + vec3( 1, 0, 1 ) ), f.x ), mix( massHash( i + vec3( 0, 1, 1 ) ), massHash( i + vec3( 1, 1, 1 ) ), f.x ), f.y ),
-    f.z );
+  vec3 u = f * f * ( 3.0 - 2.0 * f );
+  return textureLod( surfaceVolume, ( floor( p ) + u + 0.5 ) / 64.0, 0.0 ).r;
 }
-void massLeaves( inout vec3 albedo ) {
-  // Leaves about 1 cm: lit leaf faces as flecks over the darker gaps.
-  vec3 q = vMassP * 80.0;
-  float fw = length( fwidth( q ) );
-  float near = 1.0 - smoothstep( 0.45, 1.2, fw );
-  // The colour drift across a bush (a few leaves' worth) survives further.
-  float tone = massNoise( vMassP * 6.0 + 11.3 );
-  vec3 drift = vec3( 1.0 + ( tone - 0.5 ) * 0.12, 1.0, 1.0 - ( tone - 0.5 ) * 0.16 ) * ( 0.95 + tone * 0.1 );
-  // Leaf clusters a hand across with dark gaps between them: what makes a
-  // bush read as foliage, not a smooth stone, from tens of metres. Averaged
-  // to its mean where a cluster would be under a couple of pixels.
-  vec3 cq = vMassP * 9.0;
-  float clusterFade = 1.0 - smoothstep( 0.4, 1.0, length( fwidth( cq ) ) );
-  float cluster = massNoise( cq + 4.1 ) * 0.7 + massNoise( cq * 2.1 - 2.3 ) * 0.3;
-  drift *= mix( 0.86, 0.62 + 0.62 * smoothstep( 0.3, 0.7, cluster ), clusterFade );
-  if ( near <= 0.0 ) { albedo *= drift; return; }
-  // Sparse lit leaf tips over the darker body of the bush.
-  float leaf = massNoise( q );
-  float lit = smoothstep( 0.58, 0.78, leaf );
-  albedo *= drift * mix( 1.0, 0.86 + 0.42 * lit, near );
-}
-`;
-
-// A bush's outline is leaf clusters and twigs against the sky, not a dome's
-// edge. Toward the silhouette (the surface turning away from the eye) leaf
-// clusters are bitten out by a world-space noise (a dithered discard: the
-// land canvas's alpha must stay 1, it is composited over the sky; and the
-// foliage shader already discards for the lens, so early-z is not lost
-// here), so the edge frays into clusters with light between them, and the
-// back of the mass shows through as inner foliage. Clusters ~8 cm near,
-// ~20 cm further, each averaged away where it would be under a pixel; far
-// off the outline is the vertex shader's lobes alone (bites the size of a
-// whole bush cut the tops off and left flat plates). Some
-// bushes (a quarter, by the instance's hash) are open and twiggy: the bites
-// reach further in.
-const MASS_FRINGE_GLSL = /* glsl */ `
-{
-  float facing = abs( dot( normal, normalize( vViewPosition ) ) );
-  float twiggy = step( 0.75, vGlint );
-  float rim = 1.0 - smoothstep( 0.0, mix( 0.28, 0.45, twiggy ), facing );
-  vec3 fineQ = vMassP * 12.0;
-  vec3 coarseQ = vMassP * 5.0;
-  float fineFade = 1.0 - smoothstep( 0.35, 0.9, length( fwidth( fineQ ) ) );
-  float coarseFade = 1.0 - smoothstep( 0.35, 0.9, length( fwidth( coarseQ ) ) );
-  float clusters = mix( 0.5, massNoise( coarseQ + 3.7 ), coarseFade ) * 0.55 + mix( 0.5, massNoise( fineQ ), fineFade ) * 0.45;
-  // Bitten where the clusters are thin; never in the middle of the face.
-  float bite = rim * ( 0.9 + 0.25 * twiggy ) - clusters;
-  float cut = smoothstep( -0.06, 0.06, bite ) * max( coarseFade, fineFade );
-  float dither = fract( sin( dot( floor( gl_FragCoord.xy ), vec2( 12.9898, 78.233 ) ) ) * 43758.5453 );
-  if ( cut > 0.5 + ( dither - 0.5 ) * 0.8 ) discard;
-}
+#endif
 `;
 
 // Each glassy grain (one in ten) is a tiny mirror at its own tilt:
@@ -839,26 +803,20 @@ const LEAF_LIGHTS_GLSL = (() => {
   return `vec3 leafSun = vec3( 0.0 );\n${head}${tail}`;
 })();
 
-// Distance should remove information, not just add white: far geometry loses
-// saturation and contrast toward the sky tone before the fog blend itself.
+// Blend sky radiance before tone mapping, in linear light.
 const FOG_GLSL = /* glsl */ `
 #ifdef USE_FOG
   #ifdef FOG_EXP2
-    float fogFactor = 1.0 - exp( - fogDensity * fogDensity * vFogDepth * vFogDepth );
+    float extinction = fogDensity * vFogDepth;
+    float fogFactor = 1.0 - exp( -extinction * (extinction + 0.23) );
   #else
     float fogFactor = smoothstep( fogNear, fogFar, vFogDepth );
   #endif
-  // Clear coastal air: colour holds across the island and fades only
-  // toward the far shore, so the near scene keeps its saturation.
-  float fogFade = smoothstep( 40.0, 200.0, vFogDepth );
   // The haze is the horizon sky along this line of sight: bright and warm
   // toward the sun (forward-scattering aerosol), cool blue away from it.
   float hazeSun = dot( normalize( -vViewPosition ), sunDirView );
-  vec3 hazeColour = mix( hazeAway, hazeToward, pow( 0.5 + 0.5 * hazeSun, 2.5 ) );
-  float fogLuma = dot( gl_FragColor.rgb, vec3( 0.30, 0.55, 0.15 ) );
-  vec3 fogFaded = mix( gl_FragColor.rgb, vec3( fogLuma ), fogFade * 0.3 );
-  fogFaded = mix( fogFaded, hazeColour, fogFade * 0.15 );
-  gl_FragColor.rgb = mix( fogFaded, hazeColour, fogFactor );
+  vec3 hazeColour = mix( hazeAway, hazeToward, pow( clamp( 0.5 + 0.5 * hazeSun, 0.0, 1.0 ), 2.5 ) );
+  outgoingLight = mix( outgoingLight, hazeColour, fogFactor );
 #endif
 `;
 
@@ -891,7 +849,7 @@ float litter = vGroundMask.z;
 float dry = smoothstep( 1.2, 3.0, inland ) * ( 1.0 - smoothstep( 6.0, 11.0, inland ) );
 float ripple = dry > 0.0 ? sin( dot( coast, vec2( 0.44, 0.9 ) ) * 9.0 + dNoise( coast * 0.8 ) * 6.0 ) : 0.0;
 float wet = 1.0 - smoothstep( 0.1, 1.6, inland + ( mottled - 0.5 ) * 0.8 );
-diffuseColor.rgb *= 0.78 + grain * mix( 0.3, 0.08, wet ) + ( mottled - 0.5 ) * 0.35;
+diffuseColor.rgb *= 0.69 + grain * mix( 0.48, 0.14, wet ) + ( mottled - 0.5 ) * 0.35;
 diffuseColor.rgb *= 1.0 + ripple * 0.06 * dry;
 // land-look: fine wind ripples a hand apart over the dry sand, wandering
 // and forking, their crests paler and their troughs holding darker grains;
@@ -902,7 +860,7 @@ if ( ripFade * dry > 0.01 ) {
   float ph = dot( coast, vec2( 0.5, 0.87 ) ) * 48.0 + dNoise( coast * 2.2 ) * 7.0 + dNoise( coast * 0.6 ) * 9.0;
   fine = ( sin( ph ) * 0.5 + 0.5 );
   fine = fine * fine * ( 3.0 - 2.0 * fine ) * smoothstep( 0.25, 0.6, dNoise( coast * 0.9 + 4.0 ) );
-  diffuseColor.rgb *= 1.0 + ( fine - 0.35 ) * 0.14 * dry * ripFade;
+  diffuseColor.rgb *= 1.0 + ( fine - 0.35 ) * 0.07 * dry * ripFade;
 }
 // The damp band above the swash: darker, a little cooler, with a soft sheen.
 // (Zero below 1 m and, whatever the noise, beyond 4.8 m.)
@@ -920,10 +878,10 @@ if ( inland > 2.65 && inland < 6.55 ) {
 }
 if ( strandWrack > 0.01 ) {
   float bitsFade = smoothstep( 0.01, 0.04, px );
-  float bits = bitsFade < 1.0 ? mix( smoothstep( 0.55, 0.75, dNoise( coast * 9.0 ) ), 0.45, bitsFade ) : 0.45;
+  float bits = bitsFade < 1.0 ? mix( smoothstep( 0.55, 0.75, dNoise( coast * 28.0 ) ), 0.31, bitsFade ) : 0.45;
   float shellsFade = smoothstep( 0.004, 0.012, px );
   float shells = shellsFade < 1.0 ? mix( step( 0.9, dNoise( coast * 31.0 + 5.0 ) ), 0.08, shellsFade ) : 0.08;
-  diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.13, 0.1, 0.06 ), strandWrack * bits * 0.8 );
+  diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.13, 0.1, 0.06 ), strandWrack * bits * 0.52 );
   diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.78, 0.74, 0.68 ), strandWrack * shells * 0.6 );
 }
 // The vertex colour already carries most of wet sand's darkening (about
@@ -945,16 +903,6 @@ if ( grainNear > 0.01 ) {
   diffuseColor.rgb = mix( diffuseColor.rgb, mix( mix( vec3( 0.8, 0.78, 0.74 ), diffuseColor.rgb * 1.6, 1.0 - beachGrain ), diffuseColor.rgb, wet * 0.6 ), paleGrain * grainNear * paleK );
   diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * vec3( 1.25, 0.95, 0.88 ), pinkGrain * grainNear * 0.6 * beachGrain );
 }
-// Heavy-mineral laminae: the swash sorts dark grains into thin wavy bands
-// along the beach, in patches, just above the waterline.
-float laminaZone = smoothstep( 0.2, 0.7, inland ) * ( 1.0 - smoothstep( 1.6, 2.8, inland ) ) * ( 1.0 - rocky );
-if ( laminaZone > 0.01 ) {
-  float lamPhase = inland * 23.0 + dNoise( coast * 0.45 ) * 9.0 + dNoise( coast * 2.3 ) * 1.5;
-  float laminae = smoothstep( 0.82, 0.99, sin( lamPhase ) ) * smoothstep( 0.55, 0.8, dNoise( coast * 0.3 + 9.0 ) )
-    * ( 0.5 + 0.5 * dNoise( coast * 4.0 ) ) * laminaZone;
-  laminae = mix( laminae, 0.04 * laminaZone, smoothstep( 0.01, 0.03, px ) );
-  diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * vec3( 0.5, 0.47, 0.49 ), laminae * 0.55 );
-}
 // Quartz sparkle: glassy grains that mirror the sun, lit in lights_fragment_end.
 float sandGlint = ( 1.0 - smoothstep( 0.003, 0.008, px ) ) * ( 1.0 - rocky ) * ( 1.0 - litter ) * smoothstep( 0.3, 1.0, inland );
 vec2 glintCell = floor( coast * 260.0 );
@@ -969,14 +917,16 @@ diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.17, 0.12, 0.08 ) * ( 0.7 + gra
 // The floor under the crowns is a living one: mats of pennywort, moss and
 // shade herbs a metre or two across through the litter (drawn below, with
 // the other low cover), so it reads as cover with leaves on it, not soil.
-float floorGreen = litter * smoothstep( 0.3, 0.6, dNoise( coast * 0.85 + 5.0 ) * 0.7 + mottled * 0.3 + litter * 0.15 );
+float floorGreen = litter > 0.0 ? litter * smoothstep( 0.3, 0.6, dNoise( coast * 0.85 + 5.0 ) * 0.7 + mottled * 0.3 + litter * 0.15 ) : 0.0;
 // land-look: soil is never one flat brown. Over the inland ground: patches
 // a metre or two across, darker where humus gathers and paler where it is
 // dry and stony; and up close a speckle of pale pebbles, dark crumbs and
 // bits of leaf, averaged to their mean where they would shimmer.
+float soilRelief = 0.0;
 float soilZone = smoothstep( 4.0, 9.0, inland ) * ( 1.0 - rocky );
 if ( soilZone > 0.01 ) {
   float soilPatch = dNoise( coast * 0.7 + 41.0 ) * 0.65 + dNoise( coast * 1.9 - 3.0 ) * 0.35;
+  soilRelief = ( soilPatch - 0.5 ) * 0.036 * soilZone;
   diffuseColor.rgb *= mix( vec3( 1.0 ), mix( vec3( 0.72, 0.68, 0.62 ), vec3( 1.2, 1.14, 1.04 ), smoothstep( 0.3, 0.75, soilPatch ) ), soilZone );
   float speckFade = 1.0 - smoothstep( 0.004, 0.01, px );
   if ( speckFade > 0.01 ) {
@@ -984,6 +934,7 @@ if ( soilZone > 0.01 ) {
     float crumb = smoothstep( 0.76, 0.84, dNoise( coast * 41.0 - 5.0 ) );
     float leafBit = smoothstep( 0.8, 0.88, dNoise( mat2( 0.8, -0.6, 0.6, 0.8 ) * coast * 17.0 + 13.0 ) ) * ( 0.3 + litter );
     float k = soilZone * speckFade;
+    soilRelief += ( pebble * 0.0025 + leafBit * 0.0016 - crumb * 0.001 ) * k;
     diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * vec3( 1.5, 1.45, 1.4 ), pebble * k * 0.6 );
     diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * 0.45, crumb * k * 0.6 );
     diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.3, 0.2, 0.11 ), leafBit * k * 0.7 );
@@ -1254,8 +1205,8 @@ if ( nearDetail > 0.01 ) {
     }
   }
 }
-float detailHeight = grain * 0.004 + ( ripple * 0.012 + fine * 0.006 * ripFade ) * dry * ( 1.0 - grassy ) * ( 1.0 - lowCover ) + mottled * 0.03 * ( 1.0 - wet ) + rocky * strata * 0.08 + clutterHeight + sward * 0.02
-  + bushDome + figRelief + herbRelief;
+float detailHeight = grain * 0.004 + ( ripple * 0.006 + fine * 0.002 * ripFade ) * dry * ( 1.0 - grassy ) * ( 1.0 - lowCover ) + mottled * 0.03 * ( 1.0 - wet ) + rocky * strata * 0.08 + clutterHeight + sward * 0.02
+  + bushDome + figRelief + herbRelief + soilRelief;
 float detailRoughness = mix( mix( mix( mix( 0.95, 0.9, rocky ), 0.8, bushCover ), 0.28, wet ), 0.35, clutterGloss );
 detailRoughness = mix( detailRoughness, 0.55, damp ); // land-look: the damp band's sheen
 detailRoughness = mix( detailRoughness, 0.55, figCover );
@@ -1275,12 +1226,14 @@ if ( inland < 4.5 ) {
   // running edge; behind it, as the film thins and drains back, it breaks
   // into rafts and drawn-out streaks along the backwash, with open water
   // between them.
-  float foamLead = exp( -sw.w * 7.0 );
-  float foamRafts = smoothstep( 0.32, 0.72, swashValue( vec2( along * 0.32, inland * 0.55 ) + vec2( breezeTime * 0.04, 0.0 ) ) * 0.7
-    + swashValue( vec2( along * 1.1, inland * 1.6 ) + 9.0 ) * 0.3 );
-  float foamStreaks = swashValue( vec2( along * 5.0, inland * 0.45 - breezeTime * 0.25 ) + 3.0 );
-  float foamDensity = sw.y * mix( ( 0.15 + 1.05 * foamRafts ) * ( 0.45 + 0.8 * foamStreaks ), 1.35, foamLead );
-  swashCover = swashFoam( vec2( along * 0.7, inland ), foamDensity, breezeTime, pixel );
+  if ( sw.y > 0.002 ) {
+    float foamLead = exp( -sw.w * 7.0 );
+    float foamRafts = smoothstep( 0.32, 0.72, swashValue( vec2( along * 0.32, inland * 0.55 ) + vec2( breezeTime * 0.04, 0.0 ) ) * 0.7
+      + swashValue( vec2( along * 1.1, inland * 1.6 ) + 9.0 ) * 0.3 );
+    float foamStreaks = swashValue( vec2( along * 5.0, inland * 0.45 - breezeTime * 0.25 ) + 3.0 );
+    float foamDensity = sw.y * mix( ( 0.15 + 1.05 * foamRafts ) * ( 0.45 + 0.8 * foamStreaks ), 1.35, foamLead );
+    swashCover = swashFoam( vec2( along * 0.7, inland ), foamDensity, breezeTime, pixel );
+  }
   // Bubbles ride in the froth and just behind the front, and dot the film.
   vec2 bubbles = swashBubbles( coast, breezeTime, pixel, smoothstep( 0.04, 0.35, sw.y + sw.x * 0.12 ) );
   // Sand the swash has soaked darkens like the band below it, no further:
@@ -1413,12 +1366,16 @@ diffuseColor.rgb *= mix( 0.72, 1.0, smoothstep( 0.0, 0.5, up + mid * 0.3 ) );
 // Joint cracks and exfoliation seams: thin dark lines, faded with distance.
 float seam = 0.0;
 if ( footprint < 0.04 ) {
-  float crackWidth = 0.0035 + footprint * 0.6;
-  seam = 1.0 - smoothstep( 0.0, crackWidth, abs( dNoise3( q * 0.8 + 11.0 ) + ( mid - 0.5 ) * 0.08 - 0.5 ) );
+  // A joint cuts through the stone on a plane. Weathering chips its
+  // lips unevenly, the fracture thins to hairline at either end.
+  float fault = dot( q, vec3( 0.58, 0.83, -0.29 ) ) + ( mid - 0.5 ) * 0.14 + ( relief - 0.5 ) * 0.027;
+  float crackWidth = 0.007 + 0.011 * relief;
+  float cut = abs( fract( fault + 0.5 ) - 0.5 );
+  seam = ( 1.0 - smoothstep( 0.0, crackWidth + footprint, cut ) ) * crackWidth / ( crackWidth + footprint );
   // Broken into short runs, not endless arcs.
-  seam *= smoothstep( 0.5, 0.6, mid ) * ( 1.0 - smoothstep( 0.015, 0.04, footprint ) ) * smoothstep( 0.5, 0.62, macro * 0.7 + mid * 0.3 ) * smoothstep( 0.3, 0.6, relief + mid * 0.3 );
+  seam *= smoothstep( 0.27, 0.54, mid + ( relief - 0.5 ) * 0.35 ) * ( 1.0 - smoothstep( 0.015, 0.04, footprint ) ) * smoothstep( 0.28, 0.56, macro );
 }
-diffuseColor.rgb *= 1.0 - seam * 0.16;
+diffuseColor.rgb *= 1.0 - seam * 0.46;
 // Grain: coarse porphyritic granite, feldspar crystals a centimetre or two.
 float grainFade = 1.0 - smoothstep( 0.006, 0.018, footprint ); // land-look: crisper, further
 float feldspar = 0.0;
@@ -1490,7 +1447,8 @@ diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.09, 0.12, 0.05 ) * ( 0.7 + mid
 // Swash on the rock, on the sea's clock: a sheet of water running up and
 // draining, and damp rock below the highest run-up.
 float surgeS = fract( -swashPhase( shoreAlong( coast ), breezeTime ) / 6.283185 ) / 0.82;
-float surgeNow = surgeS < 1.0 ? pow( sin( 3.141593 * pow( surgeS, 0.65 ) ), 2.0 ) : 0.0;
+float surgeRise = surgeS < 1.0 ? sin( 3.141593 * pow( surgeS, 0.65 ) ) : 0.0;
+float surgeNow = surgeRise * surgeRise;
 // The sheet runs up no more than ~0.6 m even in a storm (the spray above is
 // the surf's), and only its lower part is continuous: higher up it drains
 // at once, lingering in hollows and running off in streaks.
@@ -1503,27 +1461,8 @@ sheet *= mix( 1.0, max( hollow, streak ), smoothstep( 0.08, 0.3, y ) );
 float damp = 1.0 - smoothstep( 0.2, min( 0.55 + swell.w * 1.2, 0.95 ), y + ( macro - 0.5 ) * 0.2 );
 diffuseColor.rgb *= mix( 1.0, 0.8, damp * ( 1.0 - sheet ) );
 diffuseColor.rgb *= mix( 1.0, 0.65, sheet );
-// Sand drifted against the foot: the beach laps a few centimetres up every
-// boulder, highest on the side the prevailing wind piles it, with a soft
-// ragged edge, so the stone sits in the sand instead of on it.
-float rockSandy = smoothstep( 0.6, 1.8, rockInland ) * ( 1.0 - smoothstep( 8.0, 12.0, rockInland ) );
-float drift = 0.0;
-if ( rockSandy > 0.01 && vRockAbove < 0.3 ) {
-  vec3 nWorld = ( vec4( normalize( vNormal ), 0.0 ) * viewMatrix ).xyz;
-  vec2 nCoast = vec2( nWorld.x, -nWorld.z );
-  float windward = clamp( -dot( nCoast, breezeDir ) / max( length( nCoast ), 0.05 ), 0.0, 1.0 );
-  float driftTop = 0.012 + 0.045 * windward * windward + ( relief - 0.5 ) * 0.02 + ( mid - 0.5 ) * 0.02
-    + ( mix( dNoise3( q * 23.0 ), 0.5, smoothstep( 0.2, 0.5, footprint * 23.0 ) ) - 0.5 ) * 0.015;
-  drift = ( 1.0 - smoothstep( driftTop - 0.015, driftTop + 0.004, vRockAbove ) ) * rockSandy;
-  // The sand it is: the ground's own baked albedo right there, darkened
-  // as the ground is round the rock's foot (a fixed bright tone read as a
-  // pale band against the shaded sand beside it).
-  diffuseColor.rgb = mix( diffuseColor.rgb, rockSandAlbedo( coast ) * ( 0.85 + relief * 0.3 ), drift );
-}
 float detailHeight = macro * 0.05 + mid * 0.018 + relief * 0.022 + feldspar * 0.0006 - biotite * 0.0004 - seam * 0.006 + barnacles * 0.0015 + lichen * 0.002;
 float detailRoughness = mix( mix( mix( 0.82, 0.95, max( barnacles, lichen ) ), 0.55, damp ), 0.32, sheet );
-detailRoughness = mix( detailRoughness, 0.95, drift );
-detailHeight = mix( detailHeight, relief * 0.006, drift );
 detailHeight *= 1.0 - sheet * 0.3;
 `;
 
@@ -1571,12 +1510,12 @@ float dHash( vec2 p ) {
   q += dot( q, q.yzx + 33.33 );
   return fract( ( q.x + q.y ) * q.z );
 }
+uniform highp sampler2D surfaceField;
+${SURFACE_VOLUME_GLSL}
 float dNoise( vec2 p ) {
-  vec2 i = floor( p );
   vec2 f = fract( p );
   vec2 u = f * f * ( 3.0 - 2.0 * f );
-  return mix( mix( dHash( i ), dHash( i + vec2( 1.0, 0.0 ) ), u.x ),
-    mix( dHash( i + vec2( 0.0, 1.0 ) ), dHash( i + vec2( 1.0, 1.0 ) ), u.x ), u.y );
+  return textureLod( surfaceField, ( floor( p ) + u + 0.5 ) / 256.0, 0.0 ).r;
 }
 // perf: noise faded to its mean (0.5) by \`fade\` (1 = averaged away) is
 // only evaluated where some of it still shows: far ground skips the octaves
@@ -1589,18 +1528,13 @@ float dHash3( vec3 p ) {
   p += dot( p, p.zyx + 31.32 );
   return fract( ( p.x + p.y ) * p.z );
 }
-float dNoise3( vec3 p ) {
-  vec3 i = floor( p );
-  vec3 f = fract( p );
-  vec3 u = f * f * ( 3.0 - 2.0 * f );
-  return mix(
-    mix( mix( dHash3( i ), dHash3( i + vec3( 1, 0, 0 ) ), u.x ), mix( dHash3( i + vec3( 0, 1, 0 ) ), dHash3( i + vec3( 1, 1, 0 ) ), u.x ), u.y ),
-    mix( mix( dHash3( i + vec3( 0, 0, 1 ) ), dHash3( i + vec3( 1, 0, 1 ) ), u.x ), mix( dHash3( i + vec3( 0, 1, 1 ) ), dHash3( i + vec3( 1, 1, 1 ) ), u.x ), u.y ),
-    u.z );
-}
 // One rounded grain per unit cell at a random spot, kept in a share
 // (keep) of cells; cycles is cells per pixel, which blurs it to its mean.
 float rockGrain( vec3 p, float seed, float radius, float keep, float cycles ) {
+  // Once unresolved, return a stable average across the distribution.
+  // Using this cell's random radius in the mean left dancing dark flecks.
+  float mean = keep * 3.0 * radius * radius;
+  if ( cycles >= 0.6 ) return mean;
   vec3 cell = floor( p );
   vec3 at = vec3( dHash3( cell + seed ), dHash3( cell + seed + 7.1 ), dHash3( cell + seed + 3.3 ) ) - 0.5;
   float d = length( fract( p ) - 0.5 - at * 0.4 );
@@ -1608,7 +1542,7 @@ float rockGrain( vec3 p, float seed, float radius, float keep, float cycles ) {
   radius *= 0.45 + 1.1 * dHash3( cell + seed + 5.7 ) * dHash3( cell + seed + 9.1 ) * 2.0;
   float aa = 0.04 + cycles * 1.5;
   float on = step( dHash3( cell + seed + 1.9 ), keep );
-  return mix( on * ( 1.0 - smoothstep( radius - aa, radius + aa, d ) ), keep * 3.0 * radius * radius, smoothstep( 0.25, 0.6, cycles ) );
+  return mix( on * ( 1.0 - smoothstep( radius - aa, radius + aa, d ) ), mean, smoothstep( 0.25, 0.6, cycles ) );
 }
 // Signed shore distance, matching terrain.js (positive inland).
 float dShore( vec2 p ) {
@@ -1643,20 +1577,7 @@ const GROUNDING_PARS_GLSL = /* glsl */ `
 uniform sampler2D groundField;
 uniform vec4 groundRect;
 varying vec3 vGrounding;
-float groundingHash( vec3 p ) {
-  p = fract( p * 0.1031 );
-  p += dot( p, p.zyx + 31.32 );
-  return fract( ( p.x + p.y ) * p.z );
-}
-float groundingNoise( vec3 p ) {
-  vec3 i = floor( p );
-  vec3 f = fract( p );
-  vec3 u = f * f * ( 3.0 - 2.0 * f );
-  return mix(
-    mix( mix( groundingHash( i ), groundingHash( i + vec3( 1, 0, 0 ) ), u.x ), mix( groundingHash( i + vec3( 0, 1, 0 ) ), groundingHash( i + vec3( 1, 1, 0 ) ), u.x ), u.y ),
-    mix( mix( groundingHash( i + vec3( 0, 0, 1 ) ), groundingHash( i + vec3( 1, 0, 1 ) ), u.x ), mix( groundingHash( i + vec3( 0, 1, 1 ) ), groundingHash( i + vec3( 1, 1, 1 ) ), u.x ), u.y ),
-    u.z );
-}
+${SURFACE_VOLUME_GLSL}
 `;
 const GROUNDING_FETCH_GLSL = /* glsl */ `
   vec4 groundingField = texture2D( groundField, ( vec2( vGrounding.x, -vGrounding.z ) - groundRect.xy ) * groundRect.zw );
@@ -1667,8 +1588,8 @@ const GROUNDING_FETCH_GLSL = /* glsl */ `
 const GROUNDING_SURFACE_GLSL = /* glsl */ `
 {
   float gPx = max( length( fwidth( vGrounding ) ), 1e-4 );
-  float gFine = mix( groundingNoise( vGrounding * 9.0 ), 0.5, smoothstep( 0.25, 0.6, gPx * 9.0 ) );
-  float gBroad = groundingNoise( vGrounding * vec3( 1.6, 0.7, 1.6 ) + 3.0 );
+  float gFine = mix( dNoise3( vGrounding * 9.0 ), 0.5, smoothstep( 0.25, 0.6, gPx * 9.0 ) );
+  float gBroad = dNoise3( vGrounding * vec3( 1.6, 0.7, 1.6 ) + 3.0 );
   vec3 gAlbedo = mix( vec3( ${SOIL_TINT.map((v) => v.toFixed(3)).join(", ")} ), vec3( ${SAND_GROUND_TINT.map((v) => v.toFixed(3)).join(", ")} ), groundingField.a ) * groundingField.b;
   vec3 gNormal = normalize( ( vec4( normal, 0.0 ) * viewMatrix ).xyz );
   float gTop = 0.005 + 0.09 * gBroad * gBroad + ( gFine - 0.5 ) * 0.05;
@@ -1706,6 +1627,7 @@ reflectedLight.indirectSpecular *= mix( 1.0, groundingAO, 0.6 );
 
 // Adds the grounding to a material's shader (inside onBeforeCompile).
 function groundShader(shader, shared, sea) {
+  shader.uniforms.surfaceVolume = shared.surfaceVolume;
   shader.uniforms.groundField = shared.groundField;
   shader.uniforms.groundRect = shared.groundRect;
   shader.vertexShader = shader.vertexShader
@@ -1776,17 +1698,9 @@ export function patchMaterial(material, shared, { sway = false, flutter = 0, fol
         ${taper ? "transformed.xz *= mix( 1.0, taper, clamp( position.y + 0.5, 0.0, 1.0 ) );" : ""}
         #if defined( MASS ) && defined( USE_INSTANCING )
         {
-          // Every bush its own outline: the shared mass is pushed out and
-          // pulled in radially from its foot by a noise seeded by where the
-          // bush stands, in lobes a few tens of centimetres across, and its
-          // top raised or lowered, so no two bushes (at any level of detail)
-          // are the same smooth dome. Multiplicative, so it shrinks with the
-          // LOD fade; the foot stays on the ground.
-          vec3 seedP = position * 2.6 + vec3( instanceMatrix[3].x, 0.0, instanceMatrix[3].z ) * 0.731;
-          float lobes = massVertexNoise( seedP ) * 0.55 + massVertexNoise( seedP * 2.3 + 5.1 ) * 0.3 + massVertexNoise( seedP * 5.3 - 2.7 ) * 0.15;
-          float up = smoothstep( 0.0, 0.35, position.y );
-          transformed.xz *= 1.0 + ( lobes - 0.5 ) * 0.75 * up;
-          transformed.y *= 1.0 + ( ( massVertexNoise( vec3( instanceMatrix[3].xz * 0.37, 1.7 ) + position * 0.9 ) - 0.5 ) * 0.4 + ( lobes - 0.5 ) * 0.25 ) * up;
+          // One shear per bush keeps forks attached at every detail level.
+          float crown = dot( position.xz, vec2( vGlint, fract( vGlint * 13.7 ) ) - 0.5 );
+          transformed.y *= 1.0 + crown * 0.36;
         }
         #endif
         ${
@@ -1834,9 +1748,6 @@ export function patchMaterial(material, shared, { sway = false, flutter = 0, fol
         #endif
         shadeWorld = modelMatrix * shadeWorld;
         vShade = canopyShade;
-        #ifdef MASS
-          vMassP = shadeWorld.xyz;
-        #endif
         vShadowFar = smoothstep( 24.0, 30.0, length( shadeWorld.xyz - shadowCentre ) );
       }`,
     );
@@ -1844,7 +1755,8 @@ export function patchMaterial(material, shared, { sway = false, flutter = 0, fol
       "uniform vec3 sunDirView;\nuniform float breezeTime;\nuniform float rainWetness;\nuniform float rainFilm;\nvarying float vGlint;\n" +
       "uniform vec3 hazeToward;\nuniform vec3 hazeAway;\nuniform vec3 foamLight;\nuniform vec3 canopyLight;\nvarying float vShade;\nvarying float vShadowFar;\n" +
       shader.fragmentShader
-        .replace("#include <fog_fragment>", FOG_GLSL)
+        .replace("#include <fog_fragment>", "")
+        .replace("#include <opaque_fragment>", FOG_GLSL + "#include <opaque_fragment>")
         .replace("#include <lights_fragment_end>", `#include <lights_fragment_end>\n${occlusionGlsl(foliage)}`)
         // land-magic: fireflies, the lamp's beams, a waking's ring, starlight.
         .replace("#include <aomap_fragment>", `${MAGIC_LIGHT_GLSL}\n#include <aomap_fragment>`)
@@ -1870,7 +1782,7 @@ export function patchMaterial(material, shared, { sway = false, flutter = 0, fol
         .replace(
           "void main() {",
           ground
-            ? "varying vec3 vWorld;\nattribute vec4 groundMask;\nvarying vec4 vGroundMask;\nattribute vec2 groundMask2;\nvarying vec2 vGroundMask2;\nvarying float vGroundGust;\nvoid main() {\n  vGroundMask = groundMask;\n  vGroundMask2 = groundMask2;\n  // Gust bands are metres wide: the 0.5 m ground grid resolves them.\n  vGroundGust = gustAt( position.xz );"
+            ? "varying vec3 vWorld;\nattribute vec4 groundMask;\nvarying vec4 vGroundMask;\nattribute vec3 groundMask2;\nvarying vec3 vGroundMask2;\nvarying float vGroundGust;\nvoid main() {\n  vGroundMask = groundMask;\n  vGroundMask2 = groundMask2;\n  // Gust bands are metres wide: the 0.5 m ground grid resolves them.\n  vGroundGust = gustAt( position.xz );"
             : "varying vec3 vWorld;\nvoid main() {",
         )
         .replace(
@@ -1903,7 +1815,7 @@ export function patchMaterial(material, shared, { sway = false, flutter = 0, fol
           );
       shader.fragmentShader = shader.fragmentShader
         .replace("uniform float breezeTime;\n", "")
-        .replace("void main() {", (bark ? "varying vec3 vBark;\n" : "") + DETAIL_GLSL + (ground ? "varying vec4 vGroundMask;\nvarying vec2 vGroundMask2;\nvarying float vGroundGust;\nuniform vec4 catLegs[ 4 ];\nuniform vec4 catFlow;\nuniform sampler2D groundField;\nuniform vec4 groundRect;\n" + SWASH_GLSL : rock ? SWASH_GLSL : "") + "\nvoid main() {")
+        .replace("void main() {", (bark ? "varying vec3 vBark;\n" : "") + DETAIL_GLSL + (ground ? "varying vec4 vGroundMask;\nvarying vec3 vGroundMask2;\nvarying float vGroundGust;\nuniform vec4 catLegs[ 4 ];\nuniform vec4 catFlow;\nuniform sampler2D groundField;\nuniform vec4 groundRect;\n" + SWASH_GLSL : rock ? SWASH_GLSL : "") + "\nvoid main() {")
         .replace("#include <color_fragment>", ground ? GROUND_COLOUR_GLSL : rock ? ROCK_COLOUR_GLSL : BARK_COLOUR_GLSL)
         .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\n  roughnessFactor = detailRoughness;")
         .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
@@ -1918,7 +1830,6 @@ export function patchMaterial(material, shared, { sway = false, flutter = 0, fol
           float det = dot( dpx, r1 );
           vec3 grad = sign( det ) * ( hx * r1 + hy * r2 );
           normal = normalize( abs( det ) * normal - grad * ${ground ? "1.4" : rock ? "2.2" : "3.0"} );
-          ${rock ? "// Drifted sand lies as the beach does: shade it as ground, not as the rock face.\n          normal = normalize( mix( normal, ( viewMatrix * vec4( 0.0, 1.0, 0.0, 0.0 ) ).xyz, drift * 0.85 ) );" : ""}
         }`);
       // Film drains sooner than absorbed moisture. The local sky visibility
       // also gives a conservative canopy shelter approximation for receivers.
@@ -1926,8 +1837,25 @@ export function patchMaterial(material, shared, { sway = false, flutter = 0, fol
         "#include <roughnessmap_fragment>",
         `float rainExposure = clamp( 1.0 - vShade * 1.15, 0.08, 1.0 );
         float rainDamp = rainWetness * rainExposure;
-        diffuseColor.rgb *= 1.0 - rainDamp * ${bark ? "0.2" : "0.14"};
-        detailRoughness = mix( detailRoughness, ${bark ? "0.65" : ground ? "0.38" : "0.34"}, rainFilm * rainExposure );
+        ${ground ? `
+        // Absorption follows the terrain. Keep the swash glassy and foam
+        // bright even during a downpour, and leave grass comparatively dry.
+        float rainBare = ( 1.0 - max( lowCover, grassy ) * 0.78 ) * ( 1.0 - max( wet, swashFilm ) );
+        float pooling = smoothstep( 0.32, 0.82, vGroundMask2.z + ( 0.5 - mottled ) * 0.6 - soilRelief * 7.0 );
+        float film = rainFilm * rainExposure * rainBare;
+        diffuseColor.rgb *= 1.0 - rainDamp * ( 0.14 + 0.19 * pooling ) * rainBare;
+        detailRoughness = mix( detailRoughness, min( detailRoughness, mix( 0.56, 0.16, pooling ) ), film );
+        ` : rock ? `
+        // Rain feeds dark channels down the flanks, and collects in the
+        // crown's pits. The surf already owns the intertidal film.
+        float drainage = max( drip, up * ( 0.35 + hollow * 0.65 ) );
+        float film = rainFilm * rainExposure * ( 0.25 + 0.75 * drainage );
+        diffuseColor.rgb *= 1.0 - rainDamp * ( 0.1 + 0.22 * drainage ) * ( 1.0 - sheet );
+        detailRoughness = mix( detailRoughness, min( detailRoughness, 0.19 + 0.16 * lichen ), film );
+        ` : `
+        diffuseColor.rgb *= 1.0 - rainDamp * 0.2;
+        detailRoughness = mix( detailRoughness, 0.65, rainFilm * rainExposure );
+        `}
         #include <roughnessmap_fragment>`,
       );
     }
@@ -1955,11 +1883,6 @@ export function patchMaterial(material, shared, { sway = false, flutter = 0, fol
         )
         .replace("#include <lights_fragment_begin>", LEAF_LIGHTS_GLSL)
         .replace("#include <lights_fragment_end>", FOLIAGE_GLSL);
-    if (mass)
-      shader.fragmentShader = shader.fragmentShader
-        .replace("void main() {", `${MASS_LEAF_GLSL}\nvoid main() {`)
-        .replace("#include <color_fragment>", "#include <color_fragment>\n  massLeaves( diffuseColor.rgb );")
-        .replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>\n${MASS_FRINGE_GLSL}`);
     if (bent) {
       // Bent normals: blend each leaf's normal toward its foliage mass's
       // outward direction, so a crown shades like a soft volume while each
@@ -1972,6 +1895,9 @@ export function patchMaterial(material, shared, { sway = false, flutter = 0, fol
         .replace(
           "#include <defaultnormal_vertex>",
           `#include <defaultnormal_vertex>
+          // Three applies inverse scale before this hook. Unit vectors
+          // keep the same bend on small leaves and enlarged distant cards.
+          transformedNormal = normalize( transformedNormal );
           vLeafNormal = transformedNormal;
           // Visibility is carried by canopyShade; bendNormal is a direction.
           vec3 bendView = normalize( normalMatrix * bendNormal );
@@ -2015,20 +1941,13 @@ export function patchMaterial(material, shared, { sway = false, flutter = 0, fol
           `varying float vRockAbove;
           uniform sampler2D groundField;
           uniform vec4 groundRect;
-          vec3 rockSandAlbedo( vec2 p ) {
-            vec4 f = texture2D( groundField, ( p - groundRect.xy ) * groundRect.zw );
-            return mix( vec3( ${SOIL_TINT.map((v) => v.toFixed(3)).join(", ")} ), vec3( ${SAND_GROUND_TINT.map((v) => v.toFixed(3)).join(", ")} ), f.a ) * f.b;
-          }
           void main() {`,
         )
         .replace(
           "#include <lights_fragment_end>",
           `#include <lights_fragment_end>
           {
-            float contact = mix( 0.45, 1.0, smoothstep( 0.0, 0.5, vRockAbove ) );
-            // Drifted sand at the foot sees the sky as the sand beside it
-            // does: half hidden by the rock (the ground's baked shade).
-            contact = mix( contact, max( contact, 0.6 ), drift );
+            float contact = mix( 0.27, 1.0, smoothstep( 0.0, 0.34, vRockAbove ) );
             // grade: bounce from the ground the stone stands on. The sky
             // map's lower half assumes the island's mean albedo (~0.2);
             // Cape sand returns two or three times that, so a boulder's
@@ -2060,7 +1979,8 @@ export function patchMaterial(material, shared, { sway = false, flutter = 0, fol
       shader.fragmentShader = shader.fragmentShader.replace(
         "#include <alphatest_fragment>",
         ground
-          ? `float edge = dShore( vec2( vWorld.x, -vWorld.z ) ) + ( vGroundMask.x - 0.5 ) * 0.7 + ( dNoise( vec2( vWorld.x, -vWorld.z ) * 4.0 ) - 0.5 ) * 0.3;
+          ? `float edge = inland;
+             if ( inland < 1.2 ) edge += ( mottled - 0.5 ) * 0.7 + ( dNoise( coast * 4.0 ) - 0.5 ) * 0.3;
              diffuseColor.a *= smoothstep( -0.35, 0.7, edge );
              #include <alphatest_fragment>`
           : `diffuseColor.a *= smoothstep( -0.08, 0.18, vWorld.y + ( dNoise( vec2( vWorld.x, -vWorld.z ) * 3.0 ) - 0.5 ) * 0.12 );
@@ -2191,7 +2111,7 @@ function occlusionField(occluders) {
   const cell = 6;
   const grid = new Map();
   for (const o of occluders) {
-    const key = `${Math.floor(o.x / cell)},${Math.floor(o.z / cell)}`;
+    const key = Math.floor(o.x / cell) * 4096 + Math.floor(o.z / cell);
     if (!grid.has(key)) grid.set(key, []);
     grid.get(key).push(o);
   }
@@ -2201,7 +2121,7 @@ function occlusionField(occluders) {
     const cz = Math.floor(z / cell);
     for (let dx = -1; dx <= 1; dx++)
       for (let dz = -1; dz <= 1; dz++)
-        for (const o of grid.get(`${cx + dx},${cz + dz}`) ?? []) {
+        for (const o of grid.get((cx + dx) * 4096 + cz + dz) ?? []) {
           const d2 = (x - o.x) ** 2 + (z - o.z) ** 2;
           if (d2 > o.r * o.r * 4) continue;
           visible *= 1 - o.k * Math.exp(-d2 / (o.r * o.r));
@@ -2322,6 +2242,11 @@ function addGround(scene, shared, occluders, cover, rocks = []) {
   geometry.rotateX(-Math.PI / 2);
   geometry.translate(ISLAND.x, 0, ISLAND.z);
   const position = geometry.attributes.position;
+  // Reuse shore distances for masks and triangle clipping. Skip expensive
+  // cover and shade outside the island, retaining a generous margin for
+  // waterline interpolation and the ground field sampled by shore rocks.
+  const distances = new Float32Array(position.count);
+  const masks = new Float32Array(position.count * 4);
   const colors = new Float32Array(position.count * 3);
   // Sky occlusion under plants and beside rocks: it dims skylight (and the sun
   // beyond the shadow map), not the soil's own colour.
@@ -2353,8 +2278,13 @@ function addGround(scene, shared, occluders, cover, rocks = []) {
     const x = position.getX(i);
     const z = position.getZ(i);
     const inland = shoreDistance(x, z);
+    distances[i] = inland;
+    position.setY(i, inland <= 0 ? inland * 0.15 : terrainHeight(x, z));
+    if (inland < -5) {
+      wetSand.toArray(colors, i * 3);
+      continue;
+    }
     const dither = noise2(x * 0.7, z * 0.7) * 4 - 2;
-    position.setY(i, terrainHeight(x, z));
     color.copy(wetSand).lerp(sand, smoothstep(-0.2, 2, inland));
     color.lerp(dune, smoothstep(2.5, 6.5 + dither, inland) * 0.7);
     color.lerp(litter, smoothstep(5.5, 11 + dither, inland));
@@ -2364,6 +2294,8 @@ function addGround(scene, shared, occluders, cover, rocks = []) {
     // tufts leave thatch in their own colour (a shade darker: the dead and
     // shaded blades at their feet), so turf and ground meet without a seam.
     const { grass, humus, colour: tuftColour } = cover(x, z);
+    masks[i * 4 + 2] = humus;
+    masks[i * 4 + 3] = grass;
     color.lerp(humusColour, humus * 0.75);
     if (tuftColour) color.lerp(thatch.copy(tuftColour).multiplyScalar(0.62).lerp(humusColour, 0.25), grass * 0.8);
     color.multiplyScalar(0.88 + noise2(x * 2, z * 2) * 0.22);
@@ -2407,41 +2339,44 @@ function addGround(scene, shared, occluders, cover, rocks = []) {
   geometry.setAttribute("canopyShade", new THREE.BufferAttribute(shades, 1));
   groundFieldTexture(position, colors, shared);
   geometry.computeVertexNormals();
-  const masks = new Float32Array(position.count * 4);
+  const n = segments + 1;
+  const cover2 = new Float32Array(position.count * 3);
   const fbm = (x, z) =>
     noise2(x, z) * 0.5 + noise2(x * 2.1 + 5, z * 2.1) * 0.27 + noise2(x * 4.3, z * 4.3 + 3) * 0.15 + noise2(x * 8.7 + 1, z * 8.7) * 0.08;
   for (let i = 0; i < position.count; i++) {
     const x = position.getX(i);
     const z = position.getZ(i);
-    const inland = shoreDistance(x, z);
-    // Slope from the analytic terrain over ~1.5 m, not faceted mesh normals:
-    // thresholding per-vertex normals painted stepped patches along the grid.
-    const gx = (terrainHeight(x + 0.75, z) - terrainHeight(x - 0.75, z)) / 1.5;
-    const gz = (terrainHeight(x, z + 0.75) - terrainHeight(x, z - 0.75)) / 1.5;
+    const inland = distances[i];
+    if (inland < -5) continue;
+    // Smooth the slope across 1.5 m using neighbours already baked into
+    // the 0.5 m mesh. The island has >5 m of padding to every grid edge.
+    // The same stencil distinguishes sheltered hollows from convex ridges.
+    const west = position.getY(i - 1) + position.getY(i - 2);
+    const east = position.getY(i + 1) + position.getY(i + 2);
+    const south = position.getY(i - n) + position.getY(i - 2 * n);
+    const north = position.getY(i + n) + position.getY(i + 2 * n);
+    const gx = (east - west) / 3;
+    const gz = (north - south) / 3;
+    const basin = (west + east + north + south) * 0.125 - position.getY(i);
     const upness = 1 / Math.sqrt(1 + gx * gx + gz * gz);
     const steep = smoothstep(0.8, 0.55, upness + (noise2(x * 0.4, z * 0.4) - 0.5) * 0.12);
-    const { grass, humus } = cover(x, z);
+    const grass = masks[i * 4 + 3], humus = masks[i * 4 + 2];
     const rocky = Math.max(steep, graniteAt(x, z, inland));
     masks[i * 4] = fbm(x * 0.9, z * 0.9);
     masks[i * 4 + 1] = rocky * (1 - humus * 0.6) * (1 - grass * 0.5);
     // Litter where plants shed it, patchy at the metre scale.
     masks[i * 4 + 2] = Math.min(1, humus * (0.6 + fbm(x * 2.3 + 9, z * 2.3) * 0.8));
-    masks[i * 4 + 3] = grass;
+    // Painted low cover and a drainage mask. Rain lingers on level,
+    // concave ground, but runs off steep and convex faces.
+    const { scrub, sourfig } = groundCover(x, z, inland, shades[i]);
+    const bare = 1 - masks[i * 4 + 1] * 0.9;
+    cover2[i * 3] = scrub * bare;
+    cover2[i * 3 + 1] = sourfig * bare;
+    cover2[i * 3 + 2] = smoothstep(0.91, 0.998, upness) * smoothstep(-0.022, 0.033, basin);
   }
   geometry.setAttribute("groundMask", new THREE.BufferAttribute(masks, 4));
-  // Painted low cover (ground-detail.js): strandveld scrub and sour-fig mats,
-  // kept off exposed granite.
-  const cover2 = new Float32Array(position.count * 2);
-  for (let i = 0; i < position.count; i++) {
-    const { scrub, sourfig } = groundCover(position.getX(i), position.getZ(i), undefined, shades[i]);
-    const bare = 1 - masks[i * 4 + 1] * 0.9;
-    cover2[i * 2] = scrub * bare;
-    cover2[i * 2 + 1] = sourfig * bare;
-  }
-  geometry.setAttribute("groundMask2", new THREE.BufferAttribute(cover2, 2));
-  // The same masks for the near-ground carpet (near-ground.js), bilinear on
-  // the grid: what grows at any point, and the sky it sees.
-  const n = GROUND.segments + 1;
+  geometry.setAttribute("groundMask2", new THREE.BufferAttribute(cover2, 3));
+  // The same masks for the near-ground carpet, bilinear on the grid.
   const cellSize = GROUND.size / GROUND.segments;
   const gx0 = ISLAND.x - GROUND.size / 2;
   const gz0 = ISLAND.z - GROUND.size / 2;
@@ -2452,14 +2387,23 @@ function addGround(scene, shared, occluders, cover, rocks = []) {
       const v = Math.min(n - 1.001, Math.max(0, (z - gz0) / cellSize));
       const i = Math.floor(u), j = Math.floor(v), fu = u - i, fv = v - j;
       const k = j * n + i;
-      const w = [(1 - fu) * (1 - fv), fu * (1 - fv), (1 - fu) * fv, fu * fv];
-      const ks = [k, k + 1, k + n, k + n + 1];
-      const lerp = (array, stride, offset) => ks.reduce((sum, kk, q) => sum + array[kk * stride + offset] * w[q], 0);
+      const a = (1 - fu) * (1 - fv), b = fu * (1 - fv), c = (1 - fu) * fv, d = fu * fv;
+      const lerp = (array, stride, offset) => {
+        const l = k * stride + offset, r = l + n * stride;
+        return array[l] * a + array[l + stride] * b + array[r] * c + array[r + stride] * d;
+      };
+      // The plane of the actual triangle under the clump, including the
+      // diagonal split. Fallen leaves must follow it even on steep flanks.
+      const base = fu + fv <= 1 ? k : k + n + 1;
+      const sign = base === k ? 1 : -1;
+      const h = position.getY(base);
+      sampled.slopeX = (position.getY(base + sign) - h) * sign / cellSize;
+      sampled.slopeZ = (position.getY(base + n * sign) - h) * sign / cellSize;
       sampled.rocky = lerp(masks, 4, 1);
       sampled.litter = lerp(masks, 4, 2);
       sampled.grass = lerp(masks, 4, 3);
-      sampled.scrub = lerp(cover2, 2, 0);
-      sampled.sourfig = lerp(cover2, 2, 1);
+      sampled.scrub = lerp(cover2, 3, 0);
+      sampled.sourfig = lerp(cover2, 3, 1);
       sampled.shade = lerp(shades, 1, 0);
       sampled.moss = lerp(mossy, 1, 0);
       const local = cover(x, z);
@@ -2473,8 +2417,7 @@ function addGround(scene, shared, occluders, cover, rocks = []) {
   const oldIndex = geometry.index.array;
   const kept = [];
   for (let i = 0; i < oldIndex.length; i += 3) {
-    if ([oldIndex[i], oldIndex[i + 1], oldIndex[i + 2]].some((v) =>
-      shoreDistance(position.getX(v), position.getZ(v)) > -1.5))
+    if (distances[oldIndex[i]] > -1.5 || distances[oldIndex[i + 1]] > -1.5 || distances[oldIndex[i + 2]] > -1.5)
       kept.push(oldIndex[i], oldIndex[i + 1], oldIndex[i + 2]);
   }
   geometry.setIndex(kept);
@@ -2509,7 +2452,7 @@ function groundFieldTexture(position, colors, shared) {
     const r = colors[i * 3], g = colors[i * 3 + 1], b = colors[i * 3 + 2];
     const l = Math.max(r * 0.2126 + g * 0.7152 + b * 0.0722, 1e-5);
     let t = 0;
-    for (let c = 0; c < 3; c++) t += ([r, g, b][c] / l - SOIL_TINT[c]) * axis[c];
+    for (let c = 0; c < 3; c++) t += (colors[i * 3 + c] / l - SOIL_TINT[c]) * axis[c];
     data[i * 4] = half(position.getY(i));
     data[i * 4 + 1] = half(0);
     data[i * 4 + 2] = half(l);
@@ -3106,10 +3049,18 @@ function packLod(group, eye, bias) {
       const count = counts[level];
       mesh.count = count;
       mesh.visible = count > 0;
-      if (!count) continue;
+      const from = chunk.dirtyFrom[level], to = chunk.dirtyTo[level];
+      if (from >= to) continue;
       for (const attribute of (mesh.userData.lodAttributes ??= [mesh.instanceMatrix, mesh.instanceColor, ...["anchorHeight", "bendNormal", "canopyShade", "taper", "lodFade"].map((name) => mesh.geometry.attributes[name])].filter(Boolean))) {
-        attribute.clearUpdateRanges();
-        attribute.addUpdateRange(0, count * attribute.itemSize);
+        // An off-screen mesh may not have reached WebGL since its last
+        // change. Preserve those pending edits as one contiguous upload.
+        const pending = attribute.updateRanges[0];
+        const start = from * attribute.itemSize, end = to * attribute.itemSize;
+        if (pending) {
+          const hi = Math.max(end, pending.start + pending.count);
+          pending.start = Math.min(start, pending.start);
+          pending.count = hi - pending.start;
+        } else attribute.addUpdateRange(start, end - start);
         attribute.needsUpdate = true;
       }
     }
@@ -3117,14 +3068,7 @@ function packLod(group, eye, bias) {
   state.packMs = performance.now() - started;
 }
 
-// The vertex stage of the cross-fade (instance-lod.js fadeScale): by its
-// centre's distance from the live eye, an instance grows in over the band
-// before its level (hidden inside the finer level's copy, then to full as
-// that shrinks away; from nothing where no finer level drew it) and shrinks
-// away over the band before the next. A mesh without the attribute reads
-// (0, 0, 0, 1): scale 1.
-// (Now a screen-door dissolve at full size, never a scale: instance-lod.js
-// fadeWindow. An instance wholly outside its window collapses to a point.)
+// Complementary screen-door fades keep both levels at full size.
 const LOD_FADE_GLSL = /* glsl */ `
 #include <begin_vertex>
 vLodWindow = vec2( 1.0, 0.0 );
@@ -3135,7 +3079,12 @@ vLodWindow = vec2( 1.0, 0.0 );
   float lodIn = lodFade.y == 0.0 ? 1.0 : clamp( ( lodD - lodFade.x ) / max( abs( lodFade.y ), 1e-3 ), 0.0, 1.0 );
   float lodOut = lodFade.z > 0.0 ? clamp( ( lodD - ( lodFade.z - lodFade.w ) ) / max( lodFade.w, 1e-3 ), 0.0, 1.0 ) : 0.0;
   vLodWindow = vec2( lodIn, lodOut );
-  if ( lodIn <= lodOut ) transformed *= 0.0;
+  // Margin-only and shadow-only instances are a uniform decision for
+  // every vertex. Clip the primitive before wind, flutter and deformation.
+  if ( lodIn <= lodOut ) {
+    gl_Position = vec4( 2.0, 2.0, 2.0, 1.0 );
+    return;
+  }
 }
 #endif
 `;

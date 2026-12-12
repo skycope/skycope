@@ -86,7 +86,7 @@ export const PENGUIN_PAINT = `
 vec3 animalPaint( vec3 p, vec3 n, vec4 tags ) {
   // Every region is evaluated and blended (no branches), so the screen-space
   // derivatives behind the antialiased edges stay valid everywhere.
-  vec3 black = srgb( vec3( 0.035, 0.037, 0.042 ) );
+  vec3 black = srgb( vec3( 0.071, 0.078, 0.088 ) );
   vec3 white = srgb( vec3( 0.86, 0.86, 0.84 ) );
   float ax = abs( p.x );
   float a = abs( atan( p.x, p.z + 0.01 ) );
@@ -114,7 +114,12 @@ vec3 animalPaint( vec3 p, vec3 n, vec4 tags ) {
   vec3 flipper = mix( black, mix( srgb( vec3( 0.32 ) ), white, aaStep( 0.24, p.y ) ), under );
   c = mix( c, flipper, smoothstep( 0.35, 0.65, tags.z ) );
   // Feet: dark grey-black, mottled pink.
-  vec3 foot = mix( srgb( vec3( 0.09, 0.08, 0.08 ) ), srgb( vec3( 0.42, 0.3, 0.3 ) ), aaStep( 0.68, vnoise( p * 70.0 ) ) );
+  // A single filtered texture for folded feathers and mottled feet.
+  vec3 feather = p * vec3( 145.0, 42.0, 130.0 );
+  float detail = 1.0 - smoothstep( 0.5, 2.0, length( fwidth( feather ) ) );
+  float grain = ( vnoise( feather ) - 0.5 ) * detail;
+  c *= 1.0 + grain * 0.23;
+  vec3 foot = mix( srgb( vec3( 0.09, 0.08, 0.08 ) ), srgb( vec3( 0.42, 0.3, 0.3 ) ), aaStep( 0.18, grain ) );
   c = mix( c, foot, smoothstep( 0.35, 0.65, tags.y ) );
   // Bill: black, a pale band near the hooked tip.
   vec3 bill = mix( black, srgb( vec3( 0.42 ) ), aaStep( 0.117, p.z ) * ( 1.0 - aaStep( 0.13, p.z ) ) );
@@ -136,7 +141,7 @@ void animalDeform( inout vec3 p, inout vec3 n ) {
     float ph = pose.w + ( foot > 0.0 ? 0.0 : 3.14159 );
     float w = abs( foot );
     p.y += max( 0.0, sin( ph ) ) * pose2.x * 0.03 * w;
-    p.z += cos( ph ) * pose2.x * 0.035 * w;
+    p.z -= cos( ph ) * pose2.x * 0.035 * w;
   }
   float fl = part.y;
   if ( abs( fl ) > 0.01 ) {
@@ -218,7 +223,7 @@ export function createPenguins(group, { seed, domes, cluster, light = false, blo
 
   const geometry = formGeometry("penguin", { light }, penguinGeometry);
   const shared = { time: { value: 0 } };
-  const material = animalMaterial({ name: "penguin", uniforms: shared, pars: PENGUIN_DEFORM, paint: PENGUIN_PAINT, roughness: 0.62, sheen: 0.25 });
+  const material = animalMaterial({ name: "penguin", uniforms: shared, pars: PENGUIN_DEFORM, paint: PENGUIN_PAINT, eyeMask: "w", roughness: 0.62, sheen: 0.25 });
   const { mesh, attrs } = animalMesh(group, geometry, material, count, { pose: 4, pose2: 4 });
   // lod: a 360-triangle body beyond 18 m (2,000 near).
   const bounds = herdBounds(mesh, { coarse: formGeometry("penguin", { light, coarse: 360 }, penguinGeometry), far: 18 });
@@ -501,7 +506,8 @@ export function createPenguins(group, { seed, domes, cluster, light = false, blo
           if (o === b || o.swim > 0.5) continue;
           const ox = b.x - o.x;
           const oz = b.z - o.z;
-          const od = Math.hypot(ox, oz);
+          if (Math.abs(ox) >= 0.38 * WORLD_SCALE || Math.abs(oz) >= 0.38 * WORLD_SCALE) continue;
+          const od = Math.sqrt(ox * ox + oz * oz);
           if (od < 0.38 * WORLD_SCALE && od > 1e-4) {
             px += (ox / od) * (0.38 * WORLD_SCALE - od);
             pz += (oz / od) * (0.38 * WORLD_SCALE - od);
@@ -528,7 +534,6 @@ export function createPenguins(group, { seed, domes, cluster, light = false, blo
         if (b.speed > 0.01 && steepAhead(b, here, b.heading)) {
           // Feel round it: the nearest clear bearing either side, keeping to
           // whichever side it chose first until clear.
-          const step = b.speed * dt + 0.08;
           let found = false;
           for (let k = 1; k <= 4 && !found; k++) {
             for (const s of b.dodge ? [b.dodge] : [1, -1]) {
@@ -551,30 +556,34 @@ export function createPenguins(group, { seed, domes, cluster, light = false, blo
         } else if (b.speed > 0.01) b.dodge = 0;
         // And whatever the push (a neighbour, a dodge), never up onto a
         // rock more than a low stone's height above the sand.
+        let top = nx === b.x && nz === b.z ? here : surface(nx, nz);
         if (b.swim < 0.5) {
-          const top = surface(nx, nz);
           if (top > here + 0.002 && top - groundHeight(nx, nz) > 0.3) {
             nx = b.x;
             nz = b.z;
+            top = here;
           }
         }
         // Only to sea when meaning to go.
         const goingIn = b.mode === "outing" || b.mode === "flee" || b.mode === "sea" || b.mode === "back";
-        if (!goingIn && shoreDistance(nx, nz) < 0.5 && shoreDistance(nx, nz) < shoreDistance(b.x, b.z)) {
+        const inland = shoreDistance(nx, nz);
+        if (!goingIn && inland < 0.5 && inland < shoreDistance(b.x, b.z)) {
           nx = b.x;
           nz = b.z;
           b.target = null;
         }
-        if (shoreDistance(nx, nz) < -22) {
+        if (inland < -22) {
           nx = b.x;
           nz = b.z;
         }
+        const stride = Math.hypot(nx - b.x, nz - b.z);
+        if (nx === b.x && nz === b.z) top = here;
         b.x = nx;
         b.z = nz;
         if (b === outing?.leader) dropCrumb(b);
         // Water: float once it is deep enough to swim.
-        const ground = surface(b.x, b.z);
-        const sea = water && shoreDistance(b.x, b.z) < 1.5 ? water(b.x, b.z) : null;
+        const ground = top;
+        const sea = water && inland < 1.5 ? water(b.x, b.z) : null;
         const level = sea ? sea.level : -Infinity;
         const depth = level - ground;
         const swimming = depth > (b.swim > 0.5 ? 0.06 : 0.14);
@@ -584,7 +593,8 @@ export function createPenguins(group, { seed, domes, cluster, light = false, blo
         else b.wet = Math.max(0, b.wet - dt / 90);
         // Gait: about 1.9 waddle cycles a second at a brisk walk.
         b.gaitAmp += ((b.swim < 0.5 && b.speed > 0.03 ? 1 : 0) - b.gaitAmp) * Math.min(1, dt * 8);
-        b.gait += dt * (b.swim > 0.5 ? 1.5 : 4 + b.speed * 22);
+        // One planted half-cycle traverses about 7 cm before scale.
+        b.gait += b.swim > 0.5 ? dt * 1.5 : Math.min(dt * 22, stride * Math.PI / (0.07 * b.size));
         let y;
         let pitchBody = b.swim * Math.PI * 0.47;
         if (b.swim > 0.5 && Number.isFinite(level)) {
@@ -620,7 +630,7 @@ export function createPenguins(group, { seed, domes, cluster, light = false, blo
         const back = Math.sin(b.pitch) * 0.28 * b.size;
         const bob = b.swim < 0.5 ? Math.abs(Math.cos(b.gait)) * 0.012 * b.gaitAmp : 0;
         placeInstance(mesh, b.i, b.x - Math.sin(b.heading) * back, y + bob, b.z - Math.cos(b.heading) * back, b.heading + yawWobble, b.pitch, roll, b.size * grow);
-        bounds.add(b.x - Math.sin(b.heading) * back, y + bob, b.z - Math.cos(b.heading) * back, 0.5);
+        bounds.add(b.x - Math.sin(b.heading) * back, y + bob, b.z - Math.cos(b.heading) * back, 0.6 * b.size);
         attrs.pose.setXYZW(b.i, b.headYaw, b.headPitch, b.flipper, b.gait);
         attrs.pose2.setXYZW(b.i, b.gaitAmp * Math.min(1, b.speed / 0.2 + 0.3), b.beat, b.jitter ?? 0, 0);
         attrs.wet.setX(b.i, b.wet);
@@ -639,7 +649,9 @@ export function createPenguins(group, { seed, domes, cluster, light = false, blo
         for (let j = i + 1; j < birds.length; j++) {
           const o = birds[j];
           if (o.swim > 0.5) continue;
-          const dx = b.x - o.x, dz = b.z - o.z, d = Math.hypot(dx, dz);
+          const dx = b.x - o.x, dz = b.z - o.z;
+          if (Math.abs(dx) >= 0.34 * WORLD_SCALE || Math.abs(dz) >= 0.34 * WORLD_SCALE) continue;
+          const d = Math.sqrt(dx * dx + dz * dz);
           if (d >= 0.34 * WORLD_SCALE || d < 1e-5) continue;
           const push = (0.34 * WORLD_SCALE - d) / 2 / d;
           easeTo(b, b.x + dx * push, b.z + dz * push);

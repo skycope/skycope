@@ -203,8 +203,18 @@ Coat coatAt( vec3 p, vec4 region, vec3 n, vec3 flow, float nose, float mouth ) {
   // and close shader, so a distance switch does not repaint the markings.
   vec3 lie = normalize( flow + vec3( 1e-5 ) );
   #ifndef COAT_FILTERED
-  float feather = cNoise( ( p - lie * dot( p, lie ) * 0.82 ) * 850.0 ) - 0.5;
-  p += lie * feather * 0.0014 * ( 1.0 - clamp( nose, 0.0, 1.0 ) );
+  // Filter hair-sized markings by the bind-space pixel footprint.
+  // Sample along the local tangent rather than projecting the entire
+  // body onto a changing axis (that smears the flanks as the comb turns).
+  float footprint = length( fwidth( p ) );
+  float fine = 1.0 - smoothstep( 0.00055, 0.0025, footprint );
+  float tuft = 1.0 - smoothstep( 0.002, 0.006, footprint );
+  float feather = 0.0;
+  if ( tuft > 0.0 ) {
+    vec3 strand = p * 620.0;
+    feather = ( cNoise( strand - lie ) + cNoise( strand ) + cNoise( strand + lie ) ) / 3.0 - 0.5;
+    p += lie * feather * 0.006 * tuft * ( 1.0 - clamp( nose, 0.0, 1.0 ) );
+  }
   #endif
   Coat c;
   // Agouti: every hair is banded black and warm ochre, so the ground colour
@@ -219,7 +229,8 @@ Coat coatAt( vec3 p, vec4 region, vec3 n, vec3 flow, float nose, float mouth ) {
   // (Their average.)
   float tick = 0.5;
   #else
-  float tick = cNoise( p * 1400.0 ) * 0.35 + cNoise( p * 520.0 ) * 0.35 + cNoise( p * 90.0 ) * 0.3;
+  float tick = 0.5 + feather * tuft * 0.74 + ( cNoise( p * 90.0 ) - 0.5 ) * 0.32;
+  if ( fine > 0.0 ) tick += ( cNoise( p * 1400.0 ) - 0.5 ) * fine * 0.35;
   #endif
   vec3 base = mix( agoutiDark, agoutiLight, 0.5 + ( smoothstep( 0.2, 0.8, tick ) - 0.5 ) * 0.4 );
   float head = region.x;
@@ -233,8 +244,8 @@ Coat coatAt( vec3 p, vec4 region, vec3 n, vec3 flow, float nose, float mouth ) {
   if ( body > 0.01 ) {
     // Warmer, paler low on the flanks; a darker saddle along the back,
     // where the hair tips are longest and blackest.
-    float flank = smoothstep( 0.04, -0.04, p.y );
-    base = mix( base, base * vec3( 1.08, 1.0, 0.9 ), flank * 0.6 );
+    float flank = ( 1.0 - smoothstep( -0.04, 0.04, p.y ) );
+    base *= mix( vec3( 0.94, 0.96, 1.0 ), vec3( 1.22, 1.10, 0.95 ), flank * body );
     float saddle = smoothstep( 0.02, 0.07, p.y ) * ( 0.85 + 0.3 * cNoise( p * 40.0 ) );
     base *= 1.0 - saddle * 0.22 * body;
     // Three dorsal lines, wavering, merging over the rump and running on
@@ -248,25 +259,25 @@ Coat coatAt( vec3 p, vec4 region, vec3 n, vec3 flow, float nose, float mouth ) {
     float warp = ( cNoise( p * 20.0 ) - 0.5 ) * 2.6 + ( cNoise( p * 60.0 ) - 0.5 ) * 0.9;
     float wave = p.z * 190.0 - ( 0.07 - p.y ) * 32.0 + warp + ( cNoise( p * vec3( 8.0, 30.0, 12.0 ) ) - 0.5 ) * 2.4;
     float line = abs( fract( wave / 6.2832 ) - 0.5 ) * 2.0;
-    float width = mix( 0.28, 0.42, cNoise( p * vec3( 20.0, 44.0, 30.0 ) ) );
+    float width = mix( 0.32, 0.48, cNoise( p * vec3( 20.0, 44.0, 30.0 ) ) );
     float dash = smoothstep( 0.2, 0.45, cNoise( p * vec3( 30.0, 75.0, 48.0 ) ) );
     // Feathered: a stripe is where more of the hairs have dark tips, so its
     // edge is a gradient, not a line.
-    float mackerel = ( 1.0 - smoothstep( width * 0.15, width * 1.2, line ) ) * dash;
+    float mackerel = ( 1.0 - smoothstep( width * 0.08, width * 1.35, line ) ) * ( 0.18 + 0.82 * dash );
     mackerel *= smoothstep( -0.05, 0.0, p.y ) * ( 1.0 - top * 0.6 );
     // Haunch bars wrap the thigh; necklaces cross the chest.
-    float haunch = smoothstep( -0.085, -0.125, p.z );
+    float haunch = ( 1.0 - smoothstep( -0.125, -0.085, p.z ) );
     float bars = band( fract( p.y * 34.0 + p.z * 14.0 + warp * 0.2 ) - 0.5, 0.24 ) * haunch * smoothstep( -0.07, -0.02, p.y );
     bars *= 0.7 * smoothstep( 0.25, 0.6, cNoise( p * vec3( 40.0, 90.0, 40.0 ) ) );
-    float belly = smoothstep( -0.028, -0.06, p.y );
-    float chest = smoothstep( 0.1, 0.16, p.z ) * smoothstep( 0.02, -0.04, p.y );
-    float necklace = band( fract( ( p.z - p.y * 0.7 ) * 36.0 + cNoise( p * 60.0 ) * 0.3 ) - 0.5, 0.14 ) * 0.7 * smoothstep( 0.13, 0.17, p.z ) * smoothstep( 0.06, 0.0, p.y ) * smoothstep( 0.24, 0.18, p.z );
-    float spots = smoothstep( 0.63, 0.73, cNoise( p * 95.0 ) ) * belly * smoothstep( 0.1, -0.12, p.z );
+    float belly = ( 1.0 - smoothstep( -0.06, -0.028, p.y ) );
+    float chest = smoothstep( 0.1, 0.16, p.z ) * ( 1.0 - smoothstep( -0.04, 0.02, p.y ) );
+    float necklace = band( fract( ( p.z - p.y * 0.7 ) * 36.0 + cNoise( p * 60.0 ) * 0.3 ) - 0.5, 0.14 ) * 0.7 * smoothstep( 0.13, 0.17, p.z ) * ( 1.0 - smoothstep( 0.0, 0.06, p.y ) ) * ( 1.0 - smoothstep( 0.18, 0.24, p.z ) );
+    float spots = smoothstep( 0.63, 0.73, cNoise( p * 95.0 ) ) * belly * ( 1.0 - smoothstep( -0.12, 0.1, p.z ) );
     // The trunk's markings give way to the head's own behind the cheeks.
     float neckEnd = 1.0 - smoothstep( 0.19, 0.225, p.z );
     float bodyDark = max( bd * 0.8 * mix( 0.4, 1.0, neckEnd ), mix( mackerel, bars, haunch ) * neckEnd );
     bodyDark = max( bodyDark * ( 1.0 - belly ), max( spots, necklace * 0.85 ) );
-    float bodyPale = max( belly * 0.85, chest * smoothstep( 0.025, 0.0, abs( p.x ) ) * 0.55 );
+    float bodyPale = max( belly * 0.85, chest * ( 1.0 - smoothstep( 0.0, 0.025, abs( p.x ) ) ) * 0.55 );
     dark += bodyDark * body;
     pale += bodyPale * body;
   }
@@ -277,22 +288,26 @@ Coat coatAt( vec3 p, vec4 region, vec3 n, vec3 flow, float nose, float mouth ) {
     float front = smoothstep( 0.0, 0.025, h.z );
     // The forehead "M" and fine lines back over the crown.
     float crown = smoothstep( 0.02, 0.04, h.y );
-    float m = band( fract( h.x * 84.0 + 0.5 + sin( h.y * 150.0 ) * 0.12 + ( cNoise( h * 180.0 ) - 0.5 ) * 0.25 ) - 0.5, 0.2 ) * smoothstep( 0.034, 0.018, ax );
+    float m = band( fract( h.x * 84.0 + 0.5 + sin( h.y * 150.0 ) * 0.12 + ( cNoise( h * 180.0 ) - 0.5 ) * 0.25 ) - 0.5, 0.2 ) * ( 1.0 - smoothstep( 0.018, 0.034, ax ) );
     float hd = m * crown * mix( 0.45, 0.75, front ) * smoothstep( 0.2, 0.55, cNoise( h * vec3( 60.0, 25.0, 60.0 ) ) + 0.2 );
     // Mascara line from the outer eye corner, the cheek swirl below it.
     vec2 eye = vec2( ax - 0.026, h.y - 0.004 );
-    float mascara = band( eye.y + eye.x * 0.3, 0.0034 ) * smoothstep( -0.002, 0.004, eye.x ) * smoothstep( 0.028, 0.004, eye.x ) * step( h.z, 0.036 );
-    float swirl = band( h.y + 0.012 + ( ax - 0.03 ) * 0.55, 0.0032 ) * smoothstep( 0.022, 0.036, ax ) * smoothstep( 0.03, 0.0, h.z + 0.012 );
+    float mascara = band( eye.y + eye.x * 0.3, 0.0034 ) * smoothstep( -0.002, 0.004, eye.x ) * ( 1.0 - smoothstep( 0.004, 0.028, eye.x ) ) * step( h.z, 0.036 );
+    float swirl = band( h.y + 0.012 + ( ax - 0.03 ) * 0.55, 0.0032 ) * smoothstep( 0.022, 0.036, ax ) * ( 1.0 - smoothstep( 0.0, 0.03, h.z + 0.012 ) );
     hd = max( hd, max( mascara, swirl * 0.85 ) );
     // Pale goggles round the eyes, the muzzle, chin and throat cream.
     float goggle = band( length( vec2( ax - 0.018, ( h.y - 0.006 ) * 1.3 ) ) - 0.0118, 0.0028 ) * front;
-    float muzzle = smoothstep( -0.012, -0.022, h.y ) * smoothstep( 0.022, 0.035, h.z - ${MUZZLE.toFixed(4)} );
-    float chin = smoothstep( -0.022, -0.03, h.y );
-    float hp = max( goggle * 0.45, max( muzzle, chin ) );
+    float muzzle = ( 1.0 - smoothstep( -0.022, -0.012, h.y ) ) * smoothstep( 0.022, 0.035, h.z - ${MUZZLE.toFixed(4)} );
+    float chin = ( 1.0 - smoothstep( -0.03, -0.022, h.y ) );
+    // Pale tear ducts continue into the whisker pads, with a darker
+    // bridge down the centre of the nose.
+    float cheek = band( ax - 0.014 + h.y * 0.28, 0.009 ) * front
+      * ( 1.0 - smoothstep( -0.012, 0.005, h.y ) );
+    float hp = max( max( goggle * 0.54, cheek * 0.62 ), max( muzzle, chin ) );
     // Rows of dark whisker spots on the pads.
     vec2 pad = vec2( ax - 0.004, h.y + 0.018 );
     float spot = 1.0 - smoothstep( 0.00055, 0.0009, length( vec2( fract( ( h.z - 0.03 - ${MUZZLE.toFixed(4)} ) * 360.0 ) - 0.5, fract( pad.y * 360.0 + 0.5 ) - 0.5 ) / 360.0 ) );
-    spot *= smoothstep( 0.0, 0.003, ax - 0.003 ) * smoothstep( -0.024, -0.02, h.y ) * smoothstep( -0.013, -0.017, h.y ) * smoothstep( 0.034, 0.038, h.z - ${MUZZLE.toFixed(4)} );
+    spot *= smoothstep( 0.0, 0.003, ax - 0.003 ) * smoothstep( -0.024, -0.02, h.y ) * ( 1.0 - smoothstep( -0.017, -0.013, h.y ) ) * smoothstep( 0.034, 0.038, h.z - ${MUZZLE.toFixed(4)} );
     hd = max( hd, spot * 0.7 );
     // The lips are lined in black.
     hd = max( hd, smoothstep( 0.55, 0.9, mouth ) * 0.75 );
@@ -303,18 +318,18 @@ Coat coatAt( vec3 p, vec4 region, vec3 n, vec3 flow, float nose, float mouth ) {
     // Bars, closer together and bolder toward the paws, over a paler inner
     // side; the backs of the hind feet are dark ("boots").
     float warp = ( cNoise( p * 70.0 ) - 0.5 ) * 0.3;
-    float bar = abs( fract( p.y * mix( 36.0, 48.0, smoothstep( -0.05, -0.17, p.y ) ) + p.z * 5.0 + warp ) - 0.5 ) * 2.0;
+    float bar = abs( fract( p.y * mix( 36.0, 48.0, ( 1.0 - smoothstep( -0.17, -0.05, p.y ) ) ) + p.z * 5.0 + warp ) - 0.5 ) * 2.0;
     float width = mix( 0.12, 0.24, cNoise( p * vec3( 40.0, 90.0, 40.0 ) ) );
-    float ld = ( 1.0 - smoothstep( width * 0.25, width * 1.1, bar ) ) * 0.45 * smoothstep( 0.02, -0.06, p.y ) * smoothstep( 0.25, 0.55, cNoise( p * vec3( 50.0, 20.0, 50.0 ) ) + 0.25 );
+    float ld = ( 1.0 - smoothstep( width * 0.25, width * 1.1, bar ) ) * 0.45 * ( 1.0 - smoothstep( -0.06, 0.02, p.y ) ) * smoothstep( 0.25, 0.55, cNoise( p * vec3( 50.0, 20.0, 50.0 ) ) + 0.25 );
     float inner = smoothstep( 0.2, 0.8, -n.x * sign( p.x ) );
-    float boot = smoothstep( -0.2, -0.6, n.z ) * smoothstep( -0.11, -0.14, p.y ) * step( p.z, -0.02 );
+    float boot = ( 1.0 - smoothstep( -0.6, -0.2, n.z ) ) * ( 1.0 - smoothstep( -0.14, -0.11, p.y ) ) * step( p.z, -0.02 );
     ld = max( ld * ( 1.0 - inner * 0.6 ), boot * 0.9 );
     dark += ld * leg;
     pale += inner * 0.4 * leg;
   }
   if ( paw > 0.01 ) {
     // Paler toes; the soles are dark pads.
-    float sole = smoothstep( -0.6, -0.85, n.y ) * smoothstep( -0.1985, -0.2015, p.y );
+    float sole = ( 1.0 - smoothstep( -0.85, -0.6, n.y ) ) * ( 1.0 - smoothstep( -0.2015, -0.1985, p.y ) );
     c.pad = sole * paw;
     pale += ( 0.06 + smoothstep( 0.3, 0.9, n.z ) * 0.12 ) * paw;
   }
@@ -327,7 +342,7 @@ Coat coatAt( vec3 p, vec4 region, vec3 n, vec3 flow, float nose, float mouth ) {
     td *= mix( 0.35, 0.95, smoothstep( -0.7, 0.3, n.y ) ) * mix( 0.6, 1.0, smoothstep( 0.2, 0.6, cNoise( p * 70.0 ) ) + smoothstep( 0.6, 0.85, s ) );
     td = max( td, smoothstep( 0.4, 0.85, n.y ) * 0.65 );
     td = max( td, smoothstep( 0.86, 0.92, s ) );
-    pale += smoothstep( -0.4, -0.9, n.y ) * 0.25 * tail * ( 1.0 - td );
+    pale += ( 1.0 - smoothstep( -0.9, -0.4, n.y ) ) * 0.25 * tail * ( 1.0 - td );
     dark += td * tail;
   }
   dark = clamp( dark, 0.0, 1.0 );
@@ -343,12 +358,12 @@ Coat coatAt( vec3 p, vec4 region, vec3 n, vec3 flow, float nose, float mouth ) {
   // Paw pads: dark, faintly pink-brown leather.
   col = mix( col, lin( vec3( 0.2, 0.13, 0.12 ) ), c.pad );
   // Nose leather: brick red, rimmed in black, with nostrils.
-  {
+  if ( head >= 0.3 ) {
     vec3 h = ( p - ${HEAD_GLSL} ) / ${HEAD_SCALE.toFixed(4)} - vec3( ${NOSE.map((v) => v.toFixed(4)).join(", ")} );
     // (Its primitive's radii plus the loft it carries, cat-body.js.)
     vec3 hn = h / ( vec3( ${NOSE_RADII.map((v) => v.toFixed(4)).join(", ")} ) + ${(0.15 * LOFT).toFixed(5)} );
     // A rounded triangle, wide at the top: narrower toward the bottom.
-    hn.x *= 1.0 + smoothstep( 0.3, -0.9, hn.y ) * 0.6;
+    hn.x *= 1.0 + ( 1.0 - smoothstep( -0.9, 0.3, hn.y ) ) * 0.6;
     float rim = smoothstep( 1.05, 1.35, length( hn ) );
     float nostril = 1.0 - smoothstep( 0.0009, 0.0015, length( vec2( abs( h.x ) - 0.0026, ( h.y + 0.0016 ) * 1.6 ) ) );
     // Brick: a dusty pink-brown, rimmed in black.
@@ -357,7 +372,7 @@ Coat coatAt( vec3 p, vec4 region, vec3 n, vec3 flow, float nose, float mouth ) {
     float leatherMask = ( 1.0 - smoothstep( 1.35, 1.55, length( hn ) ) ) * smoothstep( -0.001, 0.002, h.z ) * step( 0.3, head );
     col = mix( col, leather, leatherMask );
     // The philtrum: a fine dark groove from the nose down to the lip.
-    float philtrum = band( h.x, 0.0007 ) * smoothstep( -0.004, -0.006, h.y ) * smoothstep( -0.013, -0.011, h.y ) * step( 0.3, head );
+    float philtrum = band( h.x, 0.0007 ) * ( 1.0 - smoothstep( -0.006, -0.004, h.y ) ) * smoothstep( -0.013, -0.011, h.y ) * step( 0.3, head );
     col = mix( col, lin( vec3( 0.14, 0.1, 0.08 ) ), philtrum * 0.8 );
     nose = max( nose, leatherMask );
   }
@@ -409,7 +424,7 @@ float catShadow( vec4 coord, float bias ) {
   vec3 c = coord.xyz / coord.w;
   if ( c.x < 0.0 || c.x > 1.0 || c.y < 0.0 || c.y > 1.0 ) return 1.0;
   float lit = 0.0;
-  vec2 texel = vec2( 1.0 / 256.0 );
+  vec2 texel = 1.0 / vec2( textureSize( catShadowMap, 0 ) );
   for ( int i = 0; i < 4; i++ ) {
     vec2 o = vec2( float( i & 1 ) - 0.5, float( i >> 1 ) - 0.5 ) * texel * 1.5;
     lit += step( c.z - bias, texture2D( catShadowMap, c.xy + o ).r );
@@ -471,11 +486,11 @@ void RE_Direct_Fur( const in IncidentLight directLight, const in vec3 geometryPo
 export function coatMaterial(uniforms, { shell = false, baked = false } = {}) {
   // Shells are fuzz at the silhouette: Lambert-lit, painted per vertex.
   const material = shell ? new THREE.MeshLambertMaterial({ color: 0xffffff }) : new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85 });
-  material.customProgramCacheKey = () => `cat-coat-v6-${shell}-${baked}`; // boat: v6 adds catLamp
+  material.customProgramCacheKey = () => `cat-coat-v7-${shell}-${baked}`;
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
     shader.vertexShader = shader.vertexShader
-      .replace("void main() {", `${VERTEX_PARS}${baked ? `uniform sampler2D catBodyColours;\nvarying vec3 vBakedColour;` : ""}${shell ? `uniform sampler2D catShellColours;\nvarying vec3 vShellColour;\nvarying float vShellShadow;\nvarying float vShellFade;\nuniform sampler2D catShadowMap;\nuniform float catShadowOn;` : ""}\nvoid main() {\n vCoat = coat; vRegion = region; vFur = furInfo; vBindNormal = normal; vCombBind = comb;\n float soakLine = catSoak + 0.006 * sin( dot( position.xz, vec2( 310.0, 170.0 ) ) ) + 0.004 * sin( dot( position.xz, vec2( -97.0, 223.0 ) ) + position.y * 150.0 );\n vWet = max( catWet, smoothstep( soakLine + 0.012, soakLine - 0.012, position.y ) );${baked ? `\n vBakedColour = texelFetch( catBodyColours, ivec2( gl_VertexID % ${BAKE_WIDTH}, gl_VertexID / ${BAKE_WIDTH} ), 0 ).rgb;` : ""}`)
+      .replace("void main() {", `${VERTEX_PARS}${baked ? `uniform sampler2D catBodyColours;\nvarying vec3 vBakedColour;` : ""}${shell ? `uniform sampler2D catShellColours;\nvarying vec3 vShellColour;\nvarying float vShellShadow;\nvarying float vShellFade;\nuniform sampler2D catShadowMap;\nuniform float catShadowOn;` : ""}\nvoid main() {\n vCoat = coat; vRegion = region; vFur = furInfo; vBindNormal = normal; vCombBind = comb;\n vWet = catWet; if ( catSoak > -0.25 && catWet < 1.0 ) { float soakLine = catSoak + 0.006 * sin( dot( position.xz, vec2( 310.0, 170.0 ) ) ) + 0.004 * sin( dot( position.xz, vec2( -97.0, 223.0 ) ) + position.y * 150.0 );\n vWet = max( catWet, 1.0 - smoothstep( soakLine - 0.012, soakLine + 0.012, position.y ) ); }${baked ? `\n vBakedColour = texelFetch( catBodyColours, ivec2( gl_VertexID % ${BAKE_WIDTH}, gl_VertexID / ${BAKE_WIDTH} ), 0 ).rgb;` : ""}`)
       .replace(
         "#include <begin_vertex>",
         shell
@@ -484,7 +499,6 @@ export function coatMaterial(uniforms, { shell = false, baked = false } = {}) {
           // back along the fur's direction (short coats lie flat), a little
           // shorter and flatter when wet.
           vShell = ( float( gl_InstanceID ) + 1.0 ) / shellCount;
-          bool shellCulled = false;
           float furLen = furLength * furInfo.y * ( 1.0 - vWet * 0.45 );
           // (Added after skinning, below.)
           vec3 shellOffset = normal * vShell * furLen * ( 0.8 - vWet * 0.3 ) + comb * vShell * vShell * furLen * 0.9;
@@ -517,7 +531,6 @@ export function coatMaterial(uniforms, { shell = false, baked = false } = {}) {
           #else
             vec3 offsetNow = shellOffset;
           #endif
-          shellCulled = facing > 0.38 && !inner;
           // At the silhouette the outer shells stand further out: the coat's
           // soft fringe against the sky, not a hard cut edge.
           offsetNow *= inner || coat.w > 0.5 ? 1.0 : mix( 1.35, 1.0, smoothstep( 0.06, 0.34, facing ) );
@@ -531,7 +544,8 @@ export function coatMaterial(uniforms, { shell = false, baked = false } = {}) {
         }
         vec4 catWorld = modelMatrix * vec4( transformed, 1.0 );
         // Depth under the local surface, which wobbles with little ripples.
-        vWaterP = vec3( catWorld.xz, min( catWater.x + dot( catWater.yz, catWorld.xz - catWaterAt ) - catWorld.y
+        vWaterP = vec3( 0.0 );
+        if ( catWater.w > 0.5 ) vWaterP = vec3( catWorld.xz, min( catWater.x + dot( catWater.yz, catWorld.xz - catWaterAt ) - catWorld.y
           + 0.005 * sin( dot( catWorld.xz, vec2( 23.0, 17.0 ) ) - catTime * 5.1 ) + 0.004 * sin( dot( catWorld.xz, vec2( -13.0, 29.0 ) ) - catTime * 3.7 ), catWaterDepth - ( catWorld.y - catGroundY ) + 0.02 ) );
         // Looked up a shadow texel and a half out along the normal (5 mm
         // texels): at a low sun the 4-tap lookup otherwise caught the coarse
@@ -545,12 +559,14 @@ export function coatMaterial(uniforms, { shell = false, baked = false } = {}) {
           vShellShadow = inside ? step( sc.z - 0.0024, texture( catShadowMap, sc.xy ).r ) : 1.0;
         }` : ""}`,
       );
-    // A culled shell vertex goes behind the near plane: whole triangles
-    // clip away unrasterised, and edge triangles clip cleanly.
+    // Sink faded vertices just behind the surface. Throwing them to the
+    // near clip plane also pulls mixed triangles in front of the nearer
+    // side of the body and even through rocks. Offset in view metres so
+    // the transition stays local as the camera moves.
     if (shell)
       shader.vertexShader = shader.vertexShader.replace(
         "#include <project_vertex>",
-        "#include <project_vertex>\n if ( shellCulled ) gl_Position.z = -2.0 * gl_Position.w;",
+        "#include <project_vertex>\n mvPosition.z -= ( 1.0 - vShellFade ) * 0.024; gl_Position = projectionMatrix * mvPosition;",
       );
     if (shell) {
       shader.fragmentShader = shader.fragmentShader
@@ -579,10 +595,12 @@ export function coatMaterial(uniforms, { shell = false, baked = false } = {}) {
         // Resolved wet clumps change relief along flow, without another pass.
         if ( vCoat.w < 0.5 ) {
           vec3 acrossBind = normalize( cross( vCombBind, vBindNormal ) + 1e-5 );
+          // Short dry hairs break up the highlight too. Keep them
+          // subtle at play distance, stronger where the coat mats.
           float phase = dot( vCoat.xyz, acrossBind ) * 900.0;
           float clump = sin( phase ) * ( 1.0 - smoothstep( 0.8, 2.5, fwidth( phase ) ) );
           vec3 across = normalize( cross( furT, normal ) + 1e-5 );
-          normal = normalize( normal + across * clump * vWet * 0.08 );
+          normal = normalize( normal + across * clump * mix( 0.024, 0.10, vWet ) * min( vFur.y, 1.0 ) );
           furT = normalize( furT - normal * dot( furT, normal ) + 1e-5 );
         }`,
       )
@@ -657,11 +675,17 @@ const COMMON_COLOUR = /* glsl */ `
     float outer = e.x * side;
     vec2 q = e.xy - catGaze * e.z;
     float r = length( q );
-    float ang = atan( q.y, q.x );
+    float ang = atan( q.y, q.x + 1e-6 );
     // The iris fills nearly all of the opening; a thin dark limbal ring.
     float iris = 1.0 - smoothstep( 0.9, 0.96, r );
     // Radial fibres: long streaks outward from the pupil, a few crypts.
-    float fibre = cNoise( vec3( ang * 7.0, r * 3.0, 0.0 ) ) * 0.28 + cNoise( vec3( ang * 26.0, r * 2.5, 3.0 ) ) * 0.2 + cNoise( vec3( ang * 60.0, r * 1.5, 7.0 ) ) * 0.08;
+    float arc = fwidth( ang );
+    float fibre = 0.28;
+    if ( arc < 0.28 ) {
+      vec2 ray = q / max( r, 0.001 );
+      fibre += ( cNoise( vec3( ray * 7.0, r * 3.0 ) ) - 0.5 ) * 0.34 * ( 1.0 - smoothstep( 0.06, 0.28, arc ) );
+      fibre += ( cNoise( vec3( ray * 26.0, r * 2.5 ) ) - 0.5 ) * 0.28 * ( 1.0 - smoothstep( 0.02, 0.09, arc ) );
+    }
     // Hazel-gold: greenish round the pupil, warm amber toward the rim.
     vec3 irisColour = mix( lin( vec3( 0.5, 0.47, 0.27 ) ), lin( vec3( 0.6, 0.45, 0.24 ) ), smoothstep( 0.2, 0.72, r ) );
     // Muted: a real iris is flecked and hazy, never a clean lemon.
@@ -671,7 +695,10 @@ const COMMON_COLOUR = /* glsl */ `
     irisColour *= 1.0 + band( r - 0.26, 0.09 ) * 0.15;
     irisColour *= 1.0 - smoothstep( 0.68, 0.92, r ) * 0.85;
     // Slit pupil, rounder as it opens.
-    float pupil = 1.0 - smoothstep( 0.9, 1.1, length( vec2( q.x / max( catPupil, 0.05 ), q.y / mix( 0.64, 0.72, catPupil ) ) ) * 2.3 );
+    vec2 aperture = vec2( mix( 0.075, 0.54, smoothstep( 0.18, 0.66, catPupil ) ), mix( 0.46, 0.64, catPupil ) );
+    float pupilDist = length( q / aperture );
+    float edge = clamp( fwidth( pupilDist ) * 0.5, 0.075, 1.0 );
+    float pupil = 1.0 - smoothstep( 1.0 - edge, 1.0 + edge, pupilDist );
     coatColour = mix( lin( vec3( 0.18, 0.14, 0.1 ) ), irisColour, iris ) * ( 1.0 - pupil * 0.98 );
     furRetro = pupil * catEyeshine * 0.25;
     furGloss = 1.0;
@@ -686,9 +713,9 @@ const COMMON_COLOUR = /* glsl */ `
     // just meets it.
     float upperRest = 0.68 + outer * 0.1 - outer * outer * 0.3;
     float lowerRest = -0.6 + outer * 0.08 + outer * outer * 0.3;
-    float upper = mix( upperRest, lowerRest + 0.12, catBlink );
+    float upper = mix( upperRest, lowerRest + 0.04, catBlink );
     float lower = mix( lowerRest, lowerRest + 0.1, catBlink );
-    float lid = max( smoothstep( upper - 0.03, upper + 0.03, e.y ), smoothstep( lower + 0.03, lower - 0.03, e.y ) );
+    float lid = max( smoothstep( upper - 0.03, upper + 0.03, e.y ), 1.0 - smoothstep( lower - 0.03, lower + 0.03, e.y ) );
     // The lid margins are black; a wet line of tears sits on the lower one.
     float rim = band( e.y - upper, 0.032 ) + band( e.y - lower, 0.03 );
     eyeWet += band( e.y - lower - 0.05, 0.05 ) * 1.5;
@@ -703,9 +730,9 @@ const COMMON_COLOUR = /* glsl */ `
     furRetro *= 1.0 - lid;
     // The upper lid and brow shade a band under the lid: the iris darkens
     // there and the cornea mirrors the dark lid, not the sky.
-    float lidShade = smoothstep( upper - 0.03, upper - 0.32, e.y );
+    float lidShade = 1.0 - smoothstep( upper - 0.32, upper - 0.03, e.y );
     coatColour *= mix( 0.84, 1.0, lidShade );
-    eyeWet *= mix( 0.2, 1.0, smoothstep( upper - 0.02, upper - 0.5, e.y ) );
+    eyeWet *= mix( 0.2, 1.0, 1.0 - smoothstep( upper - 0.5, upper - 0.02, e.y ) );
   } else {
     // Ear: coat.xyz = ( u across, v up, 1 on the inner face ).
     float u = vCoat.x;
@@ -716,7 +743,7 @@ const COMMON_COLOUR = /* glsl */ `
     back *= 1.0 - smoothstep( 0.75, 1.0, v ) * 0.5;
     vec3 skin = lin( vec3( 0.78, 0.62, 0.58 ) );
     // Pale furnishings from the inner rim and the base.
-    float tuft = max( smoothstep( 0.45, 0.8, abs( u ) ), smoothstep( 0.35, 0.05, v ) ) * ( 0.5 + 0.5 * cNoise( vec3( u * 14.0, v * 9.0, 1.0 ) ) );
+    float tuft = max( smoothstep( 0.45, 0.8, abs( u ) ), ( 1.0 - smoothstep( 0.05, 0.35, v ) ) ) * ( 0.5 + 0.5 * cNoise( vec3( u * 14.0, v * 9.0, 1.0 ) ) );
     skin = mix( skin, lin( vec3( 0.88, 0.84, 0.76 ) ), smoothstep( 0.3, 0.7, tuft ) );
     coatColour = mix( back, skin, inner );
     furThin = mix( 0.35, 1.1, inner ) * ( 1.0 - v * 0.3 );
@@ -746,7 +773,9 @@ const SHELL_COLOUR = /* glsl */ `
   float shellPart = floor( vCoat.w + 0.5 );
   float len = vFur.y * ( 1.0 - vWet * 0.3 );
   if ( len < 0.08 || ( shellPart > 0.5 && shellPart < 1.5 ) ) discard;
-  float clumpScale = mix( 1150.0, 520.0, vWet );
+  // Changing the frequency every frame makes the coat crawl as it
+  // dries. Keep follicles fixed and let wet hairs flatten and thicken.
+  float clumpScale = 1150.0;
   vec3 sp = vCoat.xyz * clumpScale + ( shellPart > 1.5 ? vec3( 0.0, 0.0, vCoat.z * 20.0 ) : vec3( 0.0 ) );
   float footprint = length( fwidth( sp ) );
   vec3 cell = floor( sp );
@@ -758,8 +787,8 @@ const SHELL_COLOUR = /* glsl */ `
   f -= lie * dot( f, lie ) * 0.8;
   float rnd = cHash( cell );
   float strandLen = mix( 0.5, 1.0, rnd ) * min( 1.0, len * 1.2 );
-  float radius = 0.55 * clamp( 1.0 - vShell / strandLen, 0.0, 1.0 );
-  float strand = 1.0 - smoothstep( radius - 0.12, radius + 0.12, length( f ) );
+  float radius = mix( 0.55, 0.68, vWet ) * clamp( 1.0 - vShell / strandLen, 0.0, 1.0 );
+  float strand = ( 1.0 - smoothstep( radius - 0.12, radius + 0.12, length( f ) ) ) * smoothstep( 0.0, 0.06, radius );
   // Finer than a pixel: fade to the strands' average coverage.
   float coverage = clamp( 1.0 - vShell / min( 1.0, len * 1.2 ), 0.0, 1.0 );
   coverage = coverage * coverage * 0.75;

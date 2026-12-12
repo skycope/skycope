@@ -26,6 +26,8 @@ export struct OceanSettings {
   // Sky exposure and rain (mm/h), for the sky-view table in reflections.
   exposure: f32,
   rain: f32,
+  // Whitecaps linger after the wind drops while the history is valid.
+  foam_history: f32,
   // Whether to trace the island's reflection (off on the phone budget).
   mirror_land: f32,
   // Direct-beam cloud transmission shared with the land receiver.
@@ -128,15 +130,20 @@ export fn ocean_view(
   let footprint = mat2x2f(horizontal, vertical);
   let displacement = smoothstep(0.10, 0.28, -direction.y);
   // Grazing rays (most of the distant sea) take no displacement at all.
+  var metrics = calm_metrics;
+  // Stop once the correction is well below a projected pixel. Reuse the
+  // calm hit's arc and radius on the first evaluation and all grazing rays.
+  let tolerance = 0.2 * pixel_angle * distance;
   for (var i = 0; i < select(0, 3, displacement > 0.0); i++) {
     let p = eye + direction * distance;
-    let wave = wave_surface(p.xz, shore_metrics(p.xz), footprint, settings, true, waves0, waves1, waves2, waves3, filtering);
+    let wave = wave_surface(p.xz, metrics, footprint, settings, true, waves0, waves1, waves2, waves3, filtering);
     let derivative = min(direction.y - dot(wave.slope * displacement, direction.xz), -0.035);
     let correction = clamp((p.y - wave.height * displacement) / derivative, -distance * 0.12, distance * 0.12);
     distance -= correction;
+    metrics = shore_metrics((eye + direction * distance).xz);
+    if (abs(correction) < tolerance) { break; }
   }
   let p = eye + direction * distance;
-  let metrics = shore_metrics(p.xz);
   var sea = wave_surface(p.xz, metrics, footprint, settings, false, waves0, waves1, waves2, waves3, filtering);
   // Near the eye, the capillary ripples themselves (a few centimetres, too
   // fine for the cascades), riding the wind; elsewhere they stay roughness.
@@ -192,16 +199,16 @@ export fn ocean_view(
     // test, since x != x may be folded away by the compiler.
     let terms = vec4f(cat.height, cat.slope, cat.variance) + vec4f(cat.foam, cat.bubbles, cat.occlusion, 0.0);
     if (all_finite(terms)) {
-    sea.height += cat.height;
-    sea.slope += cat.slope;
-    sea.variance += cat.variance;
-    if (cat.foam > rock.foam) {
-      rock.foam = cat.foam;
-      rock.lace = cat.lace;
-    }
-    rock.bubbles = max(rock.bubbles, cat.bubbles);
-    rock.occlusion = max(rock.occlusion, cat.occlusion);
-    if (MAGIC_AWAKE) { stir = clamp(max(cat.foam, cat.bubbles) + length(cat.slope) * 3.0, 0.0, 1.5); }
+      sea.height += cat.height;
+      sea.slope += cat.slope;
+      sea.variance += cat.variance;
+      if (cat.foam > rock.foam) {
+        rock.foam = cat.foam;
+        rock.lace = cat.lace;
+      }
+      rock.bubbles = max(rock.bubbles, cat.bubbles);
+      rock.occlusion = max(rock.occlusion, cat.occlusion);
+      if (MAGIC_AWAKE) { stir = max(stir, clamp(max(cat.foam, cat.bubbles) + length(cat.slope) * 3.0, 0.0, 1.5)); }
     }
   }
   return ocean(p, metrics, direction, light, sky, sea, footprint, distance, settings, noise, filtering, sky_texture,
@@ -485,10 +492,12 @@ fn ocean(
     // Glints: individual sub-pixel facets that catch the sun's disc outright.
     // Each world-space cell (scaled to the pixel footprint) draws a random facet
     // from the unresolved slope distribution; those mirror-aligned with the sun
-    // flash far past white and twinkle as the facets re-roll. HDR plus the
+    // flash far past white as the underlying waves turn them. HDR plus the
     // filmic shoulder turns them into the hot, deep sparkle of a real sea.
-    if (pixel < 1.2) {
-      glitter += glints(p.xz, ray, light, normal, sea.variance, footprint, settings.time) * fresnel_glint(nv_lobe) / 0.9;
+    // Only facets within a few standard deviations of the mirror can
+    // catch the disc. Skip both noise layers across the rest of the bay.
+    if (pixel < 0.14 && 1.0 - nh < 0.025 + 10.0 * sea.variance) {
+      glitter += glints(p.xz, ray, light, normal, sea.variance, pixel) * fresnel_glint(nv_lobe) / 0.9;
     }
     color += sun_disc * glitter * 0.9 * (1.0 - cover);
   }
@@ -497,8 +506,11 @@ fn ocean(
   // Foam is a thick scatterer: lit by the sun on faces turned to it and by the
   // whole sky. Where it is thin the water glows through it, turquoise.
   if (cover > 0.001) {
-    let facing = 0.55 + 0.45 * max(dot(normal, light), 0.0);
-    let foam_light = direct * sun_up * sun_seen * max(light.y, 0.08) * 0.3183 * facing + settings.skylight * 1.1 * sky_seen;
+    // Diffuse wrap in the bubbles, with sunlight raking across the
+    // steep faces at dusk. Spent froth sinks and picks up more sea colour.
+    let face = mix(max(light.y, 0.0), max(dot(normal, light), 0.0), 0.68);
+    let exposed = clamp(0.65 + 0.22 * foam.z + 0.13 * cover, 0.0, 1.0);
+    let foam_light = (direct * sun_up * sun_seen * face * 0.3183 + settings.skylight * sky_seen) * exposed;
     let thin = cover * (1.0 - cover) * 4.0;
     let foam_colour = vec3f(0.9, 0.93, 0.95) * foam_light;
     color = mix(color, foam_colour, cover);
@@ -688,19 +700,20 @@ fn fresnel_glint(nv: f32) -> f32 {
   return 0.02 + 0.98 * pow(1.0 - clamp(nv, 0.0, 1.0), 5.0);
 }
 
-fn glints(p: vec2f, ray: vec3f, light: vec3f, normal: vec3f, variance: f32, footprint: mat2x2f, time: f32) -> f32 {
-  let pixel = max(length(footprint[0]), length(footprint[1]));
+fn glints(p: vec2f, ray: vec3f, light: vec3f, normal: vec3f, variance: f32, pixel: f32) -> f32 {
   let sigma = sqrt(max(variance, 0.0004));
   var total = 0.0;
-  var scale = max(pixel * 0.9, 0.035);
+  // Never divide world position by a camera-dependent cell size: it
+  // makes stationary highlights race sideways on every camera movement.
+  // Let the analytic glitter lobe take over as each band becomes subpixel.
   for (var layer = 0; layer < 2; layer++) {
-    let q = p / scale + f32(layer) * 17.3;
+    let weight = select(1.0 - smoothstep(0.008, 0.033, pixel),
+      smoothstep(0.004, 0.024, pixel) * (1.0 - smoothstep(0.04, 0.14, pixel)), layer == 1);
+    if (weight <= 0.0) { continue; }
+    let q = p / select(0.042, 0.18, layer == 1) + f32(layer) * 17.3;
     let cell = floor(q);
     let local = fract(q) - 0.5;
-    let seed = hash22(cell + f32(layer) * 41.0);
-    // Facets re-roll at their own rate: twinkling, not a static speckle.
-    let epoch = floor(time * (2.5 + seed.x * 3.0) + seed.y * 7.0);
-    let r = hash22(cell * 1.37 + epoch * 0.61);
+    let r = hash22(cell + f32(layer) * 41.0);
     // Box-Muller: a Gaussian slope from the unresolved wave spectrum.
     let radius = sqrt(-2.0 * log(max(r.x, 0.0001))) * sigma * 1.2;
     let slope = vec2f(cos(r.y * TAU), sin(r.y * TAU)) * radius;
@@ -711,11 +724,9 @@ fn glints(p: vec2f, ray: vec3f, light: vec3f, normal: vec3f, variance: f32, foot
     let shape = 1.0 - smoothstep(0.1, 0.42, length(local));
     // Weight so the average matches roughly what the smooth lobe already
     // shows; the point is concentration, not extra energy.
-    total += hit * shape * 900.0 / (1.0 + sigma * 40.0);
-    scale *= 0.43;
+    total += hit * shape * weight;
   }
-  // Far away many glints share one pixel and average into the smooth path.
-  return total * (1.0 - smoothstep(0.25, 1.2, pixel));
+  return total * 1150.0 / (1.0 + sigma * 40.0);
 }
 
 // Seabed depth below the surface at an offshore distance and shore arc
@@ -885,7 +896,7 @@ fn surf_foam(p: vec2f, metrics: vec4f, sea: Sea, pixel: f32, settings: OceanSett
     agitation = broken * max(roller, exp(-age / (period * 0.12)) * 0.6);
   }
   let wind = length(settings.wind);
-  if (wind > 3.5) {
+  if (offshore > 6.0 && (wind > 3.5 || settings.foam_history > 0.0)) {
     let whitecap = textureSampleLevel(foam_layer, filtering, p / SEA_TILE, 0.0).rgb;
     let exposed = smoothstep(6.0, 20.0, offshore);
     // The lace thins sparse foam more than the old holes did: feed it a little more.
@@ -919,7 +930,10 @@ fn surf_foam(p: vec2f, metrics: vec4f, sea: Sea, pixel: f32, settings: OceanSett
   coords.y -= sea.excursion * sin(sea.phase);
   if (offshore > 20.0) { coords = p; }
   if (collar) { coords = rock.lace; }
-  let coverage = max(foam_cover(coords, density, settings.time, pixel, noise, filtering), line);
+  // A small impact entrains bubbles finer than the surf lace. Retain
+  // their unresolved white core even in the gaps between large foam cells.
+  let froth = smoothstep(0.12, 1.0, rock.foam) * rock.bubbles * 0.62;
+  let coverage = max(foam_cover(coords, density, settings.time, pixel, noise, filtering), max(line, froth));
   return vec3f(coverage * 0.95, bubbles, agitation);
 }
 
@@ -951,6 +965,10 @@ fn swash_line(along: f32, inland: f32, s: vec4f, time: f32, pixel: f32) -> f32 {
 // Where the lace is finer than the pixel its mean coverage stands in.
 // Keep in step with swashFoam in surf.js.
 fn foam_cover(q_in: vec2f, density: f32, time: f32, pixel_in: f32, noise: texture_3d<f32>, filtering: sampler) -> f32 {
+  // Even the largest rafts dissolve into their mean far offshore.
+  let mean = 0.18 * density * density;
+  let distant = smoothstep(0.4, 1.2, pixel_in);
+  if (pixel_in >= 1.2) { return mean; }
   // Metres to foam units, drifting slowly with the backwash.
   let q = q_in * 1.6 + vec2f(time * 0.01, -time * 0.03);
   let pixel = pixel_in * 1.6;
@@ -968,7 +986,7 @@ fn foam_cover(q_in: vec2f, density: f32, time: f32, pixel_in: f32, noise: textur
   }
   // Clumps and streaks: foam gathers in rafts with open water between.
   let local = clamp(density * (0.08 + 2.0 * clump * clump) * (0.7 + 0.6 * fray), 0.0, 1.0);
-  if (local < 0.02) { return 0.0; }
+  if (local < 0.08) { return mean * distant; }
   var bend = vec2f(0.0);
   if (pixel * 2.6 < 0.8) { bend = vec2f(field(w * 2.3 + 1.3, noise, filtering), field(w * 2.3 + 8.9, noise, filtering)) - 0.5; }
   let lace = foam_lace(w * 2.6 + bend * 1.1, local, pixel * 2.6, fray, tear);
@@ -976,7 +994,7 @@ fn foam_cover(q_in: vec2f, density: f32, time: f32, pixel_in: f32, noise: textur
   let opacity = mix(0.45, 0.93, smoothstep(0.3, 0.95, local)) * (0.62 + 0.38 * tear);
   // Sparse foam goes as scattered flecks, not a fine web of walls across
   // the water: the thinnest lace fades out before it reads as a pattern.
-  return lace * opacity * smoothstep(0.08, 0.3, local);
+  return mix(lace * opacity * smoothstep(0.08, 0.3, local), mean, distant);
 }
 
 // Bubble cells one unit across (~24 cm). Each cell's hole opens at its own
@@ -1041,9 +1059,12 @@ fn set_envelope(along: f32, time: f32) -> f32 {
 // and d(warped)/d(phase). Keep in step with breakerTheta in surf.js.
 fn breaker_warp(psi: f32, beta: f32, q: f32) -> vec2f {
   let psi1 = psi - beta * cos(psi);
-  var theta = psi1 + q * sin(psi1);
-  theta = psi1 + q * sin(theta);
-  return vec2f(theta, (1.0 + beta * sin(psi)) / (1.0 - q * cos(theta)));
+  let step1 = psi1 + q * sin(psi1);
+  let theta = psi1 + q * sin(step1);
+  // Differentiate the two iterations we actually draw. The infinite-series
+  // slope oversteepened the lip and jumped between Newton roots at a break.
+  let derivative = (1.0 + beta * sin(psi)) * (1.0 + q * cos(step1) * (1.0 + q * cos(psi1)));
+  return vec2f(theta, derivative);
 }
 
 // The swash on the beach, from the arrival of each bore: the film runs up
@@ -1091,15 +1112,21 @@ fn wave_surface(p: vec2f, metrics: vec4f, footprint: mat2x2f, settings: OceanSet
   waves0: texture_2d<f32>, waves1: texture_2d<f32>, waves2: texture_2d<f32>, waves3: texture_2d<f32>, filtering: sampler) -> Sea {
   let offshore = max(0.0, metrics.x);
   let radial = metrics.yz;
-  let tangent = vec2f(-metrics.z, metrics.y);
+  // Gradients of (r - R(theta), 62 theta) for our lobed shoreline.
+  // Radial normals alone put reflections across the incoming wave at coves.
+  let inv_r = 1.0 / max(length(p - vec2f(58.0, 70.0)), 1.0);
+  let theta = metrics.w / 62.0;
+  let dr = 28.0 * cos(2.0 * theta + 0.8) + 21.0 * cos(3.0 * theta + 2.1) + 24.5 * cos(7.0 * theta + 4.5);
+  let angular = vec2f(-metrics.z, metrics.y) * inv_r;
+  let tangent = angular * 62.0;
   let along_coord = metrics.w;
   let depth = seabed_depth(offshore, along_coord);
   let shallows = exp(-offshore / 12.0);
   let refracted_distance = offshore + 9.0 * (1.0 - shallows);
-  let distance_gradient = radial * (1.0 + 0.75 * shallows);
+  let distance_gradient = (radial - angular * dr) * (1.0 + 0.75 * shallows);
   let return_strength = 0.2 * exp(-offshore / 18.0);
   let speed = length(settings.wind);
-  let wind_angle = atan2(settings.wind.y + 0.01, settings.wind.x + 0.01);
+  let wind_axis = settings.wind + vec2f(0.01);
   let shoal = clamp(pow(3.7 / max(depth, 0.08), 0.25), 1.0, 2.6);
   let cap = 0.39 * depth + 0.012;
   let open_sea = smoothstep(8.0, 70.0, offshore);
@@ -1143,7 +1170,7 @@ fn wave_surface(p: vec2f, metrics: vec4f, footprint: mat2x2f, settings: OceanSet
   // Shorter shore-relative swell, slightly trochoidal.
   var ks = 0.4;
   var amplitude = 0.06 + min(speed * 0.003, 0.03);
-  let wind_turn = sin(wind_angle) * 0.18;
+  let wind_turn = wind_axis.y * inverseSqrt(max(dot(wind_axis, wind_axis), 1e-10)) * 0.18;
   for (var i = 1; i < 4; i++) {
     if (geometry && i >= 3) { break; }
     let index = f32(i);
@@ -1178,6 +1205,7 @@ fn wave_surface(p: vec2f, metrics: vec4f, footprint: mat2x2f, settings: OceanSet
   // each modulated by its own slow group envelope: real swell arrives in
   // groups, and the varying amplitudes stop the trains locking into a lattice.
   if (open_sea > 0.001) {
+    let wind_angle = atan2(wind_axis.y, wind_axis.x);
     var f = 0.3;
     var amp = (0.08 + min(speed * 0.003, 0.03)) * open_sea;
     for (var j = 0; j < 3; j++) {
@@ -1202,19 +1230,35 @@ fn wave_surface(p: vec2f, metrics: vec4f, footprint: mat2x2f, settings: OceanSet
   // The wind sea. Long bands feel the bottom and die in the shallows; short
   // ripples ride over everything. Each band fades by its footprint, and what
   // it loses becomes roughness, as does the capillary rest of the spectrum.
-  let pixel = max(length(footprint[0]), length(footprint[1]));
+  // The long side of a grazing pixel used to erase waves running
+  // across the line of sight. Approximate the pixel box by its second
+  // moment. Keep conservative filtering on the ray intersection itself.
+  let xx = dot(footprint[0], footprint[0]);
+  let yy = dot(footprint[1], footprint[1]);
+  let filter_area = select(0.12 * (xx + yy), 0.65 * max(xx, yy), geometry);
   let felt = smoothstep(0.3, 3.5, depth);
   let band = band_variance(speed);
   var wind_slope = vec2f(0.0);
   var compression = 0.0;
-  var weight = vec4f(felt, mix(0.35, 1.0, felt), 1.0, 1.0);
+  // Newton steps consume only height and slope. Skip the entire
+  // spectrum loop for those steps, including its roughness bookkeeping.
+  if (geometry) {
+    if (felt > 0.0) {
+      let size = cascade_size(0);
+      let k = TAU * 10.0 / size;
+      let w = textureSampleLevel(waves0, filtering, p / size, 0.0) * (felt * exp(-k * k * filter_area));
+      sea.height += w.x;
+      sea.slope += w.yz / clamp(1.0 - w.w * 0.9, 0.45, 1.6);
+    }
+    return sea;
+  }
+  let weight = vec4f(felt, mix(0.35, 1.0, felt), 1.0, 1.0);
   for (var c = 0; c < 4; c++) {
-    if (geometry && c > 0) { break; }
     let size = cascade_size(c);
     let k = TAU * 10.0 / size;
-    let retained = exp(-0.65 * (k * pixel) * (k * pixel));
+    let retained = exp(-k * k * filter_area);
     sea.variance += band * (1.0 - retained * retained);
-    if (retained > 0.01) {
+    if (retained > 0.01 && weight[c] > 0.0) {
       var w = vec4f(0.0);
       switch c {
         case 0: { w = textureSampleLevel(waves0, filtering, p / size, 0.0); }

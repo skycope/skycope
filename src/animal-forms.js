@@ -116,18 +116,9 @@ function fieldOf(prims) {
   return { evaluate, gradient, each };
 }
 
-// Mesh the body: naive surface nets on a uniform grid of `cell` metres, each
-// vertex Newton-projected onto the surface. `paint(p, n, w)` returns an sRGB
-// colour; `attributes` are { name: { size, value(p, n, w) } }; w maps each
-// tag to its weight (soft, by distance to each primitive, `blend` metres).
-// `extras` are small explicit parts (bills, eyes, claws) too thin for the
-// grid: { geometry, colour | paint, weights }.
-// `triangles` caps the body's count: the fine mesh (thin flippers and bills
-// need a fine grid) is decimated by quadric edge collapse before painting,
-// so silhouettes keep their detail and flat flanks lose theirs.
-export function sculpt({ prims, cell, blend = 0.015, paint = () => [1, 1, 1], attributes = {}, extras = [], triangles = Infinity, aoRadius = 0.03 }) {
-  triangles = Math.min(triangles, triangleCap);
-  const field = fieldOf(prims);
+let lastSurface = null;
+
+function surfaceNets(prims, cell, field) {
   const min = [Infinity, Infinity, Infinity];
   const max = [-Infinity, -Infinity, -Infinity];
   for (const p of prims) {
@@ -212,6 +203,29 @@ export function sculpt({ prims, cell, blend = 0.015, paint = () => [1, 1, 1], at
       tris[t + 2] = s;
     }
   }
+  return { verts, tris, normals };
+}
+
+// Mesh the body: naive surface nets on a uniform grid of `cell` metres, each
+// vertex Newton-projected onto the surface. `paint(p, n, w)` returns an sRGB
+// colour; `attributes` are { name: { size, value(p, n, w) } }; w maps each
+// tag to its weight (soft, by distance to each primitive, `blend` metres).
+// `extras` are small explicit parts (bills, eyes, claws) too thin for the
+// grid: { geometry, colour | paint, weights }.
+// `triangles` caps the body's count: the fine mesh (thin flippers and bills
+// need a fine grid) is decimated by edge collapse before painting,
+// so silhouettes keep their detail and flat flanks lose theirs.
+export function sculpt({ prims, cell, blend = 0.015, paint = () => [1, 1, 1], attributes = {}, extras = [], triangles = Infinity, aoRadius = 0.03 }) {
+  triangles = Math.min(triangles, triangleCap);
+  const field = fieldOf(prims);
+  // The worker builds near and far consecutively. Start the second
+  // reduction at the first LOD, keeping the same anatomical landmarks
+  // instead of sampling and collapsing the entire field twice.
+  const key = JSON.stringify([prims, cell]);
+  let { verts, tris, normals } = lastSurface?.key === key && lastSurface.budget >= triangles
+    ? lastSurface
+    : surfaceNets(prims, cell, field);
+  const h = cell;
   if (tris.length / 3 > triangles) {
     const fine = new THREE.BufferGeometry();
     fine.setAttribute("position", new THREE.Float32BufferAttribute(verts.flat(), 3));
@@ -225,6 +239,8 @@ export function sculpt({ prims, cell, blend = 0.015, paint = () => [1, 1, 1], at
     fine.dispose();
     coarse.dispose();
   }
+  // Only CPU arrays, never the buffers transferred out of the worker.
+  lastSurface = triangleCap === Infinity ? { key, verts, tris, normals, budget: triangles } : null;
   const tags = [...new Set(prims.map((p) => p.tag))];
   const weightsAt = (v) => {
     field.evaluate(v[0], v[1], v[2], true);
@@ -271,8 +287,9 @@ export function sculpt({ prims, cell, blend = 0.015, paint = () => [1, 1, 1], at
   });
   const index = tris.slice();
   for (const part of extras) {
-    const geometry = part.geometry.index ? part.geometry.toNonIndexed() : part.geometry;
-    geometry.computeVertexNormals();
+    // Preserve smooth analytic normals on small details (especially eyes).
+    const geometry = part.geometry;
+    if (!geometry.attributes.normal) geometry.computeVertexNormals();
     const p = geometry.attributes.position;
     const q = geometry.attributes.normal;
     const base = positions.length / 3;
@@ -283,8 +300,9 @@ export function sculpt({ prims, cell, blend = 0.015, paint = () => [1, 1, 1], at
       const v = [p.getX(i), p.getY(i), p.getZ(i)];
       const nv = [q.getX(i), q.getY(i), q.getZ(i)];
       emit(v, nv, part.weightsAt ? part.weightsAt(v) : w, part.paint ? part.paint(v, nv) : part.colour);
-      index.push(base + i);
+      if (!geometry.index) index.push(base + i);
     }
+    if (geometry.index) for (const i of geometry.index.array) index.push(base + i);
   }
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
@@ -307,7 +325,7 @@ export function sculpt({ prims, cell, blend = 0.015, paint = () => [1, 1, 1], at
 //    giving linear albedo per fragment from the rest-pose position, normal
 //    and the vec4 `tags` attribute, for markings finer than the mesh (the
 //    vertex colour multiplies it).
-export function animalMaterial({ name, uniforms = {}, pars, paint = null, roughness = 0.75, sheen = 0.3 }) {
+export function animalMaterial({ name, uniforms = {}, pars, paint = null, roughness = 0.75, sheen = 0.3, eyeMask = null }) {
   // Double-sided: thin flippers and fins can fold a facet the wrong way.
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness, metalness: 0, side: THREE.DoubleSide });
   material.customProgramCacheKey = () => `animal-${name}`;
@@ -361,12 +379,13 @@ export function animalMaterial({ name, uniforms = {}, pars, paint = null, roughn
         // Wet fur and feathers darken (water fills the gaps between hairs).
         diffuseColor.rgb *= mix( 1.0, 0.55, vWet );
         // A thin film at the waterline.
-        diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * 0.6 + 0.02, smoothstep( 0.04, 0.0, vWorldY - vWaterline ) * step( -1e3, vWaterline ) );`,
+        diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * 0.6 + 0.02, ( 1.0 - smoothstep( 0.0, 0.04, vWorldY - vWaterline ) ) * step( -1e3, vWaterline ) );`,
       )
       .replace(
         "#include <roughnessmap_fragment>",
         `#include <roughnessmap_fragment>
-        roughnessFactor = mix( roughnessFactor, ${sheen.toFixed(3)}, vWet );`,
+        roughnessFactor = mix( roughnessFactor, ${sheen.toFixed(3)}, vWet );
+        ${eyeMask ? `roughnessFactor = mix( roughnessFactor, 0.14, vTags.${eyeMask} );` : ""}`,
       );
   };
   return material;
@@ -379,30 +398,51 @@ export function animalMaterial({ name, uniforms = {}, pars, paint = null, roughn
 // `kind` names a builder in animal-worker.js; `build` is the same builder.
 // `options.coarse` (a triangle count) builds the same body decimated that
 // far, for distance (herdBounds' `coarse`).
-let worker = null;
+let worker = null, workerFailed = false, requestId = 0;
 const waiting = new Map();
+function recoverForms() {
+  workerFailed = true;
+  worker?.terminate();
+  worker = null;
+  // Yield between species if the browser refused to start the worker.
+  function next() {
+    const key = waiting.keys().next().value;
+    if (key === undefined) return;
+    const { geometry, build, options } = waiting.get(key);
+    waiting.delete(key);
+    adopt(geometry, buildForm(build, options));
+    if (waiting.size) setTimeout(next, 0);
+  }
+  setTimeout(next, 0);
+}
+
 export function formGeometry(kind, options, build) {
   const geometry = new THREE.BufferGeometry();
   geometry.userData.ready = false;
-  if (typeof Worker === "undefined") {
+  if (typeof Worker === "undefined" || workerFailed) {
     adopt(geometry, buildForm(build, options));
     return geometry;
   }
-  if (!worker) {
-    worker = new Worker(new URL("./animal-worker.js", import.meta.url), { type: "module" });
-    worker.onmessage = ({ data }) => {
-      const target = waiting.get(data.key);
-      waiting.delete(data.key);
-      if (target) adopt(target, data);
-      if (!waiting.size) {
-        worker.terminate();
-        worker = null;
-      }
-    };
+  const key = kind + ":" + requestId++;
+  waiting.set(key, { geometry, build, options });
+  try {
+    if (!worker) {
+      worker = new Worker(new URL("./animal-worker.js", import.meta.url), { type: "module" });
+      worker.onerror = worker.onmessageerror = recoverForms;
+      worker.onmessage = ({ data }) => {
+        const target = waiting.get(data.key);
+        waiting.delete(data.key);
+        if (target) adopt(target.geometry, data);
+        if (!waiting.size) {
+          worker?.terminate();
+          worker = null;
+        }
+      };
+    }
+    worker.postMessage({ key, kind, options });
+  } catch {
+    recoverForms();
   }
-  const key = `${kind}:${waiting.size}:${Math.random()}`;
-  waiting.set(key, geometry);
-  worker.postMessage({ key, kind, options });
   return geometry;
 }
 
@@ -632,6 +672,7 @@ export function createBlobs(parent, capacity) {
     polygonOffsetFactor: -2,
     polygonOffsetUnits: -2,
   });
+  material.forceSinglePass = true;
   material.customProgramCacheKey = () => "animal-blobs";
   material.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader
@@ -707,6 +748,7 @@ export function createSpray(parent, capacity, random) {
     side: THREE.DoubleSide,
   });
   const glow = { value: 0 };
+  material.forceSinglePass = true;
   material.customProgramCacheKey = () => "animal-spray";
   material.onBeforeCompile = (shader) => {
     shader.uniforms.nightGlow = glow;
@@ -739,7 +781,7 @@ export function createSpray(parent, capacity, random) {
         // Ragged edge: a few lobes per puff, turned by its seed.
         float a = atan( vPuff.y, vPuff.x ) + seed * 1.7;
         float lobes = 0.82 + 0.12 * sin( a * 3.0 + seed ) + 0.06 * sin( a * 7.0 - seed * 2.3 );
-        diffuseColor.a = fade * smoothstep( lobes, lobes * 0.35, r );`,
+        diffuseColor.a = fade * ( 1.0 - smoothstep( lobes * 0.35, lobes, r ) );`,
       )
       .replace(
         "#include <emissivemap_fragment>",

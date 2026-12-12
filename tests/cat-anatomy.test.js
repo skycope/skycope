@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import * as THREE from "three";
 import { createCat } from "../src/cat.js";
-import { CAT_SCALE as S } from "../src/cat-rig.js";
+import { CAT_SCALE as S, PAW_LIFT, neutralFoot } from "../src/cat-rig.js";
 
 // The cat's proportions, measured on the skinned mesh as it is drawn
 // (standing on level ground), against a domestic shorthair's. Model metres
@@ -234,4 +234,37 @@ test("planted paws do not slide", () => {
   assert.ok(turning < 0.01, `turning on the spot: paws slid ${(turning * 100).toFixed(1)} cm`);
   const stopping = slide((f, p) => { const s = f < 120 ? 0.55 : 0; p.speed = s; p.gaitAmp = f < 120 ? 1 : Math.max(0, 1 - (f - 120) / 20); p.z += s / 60; });
   assert.ok(stopping < 0.03, `stopping: paws slid ${(stopping * 100).toFixed(1)} cm`);
+});
+
+test("jumping paws unfold continuously across the apex", () => {
+  const p = pose({ speed: 3.2, gaitAmp: 1, air: 0.75 });
+  const ground = () => 0;
+  let last;
+  for (let frame = 0; frame < 49; frame++) {
+    p.vy = 4 - frame * 9.8 / 60;
+    p.air = 0.025 + 4 * frame / 60 - 4.9 * (frame / 60) ** 2;
+    p.airPitch = p.vy * 0.08;
+    p.z += p.speed / 60;
+    cat.update(p, 1 / 60, frame / 60, ground, () => 0, LIGHT);
+    const paws = cat.debug.legs.map((leg) => cat.root.worldToLocal(leg.pawWorld.clone()));
+    if (last && Math.abs(p.vy) < 1)
+      paws.forEach((paw, i) => assert.ok(paw.distanceTo(last[i]) < 0.025, "paw moved abruptly"));
+    last = paws;
+  }
+});
+
+test("a moving deck carries all four paws even when the cat is stationary", () => {
+  const p = pose({ z: 0, x: 0 });
+  const light = { ...LIGHT, aboard: true };
+  const ground = () => p.y;
+  for (let frame = 0; frame < 120; frame++) {
+    p.z = frame * 0.06;
+    p.y = Math.sin(frame / 15) * 0.12;
+    cat.update(p, 1 / 60, frame / 60, ground, () => 0, light);
+    if (frame < 40) continue;
+    for (const leg of cat.debug.legs) {
+      assert.ok(Math.abs(leg.pawWorld.y - p.y - PAW_LIFT * S) < 0.005, "lost the deck");
+      assert.ok(Math.abs(leg.pawWorld.z - p.z - neutralFoot(leg.spec)[1] * S) < 0.005, "dragged under way");
+    }
+  }
 });

@@ -152,3 +152,49 @@ test("penguins never climb the boulders", () => {
   run(60, check);
   assert.ok(worst < 0.4, `a penguin stood ${worst.toFixed(2)} m above the sand: ${where}`);
 });
+
+test("flushed oystercatchers stay paired and land without snapping down", () => {
+  const { wild, pose, run, events } = world();
+  const [a, b] = wild.oystercatchers.birds;
+  pose.x = a.x;
+  pose.z = a.z;
+  pose.speed = 1;
+  run(1 / 30);
+  assert.equal(events.filter((e) => e.type === "flush").length, 1);
+  assert.equal(a.state, "fly");
+  assert.equal(b.state, "fly");
+  assert.ok(Math.hypot(a.target.x - b.target.x, a.target.z - b.target.z) < 5);
+  let prev = a.y;
+  let airborne = false;
+  run(12, () => {
+    assert.ok(Math.abs(a.y - prev) < 0.15, `jump of ${a.y - prev}m`);
+    prev = a.y;
+    if (a.fly > 0.95 && a.y > 1.5) airborne = true;
+  });
+  assert.ok(airborne);
+  assert.equal(a.state, "forage");
+  assert.equal(b.state, "forage");
+  assert.equal(a.y, groundHeightAt(a.x, a.z));
+});
+
+test("the dolphin pod submits only surfacing members with smooth outward normals", async () => {
+  const { createFauna } = await import("../src/fauna.js");
+  const group = new THREE.Group();
+  const fauna = createFauna(group, 1847);
+  const pod = group.children.find((m) => m.material.clippingPlanes?.length);
+  const { normal, position } = pod.geometry.attributes;
+  assert.ok(pod.geometry.index.count > position.count);
+  for (let i = 0; i < position.count; i++) {
+    // Cross-section of the body, excluding the projecting flippers.
+    if (Math.abs(position.getZ(i)) > 0.1 || Math.abs(position.getX(i)) > 0.3) continue;
+    assert.ok(position.getX(i) * normal.getX(i) + position.getY(i) * normal.getY(i) > 0);
+  }
+  for (let i = 0; i < 300; i++) {
+    const time = i / 30;
+    fauna.update(time, [0, 0], 0);
+    let count = 0;
+    for (let j = 0; j < 7; j++) if ((time * 0.22 + j * 0.37) % 1 < 0.35) count++;
+    assert.equal(pod.count, count);
+  }
+  fauna.dispose();
+});

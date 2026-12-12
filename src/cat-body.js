@@ -676,7 +676,7 @@ function eyes(rig, detail = 1) {
       const local = q.clone().applyMatrix4(toGaze);
       const flat = local.clone().setZ(local.z * EYE_FLAT).applyMatrix4(fromGaze);
       out.position.set([flat.x + c[0] + HEAD[0], flat.y + c[1] + HEAD[1], flat.z + c[2] + HEAD[2]], i * 3);
-      const nrm = local.clone().setZ(local.z / (EYE_FLAT * EYE_FLAT)).applyMatrix4(fromGaze).normalize();
+      const nrm = local.clone().setZ(local.z / EYE_FLAT).applyMatrix4(fromGaze).normalize();
       out.normal.set(nrm.toArray(), i * 3);
       // coat.w carries the side (1 left, 1.25 right) for the lids.
       out.coat.set([local.x, local.y, local.z, EYE + (side < 0 ? 0.25 : 0)], i * 4);

@@ -431,3 +431,13 @@ test("ashore and at the push the hull is one boat in one pose, on its logs", asy
     assert.equal(HULL.half * 2, 4.6);
   }
 });
+
+test("open water needs only one sweep of the hull per substep", () => {
+  let calls = 0;
+  const boat = createBoatDynamics({ bed: () => { calls++; return -10; } });
+  boat.place(-19, 0);
+  calls = 0;
+  boat.step(1 / 60);
+  // 12 contact points, nine surface samples, midship flow and draft.
+  assert.equal(calls, 23);
+});

@@ -72,6 +72,8 @@ export struct RockSea {
 // thrown out on the crests and drains round into the lee.
 export fn rock_sea(p: vec2f, pixel: f32, time: f32, wind: f32, swell: vec4f,
   slots: vec4u, rocks: texture_2d<f32>) -> RockSea {
+  let r1 = exp(-0.65 * (14.0 * pixel) * (14.0 * pixel));
+  let r2 = exp(-0.65 * (25.0 * pixel) * (25.0 * pixel));
   var out: RockSea;
   out.edge = 99.0;
   for (var s = 0; s < 8; s++) {
@@ -99,19 +101,20 @@ export fn rock_sea(p: vec2f, pixel: f32, time: f32, wind: f32, swell: vec4f,
     // bend them, more the further they run.
     let wobble = (0.7 * sin(angle * 3.0 + info.w) + 0.4 * sin(angle * 5.0 - info.w * 1.7)) * (1.0 + out_edge * 1.5)
       + 0.9 * sin(angle * 9.0 + out_edge * 2.3 - info.w) * out_edge;
-    let spread = sqrt(contact / (contact + out_edge));
+    let spread = sqrt(contact / max(contact + out_edge, 0.001));
     // Surge rings: ~45 cm, at the gravity-wave speed for that length.
     let k1 = 14.0;
     let c1 = 0.84;
     let then = surge(along, time - out_edge / c1, swell);
-    let a1 = (0.003 + 0.02 * then) * exp(-out_edge / 0.9) * spread * (0.35 + 0.65 * facing);
+    // Compression at impact, then a tongue of returning water. The retarded
+    // signal peaks farther out as the sheet starts to drain off the granite.
+    let returning = max(then - now, 0.0);
+    let a1 = (0.003 + 0.016 * then + 0.009 * returning) * exp(-out_edge / 0.9) * spread * (0.35 + 0.65 * facing);
     let phase1 = k1 * out_edge - k1 * c1 * time + info.w + wobble;
     // Chop reflected off the rock face: ~25 cm, capillary-gravity speed.
     let k2 = 25.0;
     let c2 = 0.62;
     let a2 = (0.002 + 0.0005 * min(wind, 12.0)) * exp(-out_edge / 0.6) * spread * (0.5 + 0.5 * facing);
-    let r1 = exp(-0.65 * (k1 * pixel) * (k1 * pixel));
-    let r2 = exp(-0.65 * (k2 * pixel) * (k2 * pixel));
     // Far off the rings are only roughness.
     if (r1 > 0.01) {
       let phase2 = k2 * out_edge - k2 * c2 * time + info.w * 3.1 - wobble * 1.3;
@@ -128,17 +131,26 @@ export fn rock_sea(p: vec2f, pixel: f32, time: f32, wind: f32, swell: vec4f,
     // whitewater washing out round the rock as each bore breaks on it and
     // draining away after; lace thrown out on each surge ring's crest; and
     // drained foam trailing round into the lee.
-    let cling = exp(-out_edge / (0.06 + now * 0.45)) * smoothstep(-0.25, -0.02, edge);
+    // Pile up against the weather face. Roll the reflection over the
+    // shoulder of this short meniscus while the rock sheet climbs.
+    let contact_mask = smoothstep(-0.21, -0.02, edge);
+    let reach = 0.07 + now * (0.12 + 0.22 * facing);
+    let cling = exp(-out_edge / reach) * contact_mask;
+    let heap = cling * facing * now * min(0.09, contact * 0.17);
+    out.height += heap;
+    out.slope -= dir * (heap / reach) * smoothstep(-0.06, 0.03, edge);
+    // A little air trapped in the outflow catches light between the rings.
+    let drain = returning * spread * (0.45 + 0.55 * facing) * (1.0 - smoothstep(0.6, 2.4, edge));
     let wash = then * exp(-out_edge / (0.25 + 0.45 * contact)) * (0.45 + 0.55 * facing) * smoothstep(-0.1, 0.0, edge);
-    let crest = smoothstep(0.6, 1.0, cos(phase1)) * then * exp(-out_edge / 0.7) * 0.45;
+    let crest = smoothstep(0.4, 1.0, cos(phase1)) * r1 * (then + drain) * exp(-out_edge / 0.7) * 0.7;
     let trail = lee * exp(-out_edge / (0.4 + contact * 0.3)) * 0.3 * (0.3 + 0.7 * now);
-    let foam = max(max(cling * (0.5 + 0.5 * now), wash * 0.85), max(crest, trail));
-    out.bubbles = max(out.bubbles, max(max(cling * (0.5 + 0.5 * now), wash), crest * 0.6));
+    let foam = max(max(cling * (0.63 + 0.67 * now), wash * 0.9 + drain * 0.48), max(crest, trail));
+    out.bubbles = max(out.bubbles, max(max(cling * (0.5 + 0.5 * now), wash), max(crest * 0.6, drain)));
     if (foam > out.foam) {
       out.foam = foam;
       // In world metres (an angle round the rock would tear the lace where
       // it wraps), drifting outward as the water drains.
-      out.lace = p * 1.4 + dir * (out_edge * 0.4 - now * 0.5);
+      out.lace = p * 1.4 + dir * (out_edge * 0.4 - now * 0.5 - drain * 0.35);
     }
     out.edge = min(out.edge, edge);
   }

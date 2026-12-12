@@ -89,3 +89,18 @@ test('rain history advances equally at reduced-motion 1Hz and animated 60Hz', ()
   assert.ok(Math.abs(precipitation.surface.wetness-(1-Math.exp(-1/35)))<1e-12);
   precipitation.dispose();
 });
+
+test('a wind change does not teleport paused drops, and rain only uploads visible segments', () => {
+  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera();
+  camera.position.set(6, 4, 0);
+  const rain = createPrecipitation(scene, 1847);
+  for (let i = 0; i < 20; i++) rain.update({ dt: .1, rain: 8, camera, wind: [6, 0] });
+  const g = scene.children[0].geometry;
+  const heads = () => Array.from({ length: g.drawRange.count / 2 }, (_, i) => g.attributes.position.getX(i * 2));
+  const before = heads();
+  assert.ok(before.length > 0 && before.length < 700);
+  assert.equal(g.attributes.position.updateRanges[0].count, before.length * 6);
+  rain.update({ paused: true, rain: 8, camera, wind: [-6, 0] });
+  assert.deepEqual(heads(), before);
+  rain.dispose();
+});

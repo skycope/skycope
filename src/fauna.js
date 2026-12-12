@@ -20,7 +20,7 @@ export function createFauna(group, seed) {
     colour: [0.86, 0.87, 0.86],
     wing: [0.62, 0.64, 0.66],
     tip: [0.05, 0.05, 0.06],
-    flapRate: 5.5,
+    flapRate: 13,
   });
   const cormorants = flock(group, shared, {
     count: 96,
@@ -29,7 +29,7 @@ export function createFauna(group, seed) {
     colour: [0.03, 0.03, 0.035],
     wing: [0.04, 0.04, 0.045],
     tip: [0.02, 0.02, 0.02],
-    flapRate: 9,
+    flapRate: 20,
   });
   const dolphins = pod(group);
 
@@ -116,10 +116,12 @@ export function createFauna(group, seed) {
           const z = cz + Math.sin(a) * g.radius;
           const y = g.height + Math.sin(time * 0.2 + g.drift) * 3;
           const heading = Math.atan2(-Math.sin(a) * Math.sign(g.speed), Math.cos(a) * Math.sign(g.speed));
-          euler.set(Math.sin(time * 0.3 + g.drift) * 0.08, heading, -Math.sign(g.speed) * 0.45);
+          // Bank towards the centre at the turn's centripetal acceleration.
+          const bank = Math.atan(g.speed * Math.abs(g.speed) * g.radius / 9.81);
+          euler.set(Math.sin(time * 0.3 + g.drift) * 0.08, heading, bank);
           place(gulls.mesh, i, x, y, z, euler);
           // Mostly soaring: flap in short bursts.
-          const burst = Math.sin(time * 0.35 + g.drift * 7) > 0.72 - g.flapBias * 0.2 ? 1 : 0;
+          const burst = THREE.MathUtils.smoothstep(Math.sin(time * 0.35 + g.drift * 7) + g.flapBias * 0.2, 0.65, 0.79);
           gulls.flap.setX(i, burst);
         }
         gulls.mesh.instanceMatrix.needsUpdate = true;
@@ -142,7 +144,7 @@ export function createFauna(group, seed) {
             euler.set(0, Math.atan2(tx, tz), Math.sin(time * 0.5 + b.along) * 0.06);
             place(cormorants.mesh, skein.first + k, x, y, z, euler);
             // Steady beats, with the odd short glide.
-            cormorants.flap.setX(skein.first + k, Math.sin(time * 0.4 + b.glide * 40) > 0.93 ? 0 : 1);
+            cormorants.flap.setX(skein.first + k, 1 - THREE.MathUtils.smoothstep(Math.sin(time * 0.4 + b.glide * 40), 0.9, 0.96));
           }
         }
         cormorants.mesh.instanceMatrix.needsUpdate = true;
@@ -163,20 +165,27 @@ export function createFauna(group, seed) {
       bow.w += (wantBow - bow.w) * Math.min(1, dtBow * (wantBow ? 0.35 : 0.2));
       if (bow.w < 1e-3) bow.w = 0;
       const bfx = afloat ? Math.sin(afloat.heading) : 0, bfz = afloat ? Math.cos(afloat.heading) : 1;
+      // Compact the visible pod. Submerged dolphins need neither an
+      // instance upload nor vertex transforms followed by clipping.
+      let surfacing = 0;
       for (let i = 0; i < dolphins.count; i++) {
         const lane = (i % 3) - 1;
         const cycle = (time * 0.22 + i * 0.37) % 1;
+        if (cycle >= 0.35) continue;
         const t = podAngle - i * 0.012;
         const radius = 108 + lane * 3 + Math.sin(i * 2.1) * 2;
         const x = ISLAND.x + Math.cos(t) * radius;
         const z = ISLAND.z + Math.sin(t) * radius;
         forward.set(-Math.sin(t), Math.cos(t));
         // An arc: rise, leap, dive, then a long stretch underwater.
-        const leap = cycle < 0.35 ? Math.sin((cycle / 0.35) * Math.PI) : -1;
+        const phase = cycle * (Math.PI / 0.35);
+        const leap = Math.sin(phase);
         const along = (cycle - 0.175) * 6;
-        const y = leap > 0 ? leap * 1.1 - 0.4 : -2;
+        // Begin and end with the whole animal submerged even at full
+        // pitch. The sea plane now reveals each snout and tail gradually.
+        const y = leap * 1.87 - 1.17;
         // Nose up leaving the water, nose down re-entering (+x rotation dips +z).
-        const pitch = cycle < 0.35 ? -Math.cos((cycle / 0.35) * Math.PI) * 0.9 : 0;
+        const pitch = -Math.cos(phase) * 0.9;
         let yaw = -Math.atan2(forward.y, forward.x) + Math.PI / 2;
         let dx = x + forward.x * along, dz = z + forward.y * along;
         // boat: riding the bow: in turn either side of the stem, a few
@@ -191,9 +200,15 @@ export function createFauna(group, seed) {
           yaw += Math.atan2(Math.sin(afloat.heading - yaw), Math.cos(afloat.heading - yaw)) * w;
         }
         euler.set(pitch, yaw, 0);
-        place(dolphins.mesh, i, dx, y, dz, euler);
+        place(dolphins.mesh, surfacing++, dx, y, dz, euler);
       }
-      dolphins.mesh.instanceMatrix.needsUpdate = true;
+      dolphins.mesh.count = surfacing;
+      dolphins.mesh.visible = surfacing > 0;
+      if (surfacing) {
+        dolphins.mesh.instanceMatrix.clearUpdateRanges();
+        dolphins.mesh.instanceMatrix.addUpdateRange(0, surfacing * 16);
+        dolphins.mesh.instanceMatrix.needsUpdate = true;
+      }
     },
     dispose() {
       for (const m of [gulls.mesh, cormorants.mesh, dolphins.mesh]) {
@@ -228,14 +243,20 @@ export function createFauna(group, seed) {
           void main() {`,
         )
         .replace(
+          "#include <beginnormal_vertex>",
+          `#include <beginnormal_vertex>
+          // Flexion lags at the wrist. Rotate the lighting normal and
+          // the wing together, preserving the span through a beat.
+          float beat = sin( time * ${spec.flapRate.toFixed(1)} + phase - abs( span ) * 1.1 );
+          float angle = sign( span ) * mix( 0.12 + 0.04 * sin( time * 0.7 + phase ), beat * 0.75, flapping );
+          float cs = cos( angle ), sn = sin( angle );
+          mat2 flex = mat2( cs, sn, -sn, cs );
+          objectNormal.xy = flex * objectNormal.xy;`,
+        )
+        .replace(
           "#include <begin_vertex>",
           `#include <begin_vertex>
-          // Wingbeat: rotate each wing about the body axis, more at the tip.
-          float beat = sin( time * ${spec.flapRate.toFixed(1)} + phase );
-          float angle = mix( 0.12 + 0.04 * sin( time * 0.7 + phase ), beat * 0.75, flapping );
-          float reach = abs( span );
-          transformed.y += sin( angle ) * reach * ( 1.0 + reach * 0.6 );
-          transformed.x *= mix( 1.0, cos( angle ), step( 0.01, reach ) );`,
+          transformed.xy = flex * transformed.xy;`,
         );
     };
     const mesh = new THREE.InstancedMesh(geometry, material, spec.count);
@@ -332,14 +353,14 @@ function dolphinGeometry() {
         : 0.25 * Math.pow(Math.sin(Math.PI * Math.min(1, (t - 0.02) / 0.98)), 0.7) * (1 - t * 0.55) + 0.02;
     profile.push(new THREE.Vector2(r, (0.5 - t) * length));
   }
-  const body = new THREE.LatheGeometry(profile, 12);
+  const body = new THREE.LatheGeometry(profile.reverse(), 12);
   body.rotateX(Math.PI / 2);
   const fin = new THREE.BufferGeometry();
   fin.setAttribute(
     "position",
     new THREE.Float32BufferAttribute(
       [
-        0, 0.2, 0.15, 0, 0.2, -0.3, 0, 0.55, -0.35,
+        0, 0.13, 0.15, 0, 0.13, -0.3, 0, 0.49, -0.35,
         // flukes
         0, 0, -1.05, 0.38, 0, -1.25, 0.12, 0, -1.05,
         0, 0, -1.05, -0.12, 0, -1.05, -0.38, 0, -1.25,
@@ -359,18 +380,23 @@ function dolphinGeometry() {
     colours.set([c * 0.95, c, c * 1.05], i * 3);
   }
   merged.setAttribute("color", new THREE.BufferAttribute(colours, 3));
-  merged.computeVertexNormals();
+
   return merged;
 }
 
 function mergeTo(a, b) {
-  const ga = a.index ? a.toNonIndexed() : a;
-  const pa = ga.attributes.position.array;
-  const pb = b.attributes.position.array;
+  b.computeVertexNormals();
   const merged = new THREE.BufferGeometry();
-  const all = new Float32Array(pa.length + pb.length);
-  all.set(pa);
-  all.set(pb, pa.length);
-  merged.setAttribute("position", new THREE.BufferAttribute(all, 3));
+  for (const name of ["position", "normal"]) {
+    const pa = a.attributes[name].array;
+    const pb = b.attributes[name].array;
+    const all = new Float32Array(pa.length + pb.length);
+    all.set(pa);
+    all.set(pb, pa.length);
+    merged.setAttribute(name, new THREE.BufferAttribute(all, 3));
+  }
+  const index = Array.from(a.index.array);
+  for (let i = 0; i < b.attributes.position.count; i++) index.push(a.attributes.position.count + i);
+  merged.setIndex(index);
   return merged;
 }

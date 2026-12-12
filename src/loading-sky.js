@@ -25,7 +25,7 @@ export function progressAt(stage, current = 0) {
 // terrain is not seeded, so it is the same every visit). Coast metres, and
 // the renderer's azimuth / pitch (tests/loading-screen.test.js holds it to
 // the walker's). main.js passes the real one when the walker exists.
-export const HOME_VIEW = { x: 13.806, y: 1.865, z: 6.27, azimuth: -1.0743121484013352, pitch: -0.25 };
+export const HOME_VIEW = { x: 15.006, y: 1.548, z: 7.373, azimuth: -1.6143121484013354, pitch: -0.19 };
 
 // view.wgsl's lens: forward weighted 0.9 against a unit-high screen.
 const LENS = 0.9;
@@ -74,7 +74,7 @@ export function wispRise(cat) {
 // ---- The light -------------------------------------------------------------
 
 // tone.wgsl's tone_curve, for one colour (tests check the constants agree).
-export const TONE = { gain: 1.6, vibrance: 0.04, overcastBalance: [0.94, 0.99, 1.08], overcastVibrance: 0.14 };
+export const TONE = { gain: 1.6, vibrance: 0.04, overcastBalance: [0.97, 1, 1.045], overcastVibrance: 0.065 };
 
 export function toneCurve(hdr, adapt) {
   return toneInto(hdr[0], hdr[1], hdr[2], adapt, [0, 0, 0]);
@@ -94,7 +94,8 @@ function toneInto(r, g, b, adapt, out) {
   g += (0.9 * scotopic - g) * k;
   b += (1.35 * scotopic - b) * k;
   const low = Math.min(r, g, b);
-  const lift = low < 0.08 ? low - 6.25 * low * low : 0.04;
+  const toe = Math.min(low, 0.1);
+  const lift = toe * (0.8 - 4 * toe);
   r -= lift;
   g -= lift;
   b -= lift;

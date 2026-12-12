@@ -63,13 +63,13 @@ export function whaleGeometry({ light = false } = {}) {
 export const WHALE_PAINT = `
 vec3 animalPaint( vec3 p, vec3 n, vec4 tags ) {
   vec3 c = srgb( vec3( 0.045, 0.047, 0.055 ) );
-  float belly = smoothstep( -0.4, -0.85, n.y ) * aaStep( 0.62, vnoise( p * 0.45 + 2.0 ) );
+  float belly = ( 1.0 - smoothstep( -0.85, -0.4, n.y ) ) * aaStep( 0.62, vnoise( p * 0.45 + 2.0 ) );
   c = mix( c, srgb( vec3( 0.7, 0.72, 0.72 ) ), belly );
   // Callosities: lumpy pale patches, warm (whale lice) round the edges.
   float head = smoothstep( 2.6, 3.4, p.z );
   float crest = smoothstep( 0.35, 0.8, n.y ) * smoothstep( 4.0, 4.6, p.z );
   float brow = ( 1.0 - smoothstep( 0.25, 0.5, abs( abs( p.x ) - 1.0 ) ) ) * smoothstep( 0.2, 0.7, p.y ) * smoothstep( 3.2, 3.7, p.z ) * ( 1.0 - smoothstep( 4.2, 4.6, p.z ) );
-  float chin = smoothstep( 5.2, 6.0, p.z ) * smoothstep( -0.2, -0.6, p.y );
+  float chin = smoothstep( 5.2, 6.0, p.z ) * ( 1.0 - smoothstep( -0.6, -0.2, p.y ) );
   float lumps = vnoise( p * 3.2 ) * 0.7 + vnoise( p * 9.0 ) * 0.3;
   float callus = head * max( max( crest, brow ), chin ) * aaStep( 0.45, lumps );
   c = mix( c, mix( srgb( vec3( 0.86, 0.8, 0.66 ) ), srgb( vec3( 0.8, 0.62, 0.42 ) ), smoothstep( 0.45, 0.55, lumps ) * 0.5 ), callus );

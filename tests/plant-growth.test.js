@@ -68,3 +68,31 @@ test('reed LOD preserves culm identity and positions when spikelets disappear', 
   near.dispose(); far.dispose();
 });
 
+
+test('grass retains blade tips through LOD and shrubs stay inside their triangle budget', async () => {
+  const { tuftGeometry, shrubMassGeometry } = await import('../src/plant-forms.js');
+  const near = tuftGeometry(20, 3, 2), far = tuftGeometry(5, 2);
+  for (let i = 0; i < 5; i++) {
+    const tip = (geo, stride) => Array.from(geo.attributes.position.array.slice(((i + 1) * stride - 1) * 3, (i + 1) * stride * 3));
+    assert.deepEqual(tip(near, 7), tip(far, 5));
+  }
+  near.dispose(); far.dispose();
+  for (const [level, budget] of [24, 140, 277, 501].entries()) {
+    const shrub = shrubMassGeometry(level);
+    assert.ok(shrub.index.count / 3 <= budget);
+    for (const key of ['position', 'normal', 'leafFlutter', 'uv']) assert.ok(shrub.attributes[key].array.every(Number.isFinite));
+    shrub.dispose();
+  }
+});
+
+test('leafy shoots have open gaps but retain enough coverage for distant mips', async () => {
+  const { shootMap } = await import('../src/plant-forms.js');
+  const map = shootMap();
+  const { data, width, height } = map.image;
+  let coverage = 0;
+  for (let i = 3; i < data.length; i += 4) coverage += data[i] / 255;
+  coverage /= width * height;
+  assert.ok(coverage > .37 && coverage < .65);
+  assert.ok(map.generateMipmaps);
+  map.dispose();
+});

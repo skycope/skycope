@@ -24,20 +24,37 @@ export fn cat_near(p: vec2f, wake: texture_2d<f32>) -> bool {
 // Outward ripple packet at distance r from its source: capillary-gravity
 // waves (~15 cm) leaving at c, fading by the footprint. Adds to out.
 fn ripple(out: ptr<function, RockSea>, q: vec2f, front: f32, width: f32, amp: f32, k: f32, pixel: f32) {
-  let r = max(length(q), 0.001);
+  // Reject before the square root, and include the envelope's derivative
+  // in the normal so the reflected sky bends on both sides of each crest.
+  let extent = front + 3.0 * width;
+  let r2 = dot(q, q);
+  if (r2 > extent * extent) { return; }
+  let r = sqrt(max(r2, 1e-6));
   let y = (r - front) / max(width, 0.001);
   if (abs(y) > 3.0) { return; }
   let a = amp * exp(-y * y);
   let keep = exp(-0.65 * (k * pixel) * (k * pixel));
   let phase = k * (r - front);
-  (*out).height += a * cos(phase) * keep;
-  (*out).slope -= q / r * (a * k * sin(phase) * keep);
+  let h = a * cos(phase) * keep;
+  (*out).height += h;
+  (*out).slope -= q / r * (a * k * sin(phase) * keep + h * 2.0 * y / width);
   (*out).variance += 0.5 * (a * k) * (a * k) * (1.0 - keep * keep);
+}
+
+// Enter gently and decay before the next packet starts. Wrapping a live
+// ring from its outer edge to its source made the reflection jump.
+fn pulse(phase: f32) -> f32 {
+  return smoothstep(0.0, 0.12, phase) * (1.0 - smoothstep(0.45, 1.0, phase));
 }
 
 export fn cat_sea(p: vec2f, pixel: f32, time: f32, wake: texture_2d<f32>) -> RockSea {
   var out: RockSea;
   out.edge = 99.0;
+  let flow_bound = textureLoad(wake, vec2i(FLOW, 0), 0);
+  if (flow_bound.z <= 0.0) { return out; }
+  let centre = vec2f(textureLoad(wake, vec2i(PAWS, 0), 0).w, textureLoad(wake, vec2i(PAWS + 1, 0), 0).w);
+  let delta = p - centre;
+  if (dot(delta, delta) > flow_bound.z * flow_bound.z) { return out; }
   let body = textureLoad(wake, vec2i(0, 0), 0);
   let motion = textureLoad(wake, vec2i(1, 0), 0);
   let counts = textureLoad(wake, vec2i(2, 0), 0);
@@ -45,7 +62,7 @@ export fn cat_sea(p: vec2f, pixel: f32, time: f32, wake: texture_2d<f32>) -> Roc
   let radius = max(motion.z, 0.008);
   // The water past the cat: its own motion, or a wash running by a cat
   // standing still. Froth and furrows follow it downstream.
-  let flow = textureLoad(wake, vec2i(FLOW, 0), 0).xy;
+  let flow = flow_bound.xy;
   let rush = length(flow);
   var foam = 0.0;
   var bubbles = 0.0;
@@ -105,7 +122,8 @@ export fn cat_sea(p: vec2f, pixel: f32, time: f32, wake: texture_2d<f32>) -> Roc
     out.height += bump;
     out.slope -= dir * bump / 0.08 * step(0.0, edge);
     // Paddling stirs a small, lively chop round the body.
-    ripple(&out, q, radius + 0.15 + fract(time * 1.9) * 0.35, 0.08, 0.003 * body.w, 38.0, pixel);
+    let stroke = fract(time * 1.9);
+    ripple(&out, q, radius + 0.15 + stroke * 0.35, 0.08, 0.003 * body.w * pulse(stroke), 38.0, pixel);
     out.occlusion = exp(-out_edge / 0.1) * 0.5 * body.w;
     out.edge = edge;
   }
@@ -136,7 +154,8 @@ export fn cat_sea(p: vec2f, pixel: f32, time: f32, wake: texture_2d<f32>) -> Roc
     let heap = exp(-max(edge, 0.0) / 0.05) * (pace + min(pace, 0.6)) * 0.008 * wet * clamp(-u / 0.04, -1.0, 1.0);
     out.height += heap;
     out.slope -= q / max(length(q), 0.001) * heap / 0.05 * step(0.0, edge);
-    ripple(&out, q, 0.05 + fract(time * 2.3 + f32(j) * 0.37) * 0.3, 0.05, (0.0015 + 0.003 * pace) * min(paw.z * 20.0, 1.0), 55.0, pixel);
+    let stroke = fract(time * 2.3 + f32(j) * 0.37);
+    ripple(&out, q, 0.05 + stroke * 0.3, 0.05, (0.0015 + 0.003 * pace) * min(paw.z * 20.0, 1.0) * pulse(stroke), 55.0, pixel);
   }
 
   // Splashes: rings running outward and a burst of froth.
@@ -147,14 +166,29 @@ export fn cat_sea(p: vec2f, pixel: f32, time: f32, wake: texture_2d<f32>) -> Roc
     if (age < 0.0 || age > 3.0 || s.w <= 0.0) { continue; }
     let q = p - s.xy;
     let front = 0.4 * age;
-    ripple(&out, q, front, 0.04 + 0.1 * age, 0.009 * s.w * exp(-age / 1.1) * sqrt(0.1 / (0.1 + front)), 50.0, pixel);
     let spread = 0.05 + 0.22 * sqrt(age) * (0.5 + s.w * 0.5);
-    let r2 = dot(q, q) / (spread * spread);
+    // Most pixels in the shared wake disk miss this individual splash.
+    let extent = max(front + 3.0 * (0.04 + 0.1 * age), spread * 3.0);
+    let q2 = dot(q, q);
+    if (q2 > extent * extent) { continue; }
+    ripple(&out, q, front, 0.04 + 0.1 * age, 0.009 * s.w * exp(-age / 1.1) * sqrt(0.1 / (0.1 + front)), 50.0, pixel);
+    let r2 = q2 / (spread * spread);
     let burst = exp(-age / (0.7 + 0.3 * min(s.w, 2.0))) * min(s.w, 1.2) * exp(-r2);
     // Froth pushed out to the first crest as it leaves.
-    let rim_distance = (length(q) - front) / 0.04;
-    let rim = exp(-age / 0.5) * s.w * exp(-rim_distance * rim_distance) * 0.5;
-    foam = max(foam, max(burst * 0.9, rim));
+    // Water driven out of the impact cavity rises in a short crown
+    // before collapsing back. Its gradient bends reflections while the
+    // white rim disperses into the longer, fine capillary train.
+    let radius_now = sqrt(max(q2, 1e-6));
+    let crown = smoothstep(0.0, 0.045, age) * (1.0 - smoothstep(0.08, 0.32, age));
+    let width = max(0.026 + age * 0.025, pixel);
+    let rim_distance = (radius_now - front - 0.025) / width;
+    let ridge = exp(-rim_distance * rim_distance);
+    let rim = exp(-age / 0.5) * s.w * ridge * 0.76;
+    let lift = 0.018 * crown * min(s.w, 1.6) * ridge;
+    let dip = 0.014 * crown * burst;
+    out.height += lift - dip;
+    out.slope += q * 2.0 * (dip / (spread * spread) - lift * rim_distance / (width * radius_now));
+    foam = max(foam, min(1.0, burst * 0.82 + rim));
     bubbles = max(bubbles, burst);
   }
 
@@ -259,7 +293,10 @@ export fn boat_sea(p: vec2f, pixel: f32, time: f32, wake: texture_2d<f32>, hull:
     bubbles = max(bubbles, bow);
     // Small rings lapping off the hull as the swell lifts and drops it.
     let lap = 0.002 + 0.006 * chop + 0.006 * min(abs(hull.motion.w), 0.4);
-    ripple(&out, vec2f(oe + 0.3, 0.0), 0.3 + fract(time * 0.45) * 1.4, 0.12, lap * (1.0 - smoothstep(0.3, 1.2, speed)), 30.0, pixel);
+    let cycle = fract(time * 0.45);
+    if (oe < 1.76 && speed < 1.2) {
+      ripple(&out, outward * (oe + 0.3), 0.3 + cycle * 1.4, 0.12, lap * pulse(cycle) * (1.0 - smoothstep(0.3, 1.2, speed)), 30.0, pixel);
+    }
     // The hull hides part of the sky from the water at its side.
     out.occlusion = exp(-oe / 0.2) * 0.5;
     out.edge = e;
@@ -306,7 +343,12 @@ export fn boat_sea(p: vec2f, pixel: f32, time: f32, wake: texture_2d<f32>, hull:
     }
     // Beyond the last point astern the wake has gone.
     let u = max(strength * 1.5, 0.05);
-    let fade = exp(-age / 6.0) * min(strength * 1.4, 1.2) * (1.0 - smoothstep(walked - 1.5, walked + 0.5, a));
+    // Beyond a clamped path endpoint, lateral distance alone is zero
+    // along the entire centreline. Taper the overhang over a handspan
+    // instead of painting a streak right through the hull and out ahead.
+    let overhang2 = max(best - d * d, 0.0);
+    let ends = 1.0 - smoothstep(0.0, 0.09 + a * a * 0.006, overhang2);
+    let fade = ends * exp(-age / 6.0) * min(strength * 1.4, 1.2) * (1.0 - smoothstep(walked - 1.5, walked + 0.5, a));
     if (fade > 0.002) {
       let x = abs(d);
       let wedge = 0.354 * a + 0.35;
@@ -332,7 +374,7 @@ export fn boat_sea(p: vec2f, pixel: f32, time: f32, wake: texture_2d<f32>, hull:
       // The churned band astern: bubbles and foam widening and thinning,
       // and a little white on the divergent crests close behind at speed.
       let w = 0.6 + 0.12 * a;
-      let band = exp(-(x / w) * (x / w)) * exp(-age / 5.0) * min(strength * 1.5, 1.0);
+      let band = exp(-(x / w) * (x / w)) * exp(-age / 30.0) * min(fade * 1.07143, 1.0);
       foam = max(foam, band * (0.75 - 0.3 * smoothstep(0.3, 0.8, x / w)));
       bubbles = max(bubbles, band * 0.9);
       let caps = pow(max(cos(phase_d), 1e-4), 6.0) * cusp * smoothstep(1.0, 2.2, u) * exp(-a / 4.0) * fade;
