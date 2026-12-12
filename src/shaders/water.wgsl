@@ -58,11 +58,14 @@ fn fs_main(@location(0) uv: vec2f) -> @location(0) vec4f {
   let coverage = mask.r;
   var surface = textureLoad(worldLayer, pixel, 0) / max(coverage, 1.0/255.0);
   if (coverage < 0.02) { surface = vec4f(0.0); }
-  if (coverage > 0.98 && surface.w > 0.0 && surface.w < 10.0) {
-    surface = vec4f(surface.rgb * contact_light(pixel, surface.w, vec2i(extent)), surface.w);
+  // A fading seabed has coverage-weighted neighbours that mimic occluders.
+  let height = atmosphere.flight.y + ray.y * surface.w;
+  let contact = smoothstep(0.02, 0.19, height) * smoothstep(0.98, 1.0, coverage);
+  if (contact > 0.0 && surface.w > 0.0 && surface.w < 10.0) {
+    surface = vec4f(surface.rgb * mix(1.0, contact_light(pixel, surface.w, vec2i(extent)), contact), surface.w);
   }
   var color = ocean_view(ray, light, sky, settings, cloudNoise, filtering, skyTexture,
-    waves0, waves1, waves2, waves3, foamLayer, shoreRocks, shoreGrid, skyTable, landField, catWake, islandTable, surface, coverage);
+    waves0, waves1, waves2, waves3, foamLayer, shoreRocks, shoreGrid, skyTable, landField, catWake, islandTable, surface, coverage, extent.x > 1u);
   // The direct disc is composited through cloud transmission. Water uses its
   // integrated BRDF instead of reflecting a low-resolution disc a second time.
   let sun_distance = length(ray - atmosphere.sun);
@@ -123,7 +126,7 @@ fn fs_main(@location(0) uv: vec2f) -> @location(0) vec4f {
   color += max(0.0,mask.g+mask.b-mask.a-0.004)*vec3f(1.8,0.98,0.19);
   // One-level dither against banding in the sky gradients.
   let dither = (hash2(floor(uv * atmosphere.resolution)).x - 0.5) / 255.0;
-  let local = select(1.0-smoothstep(-0.18,0.0,ray.y),1.0-smoothstep(25.0,120.0,surface.w),surface.w>0.0);
+  let local = mix(1.0-smoothstep(-0.18,0.0,ray.y),1.0-smoothstep(25.0,120.0,surface.w),coverage);
   return vec4f(tonemap(color, tone_adapt(night, atmosphere.weather.w), local) + dither, 1.0);
 }
 

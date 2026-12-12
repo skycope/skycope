@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  intervalCost,
   STEPS,
   TUNING,
   baseSettings,
@@ -178,4 +179,29 @@ test("the LOD bias eases over seconds in 1% steps, never jumps", () => {
   assert.ok(reached > 2 && reached < 3, `${reached} s`);
   // The values handed on are exact steps, so the vegetation repacks only on a step.
   assert.ok(new Set(drawn).size <= 17);
+});
+
+test("unified keeps coverage aligned while both ocean steps shed pixels", () => {
+  for (const light of [true, false]) {
+    const viewport = { unified: true, width: 1728, height: 1117, dpr: 2, light };
+    let previous = Infinity;
+    for (const seaScale of [1, 0.82, 0.68]) {
+      const settings = { ...baseSettings({ light }), seaScale };
+      const { land, sea } = renderSizes(viewport, settings);
+      assert.deepEqual(land, sea);
+      assert.ok(land[0] * land[1] < previous);
+      previous = land[0] * land[1];
+      assert.deepEqual(renderSizes({ ...viewport, photo: [3000, 2000] }, settings).land, [3000, 2000]);
+    }
+  }
+});
+
+test("slow frames trigger adaptation even below eight fps", () => {
+  let s = createQualityState(qualityLadder(baseSettings()));
+  for (let i = 0; i < 60; i++) {
+    s = stepQuality(s, { now: i / 6, cost: intervalCost(1 / 6, false), source: "interval" });
+  }
+  assert.ok(s.level > 0);
+  assert.equal(intervalCost(1 / 30, true), 0);
+  assert.equal(intervalCost(4, false), 0);
 });

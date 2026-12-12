@@ -1,0 +1,67 @@
+# World quality and performance review · 12 December 2026
+
+## Release decision
+
+Keep classic as the default. The first unified release (a1ef5fa3, after 92e1ec9f) passed 386 Node tests and short desktop checks. A player reported severely low frame rate on production. We restored classic in f8b41e11. Vercel reported success for both. A direct domain check timed out. We have no production trace to identify the dominant cost or prove recovery.
+
+Compare /?renderer=classic and /?renderer=unified after a fresh navigation. Both need WebGPU for the sky. Classic uses a separate WebGL scene. Unified draws meshes into WebGPU colour, distance and coverage targets and composites the sea in the same renderer. It still uses Three for scene construction and simulation. Some lighting, material and effect changes below are exclusive to unified. Both paths share gameplay and sound.
+
+## Why the benchmark missed the problem
+
+The original desktop budget allowed 1.94 million land pixels. Native desktop uses four samples per pixel across two colour attachments and depth. A full-size frame allocates roughly 147 MB of these targets including resolves before shadows, waves, history and textures (76 bytes per pixel, nominal formats). Four samples remain four even when classic asks for two. Native also forced the expensive ocean pass to match land resolution, silently cancelling both sea reductions. A low frame rate could persist because the interval fallback discarded frames longer than 120 ms. These are verified code defects. Their contributions on the affected machine remain unknown.
+
+This follow-up limits unified to about 1.50 million desktop pixels, then 1.23 and 1.02 million under pressure. The equivalent light budgets are 650k, 533k and 442k. The combined grid keeps coverage aligned. The low step can look softer. Classic retains its separate grids. Interval samples under a second now count up to 100 ms each. Idle pacing and tab suspensions are excluded. Tests cover six fps, photo dimensions and both grid steps. Pixel savings are theoretical work reductions, not measured FPS gains.
+
+### Short local runs before rollback
+
+Chrome desktop, local bundle, seed 1847, overcast at 12:30. A temporary harness sampled animation callbacks for about three seconds after three seconds settling, fixed the camera and time, suspended journey updates and pinned full quality. Use /?perf&seed=1847&weather=overcast as a starting point. These samples do not exercise adaptation. Intervals include vsync. CPU is sampled main-thread time. Triangles count the last native draw list including depth passes and excluding spray.
+
+| View | Frames | Median / p95 interval ms | Median CPU ms | Triangles |
+| --- | ---: | ---: | ---: | ---: |
+| Close shrub | 178 | 16.70 / 17.50 | 1.80 | 1,828,791 |
+| Forest slope | 180 | 16.70 / 17.40 | 2.50 | 1,687,712 |
+| Home | 180 | 16.70 / 17.60 | 2.60 | 535,548 |
+| Slope | 180 | 16.70 / 17.20 | 2.20 | 2,018,536 |
+
+Before the leaf pass the forest and slope counts were 1,565,045 and 1,894,929 with p95 of 17.5 ms each. Geometry grew 7.8% and 6.5%. The seed-only generator without exclusions produced 508 living trees. Wood elements rose from 49,295 to 50,146 and clusters from 92,855 to 93,075. More retained branches cost triangles even when vsync conceals the difference.
+
+Clear noon startup experiment, three-second windows. Trigger lamp, stars and tideglow together, then hold D. Times in ms. Local load includes uncontrolled caching and forced time and quality changes.
+
+| Run | Load | Intro p95 / max | Magic p95 / max | Walk p95 / max |
+| --- | ---: | ---: | ---: | ---: |
+| Earlier unified | 1710 | 17.3 / 46.7 | 17.6 / 17.9 | missing |
+| First revision | 3943 | 17.6 / 99.8 | 17.5 / 17.7 | 17.6 / 22.0 |
+| Parallel compilation | 1846 | 17.5 / 29.6 | 17.5 / 17.7 | 17.5 / 39.1 |
+
+Repeat of the first revision loaded in 1625 ms with an 82.3 ms intro maximum. Parallel compilation merits keeping under observation. A walking hitch remains. Six-scene drawImage captures returned black and were discarded. Direct browser screenshots worked. Shader validation on Dawn's null device checks compilation only. Vite still flags a chunk above 500 kB.
+
+## Reproduction and acceptance plan
+
+1. Run npm run build and node --test. Use scripts/perf.mjs for comparable routes. Record revision, device, browser, power mode, viewport, DPR, actual target sizes, refresh, quality level and renderer. Capture actual presented frames separately from callbacks. Never pool intentional 30 fps rest with walking.
+2. Alternate renderers on the same seed, first at automatic quality, then pinned for diagnosis. Repeat ten cold and ten warm starts, then five minutes each through canopy, sea, boat and magic. Include high-DPI fullscreen, phone Safari, Chrome on battery and a thermally warm device. Track p50/p95/p99, frames above 50 and 100 ms, time to first input, peak memory and shader compilation.
+3. Instrument native mesh, shadow, resolve and ocean with GPU timestamps where available. The sky/sea timer excludes the native mesh workload. Compare one variable per replay. Halve pixel count, disable canopy, then disable shadows separately. Pixel sensitivity implicates shading or bandwidth. Triangle sensitivity favours visibility and LOD work. Correlate CPU spikes with uploads and garbage collection.
+4. Keep unified opt-in until repeated moving p95 matches classic on each target, no sustained drops below the target pace appear, and image comparisons pass. Reject a speedup that hides missing creatures or destroys leaf silhouettes. Compare screenshots at identical exposure and camera. Inspect video for shimmer and fog popping.
+
+## Visual and gameplay issue register
+
+| Area | Intervention and evidence | Remaining test or experiment |
+| --- | --- | --- |
+| Colour and light, highest visual priority | Native raw sky fill looked too blue. Rebalanced sky transmission, warm beach bounce, woodland greens, shadow colour and daylight grading before sRGB. Backed off a yellow iteration and lifted overcast hills. Removed a white header wash. | Match noon, overcast, storm and dusk from the same beach and forest. Hold neutral foam detail and readable coat stripes while preserving dark tree separation. Check clipping and hue shifts side by side. |
+| Mist and weather | Directional haze on islands and canopy light bands. Bands are analytic. | Pan from dark trunks to horizon. Check that islands, foliage, ocean and wildlife converge to the same horizon colour. Test lightning and sunrise without exposure pumping. |
+| Translucent leaves and angular trees | Rounded close leaves, curved shrub masks, distant silhouettes, coverage sampling, fork and root changes. Lens trimming reduced from 0.8 m to 0.32 m. | Near clipping can still trim unrelated leaves. Orbit inside shrubs in both directions. Test single-sample phones. Use a camera-to-cat obstruction volume only for blockers. Compare bark forks at arm’s length. |
+| Detail filling in | Terrain rings and wood detail retention reduce some transitions at a geometry cost. | Record a constant-speed retreat and return. Measure visible silhouette jumps. Test stable seeded clusters shared across levels with bounded overlap. |
+| Ocean seam | The reported close-up was unavailable. Found discontinuities in foam at 20 m, reflected land at 70 m, angular noise, contact darkening and partial coverage grading. Follow-up fades drift and reflection, uses world coordinates and skips proxy occlusion when actual native depth exists. | Exact seam remains unconfirmed. Sail across both distances, cross the negative X angular wrap and orbit offshore islands at low sun. Check classic separately. Isolate reflections, foam and wave bands one at a time. |
+| Shore, rock and cat contact | Wet granite and grit, shared stone variation, immersion, body displacement and stroke-driven wake. | Inspect dry-to-wet transitions at grazing angles. Match paw impacts, ripples and audio in slow motion. Check for floating foam collars, straight depth cuts and shadow halos. |
+| Cat, skins and wildlife | Native coat and cat shadow maps at 384 or 192 pixels. Island paint and animal masks cover penguins, seals, whales, tortoises, oystercatchers and flocks. | Inspect each at near and far range, wet, dry and backlit. Verify markings stay attached to joints and that cat shadows stay grounded. Audit unsupported custom shader materials including jellyfish, boat lights and footprints. |
+| Hill hopping and collisions | At x 85, z 46–49, 30 Hz previously gave 30/45 false uphill hops and 44/45 downhill falls. A 12 cm threshold and wall test misread slopes. Project stride onto slope and separate rock obstacles. | Movement tests cross hills at 30, 60 and 120 Hz for 1.5 s with over 2 m progress and no false air. Repeat at diagonal rock joins, tree roots and genuine ledges. |
+| Camera and controls | Follow resumes while moving after release. Held yaw stays stable. Tap cancellation avoids accidental travel. | Test mouse, keyboard and touch handoffs, rapid reversals, narrow trunks and shore entry. Watch for snapping after camera occlusion. |
+| Boat and loading | Target braking, travel timeout and deck roll. Parallel pipeline preparation and reveal timing changes. | Board from both sides in chop, steer manually during auto travel, beach and dismount. Check first input during slow asset delivery, resize and tab resume. |
+| Magic and sound | Batched fireflies and embers, tideglow, rain node reuse, loop seams, two positional surf zones, immersion, boat and creature cues. | Initial suite passed 383/385. Rock attack was 3 ms against 4 ms minimum and roof resonance rose 3.2 dB against 4 dB. Retuned these and wet sand, timber and pebbles. Listen on headphones and phone for repetitive impacts, clipping, underwater transitions and abrupt loops. Automated envelopes cannot judge realism. |
+
+## Next experiments in priority order
+
+- **Measure before changing languages.** Keep JS and WGSL. Cache static instance buffers, group draws by material and spatial cell, and cap uploads per frame. Compare culling CPU cost against saved triangles. Prototype indirect draws only where submission dominates. Consider WASM only for profiled CPU kernels. Retire the classic path after parity and device acceptance.
+- **Make light respond to actual cover.** Bake sky visibility and bent normals per terrain cell from the seeded canopy. Sample them on fur, bark and leaves. Compare against analytic bands on a moving forest route. Trial quarter-resolution depth-aware shafts only after the baseline fits budget. Reject halos around branches and streaks after turns.
+- **Give water memory.** Prototype a small moving height and foam grid driven by paw, hull and rock impulses. Inject energy from relative speed, advect foam and decay it, then blend to offshore waves at the edge. Test a figure eight and a stationary cat. No wake should appear at rest in still water. Share impact timing with spatial audio.
+- **Build a playable night encounter.** A meow disturbs a pool of fireflies. Their path reveals a tide channel. A boat crossing leaves a luminous wake that briefly shows a submerged constellation. Reuse the interaction grid, prewarm the effect and stagger sound voices. Test whether players find the route without a prompt and whether repeat triggers remain smooth.
+- **Connect surfaces.** Compare continuous branch junctions, wind shelter, root litter, damp kelp and contact grit against the same triangle budget. Spend detail on silhouettes and contact zones first. Drop any layer that disappears in blind moving comparisons.

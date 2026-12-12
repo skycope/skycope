@@ -3,7 +3,7 @@
 // measurements and applies the settings it returns; tests/quality.test.js
 // drives it with synthetic load.
 //
-// Adaptation is allowed; seeing it happen is not. The land's resolution
+// Classic keeps land separate. Its resolution
 // and MSAA are fixed for the session (chosen from the device, never changed
 // at run time in either direction): a budget that moved the land across a
 // 1.44× range made sharpness visibly wander and park at the bottom, and an
@@ -83,7 +83,7 @@ export const BUDGET = {
 // Every layer's render size, decided here and nowhere else. `viewport` is
 // the CSS size and device pixel ratio; `reveal` (a fraction) renders every
 // layer on one coarse grid; `photo` ([w, h]) is a still's size.
-export function renderSizes({ width, height, dpr = 1, light = false, reveal = 1, photo = null }, settings) {
+export function renderSizes({ unified = false, width, height, dpr = 1, light = false, reveal = 1, photo = null }, settings) {
   const budget = light ? BUDGET.light : BUDGET.desktop;
   const css = Math.max(1, width * height);
   const size = (scale) => [Math.max(1, Math.round(width * scale)), Math.max(1, Math.round(height * scale))];
@@ -99,6 +99,13 @@ export function renderSizes({ width, height, dpr = 1, light = false, reveal = 1,
   const land = size(fit * (settings.landScale ?? 1));
   const sea = size(Math.min(dpr, budget.seaDpr, Math.sqrt(budget.seaPixels / css)) * settings.seaScale);
   const sky = size(Math.min(1, Math.sqrt(budget.skyPixels / css)) * settings.skyScale);
+  // Native WebGPU uses one pixel grid for colour, coverage and the ocean.
+  // Four samples per desktop pixel. Treat seaScale as an area fraction
+  // here to limit shifts in silhouette sharpness when under load.
+  if (unified) {
+    const shared = size(Math.min(fit, Math.sqrt(budget.seaPixels / css)) * Math.sqrt(settings.seaScale));
+    return { land: shared, sea: shared, sky, cloud: half(sky) };
+  }
   return { land, sea, sky, cloud: half(sky) };
 }
 
@@ -224,4 +231,11 @@ export function easeBias(eased, target, dt, { rate = 0.06, quantum = 0.01 } = {}
   const next = eased + Math.sign(target - eased) * step;
   const drawn = Math.abs(target - next) < 1e-6 ? target : Math.round(next / quantum) * quantum;
   return { eased: next, drawn };
+}
+
+// Keep sustained single-digit FPS visible to the governor. Bound isolated
+// stalls and exclude tab suspensions and deliberate idle pacing.
+export function intervalCost(seconds, idle) {
+  if (idle || !(seconds > 0 && seconds < 1)) return 0;
+  return Math.min(100, seconds * 1000);
 }

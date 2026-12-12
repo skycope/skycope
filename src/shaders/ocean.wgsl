@@ -88,7 +88,7 @@ export fn ocean_view(
   waves0: texture_2d<f32>, waves1: texture_2d<f32>, waves2: texture_2d<f32>, waves3: texture_2d<f32>,
   foam_layer: texture_2d<f32>, shore_rocks: texture_2d<f32>, shore_grid: texture_2d<u32>,
   sky_table: texture_2d<f32>, land_field: texture_2d<f32>, cat_wake: texture_2d<f32>,
-  island_table: texture_2d<f32>, surface: vec4f, coverage: f32,
+  island_table: texture_2d<f32>, surface: vec4f, coverage: f32, unified: bool,
 ) -> vec3f {
   let background = select(sky, surface.rgb, surface.w > 0.0);
   if (surface.w > 0.0 && settings.eye.y + ray.y * surface.w > 1.5) { return background; }
@@ -104,8 +104,9 @@ export fn ocean_view(
   var distance = -eye.y / direction.y;
   // A high camera may see a distant island below the mathematical horizon;
   // the land layer draws it. Traced only up to this ray's sea hit.
-  let distant_land = archipelago_hit(eye, direction, island_table, distance);
-  if (distant_land.distance > 0.0) { return background; }
+  // In unified mode a proxy silhouette can extend beyond the actual
+  // mesh, leaving a strip of sky where water should be visible.
+  if (!unified && archipelago_hit(eye, direction, island_table, distance).distance > 0.0) { return background; }
   // Sea the island stands on is hidden by its terrain mesh on the land
   // layer (terrain is above sea level everywhere inland), so a ray whose
   // calm-sea hit lies clearly inland is never seen: skip its shading. The
@@ -117,7 +118,7 @@ export fn ocean_view(
   var slots = vec4u(0u);
   if (calm_metrics.x < 14.0) {
     slots = rock_slots(calm, shore_grid);
-    if (surface.w == 0.0 && slots.x != 0u && rock_hides(eye, direction, distance, slots, shore_rocks)) { return background; }
+    if (!unified && surface.w == 0.0 && slots.x != 0u && rock_hides(eye, direction, distance, slots, shore_rocks)) { return background; }
   }
   // Only broad swells displace the intersection. Fine waves shade its normal;
   // tracing them with Newton steps produces discontinuous roots and dotted bands.
@@ -363,7 +364,9 @@ fn ocean(
   if (settings.mirror_land > 0.5 && mirror.y > 0.0 && mirror.y < 0.6 && fresnel > 0.035 && cover < 0.98 && metrics.x < 70.0) {
     let land = land_reflection(p, mirror, sqrt(max(sea.variance, 0.0)), light, direct * sun_up, settings.skylight, land_field, filtering);
     if (land.a > 0.0) {
-      reflection = mix(reflection, land.rgb, land.a * smoothstep(0.035, 0.06, fresnel));
+      let visibility = smoothstep(0.0, 0.04, mirror.y) * (1.0 - smoothstep(0.48, 0.6, mirror.y))
+        * (1.0 - smoothstep(50.0, 70.0, metrics.x));
+      reflection = mix(reflection, land.rgb, land.a * visibility * smoothstep(0.035, 0.06, fresnel));
     }
   }
   // The rocks themselves in the water, traced: the sky pass knows nothing of
@@ -782,7 +785,7 @@ fn seabed_depth(offshore: f32, along: f32) -> f32 {
 fn seabed(p: vec2f, metrics: vec4f, offshore: f32, settings: OceanSettings, noise: texture_3d<f32>, filtering: sampler) -> vec3f {
   let along = metrics.w;
   let ripple_warp = field(p * 0.35, noise, filtering) * 3.0;
-  let ripples = 0.5 + 0.5 * sin(metrics.x * 5.5 + ripple_warp + along * 0.15);
+  let ripples = 0.5 + 0.5 * sin(metrics.x * 5.5 + ripple_warp + along * (9.0 / 62.0));
   // Pale quartz and shell sand, washed of the beach's darker heavy minerals.
   var sand = mix(vec3f(0.45, 0.4, 0.29), vec3f(0.57, 0.51, 0.38), field(p * 0.9, noise, filtering));
   sand *= 0.82 + ripples * 0.22;
@@ -919,12 +922,12 @@ fn surf_foam(p: vec2f, metrics: vec4f, sea: Sea, pixel: f32, settings: OceanSett
     // A crest does not break all at once: sections a few metres long go
     // first and the break peels along it from them, so near the break
     // point white rollers alternate with green, still-standing faces.
-    let sections = field(vec2f(metrics.w * 0.21 - settings.time * 0.09, metrics.x * 0.12 + 5.3), noise, filtering);
+    let sections = field(p * 0.21 + vec2f(-settings.time * 0.09, metrics.x * 0.12 + 5.3), noise, filtering);
     let broken = smoothstep(0.1, 0.6, sea.breaking + (sections - 0.5) * 0.9 * (1.0 - developed));
     // Where it has not yet broken, a thin feather of spray whitens the lip.
     let lip = exp(-theta * theta * 300.0) * smoothstep(0.35, 0.8, sea.breaking) * (1.0 - broken) * 0.8;
     // The residue lies in streaks and patches drawn out along the beach.
-    let patches = 1.5 * smoothstep(0.22, 0.78, field(vec2f(metrics.w * 0.035, metrics.x * 0.14) + vec2f(settings.time * 0.004, 0.0), noise, filtering));
+    let patches = 1.5 * smoothstep(0.22, 0.78, field(p * 0.035 + vec2f(settings.time * 0.004, metrics.x * 0.14), noise, filtering));
     density = max(broken * max(roller * (0.7 + 0.6 * patches), min(residue * patches * 0.6, 0.7)), lip);
     // Entrained bubbles: a turquoise cloud in each breaker's wake.
     bubbles = broken * max(roller * 0.9, exp(-age / (period * 0.18)) * 0.35);
@@ -939,7 +942,6 @@ fn surf_foam(p: vec2f, metrics: vec4f, sea: Sea, pixel: f32, settings: OceanSett
     bubbles = max(bubbles, whitecap.y * exposed * 0.8);
     agitation = max(agitation, whitecap.y * exposed * exp(-whitecap.z / 3.0) * 0.5);
   }
-  var coords = vec2f(metrics.w * 0.7, -metrics.x);
   // The roll of froth at the bore's front, where the swash still runs over water.
   var line = 0.0;
   if (metrics.x < 2.5) {
@@ -947,7 +949,7 @@ fn surf_foam(p: vec2f, metrics: vec4f, sea: Sea, pixel: f32, settings: OceanSett
     // Thin swash foam is not an even web: it gathers in rafts and streaks
     // drawn out along the beach, open water between them, except in the
     // roll at the running front (as the sand's swash foam does, surf.js).
-    let rafts = smoothstep(0.35, 0.7, value_noise(vec2f(metrics.w * 0.8 + settings.time * 0.05, metrics.x * 2.2 - settings.time * 0.1)));
+    let rafts = smoothstep(0.35, 0.7, value_noise(p * 0.8 + vec2f(settings.time * 0.05, metrics.x * 2.2 - settings.time * 0.1)));
     let near_front = 1.0 - smoothstep(0.08, 0.5, s.w);
     density = max(density, s.y * mix(rafts * 0.8, 1.0, near_front));
     bubbles = max(bubbles, s.y * 0.35);
@@ -962,9 +964,10 @@ fn surf_foam(p: vec2f, metrics: vec4f, sea: Sea, pixel: f32, settings: OceanSett
   if (density < 0.01) { return vec3f(line * 0.95, bubbles, agitation); }
   // Foam rides the orbital motion: it sloshes shoreward under each crest and
   // back under each trough. Offshore, lace follows the sea itself.
-  coords.y -= sea.excursion * sin(sea.phase);
-  if (offshore > 20.0) { coords = p; }
-  if (collar) { coords = rock.lace; }
+  // World coordinates stay continuous across the angular wrap. Fade
+  // displacement alone so the pattern doesn't stretch at the shelf.
+  let drift = sea.excursion * sin(sea.phase) * (1.0 - smoothstep(15.0, 24.0, offshore));
+  let coords = select(p - metrics.yz * drift, rock.lace, collar);
   // A small impact entrains bubbles finer than the surf lace. Retain
   // their unresolved white core even in the gaps between large foam cells.
   let froth = smoothstep(0.12, 1.0, rock.foam) * rock.bubbles * 0.62;

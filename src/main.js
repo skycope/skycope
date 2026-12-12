@@ -56,7 +56,7 @@ import { HOME_VIEW } from "./loading-sky.js";
 // thread: discoveries, score inputs, photo mode, small moments (thread.js).
 import { createThread } from "./thread.js";
 // quality: render sizes and what to shed under load (src/quality.js).
-import { baseSettings, qualityLadder, renderSizes, createQualityState, stepQuality, pinQuality, qualitySettings } from "./quality.js";
+import { intervalCost, baseSettings, qualityLadder, renderSizes, createQualityState, stepQuality, pinQuality, qualitySettings } from "./quality.js";
 // stability: the `?perf` event log scripts/stability.mjs reads.
 import { note, noteFrame, stabilityLog } from "./stability-log.js";
 import { previewDate } from "./moments.js";
@@ -1301,8 +1301,9 @@ function adaptQuality(deltaTime, cpuMs) {
     sample = { cost: Math.max(cpuMs, mesh + (state.gpuMs ?? mesh * 0.3)), source: "gpu" };
   } else {
     // Settled 30 fps pacing is intentional, not evidence of missed work.
-    if (settled() || !(deltaTime > 0 && deltaTime < 0.12)) return;
-    sample = { cost: deltaTime * 1000, source: "interval" };
+    const cost = intervalCost(deltaTime, settled());
+    if (!cost) return;
+    sample = { cost, source: "interval" };
   }
   const level = state.quality.level;
   // stability: the budget restores only while the camera moves, and sheds
@@ -1332,7 +1333,8 @@ function applyQuality() {
 }
 
 function currentSizes() {
-  const sizes = renderSizes({
+  return renderSizes({
+    unified,
     width: window.innerWidth,
     height: window.innerHeight,
     dpr: window.devicePixelRatio || 1,
@@ -1340,10 +1342,6 @@ function currentSizes() {
     reveal: state.reveal,
     photo: state.photoPixels,
   }, state.settings);
-  // The unified canvas presents the land as well as the sea. Never
-  // downsample the silhouette edges to the lower ocean budget.
-  if (unified) sizes.sea = sizes.land;
-  return sizes;
 }
 
 // Resizes only the layers whose size changed: a land or sea step keeps the
