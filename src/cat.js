@@ -344,6 +344,7 @@ export function createCat(parent, { light = false, sync = typeof Worker === "und
       const shaking = pose.shake ?? 0;
       const effort = clamp(speed / 0.7, 0, 1);
       state.stroke = (state.stroke + lerp(1.15, 2.1, effort) * step * smooth(swim, 0.02, 0.3)) % 1;
+      if (wake?.body) wake.body.stroke = state.stroke;
       const strokeC = state.stroke * Math.PI * 2;
       // Splashes. Each scales with how fast the cat moves (m/s), how deep
       // the water is where it strikes (m) and, once out of the sea, how wet
@@ -425,7 +426,9 @@ export function createCat(parent, { light = false, sync = typeof Worker === "und
       // near the ground under the body's middle, and the support they give
       // eases, so the body flows over a boulder instead of snapping.
       const g0 = ground(x, z);
-      const near = (g) => clamp(g, g0 - 0.1 * S, g0 + 0.12 * S);
+      // Allow a continuous steep hillside, but a single paw reaching
+      // over a drop should not tip the whole animal over the brink.
+      const near = (g) => clamp(g, g0 - 1.42 * span, g0 + 1.42 * span);
       const gf = near(ground(x + sin * span, z + cos * span));
       const gh = near(ground(x - sin * span, z - cos * span));
       const gl = near(ground(x + cos * 0.05 * S, z - sin * 0.05 * S));
@@ -435,9 +438,13 @@ export function createCat(parent, { light = false, sync = typeof Worker === "und
         return (state.settle[key] += (target - state.settle[key]) * Math.min(1, step * rate));
       };
       // In the air the support is the flight itself: follow it closely.
-      const support = ease("support", (gf + gh) / 2 + pose.air, pose.air > 0 || aboard ? 60 : 18);
-      const slopePitch = ease("pitch", Math.atan2(gf - gh, 2 * span), 14) * (1 - lieW * 0.5);
-      const roll = ease("roll", Math.atan2(gl - gr, 0.1 * S), 14) * 0.5;
+      // Carry the root with the actual flight arc. Sampling the ledge below
+      // a jumping cat used to pull it down as each foot cleared the rim.
+      // Follow the mean slope without lagging the feet on a steep run.
+      const floorOffset = clamp((gf + gh) * 0.5 - g0, -0.035 * S, 0.05 * S) * (1 - airborne);
+      const support = pose.y + ease("support", floorOffset, 18);
+      const slopePitch = ease("pitch", Math.atan2(gf - gh, 2 * span) * (1 - airborne), 16) * (1 - lieW * 0.5);
+      const roll = ease("roll", Math.atan2(gl - gr, 0.1 * S) * (1 - airborne), 14) * 0.5;
       // The body dips as each foot takes weight, sways toward the
       // supporting side, leans into turns, and rocks nose-to-tail at a
       // gallop.

@@ -611,8 +611,11 @@ function growTree(root, plant, traits, crowns, random, wood, clusters, fronds) {
     const t = i / 6;
     const point = root.clone().addScaledVector(lean, t * 0.62);
     // A smooth S-curve, not a kinked polyline.
-    point.x += Math.sin(t * 2.6 + bend) * height * 0.035;
-    point.z += Math.cos(t * 2.1 + bend) * height * 0.03;
+    // Pin the tangent at the foot. Previously the first segment jumped
+    // sideways by a whole trunk radius, leaving the root flare behind.
+    const bendIn = t*t*(3-2*t);
+    point.x += Math.sin(t * 2.6 + bend) * height * 0.045 * bendIn;
+    point.z += Math.cos(t * 2.1 + bend) * height * 0.038 * bendIn;
     // Each segment tapers from where the last one ended: one continuous stem.
     branch(wood, spine[i - 1], point, trunkRadius * (1 - (t - 1 / 6) * 0.55), bark, trunkRadius * (1 - t * 0.55));
     spine.push(point);
@@ -620,7 +623,7 @@ function growTree(root, plant, traits, crowns, random, wood, clusters, fronds) {
   // Root flare and surface roots: the trunk swells into the soil instead of
   // ending at a line, and a few buttress roots run out and dive under.
   if (!snag || random() < 0.5) {
-    const flareTop = root.clone().addScaledVector(lean, 0.05);
+    const flareTop = root.clone().lerp(spine[1],0.54);
     branch(wood, root.clone().add(new THREE.Vector3(0, -0.15, 0)), flareTop, trunkRadius * 1.9, bark, trunkRadius);
     const roots = 4 + Math.floor(random() * 3);
     for (let r = 0; r < roots; r++) {
@@ -647,8 +650,32 @@ function growTree(root, plant, traits, crowns, random, wood, clusters, fronds) {
       (c.x !== plant.x || c.z !== plant.z) &&
       Math.hypot(c.x - crownCenter.x, c.z - crownCenter.z) < c.r + crownR,
   );
+  // Split the leader below the crown. Give the growth solver real
+  // branch tips in different lobes instead of a row of points on a pole.
+  const seeds = [spine[6]];
+  if (!snag) {
+    const forkCount = height > 4 || rim > 0.5 ? 3 : 2;
+    for (let j=0; j<forkCount; j++) {
+      const base = spine[3+j];
+      const turn = bend + j*GOLDEN_ANGLE;
+      const spread = crownR*(0.36+0.13*Math.sin(bend+j*3.6));
+      const tip = new THREE.Vector3(
+        crownCenter.x+Math.cos(turn)*spread,
+        crownCenter.y+crownR*arche.flatten*(0.34*j-0.44-rim*0.16),
+        crownCenter.z+Math.sin(turn)*spread);
+      tip.y=Math.max(tip.y,base.y+height*0.055,terrainHeight(tip.x,tip.z)+0.28);
+      const crook=base.clone().lerp(tip,0.48);
+      crook.x+=Math.sin(turn)*spread*0.14;
+      crook.z-=Math.cos(turn)*spread*0.14;
+      crook.y+=0.08*spread;
+      const girth=trunkRadius*(0.51-j*0.066);
+      branch(wood,base,crook,girth,bark,girth*0.77);
+      branch(wood,crook,tip,girth*0.77,bark,girth*0.53);
+      seeds.push(tip);
+    }
+  } else seeds.push(spine[4]);
   colonizeCrown({
-    seeds: rim > 0.5 ? [spine[2], spine[4], spine[6]] : [spine[4], spine[6]],
+    seeds,
     crownCenter,
     crownR,
     arche,
@@ -775,7 +802,9 @@ function colonizeCrown(options) {
     const w = random() * 2 - 1;
     if (u * u + v * v + w * w > 1) continue;
     // Ellipsoidal crown, flattened per archetype, sheared downwind (flagging).
-    const y = v * crownR * arche.flatten;
+    // Break up the ellipsoid into wind-pruned lobes without adding
+    // more foliage. A low side and a high side stay fixed per tree.
+    const y = (v+0.18*Math.sin(u*4.3+w*2.1+crownCenter.x)+0.13*w) * crownR * arche.flatten;
     const x = crownCenter.x + u * crownR + (y / crownR) * flag * crownR * 0.5 +
       PREVAILING.x * flag * crownR * 0.2;
     const z = crownCenter.z + w * crownR + PREVAILING.z * flag * crownR * 0.2;
@@ -908,12 +937,17 @@ function colonizeCrown(options) {
     thickestChild[parent[n]] = Math.max(thickestChild[parent[n]], tips[n]);
   const start = new THREE.Vector3();
   const end = new THREE.Vector3();
+  const tipRadius = new Float32Array(nx.length);
+  tipRadius[0] = baseRadius;
+  for (let j=1;j<seeds.length;j++) tipRadius[j]=snag ? baseRadius : baseRadius*1.7*(0.51-(j-1)*0.066)*0.53;
   for (let n = seeds.length; n < nx.length; n++) {
     const p = parent[n];
     start.set(nx[p], ny[p], nz[p]);
     end.set(nx[n], ny[n], nz[n]);
-    const radius = radiusFor(tips[n]);
-    const endRadius = hasChild[n] ? radiusFor(thickestChild[n]) : radius * 0.45;
+    // Match the circumference of each scaffold where growth takes over.
+    const radius = Math.min(radiusFor(tips[n]),tipRadius[p]);
+    const endRadius = hasChild[n] ? Math.min(radius,radiusFor(thickestChild[n])) : radius * 0.45;
+    tipRadius[n]=endRadius;
     branch(wood, start, end, radius, bark, endRadius);
     if (tips[n] === 0) wood[wood.length - 1].materialClass = "dead";
     if (snag || tips[n] === 0 || tips[n] > 2.7) continue;

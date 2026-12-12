@@ -56,6 +56,12 @@ function breakerTheta(psi, beta, q) {
 // modes: the wave-modes buffer (wave-modes.js), phases updated per frame.
 export function createSea(seed, modes) {
   const s = (seed % 65536) / 65536;
+  // Same integer phase hash as ocean.wgsl. Multiplying a sine by 47000
+  // magnifies tiny f32 differences enough to put paws in the wrong trough.
+  const phases = Array.from({ length: 7 }, (_, i) => {
+    const bits = Math.imul((s * 65536) + i, 0x9e3779b9);
+    return (Math.imul(bits ^ (bits >>> 16), 0x85ebca6b) >>> 8) / 16777216;
+  });
   let time = 0;
   let swell = [0, 1, 0, 0.28];
   let wind = [0, 0];
@@ -98,7 +104,7 @@ export function createSea(seed, modes) {
     let amplitude = 0.06 + Math.min(speed * 0.003, 0.03);
     const windTurn = Math.sin(windAngle) * 0.18;
     for (let i = 1; i < 3; i++) {
-      const random = fract(Math.sin(i * 91.345 + s * 451.123 + 0.71) * 47453.5453);
+      const random = phases[i];
       ks *= 1.24;
       amplitude *= 0.72;
       const kk = ks * (1 + random * 0.05);
@@ -115,7 +121,7 @@ export function createSea(seed, modes) {
       let f = 0.3;
       let amp = (0.08 + Math.min(speed * 0.003, 0.03)) * openSea;
       for (let j = 0; j < 3; j++) {
-        const jitter = fract(Math.sin(j * 12.9898 + s * 78.233) * 43758.5453);
+        const jitter = phases[j + 4];
         const spread = (fract(j * 0.618034 + s * 3.7) - 0.5) * 2.2;
         const angle = windAngle + spread * (0.35 + 0.35 * jitter);
         const kx = Math.cos(angle) * f, kz = Math.sin(angle) * f;
@@ -170,7 +176,7 @@ export function createSea(seed, modes) {
     // the body (the sand, or a boulder top or a beached deck): the swash
     // film lies on the sand, never on top of a rock or a hull, so a dry
     // boulder at the tideline stays dry (code review, finding 2).
-    at(x, z, ground) {
+    at(x, z, ground, drawn = false) {
       const inland = shoreDistance(x, z);
       const along = shoreAlong(x, z);
       const dx = x - ISLAND.x;
@@ -178,7 +184,7 @@ export function createSea(seed, modes) {
       const r = Math.hypot(dx, dz) || 1;
       out.flowX = out.flowZ = out.breaking = 0;
       out.level = -Infinity;
-      if (inland < 0) out.level = height(x, z, -inland, along, dx / r, dz / r, true);
+      if (inland < 0) out.level = height(x, z, -inland, along, dx / r, dz / r, true, drawn);
       if (inland > -1 && inland < 9) {
         // The swash film over the sand, a few centimetres deep.
         const { film, depth: behind, flow } = swashState(along, inland, time, swell);

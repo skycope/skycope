@@ -122,8 +122,17 @@ export fn cat_sea(p: vec2f, pixel: f32, time: f32, wake: texture_2d<f32>) -> Roc
     out.height += bump;
     out.slope -= dir * bump / 0.08 * step(0.0, edge);
     // Paddling stirs a small, lively chop round the body.
-    let stroke = fract(time * 1.9);
-    ripple(&out, q, radius + 0.15 + stroke * 0.35, 0.08, 0.003 * body.w * pulse(stroke), 38.0, pixel);
+    // Same phase as the forepaws. Two fans peel away from the shoulders.
+    for (var j=0; j<2; j++) {
+      let signSide = 2.0*f32(j)-1.0;
+      let stroke = fract(flow_bound.w + f32(j)*0.5 + 0.08);
+      let origin = fwd*(half*0.78-stroke*min(speed,1.6)*0.32)+side*signSide*radius;
+      let fan = body.w*pulse(stroke)*smoothstep(-0.08,0.09,v*signSide);
+      ripple(&out,q-origin,0.045+stroke*0.42,0.065,0.008*fan,41.0,pixel);
+      let curl = length(q-origin-side*signSide*stroke*0.16);
+      bubbles = max(bubbles,fan*exp(-curl*11.0));
+      foam = max(foam,fan*exp(-abs(curl-0.078)*29.0)*0.75);
+    }
     out.occlusion = exp(-out_edge / 0.1) * 0.5 * body.w;
     out.edge = edge;
   }

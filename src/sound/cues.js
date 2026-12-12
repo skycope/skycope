@@ -125,9 +125,14 @@ export function createCues(core, { world, foley, call, mix, score, home }) {
 
   // The light reaching the cat: one soft note, the gift's pitch and its octave.
   function arrive(gift, _at, { delay = 0 } = {}) {
-    const v = core.voice({ bus: "magic", t: ctx.currentTime + 0.02 + delay });
+    const v = core.voice({ bus: "magic", t: ctx.currentTime + 0.02 + delay, sendA: 0.19 });
     const f = hz(GIFT_PITCH[gift] ?? 74);
-    core.tone(v, { hz: f, attack: 0.04, tail: 1.2, gain: 0.025, partials: [[0.5, 0.6, 1]] });
+    // A short leading breath resolves into the source's pitch. A soft
+    // second resonance blooms behind it as the wave passes the listener.
+    core.noise(v, { colour: "pink", f: f * 1.24, to: f * 2, q: 1.6, attack: 0.026, tail: 0.21, gain: 0.015 });
+    core.tone(v, { hz: f * 0.985, to: f, glide: 0.056, attack: 0.045, tail: 1.28, gain: 0.021,
+      partials: [[0.5, 0.74, 1.28], [2.01, 0.13, 0.37]] });
+    core.tone(v, { hz: f * 1.5, at: 0.074, attack: 0.12, tail: 1.51, gain: 0.0065 });
     return v?.done();
   }
 
@@ -135,19 +140,25 @@ export function createCues(core, { world, foley, call, mix, score, home }) {
     if (!count) return null;
     const v = core.voice({ bus: "magic", t: ctx.currentTime + 0.02 + delay + 1, ...(at ? { at, ref: NEAR * 2 } : {}) });
     if (!v) return null;
-    // Each tick its own pan, wide: a few panners on the voice.
-    const lanes = [-0.6, -0.2, 0.2, 0.6].map((p) => {
+    // Tuned partials grow out of the original note and scatter in a
+    // widening arc. Keep the distance filter and reverb on the parent.
+    const fundamental = hz(GIFT_PITCH[gift] ?? 74);
+    const harmonics = [2, 3, 4, 6].filter(ratio => fundamental * ratio < 5000);
+    const lanes = [-0.53, -0.18, 0.18, 0.53].map((p) => {
       const pan = core.counted.createStereoPanner();
       pan.pan.value = p;
-      pan.connect(core.mix.input("magic"));
+      pan.connect(v.input);
       v.add(pan);
       return pan;
     });
     for (let i = 0; i < count; i++) {
-      const t = core.rand(0, 6) * (1 - 0.4 * core.random());
+      const phase = (i + core.random()) / count;
+      const t = 5.4 * phase * phase;
       const out = lanes[Math.floor(core.random() * lanes.length)];
-      const f = core.rand(2500, 6000);
-      core.tone(v, { hz: f, attack: 0.002, tail: core.rand(0.05, 0.12), gain: core.rand(0.004, 0.01) * Math.min(1, v.level), at: t, out });
+      const ratio = harmonics[Math.floor(core.random() * harmonics.length)] ?? 1.5;
+      const f = core.vary(fundamental * ratio, 0.003);
+      core.tone(v, { hz: f, attack: core.rand(0.004, 0.014), tail: core.rand(0.12, 0.33),
+        gain: core.rand(0.0035, 0.007) * (1 - 0.46 * phase), at: t, out });
     }
     return v.done();
   }
@@ -238,8 +249,11 @@ export function createCues(core, { world, foley, call, mix, score, home }) {
   function wispNote(n = 1, at = null) {
     const phrase = [74, 76, 78, 81, 83, 86];
     const midi = phrase[Math.max(0, Math.min(5, (n | 0) - 1))];
-    const v = core.voice({ bus: "magic", ...(at ? { at, ref: NEAR } : {}) });
-    core.tone(v, { hz: hz(midi), attack: 0.004, tail: 1.6, gain: 0.04, partials: [[2, 0.2, 0.5], [2.76, 0.06, 0.25], [1.003, 0.3, 1]] });
+    const v = core.voice({ bus: "magic", sendA: 0.2, ...(at ? { at, ref: NEAR } : {}) });
+    const f = hz(midi);
+    core.tone(v, { hz: f, attack: core.rand(0.007, 0.014), tail: 1.64, gain: 0.037,
+      partials: [[2.006, 0.18, 0.43], [2.76, 0.055, 0.24], [1.003, 0.26, 1.2]] });
+    core.noise(v, { colour: "pink", f: f * 2.12, to: f, q: 2.1, gain: 0.023, attack: 0.004, tail: 0.091 });
     return v?.done();
   }
 
@@ -265,16 +279,17 @@ export function createCues(core, { world, foley, call, mix, score, home }) {
   }
 
   // Tower echo: the meow back, late and dark (40 m away and back).
-  function towerEcho(distance = 30) {
+  function towerEcho(distance = 30, short = false) {
     const delay = (2 * distance) / 343;
     const out = core.counted.createGain();
-    out.gain.value = 0.25;
+    out.gain.value = 0.22 * Math.min(1, 18 / distance);
     const lp = core.filter("lowpass", 1200, -3);
     const pre = core.counted.createDelay(1);
     pre.delayTime.value = Math.min(0.9, delay);
     pre.connect(lp).connect(out).connect(core.mix.input("world"));
-    foley.meow({ out: pre });
-    schedule(delay + 2, () => [out, lp, pre].forEach((n) => n.disconnect()));
+    const duration = foley.meow({ out: pre, short });
+    schedule(delay + duration + 0.2, () => [out, lp, pre].forEach((n) => n.disconnect()));
+    return duration;
   }
 
   function whaleBlowNear(at = null) {

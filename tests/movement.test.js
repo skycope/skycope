@@ -363,3 +363,18 @@ test('crossing a pool in midair neither soaks the cat nor starts a swimming stro
   for (let i = 0; i < 30; i++) w.update(1 / 60, { move: [0, 0] });
   assert.deepEqual(w.events.map(e => e.type), ['splash']);
 });
+
+test('a steep continuous hill never triggers the rock hop or ledge fall', () => {
+  for (const fps of [30, 60, 120]) for (const yaw of [0, Math.PI, Math.PI/2]) {
+    const w = createWalker({ trunks: [], domes: [] });
+    const z = yaw === 0 ? 46 : 49;
+    Object.assign(w.cat, { x: 85, z, y: w.surface(85,z), heading: yaw });
+    w.camera.yaw = yaw;
+    const input = {move:[0,1], run:true};
+    for (let i=0; i<fps*1.5; i++) {
+      w.update(1/fps,input);
+      assert.equal(w.cat.air,0,`airborne at ${fps} Hz, heading ${yaw}, frame ${i}`);
+    }
+    assert.ok(Math.hypot(w.cat.x-85,w.cat.z-z)>2);
+  }
+});

@@ -40,11 +40,11 @@ Standing rules (also in the memory files, which load automatically):
 - Everything procedural: no downloaded models, images, textures or audio. Only ask the owner to relax this if the slice (thread A3) fails on close-up plant detail, and then only for leaf and petal textures.
 - Never publish Artifacts. Box cloud storage is read-only.
 - Model split the owner asked for: Fable subagents research directions, Opus subagents implement, you direct.
-- The owner has said "go live" twice when asked. Still ask before each push to `origin/master`: it deploys to Vercel. Push `magic-round2` freely after every merge.
+- Sky authorised rolling releases for this website on 12 December 2026. Push tested checkpoints to `magic-round2`, then fast-forward `origin/master` for Vercel. Record the previous production SHA for rollback.
 
 ## 2. State of the repo
 
-- `origin/master` = `origin/magic-round2` = `9084787`. This is live. Local `magic-round2` is the integration branch; work there, never commit on `master`.
+- Check remote refs and deployment status for the live revision. See [the lighting and gameplay review](docs/review/world-quality.md). Local `magic-round2` is the integration branch; work there, never commit on `master`.
 - 157 tests pass (`node --test`; with the trap sweep it takes over two minutes when the machine is loaded), `npm run check:shader` exits 0, `npm run build` succeeds, as of `9084787`.
 - Measured once in the browser pane with the GPU nearly idle, home beach, seed 1847: 16.7 ms frames, land canvas at 1.5× CSS pixels, 1.04M triangles, clean console. This is not the idle-machine protocol; that has never been run.
 - The environment was reset at the end of the session: no agents, no dev servers, no headless Chrome. 38 worktrees sit under `.claude/worktrees` (gitignored, 75 MB); nothing was deleted.

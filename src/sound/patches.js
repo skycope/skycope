@@ -42,7 +42,7 @@ export const STEPS = {
     says: "a damp, darker pad",
     trim: 0.77,
     layers: [
-      soft("pink", "bandpass", 380, 0.8, 0.01, 0.05, 0.04),
+      soft("pink", "bandpass", 380, 0.8, 0.015, 0.05, 0.04),
       soft("pink", "lowpass", 900, -3, 0.01, 0.03, 0.006),
     ],
   },
@@ -74,19 +74,19 @@ export const STEPS = {
   [SURFACE.rock]: {
     says: "almost nothing",
     trim: 1.75,
-    layers: [soft("pink", "bandpass", 900, 0.7, 0.008, 0.025, 0.012)],
+    layers: [soft("pink", "bandpass", 900, 0.7, 0.014, 0.025, 0.012)],
   },
   // Shingle and shell: a soft grit shifting.
   [SURFACE.pebbles]: {
     says: "a soft grit shifting",
     trim: 2.09,
-    layers: [soft("pink", "bandpass", 1400, 1, 0.008, 0.015, 0.012, { count: 2, spacing: [0.015, 0.02] })],
+    layers: [soft("pink", "bandpass", 1400, 1, 0.014, 0.015, 0.012, { count: 2, spacing: [0.015, 0.02] })],
   },
   // Timber (the keelson, the boat ashore, the milkwood's limb): a soft low pad.
   [SURFACE.timber]: {
     says: "a soft low pad on wood",
     trim: 0.89,
-    layers: [soft("pink", "bandpass", 260, 0.8, 0.01, 0.05, 0.035)],
+    layers: [soft("pink", "bandpass", 260, 0.8, 0.015, 0.05, 0.035)],
   },
   // The boat's deck: lower, a touch hollow.
   [SURFACE.deck]: {

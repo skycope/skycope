@@ -36,7 +36,7 @@ export function createWake() {
   const paws = Array.from({ length: WAKE.paws }, () => [0, 0, 0]);
   // boat: trailBack drops the trail that many metres behind the body's
   // middle (a boat's transom), so its foam starts where the water leaves it.
-  const body = { x: 0, z: 0, heading: 0, immersion: 0, speed: 0, half: 0.2, radius: 0.08, strength: 0, flow: [0, 0], trailBack: 0 };
+  const body = { stroke: 0, x: 0, z: 0, heading: 0, immersion: 0, speed: 0, half: 0.2, radius: 0.08, strength: 0, flow: [0, 0], trailBack: 0 };
   // The boat afloat (boat.js `boat(...)` each frame it floats; `on` false
   // once it is out of the water).
   const boat = { on: false, x: 0, z: 0, heading: 0, level: 0, speed: 0, sway: 0, chop: 0, heave: 0 };
@@ -161,6 +161,7 @@ export function createWake() {
       data[FLOW * 4] = body.flow[0];
       data[FLOW * 4 + 1] = body.flow[1];
       data[FLOW * 4 + 2] = Math.max(bound[2], 0);
+      data[FLOW * 4 + 3] = body.stroke;
       // The boat: its hull and reflection reach, and its wake's wedge
       // (spreading ~0.35 m a side per metre astern) out to where it fades.
       const boatBound = BOAT_BOUND;

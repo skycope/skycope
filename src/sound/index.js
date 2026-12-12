@@ -208,6 +208,8 @@ export function createSound({ context = null, storage = defaultStorage(), seed =
       const dt = Math.min(0.1, Math.max(0, now - lastUpdate) || 1 / 30);
       lastUpdate = now;
       core.listener = listenerFrom(c.cat, c.camera);
+      // During a ceremony the lens can turn independently of its boom.
+      if (core.listener && Number.isFinite(c.camera?.azimuth)) core.listener.yaw = c.camera.azimuth + Math.PI / 4;
       fauna.update(c.cat, dt);
       const cat = c.cat;
       // In the boiler: under the wreck's cover (or as told).
@@ -215,8 +217,8 @@ export function createSound({ context = null, storage = defaultStorage(), seed =
       else if (cat && surfaces.world.covers.length) setInside(surfaces.shelter(cat.x, cat.z, cat.y) === "boiler" ? "boiler" : null);
       const roofs = c.roofs ?? scene.roofs;
       const shelter = c.under !== undefined ? { under: c.under, canopy: c.under === "tree" ? 1 : 0 } : cat ? shelterAt(cat.x, cat.z, c.roofs ?? null) : { under: null, canopy: 0 };
-      if (c.beds !== false) beds.update({ ...c, dt, sheltered: shelter.under ? 1 : 0 });
-      weather.update({ rain: c.rain, sea: c.sea, trees: c.trees, dt, listener: core.listener, roofs, under: shelter.under, canopy: shelter.canopy });
+      if (c.beds !== false) beds.update({ ...c, dt, canopy: shelter.canopy, sheltered: shelter.under ? 1 : 0 });
+      weather.update({ rain: c.rain, sea: c.sea, seaPan: c.seaPan, wind: c.wind, windVector: c.windVector, trees: c.trees, dt, listener: core.listener, roofs, under: shelter.under, canopy: shelter.canopy });
       // Foliage the cat is pushing through.
       if (c.contact) foley.brush(c.contact, dt);
       else if (cat) foley.brush({ ...plantsAt(cat.x, cat.z), speed: (cat.air ?? 0) > 0.05 ? 0 : cat.speed }, dt);
@@ -375,20 +377,18 @@ export function createSound({ context = null, storage = defaultStorage(), seed =
       const c = conditions;
       const near = c.interest?.near && c.cat && Math.hypot(c.interest.x - c.cat.x, c.interest.z - c.cat.z) < 4;
       // Inside the boiler the dry meow is 6 dB down and the drum answers.
-      let out = null;
-      if (inside === "boiler") out = world.boilerDrum().input;
-      const length = foley.meow({ short: !!near, out });
+      const cat = c.cat;
+      const d = cat && scene.lighthouse ? Math.hypot(cat.x - scene.lighthouse.x, cat.z - scene.lighthouse.z) : Infinity;
+      // The echo taps the same call. Synthesizing a second, unrelated
+      // meow also doubled the dry signal anywhere within tower range.
+      const length = inside !== "boiler" && d > 12 && d < 40
+        ? cues.towerEcho(d, !!near)
+        : foley.meow({ short: !!near, out: inside === "boiler" ? world.boilerDrum().input : null, muffled: inside === "boiler" });
       if (inside === "boiler") world.boilerBell(0.12 + length);
       // Answers: the owl from the milkwood at night; a penguin's haw.
-      const cat = c.cat;
       if (cat && (c.night ?? 0) > 0.6 && scene.milkwood && Math.hypot(cat.x - scene.milkwood.x, cat.z - scene.milkwood.z) < 40) animal("owl:answer", owlAt(), {}, 1.5);
       if (cat && c.interest && /penguin/.test(c.interest.kind ?? "") && Math.hypot(c.interest.x - cat.x, c.interest.z - cat.z) < 10)
         animal("penguins:answer", { x: c.interest.x, z: c.interest.z }, {}, 0.6 + core.random() * 0.4);
-      // The lighthouse throws the meow back, late and dark.
-      if (cat && scene.lighthouse) {
-        const d = Math.hypot(cat.x - scene.lighthouse.x, cat.z - scene.lighthouse.z);
-        if (d > 12 && d < 40) cues.towerEcho(d);
-      }
       return length;
     },
     chirrup() {

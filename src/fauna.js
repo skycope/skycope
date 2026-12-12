@@ -1,3 +1,4 @@
+import { faunaKinds } from "./animal-forms.js";
 import * as THREE from "three";
 import { seededRandom } from "./random.js";
 import { ISLAND } from "./terrain.js";
@@ -230,6 +231,8 @@ export function createFauna(group, seed) {
       roughness: 0.8,
       side: THREE.DoubleSide,
     });
+    material.userData.faunaKind = faunaKinds.flock;
+    material.userData.flapRate = spec.flapRate;
     material.customProgramCacheKey = () => `flock-${spec.flapRate}`;
     material.onBeforeCompile = (shader) => {
       shader.uniforms.time = uniforms.time;

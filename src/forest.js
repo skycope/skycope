@@ -153,7 +153,7 @@ export function createForest(scene, seed, { light = false } = {}) {
     true,
     [
       // Seven sides only where a limb is wide enough on screen to show them.
-      { geometry: new THREE.CylinderGeometry(1, 1, 1, 5, 1, true), keep: (w) => w.scale.x > 0.03, distance: 16 },
+      { geometry: new THREE.CylinderGeometry(1, 1, 1, 5, 1, true), keep: (w) => w.scale.x > 0.018, distance: 16 },
       { geometry: new THREE.CylinderGeometry(1, 1, 1, 3, 1, true), keep: (w) => w.scale.x > 0.07, distance: 90 },
     ],
   );
@@ -335,7 +335,7 @@ export function createForest(scene, seed, { light = false } = {}) {
     // upright a little), so a path through the scrub closes after the cat.
     // `y` (the cat's paws) aims the line of sight kept clear of leaves.
     pushAt(x, z, strength, y = groundHeight(x, z)) {
-      nearGround.setCat(x, z);
+      nearGround.setCat(x, z, shared.sightEye.value);
       shared.sightLine.value.set(x, y + 0.2, -z, SIGHT_RADIUS);
       const now = (globalThis.performance?.now() ?? 0) / 1000;
       const dt = trail.at ? Math.min(0.1, Math.max(0, now - trail.at)) : 0;
@@ -576,7 +576,7 @@ export function release(age) {
 // has its own threshold (a hash of where it stands), and dissolves through
 // a narrow band of the dither as the lens passes it, so near grass thins
 // blade by blade instead of every blade crawling with dither as it sways.
-const LENS_FADE = [0.25, 0.7];
+const LENS_FADE = [0.085, 0.32];
 const FOLD_GLSL = /* glsl */ `
 {
   #ifdef USE_INSTANCING
@@ -2382,16 +2382,11 @@ function addGround(scene, shared, occluders, cover, rocks = []) {
   const gz0 = ISLAND.z - GROUND.size / 2;
   const sampled = { grass: 0, litter: 0, rocky: 0, scrub: 0, sourfig: 0, shade: 0, moss: 0, tint: null };
   const field = {
-    sample(x, z) {
+    plane(x, z) {
       const u = Math.min(n - 1.001, Math.max(0, (x - gx0) / cellSize));
       const v = Math.min(n - 1.001, Math.max(0, (z - gz0) / cellSize));
       const i = Math.floor(u), j = Math.floor(v), fu = u - i, fv = v - j;
       const k = j * n + i;
-      const a = (1 - fu) * (1 - fv), b = fu * (1 - fv), c = (1 - fu) * fv, d = fu * fv;
-      const lerp = (array, stride, offset) => {
-        const l = k * stride + offset, r = l + n * stride;
-        return array[l] * a + array[l + stride] * b + array[r] * c + array[r + stride] * d;
-      };
       // The plane of the actual triangle under the clump, including the
       // diagonal split. Fallen leaves must follow it even on steep flanks.
       const base = fu + fv <= 1 ? k : k + n + 1;
@@ -2399,6 +2394,20 @@ function addGround(scene, shared, occluders, cover, rocks = []) {
       const h = position.getY(base);
       sampled.slopeX = (position.getY(base + sign) - h) * sign / cellSize;
       sampled.slopeZ = (position.getY(base + n * sign) - h) * sign / cellSize;
+      const offset = base === k ? 0 : 1;
+      sampled.height = h + cellSize * ((fu - offset) * sampled.slopeX + (fv - offset) * sampled.slopeZ);
+      sampled.index = k;
+      sampled.fx = fu;
+      sampled.fz = fv;
+      return sampled;
+    },
+    sample(x, z) {
+      const { index: k, fx: fu, fz: fv } = field.plane(x, z);
+      const a = (1 - fu) * (1 - fv), b = fu * (1 - fv), c = (1 - fu) * fv, d = fu * fv;
+      const lerp = (array, stride, offset) => {
+        const l = k * stride + offset, r = l + n * stride;
+        return array[l] * a + array[l + stride] * b + array[r] * c + array[r + stride] * d;
+      };
       sampled.rocky = lerp(masks, 4, 1);
       sampled.litter = lerp(masks, 4, 2);
       sampled.grass = lerp(masks, 4, 3);
@@ -2592,7 +2601,15 @@ function shootGeometry(leafCount = 14, detail = 1) {
       reach: 0.5 + t * 0.5,
     });
   }
-  return finish(out.positions, out.indices, out.colours, out.flutter);
+  const geometry = finish(out.positions, out.indices, out.colours, out.flutter);
+  // Local coordinates for the far leaf profile. Two triangles per leaf
+  // even when a crown occupies most of the horizon.
+  if (!detail) {
+    const profile = new Float32Array(leafCount * 8);
+    for (let i=0;i<leafCount;i++) profile.set([0,-1,-1,0,1,0,0,1],i*8);
+    geometry.setAttribute("leafProfile",new THREE.BufferAttribute(profile,2));
+  }
+  return geometry;
 }
 
 function smallLeaf(out, { base, dir, side, lift, length, width, widest, droop, curl, fold, detail, shade, hue, dry = false, phase, reach }) {
@@ -2628,23 +2645,16 @@ function smallLeaf(out, { base, dir, side, lift, length, width, widest, droop, c
     indices.push(first, first + 1, first + 3, first, first + 3, first + 2);
     return;
   }
-  push(point(0, 0), 0, 1.08);
-  push(point(0.3, -1), 0.3, 0.88);
-  push(point(0.3, 0), 0.3, 1.14);
-  push(point(0.3, 1), 0.3, 0.88);
-  push(point(0.7, -0.85), 0.7, 0.9);
-  push(point(0.7, 0.85), 0.7, 0.9);
-  push(point(1, 0), 1, 1.06);
-  indices.push(
-    first, first + 1, first + 2,
-    first, first + 2, first + 3,
-    // (The outer half fans from the midrib's middle to the tip, so the
-    // midrib runs as one edge from base to tip.)
-    first + 1, first + 4, first + 2,
-    first + 2, first + 4, first + 6,
-    first + 2, first + 6, first + 5,
-    first + 2, first + 5, first + 3,
-  );
+  // Spend the same six triangles on three pairs of curved shoulders.
+  // Offset the two sides slightly so the leaf twists toward its tip.
+  push(point(0,0),0,1.07);
+  for(const t of [0.185, widest, 0.82]){
+    const twist = 0.028*Math.sin(phase*6.28+t*3);
+    push(point(t-twist,-1), t, 0.95);
+    push(point(t+twist, 1), t, 1.04);
+  }
+  push(point(1,0),1,1.1);
+  for (const k of [0,1,2, 1,3,2, 2,3,4, 3,5,4, 4,5,6, 5,7,6]) indices.push(first+k);
 }
 
 // One leaf (or petal, bract or style) from `base` along `dir`, bowed along

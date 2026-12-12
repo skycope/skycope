@@ -75,7 +75,7 @@ const WALK_KEYS = new Set([
 ]);
 
 // Phones and small or low-core machines get a lighter budget throughout.
-const unified = new URLSearchParams(location.search).get("renderer") === "unified";
+const unified = new URLSearchParams(location.search).get("renderer") !== "classic";
 const LIGHT =
   window.matchMedia("(pointer: coarse)").matches ||
   (navigator.hardwareConcurrency ?? 8) <= 4 ||
@@ -286,7 +286,10 @@ function connectControls() {
       if (motionPreference.matches || !scene(event)) return;
       state.pointers.set(event.pointerId, { x: event.clientX, y: event.clientY, startX: event.clientX, startY: event.clientY, at: performance.now() });
       state.lastInput = performance.now();
-      if (state.pointers.size === 2) state.pinch = pinchDistance();
+      if (state.pointers.size >= 2) {
+        for (const point of state.pointers.values()) point.dragged = true;
+        state.pinch = pinchDistance();
+      }
     },
     options,
   );
@@ -308,7 +311,8 @@ function connectControls() {
         return;
       }
       // Drag the world: orbit the cat.
-      if (Math.hypot(event.clientX - p.startX, event.clientY - p.startY) > 6) {
+      if (p.dragged || Math.hypot(event.clientX - p.startX, event.clientY - p.startY) > 6) {
+        p.dragged = true;
         state.walker.orbit(-dx * 0.006, dy * 0.004);
         state.thread?.did("look");
       }
@@ -323,7 +327,7 @@ function connectControls() {
         state.pointers.delete(event.pointerId);
         state.pinch = 0;
         // A tap, not a drag: walk there (or pet the cat).
-        if (p && end === "pointerup" && Math.hypot(event.clientX - p.startX, event.clientY - p.startY) < 8 && performance.now() - p.at < 500)
+        if (p && !p.dragged && end === "pointerup" && Math.hypot(event.clientX - p.startX, event.clientY - p.startY) < 8 && performance.now() - p.at < 500)
           tap(event.clientX, event.clientY);
       },
       options,
@@ -470,7 +474,8 @@ function tap(clientX, clientY) {
       }
       const hx = origin[0] + direction[0] * hi;
       const hz = origin[2] + direction[2] * hi;
-      if (shoreDistance(hx, hz) > 0.3) state.walker.walkTo(hx, hz);
+      if (state.boat?.ride?.aboard) state.boat.ride.sailTo(hx, hz);
+      else if (shoreDistance(hx, hz) > 0.3) state.walker.walkTo(hx, hz);
       else state.walker.walkTo(...pullInland(hx, hz));
       dismissHint();
       return;
@@ -705,10 +710,25 @@ async function startAtmosphere() {
   if (state.disposed) return;
   loading.progress("island");
   state.sound.prepare();
+  // Compile both variants behind the veil. A first discovery can happen
+  // immediately on a restored game. Never start driver work in that frame.
+  note("prewarm-start");
+  const magicPipelines = {
+    sky: effect(gpu, magicVariant(skyShader, true), {
+      label: "skycope-cape-town-magic",
+      set: { ...skySet, cloudLayer: cloudTarget.color, cloudHistory: skyTarget.read.colors[1] },
+    }),
+    water: effect(gpu, magicVariant(waterShader, true), {
+      label: "skycope-water-magic",
+      set: { ...waterSet, skyTexture: skyTarget.write.color, foamLayer: foamTarget.read.color },
+    }),
+  };
   // Pipeline layouts are fixed before the shore textures are bound.
-  // Start the driver work alongside CPU island generation. All six passes
+  // Start the driver work alongside CPU island generation. All variants
   // compile independently and only need to meet before the first draw.
   await Promise.all([
+    magicPipelines.sky.compile(skyTarget.write),
+    magicPipelines.water.compile({ colors: [output.format] }),
     tablePass.compile(skyTable),
     cloudPass.compile(cloudTarget),
     atmosphere.compile(skyTarget.write),
@@ -717,7 +737,7 @@ async function startAtmosphere() {
     water.compile({ colors: [output.format] }),
     Promise.resolve().then(() => {
       state.landscape = createLandscape(layer, state.seed, {
-        light: LIGHT, worldFactory: unified ? options => world.createGpuWorld(gpu.gpu,options) : null,
+        light: LIGHT, worldFactory: unified ? options => world.createGpuWorld(gpu.gpu,options,noise.createView()) : null,
       });
       state.landscape.resize(window.innerWidth,window.innerHeight,state.sizes.land);
       return state.landscape.native?.ready;
@@ -750,6 +770,7 @@ async function startAtmosphere() {
   }).createView();
   waterSet.coverageLayer = state.landscape.native?.coverage ?? waterSet.worldLayer;
   water.set(waterSet);
+  magicPipelines.water.set(waterSet);
   state.sea = createSea(state.seed, waveModes.data);
   state.walker = createWalker(state.landscape.obstacles, state.sea, state.wake);
   // boat: the fisherman's boat joins the walker (it carries the cat afloat).
@@ -779,26 +800,9 @@ async function startAtmosphere() {
   gpu.gpu.lost.then((info) => {
     if (!state.disposed && state.gpu === gpu) useFallback(info.message);
   });
-  // Compile both variants behind the veil. A first discovery can happen
-  // immediately on a restored game. Never start driver work in that frame.
-  note("prewarm-start");
-  const magicPipelines = {
-    sky: effect(gpu, magicVariant(skyShader, true), {
-      label: "skycope-cape-town-magic",
-      set: { ...skySet, cloudLayer: cloudTarget.color, cloudHistory: skyTarget.read.colors[1] },
-    }),
-    water: effect(gpu, magicVariant(waterShader, true), {
-      label: "skycope-water-magic",
-      set: { ...waterSet, skyTexture: skyTarget.write.color, foamLayer: foamTarget.read.color },
-    }),
-  };
-  await Promise.all([
-    magicPipelines.sky.compile(skyTarget.write),
-    magicPipelines.water.compile({ colors: [output.format] }),
-    // Do not hold the first frame hostage to every hidden WebGL variant.
-    // The reference path continues linking in idle slices after this budget.
-    Promise.race([state.landscape.prewarm(), new Promise(resolve => setTimeout(resolve, 400))]),
-  ]);
+  // Do not hold the first frame hostage to every hidden WebGL variant.
+  // The reference path continues linking in idle slices after this budget.
+  if (!unified) await Promise.race([state.landscape.prewarm(), new Promise(resolve => setTimeout(resolve, 400))]);
   if (state.disposed || state.gpu !== gpu) return;
   note("prewarm-end");
   const gpuClock = clock(gpu);
@@ -1082,7 +1086,7 @@ function updateCat(dt, realDt = dt) {
   const walker = state.walker;
   const cat = walker.update(
     dt,
-    { move, run: held("shift") || Boolean(review?.run && state.time < 27), jump: state.jump && !hold, rain: (state.weather?.rain ?? 0) > 0.5 },
+    { move, held: hold, run: held("shift") || Boolean(review?.run && state.time < 27), jump: state.jump && !hold, rain: (state.weather?.rain ?? 0) > 0.5 },
     state.thread.interest(state.landscape.interest),
     realDt,
   );

@@ -140,7 +140,7 @@ export function createBoatRide({ landmark, sea, bed, solids = null, magic = null
   function deckWorld(lx, lz) {
     const h = deckHeight(lx, lz);
     if (h === -Infinity) return h;
-    return s.y + h - Math.sin(s.pitch) * 0 + lz * Math.tan(s.pitch) - lx * Math.tan(s.roll);
+    return s.y + h + lz * Math.tan(s.pitch) - lx * Math.tan(s.roll);
   }
 
   function afloat() {
@@ -169,7 +169,11 @@ export function createBoatRide({ landmark, sea, bed, solids = null, magic = null
     toWorld: (x, z) => ({ ...toWorld(x, z) }),
     // Sail toward a tapped point (coast metres).
     sailTo(x, z) {
-      ride.target = { x, z };
+      ride.target = { x, z, best: Infinity, deadline: ride.t + 9 };
+    },
+    // Teleporting home releases the controls without creating a jump.
+    release() {
+      if (api.aboard) castOff();
     },
     // Walkable deck (world coast metres), or −∞ off the boat.
     deck(x, z) {
@@ -263,14 +267,24 @@ export function createBoatRide({ landmark, sea, bed, solids = null, magic = null
         return false;
       }
       // A tapped point on the sea, until the keys take over or it is reached.
-      if (mx || mz) ride.target = null;
+      if (mx || mz || input?.held) ride.target = null;
+      let brake = 0;
       if (ride.target && ride.state === "aboard") {
         const tx = ride.target.x - s.x, tz = ride.target.z - s.z;
         const d = Math.hypot(tx, tz);
-        if (d < 2.5) ride.target = null;
+        // Slow the tow progressively rather than coasting at full speed
+        // past the tap. Stop retrying a point tucked behind a headland.
+        const closing = (tx * s.vx + tz * s.vz) / Math.max(0.01, d);
+        brake = clamp((closing - Math.max(0, d - 0.9)) * 1.5, 0, 1);
+        if (d < 1 || ride.t > ride.target.deadline) ride.target = null;
         else {
-          wx = tx / d;
-          wz = tz / d;
+          if (d < ride.target.best - 0.15) {
+            ride.target.best = d;
+            ride.target.deadline = ride.t + 9;
+          }
+          const pull = clamp((d - 0.7) / 3, 0.15, 1) / d;
+          wx = tx * pull;
+          wz = tz * pull;
         }
       }
       const wl = Math.hypot(wx, wz);
@@ -284,7 +298,7 @@ export function createBoatRide({ landmark, sea, bed, solids = null, magic = null
         // it, or jumping when close.
         const near = cat.air === 0 && hullGap(cat.x, cat.z) < RIDE.reach;
         const pushing = wl > 0.3 && (wx * (s.x - cat.x) + wz * (s.z - cat.z)) > 0;
-        if (near && (pushing || input?.jump)) {
+        if (near && ride.clearFor === 0 && (pushing || input?.jump)) {
           // Cast off: the painter comes aboard with the cat.
           tether = null;
           ride.state = "boarding";
@@ -295,6 +309,7 @@ export function createBoatRide({ landmark, sea, bed, solids = null, magic = null
       }
 
       if (ride.state === "boarding") {
+        stepBoat(dt, null, 0, false, null);
         const k = Math.min(1, ride.t / RIDE.hop);
         const st = toWorld(STATION.x, STATION.z);
         const endY = deckWorld(STATION.x, STATION.z);
@@ -321,7 +336,7 @@ export function createBoatRide({ landmark, sea, bed, solids = null, magic = null
           dyn.nudge(0.28, 0.45 * side, 0.15);
           events.push({ type: "board", gain: 1 });
         }
-        stepBoat(dt, null, 0, false, null);
+        updateView();
         return true;
       }
 
@@ -331,7 +346,7 @@ export function createBoatRide({ landmark, sea, bed, solids = null, magic = null
         ride.want[1] = wz;
         ride.throttle = Math.min(1, wl);
         ride.hurry = Boolean(input?.run);
-        stepBoat(dt, wl > 0.05 ? ride.want : null, ride.throttle, ride.hurry, null);
+        stepBoat(dt, wl > 0.05 ? ride.want : null, ride.throttle, ride.hurry, null, brake);
         const speed = Math.hypot(s.vx, s.vz);
         ride.still = wl > 0.05 || speed > 0.25 ? 0 : ride.still + dt;
         holdCat(cat, dt, wl > 0.05);
@@ -412,7 +427,8 @@ export function createBoatRide({ landmark, sea, bed, solids = null, magic = null
   // Reused every frame: no allocation.
   const control = { dir: null, throttle: 0, hurry: false, moor: null, load: 0, tether: null };
   const home = [0, 0];
-  function stepBoat(dt, dir, throttle, hurry, mooring) {
+  function stepBoat(dt, dir, throttle, hurry, mooring, brake = 0) {
+    control.brake = brake;
     control.dir = dir;
     control.throttle = throttle;
     control.hurry = hurry;
@@ -465,7 +481,7 @@ export function createBoatRide({ landmark, sea, bed, solids = null, magic = null
     const sitting = ride.still > 4 ? 1 : 0;
     cat.sit += (sitting - cat.sit) * Math.min(1, dt * (sitting ? 1.2 : 4));
     cat.sleepy += ((ride.still > 40 ? 0.5 : 0) - cat.sleepy) * Math.min(1, dt * 0.4);
-    const ahead = steering ? clamp(Math.atan2(ride.want[0], ride.want[1]) - s.heading, -1, 1) : 0;
+    const ahead = steering ? clamp(wrap(Math.atan2(ride.want[0], ride.want[1]) - s.heading), -1, 1) : 0;
     const look = wrap(ahead) * 0.6 + clamp(s.r * 0.5, -0.4, 0.4) + (ride.still > 2 ? Math.sin(ride.t * 0.31) * Math.sin(ride.t * 0.11 + 1) * 0.7 : 0);
     cat.look += (look - cat.look) * Math.min(1, dt * 3);
     const up = steering ? 0.15 : 0.05;
@@ -517,6 +533,13 @@ export function createBoatRide({ landmark, sea, bed, solids = null, magic = null
     ride.beached = 0;
     events.push({ type: "leave", gain: 1 });
     dyn.nudge(-0.12, -0.3 * Math.sign(dx * Math.cos(s.heading) - dz * Math.sin(s.heading)), 0);
+    castOff();
+  }
+
+  function castOff() {
+    ride.target = null;
+    ride.throttle = ride.beached = 0;
+    ride.want[0] = ride.want[1] = 0;
     if (s.offshore > RIDE.adrift && !s.bowGrounded) ride.state = "adrift";
     else {
       setMoor(s.x, s.z, s.heading);

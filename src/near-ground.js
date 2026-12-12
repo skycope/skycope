@@ -19,16 +19,16 @@ import { LOD_BAYER_GLSL } from "./instance-lod.js";
 
 export const NEAR_GROUND = {
   // cell (m), radius (m) and how far ahead of the cat the window sits (m):
-  // a dense window round the cat, a coarse one out to ~9 m. Phones get
+  // a persistent base layer and an interleaved, denser foreground. Phones get
   // coarser cells and three blades per clump instead of five.
   desktopBlades: 5, lightBlades: 3,
   desktop: [
-    { cell: 0.15, radius: 3.4, ahead: 1.0 },
-    { cell: 0.27, radius: 7.5, ahead: 1.5 },
+    { cell: 0.18, radius: 4.1, ahead: 1.0 },
+    { cell: 0.29, radius: 8.0, ahead: 2.0 },
   ],
   light: [
-    { cell: 0.22, radius: 3.2, ahead: 1.0 },
-    { cell: 0.36, radius: 7.0, ahead: 1.5 },
+    { cell: 0.26, radius: 4.0, ahead: 1.0 },
+    { cell: 0.4, radius: 8.0, ahead: 2.0 },
   ],
 };
 
@@ -102,12 +102,15 @@ export function nearCell(field, ix, iz, cell, layer, out = {}) {
     heart = 1 - Math.min(1, Math.hypot(out.x - cx, out.z - cz) / (T * 0.45));
     tussock = hash(tx, tz, 23);
   }
-  out.y = groundHeight(out.x, out.z);
+  // Re-evaluate the actual soil triangle at the final root. Tussocks can
+  // move across a triangle boundary, especially at the edge of a slope.
+  const soil = kind === NEAR_KIND.grass && field.plane ? field.plane(out.x, out.z) : m;
+  out.y = soil.height ?? groundHeight(out.x, out.z);
   out.yaw = hash(ix, iz, 5) * Math.PI * 2;
   out.seed = hash(ix, iz, 6 + layer);
   out.shade = m.shade;
-  out.slopeX = m.slopeX ?? 0;
-  out.slopeZ = m.slopeZ ?? 0;
+  out.slopeX = soil.slopeX ?? 0;
+  out.slopeZ = soil.slopeZ ?? 0;
   const v = 0.8 + hash(ix, iz, 8) * 0.4;
   const c = (out.colour ??= new THREE.Color());
   if (kind === NEAR_KIND.grass) {
@@ -156,15 +159,12 @@ void ringSetup() {
   float coarse = step( 7.5, ringB.x );
   float kind = ringB.x - coarse * 8.0;
   vec2 base = ringA.xz;
-  // Window rims: the clump shrinks to nothing as its cell leaves; the
-  // coarse window grows in where the dense one fades out.
-  float dInner = distance( base, ringInner.xy );
-  float grow = coarse > 0.5
-    ? ( 1.0 - smoothstep( ringOuter.z * 0.72, ringOuter.z, distance( base, ringOuter.xy ) ) ) * smoothstep( ringInner.z * 0.55, ringInner.z * 0.9, dInner )
-    : 1.0 - smoothstep( ringInner.z * 0.72, ringInner.z, dInner );
-  // Past ~9 m the painted cover carries it alone.
-  float eyeD = distance( base, ringEye.xz );
-  grow *= 1.0 - smoothstep( 6.5, 9.5, eyeD );
+  // Keep the same coarse stems right up to the lens. Only the finer
+  // neighbours dissolve in, staggered by their fixed world-cell seed.
+  vec3 windowSpec = coarse > 0.5 ? ringOuter : ringInner;
+  float start = ( coarse > 0.5 ? 0.53 : 0.26 ) + 0.22 * ringB.z;
+  float grow = 1.0 - smoothstep( start, 1.0, distance( base, windowSpec.xy ) / windowSpec.z );
+  grow *= 1.0 - smoothstep( 8.5, 13.0, distance( base, ringEye.xz ) );
   if ( kind < 0.0 ) grow = 0.0;
   // A clump is never scaled by distance (the owner saw grass visibly grow
   // in as the camera neared): it dissolves by a screen-door dither at full
@@ -304,7 +304,9 @@ export function createNearGround(scene, field, patch, { light = false } = {}) {
   const specs = light ? NEAR_GROUND.light : NEAR_GROUND.desktop;
   const windows = specs.map((spec, layer) => {
     const n = Math.ceil((2 * spec.radius) / spec.cell);
-    centres[layer].value.z = spec.radius;
+    // Half a cell for snapping and 21 cm for the maximum pull toward
+    // a tussock. A cell entering/leaving the square must have zero cover.
+    centres[layer].value.z = (n - 1) * spec.cell * 0.5 - 0.21;
     // Every cell of the window, by slot (CPU only).
     return { spec, layer, n, a: new Float32Array(n * n * 4), b: new Float32Array(n * n * 4).fill(-1), tint: new Uint16Array(n * n * 4), ox: null, oz: null, cx: 0, cz: 0 };
   });
@@ -351,8 +353,8 @@ export function createNearGround(scene, field, patch, { light = false } = {}) {
     }
   };
   const place = (w, cx, cz) => {
-    const ox = Math.floor(cx / w.spec.cell) - (w.n >> 1);
-    const oz = Math.floor(cz / w.spec.cell) - (w.n >> 1);
+    const ox = Math.round(cx / w.spec.cell - w.n * 0.5);
+    const oz = Math.round(cz / w.spec.cell - w.n * 0.5);
     if (ox === w.ox && oz === w.oz) return false;
     if (w.ox === null || Math.abs(ox - w.ox) >= w.n || Math.abs(oz - w.oz) >= w.n) {
       for (let iz = oz; iz < oz + w.n; iz++) for (let ix = ox; ix < ox + w.n; ix++) fill(w, ix, iz);
@@ -397,10 +399,10 @@ export function createNearGround(scene, field, patch, { light = false } = {}) {
   };
   let cat = [0, 0];
   const forward = new THREE.Vector2();
-  const update = (camera) => {
+  const update = (position) => {
     // Coast metres: the land group mirrors z.
-    const ex = camera.position.x, ez = -camera.position.z;
-    eye.value.set(ex, camera.position.y, ez);
+    const ex = position.x, ez = -position.z;
+    eye.value.set(ex, position.y, ez);
     forward.set(cat[0] - ex, cat[1] - ez);
     if (forward.lengthSq() < 1e-4) forward.set(0, 1);
     forward.normalize();
@@ -418,9 +420,8 @@ export function createNearGround(scene, field, patch, { light = false } = {}) {
     }
     if (moved) pack();
   };
-  // The windows follow last frame's camera (only known at draw time), so
-  // the cells they uncover are uploaded with this frame's draw; they enter
-  // at the faded rim, so the lag is unseen.
+  // The forest supplies the live lens before drawing. Independent viewers
+  // that only call setCat(x,z) can fall back to the last drawn lens.
   const lastCamera = { position: new THREE.Vector3(), seen: false };
   const remember = (renderer, s, camera) => {
     lastCamera.position.copy(camera.position);
@@ -430,10 +431,11 @@ export function createNearGround(scene, field, patch, { light = false } = {}) {
   return {
     windows,
     mesh,
-    setCat(x, z) {
+    setCat(x, z, position = null) {
       cat[0] = x;
       cat[1] = z;
-      if (lastCamera.seen) update(lastCamera);
+      if (position) update(position);
+      else if (lastCamera.seen) update(lastCamera.position);
     },
   };
 }

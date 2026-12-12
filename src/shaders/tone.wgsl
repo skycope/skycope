@@ -63,6 +63,22 @@ fn tone_curve(hdr: vec3f, adapt: f32) -> vec3f {
   let vibrance: f32 = mix(VIBRANCE, OVERCAST_VIBRANCE, overcast);
   return max(vec3f(luma) + (color - luma) * (1.0 + vibrance * (1.0 - chroma) * (1.0 - rods)), vec3f(0.0));
 }
+// Recover diffuse detail in shaded leaves and fur without raising black.
+// Compress the colour boost near saturation and leave specular whites alone.
+fn coastal_grade(c: vec3f, adapt: f32) -> vec3f {
+  let y: f32 = dot(c,vec3f(0.2126,0.7152,0.0722));
+  let peak: f32 = max(c.r,max(c.g,c.b));
+  let floor_c: f32 = min(c.r,min(c.g,c.b));
+  let daylight: f32 = 1.0-smoothstep(0.15,0.95,adapt);
+  let shade: f32 = 1.0-smoothstep(0.0,0.26,y);
+  let lift: f32 = shade*y/(y+0.052);
+  let chroma: f32 = floor_c/max(peak,0.001);
+  let bias: vec3f = vec3f(0.023,0.032,0.039)*lift
+    + vec3f(0.032,0.011,-0.018)*y*(1.0-peak);
+  let contrast: f32 = 0.19*(y-0.27)*(1.0-y)*smoothstep(0.0,0.16,y);
+  let vivid: f32 = 0.54*chroma+0.08*(1.0-peak);
+  return max(c+daylight*(bias+contrast+(c-y)*vivid),vec3f(0.0));
+}
 // glsl: end
 
 // The eye's state from the scene's twilight (`night`, 0-1) and the total
@@ -75,7 +91,8 @@ export fn tone_adapt(night: f32, cover: f32) -> f32 {
 
 // The sea and sky's final pass: tone curve, then sRGB encoding (three
 // encodes the land layer itself).
-export fn tonemap(hdr: vec3f, adapt: f32) -> vec3f {
-  let mapped = clamp(tone_curve(hdr, adapt), vec3f(0.0), vec3f(1.0));
+export fn tonemap(hdr: vec3f, adapt: f32, proximity: f32) -> vec3f {
+  let base = tone_curve(hdr, adapt);
+  let mapped = clamp(mix(base,coastal_grade(base,adapt),proximity), vec3f(0.0), vec3f(1.0));
   return select(1.055 * pow(mapped, vec3f(1.0 / 2.4)) - 0.055, mapped * 12.92, mapped <= vec3f(0.0031308));
 }

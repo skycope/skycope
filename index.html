@@ -148,18 +148,17 @@
         font-size: 0.65rem;
         line-height: 1.9;
       }
-      /* Keep the controls legible over both open sky and shaded foliage. */
-      .sky-meta::before {
-        content: "";
-        position: absolute;
-        inset: -2rem -2rem auto;
-        height: 7rem;
-        z-index: -1;
-        pointer-events: none;
-        background: linear-gradient(#081420a6, #08142070 40%, transparent);
+      /* Local contrast for lettering. A viewport-wide veil turned the
+         top of every nearby tree white when the camera tilted down. */
+      .sky-meta {
+        --letter-halo: #081420;
+        text-shadow: 0 1px 3px var(--letter-halo), 0 0 9px var(--letter-halo);
       }
-      body[data-scene="0"]:not([data-gloom="true"]) .sky-meta::before {
-        background: linear-gradient(#e4f3f9bd, #e4f3f98c 40%, transparent);
+      body[data-scene="0"]:not([data-gloom="true"]) .sky-meta {
+        --letter-halo: #ecf6fa;
+      }
+      .sky-meta .toggle {
+        text-shadow: inherit;
       }
       .sky-meta > .place-wrap {
         grid-area: place;

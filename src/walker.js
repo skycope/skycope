@@ -219,7 +219,9 @@ export function createWalker(obstacles, sea = null, wake = null) {
     },
     home,
     walkTo(x, z) {
-      target = { x, z };
+      // Collision recovery resets rt.blocked, so also track actual
+      // progress toward a tap. Give a detour room to finish before giving up.
+      target = { x, z, best: Infinity, deadline: rt.clock + 5 };
       rt.blocked = 0;
     },
     meow() {
@@ -248,6 +250,13 @@ export function createWalker(obstacles, sea = null, wake = null) {
     // again, the aim comes back inside the follow camera's range and the
     // view eases there from wherever it was.
     freeCamera(on) {
+      // When a shot takes the controls it starts from the picture on screen.
+      // A queued zoom or drag would otherwise offset the whole shot.
+      if (on && !free) {
+        aim.yaw = camera.yaw;
+        aim.elevation = camera.elevation;
+        aim.distance = camera.distance;
+      }
       free = Boolean(on);
       goal = null;
       if (!free) {
@@ -283,23 +292,24 @@ export function createWalker(obstacles, sea = null, wake = null) {
     // paused for a photo.
     update(dt, input, interest, cameraDt = dt) {
       rt.clock += dt;
-      // boat: aboard, the boat carries the cat and the input steers it.
-      // (Every frame, so the boat lives while the cat is ashore too.)
-      if (ride && ride.update(dt, input, cat, camera.yaw)) {
-        target = null;
-        rt.jumpUntil = rt.ledgeUntil = -1;
-        heldX = heldZ = 0;
-        updateCamera(cameraDt, false);
-        return cat;
-      }
-      let mx = input.move[0];
-      let mz = input.move[1];
-      if (mx || mz) target = null;
+      const mx = input.move[0], mz = input.move[1];
+      if (input.held || mx || mz) target = null;
+      if (input.held) rt.jumpUntil = rt.escapeUntil = -1;
+      // Resolve steering once for the cat and the boat. A turning camera
+      // must not drag a held steering vector around with the hull.
       if ((heldX === 0 && heldZ === 0) || Math.abs(mx - heldX) + Math.abs(mz - heldZ) > 0.5 || camera.yaw !== rig.wrote[0] || rt.clock - rt.lastDrag < 0.32) {
         inputYaw = camera.yaw;
       }
       heldX = mx;
       heldZ = mz;
+      const wasAboard = ride?.aboard;
+      if (ride && ride.update(dt, input, cat, inputYaw)) {
+        target = null;
+        rt.jumpUntil = rt.ledgeUntil = rt.escapeUntil = wall.at = -1;
+        rt.blocked = rt.pinned = 0;
+        updateCamera(cameraDt, false);
+        return cat;
+      }
       const forwardX = Math.sin(inputYaw);
       const forwardZ = Math.cos(inputYaw);
       let dirX = forwardX * mz + forwardZ * mx;
@@ -310,8 +320,12 @@ export function createWalker(obstacles, sea = null, wake = null) {
         const tx = target.x - cat.x;
         const tz = target.z - cat.z;
         const d = hyp(tx, tz);
-        if (d < 0.18 || rt.blocked > 0.8) target = null;
+        if (d < 0.18 || rt.clock > target.deadline) target = null;
         else {
+          if (d < target.best - 0.1) {
+            target.best = d;
+            target.deadline = rt.clock + 5;
+          }
           dirX = tx;
           dirZ = tz;
           want = Math.min(1, d / 0.5);
@@ -413,7 +427,7 @@ export function createWalker(obstacles, sea = null, wake = null) {
 
       // A press just before landing or while standing up should still
       // launch. Only walking off a ledge gives grace, never a second leap.
-      if (input.jump) {
+      if (input.jump && !input.held && !wasAboard) {
         rt.jumpUntil = rt.clock + (cat.sit >= 0.5 ? 0.24 : JUMP_BUFFER);
         cat.idle = 0;
       }
@@ -435,9 +449,18 @@ export function createWalker(obstacles, sea = null, wake = null) {
       }
 
       // Move, sliding along whatever blocks the way.
-      const step = cat.speed * dt;
-      const sx = Math.sin(cat.heading) * step;
-      const sz = Math.cos(cat.heading) * step;
+      // Speed is distance along the ground. Project the stride onto the
+      // hill so steep descents don't cover twice the distance per beat.
+      const fx = Math.sin(cat.heading), fz = Math.cos(cat.heading);
+      let step = cat.speed * dt;
+      const grounded = cat.air === 0 && !cat.onRock && cat.swim < 0.5;
+      if (grounded && step !== 0) {
+        const span = 0.16;
+        const grade = (groundHeight(cat.x + fx * span, cat.z + fz * span) - groundHeight(cat.x, cat.z)) / span;
+        step /= Math.sqrt(1 + grade * grade);
+      }
+      const sx = fx * step;
+      const sz = fz * step;
       // Against a rock, slide along its outline (only the part of the step
       // into it is lost), so the cat brushes past instead of juddering.
       let moved = step === 0 || tryMove(cat.x + sx, cat.z + sz);
@@ -485,7 +508,7 @@ export function createWalker(obstacles, sea = null, wake = null) {
       // Use this step's paw position so even a shallow landing has a
       // finite splash height on the exact frame that emits the event.
       const dy = (cat.vy - 0.5 * GRAVITY * dt) * dt;
-      const depth = Math.max(0, water.level - (cat.air > 0 ? Math.max(floor, cat.y + dy) : bed));
+      const depth = Math.max(0, water.level - (cat.air > 0 ? Math.max(floor, cat.y + dy) : floor));
       if (depth > 0) {
         // Over the sand, never a rock top: the film over a boulder beside
         // the cat read as a steep slope and tilted its waterline through
@@ -526,7 +549,7 @@ export function createWalker(obstacles, sea = null, wake = null) {
           cat.vy = 0;
           cat.air = 0;
         }
-      } else if (floor < cat.y - 0.12) {
+      } else if (!grounded && floor < cat.y - 0.12) {
         // Stepped off a rock.
         rt.ledgeUntil = rt.clock + LEDGE_GRACE;
         cat.vy = 0;
@@ -607,6 +630,12 @@ export function createWalker(obstacles, sea = null, wake = null) {
   };
 
   function home() {
+    ride?.release?.();
+    heldX = heldZ = 0;
+    rt.lastDrag = -10;
+    look = rig.lookAt = null;
+    settle(rig.look, 0);
+    events.length = 0;
     // Just up the beach below the original view, walking along the sand.
     const p = HOME_START;
     cat.x = p.x;
@@ -620,7 +649,10 @@ export function createWalker(obstacles, sea = null, wake = null) {
     cat.air = 0;
     cat.vy = 0;
     cat.idle = 0;
-    cat.sit = 0;
+    cat.sit = cat.sleepy = cat.look = cat.lookUp = cat.tilt = cat.swish = cat.meowing = 0;
+    cat.soak = -1;
+    cat.dryFor = 0;
+    cat.onRock = false;
     cat.swim = cat.wade = cat.water = cat.rising = 0;
     cat.flow[0] = cat.flow[1] = cat.waterSlope[0] = cat.waterSlope[1] = 0;
     cat.waterY = -Infinity;
@@ -663,7 +695,7 @@ export function createWalker(obstacles, sea = null, wake = null) {
       climb = (surface(cat.x + (nx - cat.x) * k, cat.z + (nz - cat.z) * k) - (next - rise)) / 0.06;
     }
     if (cat.air > 0 ? rise > 0.02 : tall && rise > 0.003 && climb > 1.6) return false;
-    if (!drift && !bodyClear(nx, nz, next - rise, fx, fz)) return false;
+    if (!bodyClear(nx, nz, next - rise, fx, fz)) return false;
     // solid: walls, the tank, the stem and the milkwood's resting limbs.
     const feet = cat.air > 0 || cat.swim > 0.5 ? Math.max(cat.y, next) : next;
     if (solidBlocks(nx, feet + BODY_Y, nz, CAT_RADIUS, 0, 0) ||
@@ -722,6 +754,9 @@ export function createWalker(obstacles, sea = null, wake = null) {
       const pz = z + cos * f - sin * s;
       const h = surface(px, pz);
       if (h <= feet + step + CLIMB * d) continue;
+      // A continuous slope can rise above a horizontal chest probe.
+      // Only the part sticking out of that slope can be a rock face.
+      if (h <= groundHeight(px, pz) + 0.001) continue;
       // The rock's outward normal: from its centre, which turns smoothly
       // as the cat goes round (the height field's gradient is ragged at
       // the rim).
@@ -792,7 +827,7 @@ export function createWalker(obstacles, sea = null, wake = null) {
   }
 
   function waterAt(x, z, bed) {
-    return sea ? sea.at(x, z, bed) : NO_WATER;
+    return sea ? sea.at(x, z, bed, true) : NO_WATER;
   }
 
   // The rig jumps to where camera.yaw, elevation, distance and targetY say

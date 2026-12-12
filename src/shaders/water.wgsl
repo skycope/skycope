@@ -56,12 +56,13 @@ fn fs_main(@location(0) uv: vec2f) -> @location(0) vec4f {
   // Unpremultiply both radiance and distance at multisampled silhouettes.
   let mask = textureLoad(coverageLayer, pixel, 0);
   let coverage = mask.r;
-  var surface = textureLoad(worldLayer, pixel, 0) / max(coverage, 0.25);
-  if (surface.w > 0.0 && surface.w < 16.0) {
+  var surface = textureLoad(worldLayer, pixel, 0) / max(coverage, 1.0/255.0);
+  if (coverage < 0.02) { surface = vec4f(0.0); }
+  if (coverage > 0.98 && surface.w > 0.0 && surface.w < 10.0) {
     surface = vec4f(surface.rgb * contact_light(pixel, surface.w, vec2i(extent)), surface.w);
   }
   var color = ocean_view(ray, light, sky, settings, cloudNoise, filtering, skyTexture,
-    waves0, waves1, waves2, waves3, foamLayer, shoreRocks, shoreGrid, skyTable, landField, catWake, islandTable, surface);
+    waves0, waves1, waves2, waves3, foamLayer, shoreRocks, shoreGrid, skyTable, landField, catWake, islandTable, surface, coverage);
   // The direct disc is composited through cloud transmission. Water uses its
   // integrated BRDF instead of reflecting a low-resolution disc a second time.
   let sun_distance = length(ray - atmosphere.sun);
@@ -117,9 +118,13 @@ fn fs_main(@location(0) uv: vec2f) -> @location(0) vec4f {
     let fill = atmosphere.ambient.rgb + atmosphere.light.rgb * max(light.y, 0.0) * 0.31831;
     color = color * (1.0-mask.a) + fill * (mask.g*vec3f(0.84,0.94,1.0) + mask.b*vec3f(0.52,0.37,0.2));
   }
+  // Spray and dust carry one unit of colour per unit of opacity.
+  // Any excess is additive pollen or firelight from the same batch.
+  color += max(0.0,mask.g+mask.b-mask.a-0.004)*vec3f(1.8,0.98,0.19);
   // One-level dither against banding in the sky gradients.
   let dither = (hash2(floor(uv * atmosphere.resolution)).x - 0.5) / 255.0;
-  return vec4f(tonemap(color, tone_adapt(night, atmosphere.weather.w)) + dither, 1.0);
+  let local = select(1.0-smoothstep(-0.18,0.0,ray.y),1.0-smoothstep(25.0,120.0,surface.w),surface.w>0.0);
+  return vec4f(tonemap(color, tone_adapt(night, atmosphere.weather.w), local) + dither, 1.0);
 }
 
 // The Moon and stars need full-resolution pixels: the cloud pass is
@@ -231,7 +236,8 @@ fn contact_light(pixel: vec2i, depth: f32, extent: vec2i) -> f32 {
   let span = clamp(0.08 * f32(extent.y) / depth, 2.0, 36.0);
   let taps = array<vec2f,4>(vec2f(0.19,0.08),vec2f(-0.15,0.39),vec2f(0.58,-0.36),vec2f(0.55,0.82));
   var occ = 0.0;
-  for (var i = 0; i < 4; i++) {
+  let pairs = select(2,4,depth < 4.0);
+  for (var i = 0; i < pairs; i++) {
     let d = vec2i(round(taps[i] * span));
     let a = textureLoad(worldLayer, clamp(pixel+d,vec2i(0),extent-1), 0).w;
     let b = textureLoad(worldLayer, clamp(pixel-d,vec2i(0),extent-1), 0).w;
@@ -240,5 +246,5 @@ fn contact_light(pixel: vec2i, depth: f32, extent: vec2i) -> f32 {
     let angle = clamp(delta / (0.02 + f32(i)*0.02), vec2f(-1), vec2f(1));
     occ += max(0.0, dot(weights,angle)-0.08);
   }
-  return 1.0-min(0.42,occ*0.115);
+  return 1.0-min(0.24,occ*0.296/f32(pairs))*(1.0-smoothstep(6.0,10.0,depth));
 }

@@ -20,21 +20,17 @@
 // little small-space; under the milkwood the open air drops 9 dB, the
 // leaves rise 3 dB and big drips fall; in the boiler the open air drops
 // 15 dB and the drum rings.
-import { placeSource } from "./space.js";
+import { placeSource, panToward } from "./space.js";
 
-const ROOF_MODES = [[240, 22, 1], [510, 18, 0.7], [1150, 14, 0.4]];
+const ROOF_MODES = [[240, 22, 1], [510, 18, 0.7], [1150, 14, 0.54]];
 
 export function createWeather(core) {
   const { ctx } = core;
   let rig = null;
   let dryFor = 0;
   let nextGutter = 0;
+  let nextWind = 0;
   const set = core.follow;
-
-  function chain(input, nodes) {
-    nodes.reduce((a, b) => a.connect(b), input);
-    return nodes[nodes.length - 1];
-  }
 
   // A struck family: noise loop → exciter (bumped) → filters → out.
   function striker(filters, { colour = "white", click = 0 } = {}) {
@@ -104,11 +100,15 @@ export function createWeather(core) {
     roofPan.connect(roofSend).connect(core.mix.sendB);
     layers.merge.pan.disconnect();
     layers.merge.pan.connect(roofAir);
-    const leafDrips = striker([["bandpass", 2500, 5, 1]]);
-    leafDrips.out.connect(out);
-    const bigDrips = striker([["lowpass", 900, 0, 1]], { colour: "brown" });
-    bigDrips.out.connect(out);
-    return { out, open, openTone, layers, roof, roofPan, roofAir, roofSend, leafDrips, bigDrips, credit: { roof: 0, leaf: 0, big: 0 } };
+    // The same chain excites nearby sand / sea drops outside the canopy.
+    // No fresh audio nodes per impact, even in a downpour.
+    const leafDrips = striker([["bandpass", 2500, 5, 1]], { click: 0.16 });
+    const bigDrips = striker([["bandpass", 900, 2.5, 1], ["bandpass", 1500, 4, 0.35]], { colour: "pink" });
+    const dripPan = core.counted.createStereoPanner();
+    const bigPan = core.counted.createStereoPanner();
+    leafDrips.out.connect(dripPan).connect(out);
+    bigDrips.out.connect(bigPan).connect(out);
+    return { out, open, openTone, layers, roof, roofPan, roofAir, roofSend, leafDrips, bigDrips, dripPan, bigPan };
   }
 
   function teardown() {
@@ -122,19 +122,24 @@ export function createWeather(core) {
       core.stats.loops--;
       for (const n of s.made) n.disconnect();
     }
+    rig.roofSend.disconnect();
     rig.out.disconnect();
     rig = null;
   }
 
-  // Poisson drops for one update step, bumping `s` (gain g() each).
-  function rain(s, key, rate, dt, g, onDrop) {
-    rig.credit[key] += rate * dt;
+  // Exponential inter-arrivals in accumulated rain intensity. Clocks are
+  // independent of animation frames. A small refractory interval keeps
+  // successive envelopes from cutting off a ringing drop.
+  function rain(s, rate, dt, strike) {
+    s.until ??= -Math.log(1 - core.random());
+    s.until -= rate * dt;
     const now = ctx.currentTime;
-    while (rig.credit[key] >= 1) {
-      rig.credit[key] -= 1;
-      const t = now + 0.03 + core.random() * dt;
-      onDrop?.(t);
-      s.strike(t, g());
+    while (s.until <= 0) {
+      // The caller bounds dt to 100 ms. Look ahead by that duration
+      // so even slow frames retain the spacing of individual impacts.
+      const t = now + 0.11 + s.until / rate;
+      if (t >= (s.available ?? 0)) s.available = t + strike(t);
+      s.until += Math.max(0.01, -Math.log(1 - core.random()));
     }
   }
 
@@ -158,10 +163,27 @@ export function createWeather(core) {
       const trees = Math.max(w.trees ?? 0, w.canopy ?? 0);
       const under = w.under ?? null;
       const L = rig.layers;
-      set(L.air.gain.gain, 0.06 * k);
-      set(L.sand.gain.gain, 0.04 * k * (1 - trees));
-      set(L.sea.gain.gain, 0.04 * k * (w.sea ?? 0));
-      set(L.leaves.gain.gain, 0.05 * k * trees * (under === "tree" ? 1.41 : 1));
+      const sea = w.sea ?? 0;
+      const seaPan = w.seaPan ?? 0;
+      const exposed = under !== "boiler" && under !== "eave";
+      // The distant curtain builds in squalls. Nearby impacts remain
+      // distinct in a light shower instead of sounding like a quiet storm.
+      if (ctx.currentTime >= nextWind) {
+        nextWind = ctx.currentTime + 0.1;
+        const wind = Math.min(1, (w.wind ?? 0) / 14);
+        const from = w.windVector ? panToward(w.listener, -w.windVector[0], -w.windVector[1]) : 0;
+        const drift = 0.62 * Math.sin(ctx.currentTime * 0.73) + 0.38 * Math.sin(ctx.currentTime * 1.47);
+        set(L.air.pan.pan, from * wind * 0.28, 0.17);
+        set(L.sea.pan.pan, seaPan * 0.48, 0.17);
+        set(L.leaves.pan.pan, -from * 0.26, 0.2);
+        set(L.air.filter.frequency, 3150 + 870 * k + 580 * wind + drift * 310);
+        set(L.air.gain.gain, 0.056 * k * (1 + drift * 0.13), 0.27);
+        set(L.air.sources[0].playbackRate, 0.94 + drift * 0.08);
+        set(L.air.sources[1].playbackRate, 1.03 - drift * 0.06);
+      }
+      set(L.sand.gain.gain, 0.04 * k * (1 - trees) * (1 - 0.7 * sea));
+      set(L.sea.gain.gain, 0.04 * k * sea);
+      set(L.leaves.gain.gain, 0.047 * k * trees * (under === "tree" ? 1.41 : exposed ? 1 : 0.18));
       // Shelter: the open layers.
       const openDb = under === "eave" ? -12 : under === "tree" ? -9 : under === "boiler" ? -15 : 0;
       set(rig.open.gain, 10 ** (openDb / 20));
@@ -190,7 +212,10 @@ export function createWeather(core) {
           rate /= 2;
           boost = 1.41;
         }
-        rain(rig.roof, "roof", rate, dt, () => core.rand(0.01, 0.022) * boost * 60);
+        rain(rig.roof, rate, dt, t => {
+          rig.roof.strike(t, core.rand(0.01, 0.022) * boost * 60);
+          return 0.0025;
+        });
         // The gutter into the tank, close by.
         const now = ctx.currentTime;
         if (roof.gain > 0.3 && now > nextGutter) {
@@ -209,12 +234,27 @@ export function createWeather(core) {
           }
         }
       }
-      // Drips through the leaves, and big ones under the crown.
-      if (trees > 0.1)
-        rain(rig.leafDrips, "leaf", 20 * k * trees, dt, () => 0.012 * 4, (t) => rig.leafDrips.bands[0].frequency.setValueAtTime(core.rand(1500, 3500), t));
-      set(rig.leafDrips.out.gain, trees > 0.1 ? 1 : 0);
-      if (under === "tree") rain(rig.bigDrips, "big", 0.5 + 3 * k, dt, () => 0.02 * 3);
-      set(rig.bigDrips.out.gain, under === "tree" ? 1 : 0);
+      // A scatter of small impacts. Drops hitting foliage ring higher
+      // than grains of sand. An open shore adds sharp water pinpricks.
+      const canopy = under === "tree";
+      set(rig.leafDrips.out.gain, exposed ? 1 : 0, 0.12);
+      if (exposed) rain(rig.leafDrips, 2 + 22 * k, dt, t => {
+        const leaf = core.random() < trees;
+        const water = !leaf && core.random() < sea;
+        const f = water ? core.rand(2900, 5400) : leaf ? core.rand(1600, 3700) : core.rand(850, 1700);
+        const pan = water ? seaPan * 0.52 + core.rand(-0.34, 0.34) : core.rand(-0.81, 0.81);
+        rig.dripPan.pan.setValueAtTime(pan, t);
+        rig.leafDrips.bands[0].frequency.setValueAtTime(f, t);
+        rig.leafDrips.strike(t, core.rand(0.02, 0.065) * (0.27 + 0.73 * Math.sqrt(k)), core.rand(0.002, 0.006));
+        return 0.009;
+      });
+      set(rig.bigDrips.out.gain, canopy ? 1 : 0);
+      if (canopy) rain(rig.bigDrips, 0.5 + 3 * k, dt, t => {
+        rig.bigPan.pan.setValueAtTime(core.rand(-0.7, 0.7), t);
+        rig.bigDrips.bands[0].frequency.setValueAtTime(core.rand(600, 1230), t);
+        rig.bigDrips.strike(t, core.rand(0.055, 0.105), 0.008);
+        return 0.03;
+      });
     },
     get active() {
       return !!rig;

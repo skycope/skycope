@@ -325,9 +325,14 @@ export function sculpt({ prims, cell, blend = 0.015, paint = () => [1, 1, 1], at
 //    giving linear albedo per fragment from the rest-pose position, normal
 //    and the vec4 `tags` attribute, for markings finer than the mesh (the
 //    vertex colour multiplies it).
+// Native surface keys. Both detail levels use the same rest-pose
+// material, and the simulation writes one set of instance attributes.
+export const faunaKinds = Object.freeze({ penguin: 20, seal: 21, whale: 22, tortoise: 23, oystercatcher: 24, flock: 25 });
+
 export function animalMaterial({ name, uniforms = {}, pars, paint = null, roughness = 0.75, sheen = 0.3, eyeMask = null }) {
   // Double-sided: thin flippers and fins can fold a facet the wrong way.
   const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness, metalness: 0, side: THREE.DoubleSide });
+  material.userData.faunaKind = faunaKinds[name];
   material.customProgramCacheKey = () => `animal-${name}`;
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);

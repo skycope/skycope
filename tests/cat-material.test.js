@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { furFlow, EYE_RADIUS, eyeCentre, buildCatGeometry, LOFT, MUZZLE } from '../src/cat-body.js';
 import { createRig, HEAD_SCALE } from '../src/cat-rig.js';
+import { packVertices } from '../src/gpu-world.js';
 import { pupilResponse } from '../src/cat.js';
 
 test('anatomical fur flow remains unit and tangent across region joins and poles', () => {
@@ -41,9 +42,27 @@ test('eyes sit inside the facial envelope and body flow is tangent at both LODs'
   assert.equal(eyeCentre(1)[0], -eyeCentre(-1)[0]);
   const lods = buildCatGeometry(createRig());
   for (const [name, g] of Object.entries(lods)) {
-    const { coat, comb, normal } = g.attributes;
+    const { coat, comb, normal, skinIndex, skinWeight } = g.attributes;
+    const stream = packVertices(g, 7);
     for (let i = 0; i < coat.count; i++) {
-      if (coat.getW(i) !== 0) continue;
+      const at = i * 20;
+      for (let k = 0; k < 4; k++) {
+        assert.equal(stream[at + 8 + k], skinWeight.getComponent(i, k));
+        assert.equal(stream[at + 16 + k], skinIndex.getComponent(i, k));
+      }
+      if (coat.getW(i) !== 0) {
+        // Both eye tags, gaze coordinates and ear UVs survive packing.
+        for (let k = 0; k < 4; k++) assert.equal(stream[at + 12 + k], coat.getComponent(i, k));
+        continue;
+      }
+      // Match the WGSL octahedral decode, including the negative-Z tail
+      // and the poles where the projected direction changes hemisphere.
+      const u = stream[at + 3], v = stream[at + 7];
+      const z = 1 - Math.abs(u) - Math.abs(v);
+      const x = u + (u < 0 ? -1 : 1) * Math.min(0, z);
+      const y = v + (v < 0 ? -1 : 1) * Math.min(0, z);
+      const agreement = (x * comb.getX(i) + y * comb.getY(i) + z * comb.getZ(i)) / Math.hypot(x, y, z);
+      assert.ok(agreement > 0.999999, `${name}: groom changed in WebGPU vertex data`);
       const d = comb.getX(i) * normal.getX(i) + comb.getY(i) * normal.getY(i) + comb.getZ(i) * normal.getZ(i);
       const length = Math.hypot(comb.getX(i), comb.getY(i), comb.getZ(i));
       assert.ok(Math.abs(d) < 1e-5, `${name}: tangent flow`);

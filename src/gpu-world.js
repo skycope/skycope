@@ -1,3 +1,5 @@
+import { packFaunaVertex, packFaunaInstance } from "./gpu-fauna.js";
+import { leafMipmaps } from "./gpu-plants.js";
 import { createSprayPass } from "./gpu-spray.js";
 import * as THREE from "three";
 import { catFace, catVertex } from "./gpu-cat.js";
@@ -34,16 +36,22 @@ export function packVertices(g, k) {
       const shade=1-(a.canopyShade?.getX(i) ?? 0)*0.47;
       for(let b=8;b<11;b++) data[j+b]*=shade;
     } else if(k===7) {
-      catVertex(g,i,data,j+12);
+      catVertex(g,i,data,j+12,j);
       for(let b=0;b<4;b++) {
         data[j+8+b]=a.skinWeight.getComponent(i,b);
         data[j+16+b]=a.skinIndex.getComponent(i,b);
       }
+    } else if (k === 9) {
+      for (let b=0;b<3;b++) data[j+12+b]=a.island.getComponent(i,b);
+    } else if (k>=20 && k<=25) {
+      packFaunaVertex(a,i,data,j);
     } else if(k===8) {
       for(let b=0;b<4;b++) data[j+12+b]=a.blade.getComponent(i,b);
       data[j+16]=a.blade2.getX(i); data[j+17]=a.blade2.getY(i);
     } else {
-      data[j+12]=a.uv?.getX(i) ?? 0; data[j+13]=a.uv?.getY(i) ?? 0;
+      const uv=a.leafProfile??a.uv;
+      data[j+12]=uv?.getX(i) ?? 0; data[j+13]=uv?.getY(i) ?? 0;
+      data[j+14]=a.leafProfile?1:0;
       data[j+16]=a.leafFlutter?.getX(i) ?? 0; data[j+17]=a.leafFlutter?.getY(i) ?? 0;
     }
   }
@@ -63,6 +71,10 @@ export function packInstances(o, data, from, to) {
       continue;
     }
     for(let c=0;c<16;c++) data[j+c]=o.instanceMatrix.array[i*16+c];
+    if(o.material.userData.faunaKind){
+      packFaunaInstance(o,i,data,j);
+      continue;
+    }
     for(let c=0;c<3;c++){
       data[j+16+c]=o.instanceColor?.getComponent(i,c) ?? 1;
       data[j+24+c]=a.bendNormal?.getComponent(i,c) ?? 0;
@@ -76,7 +88,7 @@ export function packInstances(o, data, from, to) {
 
 // Rasterize into a sampleable HDR target on the same GPUDevice and queue
 // as the sky/ocean graph. No CPU readback or copy between canvas contexts.
-export function createGpuWorld(device, {scene, camera, sun, archipelago, cat, shared, light}) {
+export function createGpuWorld(device, {scene, camera, sun, archipelago, cat, shared, light}, noiseVolume) {
   const U=GPUBufferUsage, T=GPUTextureUsage;
   const resources=new Set();
   const own=r=>{resources.add(r);return r;};
@@ -85,7 +97,7 @@ export function createGpuWorld(device, {scene, camera, sun, archipelago, cat, sh
     if(data){new Uint8Array(b.getMappedRange()).set(new Uint8Array(data.buffer,data.byteOffset,data.byteLength));b.unmap();}
     return b;
   }
-  const draws=new Float32Array(4096*64), frame=new Float32Array(128);
+  const draws=new Float32Array(4096*64), frame=new Float32Array(192);
   const objects=buffer(draws.byteLength,U.UNIFORM);
   const uniforms=buffer(frame.byteLength,U.UNIFORM);
   const skeleton=buffer(256*64,U.STORAGE);
@@ -93,11 +105,15 @@ export function createGpuWorld(device, {scene, camera, sun, archipelago, cat, sh
   const samples = light ? 1 : 4;
   const shadowSize=light?1024:2048;
   const shadow=own(device.createTexture({size:[shadowSize,shadowSize],format:"depth32float",usage:T.RENDER_ATTACHMENT|T.TEXTURE_BINDING})).createView();
+  const catShadow = own(device.createTexture({size:[light ? 192 : 384,light ? 192 : 384],format:"depth32float",usage:T.RENDER_ATTACHMENT|T.TEXTURE_BINDING})).createView();
   let leaves;
   scene.traverse(o=>{if(o.material?.name==="shrubs") leaves=o.material.map;});
   function map(image,format,channels){
-    const t=own(device.createTexture({size:[image.width,image.height],format,usage:T.TEXTURE_BINDING|T.COPY_DST}));
-    device.queue.writeTexture({texture:t},image.data,{bytesPerRow:image.width*channels},[image.width,image.height]);
+    const levels = channels===4 ? leafMipmaps(image) : [image];
+    const t=own(device.createTexture({size:[image.width,image.height],format,mipLevelCount:levels.length,usage:T.TEXTURE_BINDING|T.COPY_DST}));
+    levels.forEach(({data,width,height},mipLevel)=>{
+      device.queue.writeTexture({texture:t,mipLevel},data,{bytesPerRow:width*channels},[width,height]);
+    });
     return t.createView();
   }
   const both=GPUShaderStage.VERTEX|GPUShaderStage.FRAGMENT;
@@ -108,18 +124,24 @@ export function createGpuWorld(device, {scene, camera, sun, archipelago, cat, sh
     {binding:3,visibility:GPUShaderStage.FRAGMENT,texture:{}},
     {binding:4,visibility:GPUShaderStage.FRAGMENT,sampler:{}},
     {binding:5,visibility:GPUShaderStage.FRAGMENT,texture:{}},
+    {binding:7,visibility:GPUShaderStage.FRAGMENT,texture:{viewDimension:"3d"}},
+    {binding:6,visibility:GPUShaderStage.FRAGMENT,sampler:{}},
   ]});
   const shade=device.createBindGroupLayout({entries:[
     {binding:0,visibility:GPUShaderStage.FRAGMENT,texture:{sampleType:"depth"}},
+    {binding:2,visibility:GPUShaderStage.FRAGMENT,texture:{sampleType:"depth"}},
     {binding:1,visibility:GPUShaderStage.FRAGMENT,sampler:{type:"comparison"}},
   ]});
   const group=device.createBindGroup({layout:bind,entries:[
     {binding:0,resource:{buffer:uniforms}},{binding:1,resource:{buffer:objects,size:128}},
     {binding:2,resource:{buffer:skeleton}},{binding:3,resource:map(leaves.image,"rgba8unorm",4)},
-    {binding:4,resource:device.createSampler({minFilter:"linear",magFilter:"linear",addressModeU:"repeat",addressModeV:"repeat"})},
+    {binding:4,resource:device.createSampler({minFilter:"linear",magFilter:"linear",addressModeU:"repeat",addressModeV:"repeat",addressModeW:"repeat"})},
+    {binding:7,resource:noiseVolume},
+    {binding:6,resource:device.createSampler({minFilter:"linear",magFilter:"linear",mipmapFilter:"linear",lodMaxClamp:6})},
     {binding:5,resource:map(shared.surfaceField.value.image,"r8unorm",1)},
   ]});
   const shadeGroup=device.createBindGroup({layout:shade,entries:[
+    {binding:2,resource:catShadow},
     {binding:0,resource:shadow},{binding:1,resource:device.createSampler({compare:"less-equal",minFilter:"linear",magFilter:"linear"})},
   ]});
   const module=device.createShaderModule({label:"island geometry",code:worldShader});
@@ -142,6 +164,7 @@ export function createGpuWorld(device, {scene, camera, sun, archipelago, cat, sh
   const depthRange=new THREE.Matrix4().makeScale(1,1,0.5).setPosition(0,0,0.5);
   const geometry=new WeakMap(), instanced=new WeakMap();
   const list=[], info={render:{triangles:0,calls:0}};
+  let catRow = -1;
   let view, coverage, depth, width, height, count, refresh = true;
   const attachments = [], textures = [];
   function releaseTargets() {
@@ -200,7 +223,10 @@ export function createGpuWorld(device, {scene, camera, sun, archipelago, cat, sh
     if(item.version!==version){
       const range=attr.updateRanges.length===1 ? attr.updateRanges[0] : null;
       const from=item.version<0||!range?0:Math.floor(range.start/attr.itemSize);
-      const to=item.version<0||!range?n:Math.min(n,Math.ceil((range.start+range.count)/attr.itemSize));
+      // A packed chunk can grow back without changing version. Upload
+      // dormant dirty rows as well, before clearing the CPU dirty range.
+      const capacity = a.lodFade ? attr.count : n;
+      const to = range ? Math.min(capacity,Math.max(item.version<0?n:0,Math.ceil((range.start+range.count)/attr.itemSize))) : capacity;
       if(to>from) {
         packInstances(o,item.data,from,to);
         device.queue.writeBuffer(item.buffer,from*stride*4,item.data,from*stride,(to-from)*stride);
@@ -218,7 +244,9 @@ export function createGpuWorld(device, {scene, camera, sun, archipelago, cat, sh
     if(!o.isMesh || !(o.layers.mask&1))return;
     const g=o.geometry,a=g.attributes,m=o.material;
     if(!a.position?.count || !m.visible || Array.isArray(m))return;
-    const k=o.isSkinnedMesh?7:a.island?9:(kinds[m.name]??0);
+    if(a.strength && m.isMeshBasicMaterial) return;
+    if(a.puff) return spray.collect(o,width,height);
+    const k=m.userData.faunaKind ?? (o.isSkinnedMesh?7:a.island?9:(kinds[m.name]??0));
     if(k===7 && o.renderOrder!==10)return;
     if(k===8){
       o.onBeforeRender(null,scene,camera);
@@ -241,6 +269,7 @@ export function createGpuWorld(device, {scene, camera, sun, archipelago, cat, sh
     row.n=n;row.start=start;row.length=length;
     row.visible=visible;row.casts=shadowed;
     if(k===7){
+      catRow=id;
       o.skeleton.update();
       device.queue.writeBuffer(skeleton,0,o.skeleton.boneMatrices);
       // Bone matrices include the current root transform (identity bind).
@@ -255,17 +284,19 @@ export function createGpuWorld(device, {scene, camera, sun, archipelago, cat, sh
     draws[offset+26]=(m.emissive?.b??0)*e;
   }
   const dynamic=new Uint32Array(1);
-  function draw(encoder,shadowPass){
+  function draw(encoder,shadowPass,catPass=false){
     const pass=encoder.beginRenderPass({
       colorAttachments:shadowPass ? [] : attachments,
-      depthStencilAttachment:{view:shadowPass?shadow:depth,depthLoadOp:"clear",depthClearValue:1,depthStoreOp:shadowPass?"store":"discard"},
+      depthStencilAttachment:{view:catPass?catShadow:shadowPass?shadow:depth,depthLoadOp:"clear",depthClearValue:1,depthStoreOp:shadowPass?"store":"discard"},
     });
     pass.setPipeline(shadowPass?cast:main);
     if(!shadowPass)pass.setBindGroup(1,shadeGroup);
     let last=null;
-    for(let i=0;i<count;i++){
+    const end=catPass?catRow+1:count;
+    let lastInstance=null;
+    for(let i=catPass?catRow:0;i<end;i++){
       const row=list[i];
-      if(!(shadowPass?row.casts:row.visible))continue;
+      if(!catPass && !(shadowPass?row.casts:row.visible))continue;
       dynamic[0]=i*256;pass.setBindGroup(0,group,dynamic);
       const mesh=row.mesh;
       if(mesh!==last){
@@ -273,7 +304,7 @@ export function createGpuWorld(device, {scene, camera, sun, archipelago, cat, sh
         if(mesh.index)pass.setIndexBuffer(mesh.index,mesh.format);
         last=mesh;
       }
-      pass.setVertexBuffer(1,row.inst);
+      if(row.inst!==lastInstance){pass.setVertexBuffer(1,row.inst);lastInstance=row.inst;}
       if(mesh.index)pass.drawIndexed(row.length,row.n,row.start);
       else pass.draw(row.length,row.n,row.start);
       info.render.calls++;
@@ -284,6 +315,7 @@ export function createGpuWorld(device, {scene, camera, sun, archipelago, cat, sh
   }
   function render({time,wind,rain,pose,wet,magic,shadows,night,moteWave,gifts,skyFlash}) {
     info.render.calls=info.render.triangles=count=0;
+    catRow=-1;
     scene.updateMatrixWorld();
     vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
     frustum.setFromProjectionMatrix(vp);
@@ -305,10 +337,15 @@ export function createGpuWorld(device, {scene, camera, sun, archipelago, cat, sh
     a.skyLight.value.toArray(frame,44);
     a.bounceLight.value.toArray(frame,48);
     for(let i=44;i<51;i++)frame[i]*=(1+night*4)*(1+skyFlash);
+    // The classic renderer integrates a desaturated dome. Using the raw
+    // zenith on every shaded surface gave the native path cobalt shadows.
+    const grey=0.2126*frame[44]+0.7152*frame[45]+0.0722*frame[46];
+    const balance=(1-night)*Math.min(1,Math.max(0,frame[37]*3))*0.56;
+    for(let i=44;i<47;i++) frame[i]+=(grey-frame[i])*balance;
     frame[47]=wet;
     const catUniforms=cat.debug.uniforms;
     frame[51]=catUniforms.catWet.value;
-    shared.hazeAway.value.toArray(frame,52);frame[55]=scene.fog.density;
+    a.hazeAway.value.toArray(frame,52);frame[55]=scene.fog.density;
     frame.set([wind[0],wind[1],time,Math.min(1,rain/5),pose.x,pose.y,-pose.z,1],56);
     catFace(catUniforms,frame,64);
     shared.swell.value.toArray(frame,76);
@@ -328,15 +365,29 @@ export function createGpuWorld(device, {scene, camera, sun, archipelago, cat, sh
       frame.set([...moteWave.tint, moteWave.radius],112);
       frame[116] = moteWave.tail;
     }
+    frame[87] = catUniforms.catSoak.value;
+    catUniforms.catShadowMatrix.value.toArray(frame,120);
+    frame[35] = samples;
+    frame[117] = night;
+    frame[118] = Math.min(1,Math.max(0,(shoreDistance(pose.x,pose.z)-5)/9));
+    frame[119] = catUniforms.catShadowOn.value;
+    a.hazeToward.value.toArray(frame,136);
+    a.hazeAway.value.toArray(frame,140);
+    a.extinction.value.toArray(frame,144);
+    frame[147] = 1 / (height * 0.9);
+    frame.set(a.islands.value,148);
+    a.hazeToward.value.toArray(frame,168);
     const far=archipelago.camera;
     vp.multiplyMatrices(far.projectionMatrix,far.matrixWorldInverse).premultiply(depthRange).toArray(frame,88);
     archipelago.scene.updateMatrixWorld();
     archipelago.scene.traverseVisible(visit);
     scene.traverseVisible(visit);
+    if(catRow<0) frame[119]=0;
     device.queue.writeBuffer(uniforms,0,frame);
     if(count)device.queue.writeBuffer(objects,0,draws,0,count*64);
     const encoder=device.createCommandEncoder({label:"island"});
     if(refresh)draw(encoder,true);
+    if(frame[119]) draw(encoder,true,true);
     draw(encoder,false);
     device.queue.submit([encoder.finish()]);
     refresh=false;

@@ -26,6 +26,10 @@ export function rngFrom(seed = 1) {
   };
 }
 
+// The tail already plays the first overlap samples. Start the next
+// iteration immediately after them to avoid a repeated segment and click.
+const overlap = length => Math.min(2000, length >> 3);
+
 // Mono noise, 2 s, seeded, DC removed, RMS 0.25, loop seam crossfaded.
 export function noiseData(colour, length, random) {
   const data = new Float32Array(length);
@@ -43,10 +47,11 @@ export function noiseData(colour, length, random) {
       data[i] = last;
     }
   }
-  const fade = Math.min(2000, length >> 3);
+  const fade = overlap(length);
   for (let i = 0; i < fade; i++) {
-    const t = i / fade;
-    data[length - fade + i] = data[length - fade + i] * (1 - t) + data[i] * t;
+    const t = (i + 1) / fade;
+    // Equal power across two unrelated sections of noise.
+    data[length - fade + i] = (data[length - fade + i] * (1 - t) + data[i] * t) / Math.hypot(1 - t, t);
   }
   let mean = 0;
   for (const v of data) mean += v;
@@ -385,27 +390,18 @@ export function createCore(ctx, mix, { seed = 1, prepared = null } = {}) {
     const swell = counted.createGain();
     const pan = counted.createStereoPanner();
     const sources = [];
-    if (stereo) {
-      const merger = counted.createChannelMerger(2);
-      for (const side of [0, 1]) {
-        const src = counted.createBufferSource();
-        src.buffer = buffers[colour];
-        src.loop = true;
-        src.playbackRate.value = 0.93 + random() * 0.14;
-        src.connect(merger, 0, side);
-        src.start(0, random() * 1.9);
-        sources.push(src);
-      }
-      merger.connect(flt);
-    } else {
+    const merger = stereo ? counted.createChannelMerger(2) : null;
+    for (let side = 0; side < (stereo ? 2 : 1); side++) {
       const src = counted.createBufferSource();
       src.buffer = buffers[colour];
       src.loop = true;
+      src.loopStart = overlap(src.buffer.length) / ctx.sampleRate;
       src.playbackRate.value = 0.93 + random() * 0.14;
-      src.connect(flt);
+      src.connect(merger ?? flt, 0, side);
       src.start(0, random() * 1.9);
       sources.push(src);
     }
+    merger?.connect(flt);
     flt.connect(swell).connect(out).connect(pan).connect(mix.input(bus));
     stats.loops += sources.length;
     return { gain: out, filter: flt, swell, pan, sources };

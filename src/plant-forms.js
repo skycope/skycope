@@ -329,15 +329,17 @@ export function shootMap() {
     for (let j = start; j < end; j++) for (let i = left; i < right; i++) {
       const f = ((i - x) * dx + (j - y) * dy) / (len * len);
       if (f < 0 || f > 1) continue;
-      const side = ((i - x) * dy - (j - y) * dx) / len;
+      const bend = stem ? 0 : Math.sin(f*Math.PI)*width*0.27*Math.sin(x*3+y);
+      const side = ((i - x) * dy - (j - y) * dx) / len - bend;
       const r = width * (stem ? 1 - f * .65 : Math.sqrt(f * (1 - f)) * 2);
-      if (Math.abs(side) > r) continue;
+      const coverage = Math.min(1, r + 0.5 - Math.abs(side));
+      if (coverage <= 0) continue;
       const k = (j * n + i) * 4;
       const l = tint * (.68 + f * .32) * (Math.abs(side) < .8 ? 1.22 : side < 0 ? .81 : 1);
       pixels[k] = Math.min(255, l * (stem ? 1.23 : .95 + .11 * f));
       pixels[k + 1] = Math.min(255, l);
       pixels[k + 2] = Math.min(255, l * (stem ? .72 : .9));
-      pixels[k + 3] = 255;
+      pixels[k + 3] = Math.max(pixels[k+3],Math.round(coverage*255));
     }
   }
   stroke(128, 0, 0, 253, 6, 148, true);
@@ -412,10 +414,11 @@ export function shrubMassGeometry(detail = 3) {
       for (let t = 0; t <= segments; t++) {
         const v = t / segments, row = [];
         const spine = root.clone().lerp(tip, v).addScaledVector(up, .08 * Math.sin(Math.PI * v));
+        const rolled = side.clone().applyAxisAngle(axis, (phase-.5)*v*.85);
         for (let k = -1; k <= 1; k += folded ? 1 : 2) {
-          const p = spine.clone().addScaledVector(side, width * k * (.7 + .3 * v))
+          const p = spine.clone().addScaledVector(rolled, width * k * (.78 + .22 * Math.sin(Math.PI*v)))
             .addScaledVector(outer, -Math.abs(k) * width * .27 * v);
-          const normal = outer.clone().addScaledVector(side, k * .56).addScaledVector(up, .25 * v).normalize();
+          const normal = outer.clone().addScaledVector(rolled, k * .39).addScaledVector(up, .25 * v).normalize();
           const b = (.74 + .99 * v) * (.86 + .24 * height);
           row.push(add(p, normal, .5 + .5 * k, v, [b * (1 + hue), b, b * (1 - hue)], phase + f * .21, v * v));
         }

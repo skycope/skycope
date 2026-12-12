@@ -92,13 +92,12 @@ fn grow_clump(blade: vec4f, blade2: vec2f, ringA: vec4f, ringB: vec4f, ringTint:
   let kind = ringB.x - select(0.0, 8.0, coarse);
   let base = ringA.xz;
   let origin = vec3f(base.x, ringA.y, -base.y);
-  let d = distance(base, inner.xy);
-  var fade = 1.0 - smoothstep(inner.z * 0.72, inner.z, d);
-  if (coarse) {
-    fade = smoothstep(inner.z * 0.55, inner.z * 0.9, d)
-         * (1.0 - smoothstep(outer.z * 0.72, outer.z, distance(base, outer.xy)));
-  }
-  fade *= 1.0 - smoothstep(6.5, 9.5, distance(origin.xz, eye.xz));
+  // The coarse layer persists under the fine layer. Match ringSetup()
+  // and vary where each stem dissolves without changing its height.
+  let windowSpec = select(inner, outer, coarse);
+  let start = select(0.26, 0.53, coarse) + 0.22 * ringB.z;
+  var fade = 1.0 - smoothstep(start, 1.0, distance(base, windowSpec.xy) / windowSpec.z);
+  fade *= 1.0 - smoothstep(8.5, 13.0, distance(origin.xz, eye.xz));
   let up = vec3f(0.0, 1.0, 0.0);
   if (fade <= 0.0 || kind < 0.0 || ringB.y <= 0.0) {
     return Clump(origin, up, ringTint.rgb, 0.0);
@@ -114,7 +113,7 @@ fn grow_clump(blade: vec4f, blade2: vec2f, ringA: vec4f, ringB: vec4f, ringTint:
   // The two slope bytes are packed into a single normalized ushort.
   let packedSlope = u32(round(ringTint.w * 65535.0));
   let gradient = (vec2f(f32(packedSlope & 255u), f32(packedSlope >> 8u)) - 128.0) / vec2f(64.0, -64.0);
-  let brightness = 0.42 + 0.58 * smoothstep(0.0, 0.6, t);
+  let brightness = (0.42 + 0.58 * smoothstep(0.0, 0.6, t)) * (1.0 - 0.38 * ringB.w);
   var tint = ringTint.rgb * brightness;
 
   if (kind > 2.5) {
@@ -165,3 +164,26 @@ fn grow_clump(blade: vec4f, blade2: vec2f, ringA: vec4f, ringB: vec4f, ringTint:
   return Clump(pos, n, tint, fade);
 }
 `;
+
+// Build the shoot texture once. Weight RGB by leaf coverage so transparent
+// border texels cannot bleed grey into the canopy as the camera recedes.
+export function leafMipmaps(image) {
+  const levels = [image];
+  while (image.width > 1 || image.height > 1) {
+    const width = Math.max(1, image.width >> 1), height = Math.max(1, image.height >> 1);
+    const data = new Uint8Array(width * height * 4), src = image.data;
+    for (let y = 0; y < height; ++y) for (let x = 0; x < width; ++x) {
+      const a = (y * image.width + x) * 8, b = image.width > 1 ? a + 4 : a;
+      const c = image.height > 1 ? a + image.width * 4 : a, d = c + b - a;
+      const aa = src[a+3], ab = src[b+3], ac = src[c+3], ad = src[d+3];
+      const sum = aa + ab + ac + ad, offset = (y * width + x) * 4;
+      for (let i = 0; i < 3; ++i) {
+        data[offset+i] = sum ? Math.round((src[a+i]*aa + src[b+i]*ab + src[c+i]*ac + src[d+i]*ad) / sum) : 155;
+      }
+      data[offset+3] = Math.round(sum * .25);
+    }
+    image = {data, width, height};
+    levels.push(image);
+  }
+  return levels;
+}

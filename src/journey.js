@@ -328,10 +328,12 @@ export function createJourney({ state, card, findLine, now, onChange = () => {},
       woke: false,
     };
     // move: each shot moved to where it has a clear view of the place.
-    ceremony.frames = frameShots(ceremony, ground);
+    if (!isReduced()) {
+      ceremony.frames = frameShots(ceremony, ground);
+      camStart();
+    }
     findLine.pause(true);
     if (globalThis.document) document.body.dataset.ceremony = "true";
-    camStart();
     mind.dive(source ? source[0] : place.x, ceremony.y, source ? source[2] : place.z);
     sound("ceremony", place.gift);
   }
@@ -373,7 +375,7 @@ export function createJourney({ state, card, findLine, now, onChange = () => {},
     return l && l[3] > 0.001 ? [l[0], l[1], l[2]] : null;
   }
 
-  function stage(dt) {
+  function stage(dt, trying) {
     const c = ceremony;
     if (c.type === "ending") return stageEnding(dt);
     const t = now() - c.at;
@@ -406,13 +408,15 @@ export function createJourney({ state, card, findLine, now, onChange = () => {},
       yaw = Math.atan2(hx - cat.x, hz - cat.z);
     }
     const f = c.frames ? (g < 0 ? c.frames.dive : c.frames.wide) : null;
-    if (g < (s.camHome ?? WAKE.camHome)) {
+    // Once movement resumes, yield the shot to the player immediately.
+    if (cam.free && g >= WAKE.release && (trying || Math.abs(cat.speed) > 0.05 || cat.air > 0)) camEnd();
+    if (cam.free && g < (s.camHome ?? WAKE.camHome)) {
       // (The searched shot's turn from the straight-on one, kept as the
       // boat glides and the straight-on yaw follows it.)
       const turn = f ? f.yaw - c.yaw : 0;
       camAim(yaw + turn, f ? f.elevation : g < 0 ? s.elevation : s.wide[0], f ? f.distance : g < 0 ? s.distance : s.wide[1], g < 0 ? 1.6 : s.follow ? 0.9 : 0.45, dt);
       if (f) state.walker.lookAt?.(f.look, 1);
-    } else {
+    } else if (cam.free) {
       camAim(cam.home.yaw, cam.home.elevation, cam.home.distance, 1.8, dt);
       state.walker.lookAt?.(null);
     }
@@ -729,7 +733,7 @@ export function createJourney({ state, card, findLine, now, onChange = () => {},
       if (!met && armed && !hanging && mind.mode === "hidden" && !blocked && !magic.isAwake("home") && !quest.done) hang();
       if (!met && armed && now() >= meetAt && !blocked) begin();
       stageFall();
-      if (ceremony) stage(dt);
+      if (ceremony) stage(dt, trying);
       else keepCompany(dt); // afterwards: the called-down light goes home
       homeCheck(cat);
       stageHome();

@@ -88,7 +88,7 @@ export fn ocean_view(
   waves0: texture_2d<f32>, waves1: texture_2d<f32>, waves2: texture_2d<f32>, waves3: texture_2d<f32>,
   foam_layer: texture_2d<f32>, shore_rocks: texture_2d<f32>, shore_grid: texture_2d<u32>,
   sky_table: texture_2d<f32>, land_field: texture_2d<f32>, cat_wake: texture_2d<f32>,
-  island_table: texture_2d<f32>, surface: vec4f,
+  island_table: texture_2d<f32>, surface: vec4f, coverage: f32,
 ) -> vec3f {
   let background = select(sky, surface.rgb, surface.w > 0.0);
   if (surface.w > 0.0 && settings.eye.y + ray.y * surface.w > 1.5) { return background; }
@@ -117,7 +117,7 @@ export fn ocean_view(
   var slots = vec4u(0u);
   if (calm_metrics.x < 14.0) {
     slots = rock_slots(calm, shore_grid);
-    if (slots.x != 0u && rock_hides(eye, direction, distance, slots, shore_rocks)) { return background; }
+    if (surface.w == 0.0 && slots.x != 0u && rock_hides(eye, direction, distance, slots, shore_rocks)) { return background; }
   }
   // Only broad swells displace the intersection. Fine waves shade its normal;
   // tracing them with Newton steps produces discontinuous roots and dotted bands.
@@ -146,8 +146,9 @@ export fn ocean_view(
     if (abs(correction) < tolerance) { break; }
   }
   let p = eye + direction * distance;
-  if (surface.w > 0.0 && surface.w <= distance) { return background; }
+  if (surface.w > 0.0 && surface.w < distance - 0.14 / max(-direction.y,0.18)) { return background; }
   var sea = wave_surface(p.xz, metrics, footprint, settings, false, waves0, waves1, waves2, waves3, filtering);
+  let undisturbed = sea.height;
   // Near the eye, the capillary ripples themselves (a few centimetres, too
   // fine for the cascades), riding the wind; elsewhere they stay roughness.
   let near_pixel = max(length(footprint[0]), length(footprint[1]));
@@ -209,20 +210,32 @@ export fn ocean_view(
         rock.foam = cat.foam;
         rock.lace = cat.lace;
       }
+      rock.edge = min(rock.edge,cat.edge);
       rock.bubbles = max(rock.bubbles, cat.bubbles);
       rock.occlusion = max(rock.occlusion, cat.occlusion);
-      if (MAGIC_AWAKE) { stir = max(stir, clamp(max(cat.foam, cat.bubbles) + length(cat.slope) * 3.0, 0.0, 1.5)); }
+      stir = max(stir, clamp(max(cat.foam, cat.bubbles) + length(cat.slope) * 3.0, 0.0, 1.5));
     }
+  }
+  // Displacement from bodies moves the contact line too. Bound the
+  // correction near grazing angles where a second ray solve is unstable.
+  let rise = clamp(sea.height-undisturbed,-0.12,0.12);
+  let path = surface.w - distance + rise/max(-direction.y,0.18);
+  let rim = clamp(near_pixel*1.6,0.006,0.042);
+  if (surface.w > 0.0 && path < -rim) { return background; }
+  if (abs(rock.edge)<0.38 && near_pixel<0.05) {
+    let fizz = field(p.xz*24.0 + sea.slope*1.6 + settings.time*0.38, noise, filtering);
+    let fringe = exp(-abs(rock.edge+0.044*(fizz-0.5))*13.0);
+    rock.foam = clamp(rock.foam*(0.57+0.72*fizz)+fringe*fizz*(0.22+0.33*sea.breaking),0.0,1.0);
+    rock.bubbles = max(rock.bubbles,fringe*(1.0-fizz));
   }
   let water = ocean(p, metrics, direction, light, sky, sea, footprint, distance, settings, noise, filtering, sky_texture,
     waves1, waves2, waves3, foam_layer, rock, slots, shore_rocks, sky_table, land_field, island_table, stir, hull);
   if (surface.w <= 0.0) { return water; }
   // Beer-Lambert attenuation through the actual submerged path, in metres.
-  let path = surface.w - distance;
   let incidence = clamp(-direction.y, 0.0, 1.0);
-  let transmission = exp(-path * vec3f(2.4, 1.1, 0.86))
+  let transmission = coverage * exp(-max(path,0.0) * vec3f(3.1, 1.05, 0.76))
     * (1.0 - 0.98 * pow(1.0 - incidence, 5.0)) * (1.0 - clamp(rock.foam, 0.0, 1.0));
-  return mix(water, background, transmission);
+  return mix(background, mix(water, background, transmission), smoothstep(-rim,rim,path));
 }
 
 fn ocean(
@@ -471,6 +484,10 @@ fn ocean(
   let crest_tint = mix(vec3f(0.06, 0.42, 0.34), vec3f(0.18, 0.46, 0.22), 1.0 - smoothstep(0.5, 3.0, depth));
   transmitted += crest_tint * direct * sun_seen * backlit * (0.03 + 0.09 * steep);
 
+  // A broad band of aquamarine on the shelf, before foam, sky reflection
+  // and the specular lobe. Preserve the colour of the actual light.
+  let shoal = smoothstep(0.08,0.84,depth)*(1.0-smoothstep(2.5,9.0,depth));
+  transmitted *= mix(vec3f(1.0),vec3f(0.68,1.055,1.1),shoal);
   var color = mix(transmitted, reflection, fresnel * (1.0 - kelp * 0.6));
 
   // ---- Sun glitter. ---------------------------------------------------------
@@ -527,6 +544,14 @@ fn ocean(
     color += ambient_light * vec3f(0.05, 0.2, 0.18) * thin * 0.12;
   }
 
+  // Stirred plankton during blue hour. The foam trail is the memory
+  // of the stroke, so the light stays in the water when the cat moves.
+  if (stir > 0.01 && settings.scene > 0.7) {
+    let cells = field(p.xz*32.0 + sea.slope*2.0 + settings.time*0.45, noise, filtering);
+    let flash = smoothstep(0.63,0.92,cells)*(1.0-smoothstep(0.012,0.035,pixel));
+    color += mix(vec3f(0.005,0.24,0.44),vec3f(0.14,0.94,0.78),flash)
+      * (0.36+flash)*stir*stir*smoothstep(0.7,1.65,settings.scene);
+  }
   // ---- Bioluminescence. ------------------------------------------------------
   // Cape waters bloom with dinoflagellates (Noctiluca, Lingulodinium) that
   // flash blue when the water is churned. At night the breaking roller, the
@@ -1118,6 +1143,12 @@ fn swash(along: f32, inland: f32, time: f32, swell: vec4f, pixel: f32) -> vec4f 
 // mirrored wave travels back offshore. Offshore, groundswell plane waves and
 // the wind-sea cascades take over, so the sea never forms rings round the
 // island. Everything is filtered by the pixel footprint before sampling.
+// Keep the wave phases identical to CPU buoyancy in sea-surface.js.
+fn wave_phase(seed: f32, index: u32) -> f32 {
+  let bits = (u32(seed * 65536.0) + index) * 0x9e3779b9u;
+  return f32(((bits ^ (bits >> 16u)) * 0x85ebca6bu) >> 8u) / 16777216.0;
+}
+
 fn wave_surface(p: vec2f, metrics: vec4f, footprint: mat2x2f, settings: OceanSettings, geometry: bool,
   waves0: texture_2d<f32>, waves1: texture_2d<f32>, waves2: texture_2d<f32>, waves3: texture_2d<f32>, filtering: sampler) -> Sea {
   let offshore = max(0.0, metrics.x);
@@ -1184,7 +1215,7 @@ fn wave_surface(p: vec2f, metrics: vec4f, footprint: mat2x2f, settings: OceanSet
   for (var i = 1; i < 4; i++) {
     if (geometry && i >= 3) { break; }
     let index = f32(i);
-    let random = fract(sin(index * 91.345 + settings.seed * 451.123 + 0.71) * 47453.5453);
+    let random = wave_phase(settings.seed, u32(i));
     ks *= 1.24;
     amplitude *= 0.72;
     let kk = ks * (1.0 + random * 0.05);
@@ -1220,7 +1251,7 @@ fn wave_surface(p: vec2f, metrics: vec4f, footprint: mat2x2f, settings: OceanSet
     var amp = (0.08 + min(speed * 0.003, 0.03)) * open_sea;
     for (var j = 0; j < 3; j++) {
       let index = f32(j);
-      let jitter = fract(sin(index * 12.9898 + settings.seed * 78.233) * 43758.5453);
+      let jitter = wave_phase(settings.seed, u32(j) + 4u);
       let spread = (fract(index * 0.618034 + settings.seed * 3.7) - 0.5) * 2.2;
       let angle = wind_angle + spread * (0.35 + 0.35 * jitter);
       let kv = vec2f(cos(angle), sin(angle)) * f;

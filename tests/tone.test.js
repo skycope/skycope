@@ -10,7 +10,7 @@ test('the land layer tonemap is generated from the one WGSL curve', () => {
   const glsl = customToneMapping(wgsl);
   assert.match(glsl, /vec3 tone_curve\(vec3 hdr, float adapt\) \{/);
   assert.match(glsl, /const float TONE_GAIN = [\d.]+;/);
-  assert.match(glsl, /return tone_curve\( color, toneMappingExposure - 1\.0 \);/);
+  assert.match(glsl, /return coastal_grade\( tone_curve\( color, toneMappingExposure - 1\.0 \), toneMappingExposure - 1\.0 \);/);
   assert.doesNotMatch(strip(glsl), /\b(let|var|fn|select|f32|vec[234]f)\b|->/);
   // Every statement survives: same count of semicolons, same numbers in order.
   const block = strip(toneBlock(wgsl));

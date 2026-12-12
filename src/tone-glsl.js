@@ -39,7 +39,7 @@ export function wgslToGlsl(block) {
 export function customToneMapping(wgsl) {
   return `${wgslToGlsl(toneBlock(wgsl))}
 vec3 CustomToneMapping( vec3 color ) {
-  return tone_curve( color, toneMappingExposure - 1.0 );
+  return coastal_grade( tone_curve( color, toneMappingExposure - 1.0 ), toneMappingExposure - 1.0 );
 }`;
 }
 

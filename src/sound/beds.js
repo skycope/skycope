@@ -8,24 +8,46 @@ import { shoreAlong, swashState } from "../sea-surface.js";
 import { panToward } from "./space.js";
 import { animalPlace } from "./fauna.js";
 
+const clamp01 = x => Math.max(0, Math.min(1, x));
+
+// Follow the front travelling through the canopy (gpu-plants.js), using
+// coast metres. The air's low rush arrives before the leaves answer.
+export function gustAt(c, time) {
+  if (!c.windVector || !c.cat || !c.wind)
+    return 0.6 * Math.sin(time * 0.81) + 0.4 * Math.sin(time * 1.37 + 1);
+  const dx = c.windVector[0] / c.wind, dz = c.windVector[1] / c.wind;
+  const along = c.cat.x * dx + c.cat.z * dz;
+  const across = c.cat.x * dz - c.cat.z * dx;
+  const bend = Math.sin(across * 0.11 + time * 0.16);
+  const front = Math.sin(along * 0.18 + bend * 1.2 - time * 0.78);
+  const ripple = Math.sin(along * 0.5 + across * 0.17 - bend - time * 2.4);
+  return 2 * clamp01(0.54 + 0.35 * front + 0.21 * ripple) - 1;
+}
+
+// Listen to two stretches of the beach. Their bearings turn with the
+// camera and converge as the listener moves away from the breakers.
+function coastStrip(core, bed, along, side, c, gain, distance, pan, surge) {
+  const sw = along == null ? null : swashState(along + side * 8, 0, c.time, c.swell);
+  const wash = sw ? clamp01(sw.depth / sw.reach) : surge;
+  const bearing = core.listener && along != null ? Math.sin(along / 62 + core.listener.yaw) : 1;
+  const width = 8 / Math.hypot(distance, 8);
+  const direction = pan * Math.sqrt(1 - width * width) - side * bearing * width;
+  core.follow(bed.pan.pan, Math.max(-0.92, Math.min(0.92, direction * 0.87)), 0.095);
+  core.follow(bed.gain.gain, gain * (0.052 + 0.047 * wash), 0.23);
+  core.follow(bed.filter.frequency, 540 + 500 * width + side * 110 + 750 * wash, 0.26);
+  core.follow(bed.sources[0].playbackRate, 0.91 + side * 0.052 + wash * 0.17, 0.41);
+}
+
 export function createBeds(core, { gate = null } = {}) {
   const { ctx } = core;
   const beds = {
     sea: core.bed({ colour: "brown", type: "lowpass", f: 480, q: 0 }),
     surf: core.bed({ colour: "pink", type: "bandpass", f: 900, q: 0.6 }),
+    farSurf: core.bed({ colour: "pink", type: "bandpass", f: 810, q: 0.6 }),
     swash: core.bed({ colour: "pink", type: "bandpass", f: 2500, q: 0.5 }),
     wind: core.bed({ colour: "pink", type: "bandpass", f: 520, q: 0.8, stereo: true }),
     leaves: core.bed({ colour: "white", type: "highpass", f: 2600, q: 0, stereo: true }),
   };
-  // Slow swells breathe through the sea.
-  for (const [rate, depth] of [[0.09, 0.25], [0.037, 0.2]]) {
-    const lfo = core.counted.createOscillator();
-    lfo.frequency.value = rate;
-    const amount = core.counted.createGain();
-    amount.gain.value = depth;
-    lfo.connect(amount).connect(beds.sea.swell.gain);
-    lfo.start();
-  }
   // Swash and gust envelopes follow the world at 20 Hz. AudioParams
   // interpolate between samples, independently of the display refresh.
   let nextSample = 0;
@@ -61,7 +83,11 @@ export function createBeds(core, { gate = null } = {}) {
     core.noteHeard("crickets:chirp", c);
     if (chirps.length > 400) chirps.shift();
     const v = core.voice({ bus: "amb", at: { x: c.x, z: c.z }, ref: 4 });
-    for (let i = 0; i < 3; i++) core.tone(v, { hz: c.hz, attack: 0.008, tail: 0.022, gain: 0.004, at: i * 0.05 });
+    const spacing = core.rand(0.038, 0.056);
+    for (let i = 0; i < 3; i++) {
+      core.tone(v, { hz: c.hz, to: c.hz * 0.97, attack: 0.005, tail: 0.029,
+        gain: i === 1 ? 0.0042 : 0.003, at: i * spacing });
+    }
     v?.done();
   }
 
@@ -86,7 +112,8 @@ export function createBeds(core, { gate = null } = {}) {
         // Sample the shore directly opposite the listener. The front
         // races in then drains away more slowly, with a lower, grainier
         // wash. The audition page can run without a simulated sea.
-        const sw = synced ? swashState(shoreAlong(c.cat.x, c.cat.z), 0, c.time, c.swell) : null;
+        const along = synced ? shoreAlong(c.cat.x, c.cat.z) : null;
+        const sw = synced ? swashState(along, 0, c.time, c.swell) : null;
         const phase = (now - swashPhase0) * 0.11;
         const surge = sw ? Math.min(1, sw.depth / Math.max(0.1, sw.reach)) : 0.5 + 0.5 * Math.sin(phase * Math.PI * 2);
         const flow = sw ? sw.flow : Math.cos(phase * Math.PI * 2);
@@ -97,40 +124,56 @@ export function createBeds(core, { gate = null } = {}) {
         // water all around, but let the hull replace the close breakers.
         const offshore = Math.max(0, -shore) / 18;
         const coast = 1 / (1 + offshore * offshore);
-        const coastPan = pan * (shore < 0 ? 2 * coast - 1 : 1);
-        breakLevel = sea * sea * coast;
-        set(beds.sea.gain.gain, 0.05 + sea * (0.24 + 0.06 * coast));
-        set(beds.sea.pan.pan, pan * 0.6 * coast);
-        set(beds.surf.gain.gain, breakLevel * (0.088 + 0.024 * surge));
-        set(beds.surf.pan.pan, coastPan * 0.7);
-        set(beds.swash.gain.gain, 0.05 * nearSwash * surge, 0.14);
-        set(beds.swash.pan.pan, pan * 0.5);
-        if (nearSwash > 0) set(beds.swash.filter.frequency, flow > 0 ? 2800 : 1750, 0.22);
-        // Gusts through grass, leaves and open air share one movement.
-        // Wind uses the renderer's mirrored z. Pan towards its source.
-        windPan = c.windVector ? panToward(core.listener, -c.windVector[0], c.windVector[1]) : 0;
-        const gust = 0.6 * Math.sin(now * 0.81) + 0.4 * Math.sin(now * 1.37 + 1);
-        const exposed = 1 - 0.37 * shelter;
-        set(beds.wind.gain.gain, Math.min(0.2, 0.012 + wind * 0.012) * exposed * (1 + 0.12 * gust));
-        set(beds.wind.filter.frequency, (410 + Math.min(200, wind * 16) + 155 * gust) * (1 - 0.22 * shelter));
-        set(beds.wind.filter.Q, 0.8 + wind * 0.05);
-        set(beds.wind.pan.pan, windPan * 0.32);
-        set(beds.leaves.pan.pan, -windPan * 0.18);
-        set(beds.leaves.gain.gain, (c.trees ?? 0) * Math.min(0.06, 0.003 + wind * 0.005) * (1 + 0.24 * gust));
+        const coastPan = pan * Math.max(-1, Math.min(1, (shore + 6) / 4));
+        breakLevel = sea * sea * coast * (1 - 0.26 * shelter);
+        const deep = beds.sea;
+        const swell = 0.14 * Math.sin(now * 0.23) + 0.19 * Math.sin(now * 0.55) + 0.27 * (surge - 0.5);
+        set(deep.gain.gain, (0.05 + sea * (0.24 + 0.06 * coast)) * (1 + swell));
+        set(deep.pan.pan, pan * 0.48 * coast, 0.12);
+        set(deep.filter.frequency, 360 + 180 * surge + 70 * coast);
+        set(deep.sources[0].playbackRate, 0.98 + swell * 0.16);
+        coastStrip(core, beds.surf, along, -1, c, breakLevel, shore + 6, coastPan, surge);
+        coastStrip(core, beds.farSurf, along, 1, c, breakLevel, shore + 6, coastPan, surge);
+        const foam = sw ? sw.foam : surge;
+        set(beds.swash.gain.gain, 0.063 * nearSwash * (0.4 * surge + 0.6 * foam), 0.1);
+        set(beds.swash.pan.pan, pan * 0.6 * Math.tanh((shore - (sw?.depth ?? 0)) * 0.65), 0.13);
+        if (nearSwash > 0) set(beds.swash.filter.frequency, (flow > 0 ? 2350 : 1100) + 1450 * foam, 0.18);
+
+        const gust = gustAt(c, c.time ?? now);
+        const exposed = 1 - 0.46 * shelter;
+        const trees = Math.max(c.trees ?? 0, c.canopy ?? 0);
+        windPan = c.windVector ? panToward(core.listener, -c.windVector[0], -c.windVector[1]) : 0;
+        set(beds.wind.gain.gain, Math.min(0.2, 0.012 + wind * 0.012) * exposed * (1 + 0.26 * gust), 0.18);
+        set(beds.wind.filter.frequency, (400 + Math.min(245, wind * 17) + 165 * gust) * (1 - 0.32 * shelter));
+        set(beds.wind.filter.Q, 0.68 + wind * 0.045);
+        set(beds.wind.pan.pan, windPan * 0.38, 0.14);
+        set(beds.leaves.pan.pan, -windPan * 0.22, 0.24);
+        set(beds.leaves.gain.gain, trees * Math.min(0.052, 0.003 + wind * 0.0045) * (1 + 0.48 * gust), 0.34);
+        set(beds.leaves.filter.frequency, 2700 - gust * 800 + 600 * shelter, 0.22);
+        set(beds.leaves.sources[0].playbackRate, 0.92 + 0.08 * gust);
+        set(beds.leaves.sources[1].playbackRate, 1.07 + 0.13 * gust);
         if (nearSwash > 0.2 && retreat && surge > 0.5 && now - lastFizz > 5) {
           lastFizz = now;
           const v = core.voice({ bus: "amb", pan: pan * 0.5 });
-          core.noise(v, { colour: "white", type: "highpass", f: 5000, q: 0, attack: 0.3, tail: 1.4, gain: 0.012 * nearSwash });
+          // The fine hiss collapses into bubbles in the draining film.
+          core.noise(v, { colour: "white", type: "bandpass", f: 5600, to: 2100, q: 0.55, attack: 0.24, tail: 1.7, gain: 0.023 * nearSwash });
+          for (let i = 0; i < 5; i++) {
+            core.bubble(v, { f: core.rand(780, 2400), ratio: core.rand(1.15, 1.6), gain: 0.0022 * nearSwash,
+              tail: core.rand(0.016, 0.047), at: 0.3 + i * 0.17 + core.rand(0, 0.12) });
+          }
           v?.done();
         }
       }
       if (now > nextWave && (breaking || !synced)) {
         nextWave = now + 5 + core.random() * 5;
         if (breakLevel > 0.028) {
-          const level = 0.02 + breakLevel * 0.18;
-          const v = core.voice({ bus: "amb", pan: pan * (shore < -18 ? -0.6 : 0.6) });
-          core.noise(v, { colour: "pink", type: "lowpass", f: 2200, to: 300, q: 0, attack: 0.5, tail: 2.8, gain: level });
-          core.noise(v, { colour: "white", type: "highpass", f: 3000, q: 0, attack: 0.9, tail: 1.8, gain: level * 0.25, at: 0.4 });
+          const strength = core.rand(0.74, 1.12);
+          const level = (0.02 + breakLevel * 0.17) * strength;
+          const v = core.voice({ bus: "amb", pan: pan * (shore < -6 ? -0.6 : 0.6), sendA: 0.09 });
+          // The lip lands first. The hiss follows it up the beach.
+          core.noise(v, { colour: "brown", type: "bandpass", f: 180, to: 84, q: 0.8, attack: 0.13, tail: 1.3, gain: level * 0.49 });
+          core.noise(v, { colour: "pink", type: "lowpass", f: 1950 * strength, to: 310, q: 0, attack: 0.48, tail: 3.4, gain: level, at: 0.07 });
+          core.noise(v, { colour: "white", type: "bandpass", f: 3600, to: 1200, q: 0.58, attack: 0.62, tail: 2.1, gain: level * 0.31, at: core.rand(0.25, 0.54) });
           v?.done();
         }
       }
@@ -160,8 +203,9 @@ export function createBeds(core, { gate = null } = {}) {
         for (const k of crickets) {
           const d = Math.hypot(k.x - cat.x, k.z - cat.z);
           if (d < 6 && moving) k.quiet = 4 + core.random() * 4;
-          else if (d < 6 && (cat.sit ?? 0) > 0.9) k.quiet = Math.min(k.quiet, 10);
+          else if (d < 6 && (cat.sit ?? 0) > 0.9 && !k.sitting) k.quiet = 10;
           else k.quiet = Math.max(0, k.quiet - (c.dt ?? 1 / 30));
+          k.sitting = (cat.sit ?? 0) > 0.9;
         }
         if (now > nextChirp) {
           // At most two chirps a second in all: a sparse, quiet bed.

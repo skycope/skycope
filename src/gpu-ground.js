@@ -12,11 +12,9 @@ fn soil_noise(q: vec2f) -> f32 {
   return soil_tex(floor(q) + f*f*(3.0 - 2.0*f));
 }
 fn granite_noise(q: vec3f) -> f32 {
-  let f = fract(q);
-  let u = f*f*(3.0 - 2.0*f);
-  let stride = vec2f(37.0, 71.0);
-  let uv = floor(q.xz) + u.xz + stride * floor(q.y);
-  return mix(soil_tex(uv), soil_tex(uv + stride), u.y);
+  // Rotate the lattice off the vertical and reuse the sky's 3D field.
+  let r = q - dot(q,vec3f(0.6666667));
+  return textureSampleLevel(noiseVolume,tiling,(r+0.5)/64.0,0.0).r;
 }
 
 // The surface gradient is independent of UVs, even across rock seams.
@@ -46,7 +44,7 @@ fn soil_swash(coast: vec2f, inland: f32, px: f32) -> vec4f {
   let rise = pow(min(u, 1.0), 0.65);
   let front = -0.6 + (reach+0.6)*sin(3.141593*rise);
   let depth = front - inland;
-  let film = smoothstep(-0.02-px, 0.1+px, depth);
+  let film = smoothstep(-0.02-px, 0.1+px, depth+0.13*(soil_noise(coast*4.6+time*0.27)-0.5));
   let retreat = smoothstep(0.4, 0.6, rise);
   let exposed = pow(1.0 - asin(clamp((inland+0.6)/(reach+0.6), 0.0, 1.0))/3.141593, 1.0/0.65);
   let age = max(0.0, u - exposed + select(0.0, 1.0/0.82, u < exposed))*0.82*6.2831853/max(0.001, swell.y);
@@ -98,6 +96,7 @@ fn ground_surface(p: vec3f, n: vec3f, base: vec3f, mask: vec4f, extra: vec4f, we
     let sand = (1.0-rock)*(1.0-grass)*(1.0-smoothstep(5.0, 10.0, inland));
     // Asymmetric wind ridges. Sand collects on the sheltered face while
     // the crest exposes fine shell grit. Break up the pattern in patches.
+    col *= mix(vec3f(1.0), vec3f(0.9,0.88,0.97),sand);
     let dry = sand*smoothstep(1.45, 3.5, inland)*medium;
     if (dry > 0.0) {
       let phase = along.y*43.0 + relief*12.0 + soil_noise(coast*1.8)*5.5;
@@ -137,7 +136,8 @@ fn ground_surface(p: vec3f, n: vec3f, base: vec3f, mask: vec4f, extra: vec4f, we
     let cover = green*(0.29 + 0.71*tuft);
     let moss = mix(vec3f(0.044, 0.073, 0.023), vec3f(0.148, 0.161, 0.069), relief);
     let mat = mix(moss, vec3f(0.054, 0.104, 0.039), extra.y);
-    col = mix(col, mat*(0.66 + 0.68*fleck), cover*0.62);
+    let meadow = mix(vec3f(0.59,0.94,0.87),vec3f(1.04,1.07,0.88),smoothstep(0.34,0.73,relief));
+    col = mix(col, mat*(0.66 + 0.68*fleck), cover*0.62)*mix(vec3f(1.0),meadow,zone);
     col *= 1.0 + zone*((tuft-0.5)*0.26 + (fleck-0.5)*0.32);
     h += green*(0.044*(tuft-0.5) + 0.011*(fleck-0.5));
     if (nearK*zone > 0.0) {

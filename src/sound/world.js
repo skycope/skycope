@@ -7,7 +7,7 @@ const TOP_SPEED = 2.4; // m/s, the boat hurrying
 
 export function createWorld(core, { call }) {
   const { ctx } = core;
-  const set = (param, value, time = 0.3) => param.setTargetAtTime(value, ctx.currentTime, time);
+  const set = core.follow;
   let boat = null; // persistent wake chain while afloat
   let lastVr = 0;
   let lastCreak = -Infinity;
@@ -21,21 +21,28 @@ export function createWorld(core, { call }) {
   // Hull slap: a low knock, the water's body, then its lick.
   function hullSlap(gain = 1, where = {}) {
     const v = core.voice({ bus: "world", gain: Math.min(1.2, 0.4 + gain * 0.6), ...where });
-    core.tone(v, { hz: 130, to: 85, attack: 0.003, tail: 0.09, gain: 0.05 });
-    core.noise(v, { colour: "pink", type: "bandpass", f: 520, q: 1.5, attack: 0.004, tail: 0.07, gain: 0.03 });
-    core.noise(v, { colour: "white", type: "highpass", f: 3500, q: 0, attack: 0.02, tail: 0.16, gain: 0.008, at: 0.03 });
+    // Hull modes belong to this boat. Impact changes which boards
+    // answer and how long the water stays against the planking.
+    const force = Math.min(1, Math.max(0, gain));
+    core.modes(v, { modes: [[116, 0.12, 1], [217, 0.075, 0.24 + force * 0.22]], gain: 0.041, attack: 0.004 });
+    core.noise(v, { colour: "pink", f: core.rand(510, 770), to: 260, q: 0.95, attack: 0.007, tail: 0.09 + force * 0.11, gain: 0.046 });
+    core.noise(v, { colour: "white", f: core.rand(1800, 3200), to: 880, q: 0.64,
+      attack: 0.018, tail: 0.14 + force * 0.13, gain: 0.013 * force, at: core.rand(0.02, 0.05) });
+    core.bubble(v, { f: core.rand(380, 680), ratio: 1.28, gain: 0.004 * force, at: core.rand(0.087, 0.15) });
     return v?.done();
   }
 
-  // Keel on sand: brown noise band rising, roughened at 22 Hz.
+  // The keel slips faster as it slides down the skids.
   function scrape(seconds = 2.5, gain = 0.05, where = {}) {
     const v = core.voice({ bus: "world", ...where });
     if (!v) return null;
     const rough = core.counted.createGain();
     rough.gain.value = 0.5;
     const lfo = core.counted.createOscillator();
-    lfo.type = "square";
-    lfo.frequency.value = 22;
+    lfo.type = "triangle";
+    lfo.frequency.setValueAtTime(core.rand(8, 12), v.t);
+    lfo.frequency.linearRampToValueAtTime(core.rand(25, 35), v.t + seconds * 0.77);
+    lfo.frequency.linearRampToValueAtTime(14, v.t + seconds);
     const depth = core.counted.createGain();
     depth.gain.value = 0.5;
     lfo.connect(depth).connect(rough.gain);
@@ -53,8 +60,11 @@ export function createWorld(core, { call }) {
     const v = core.voice({ bus: "world", ...where });
     const len = length ?? core.rand(0.18, 0.42);
     const f0 = core.rand(70, 110) * pitch;
-    const band = core.rand(900, 1500) * pitch;
-    core.voiced(v, { contour: [[0, f0], [0.5, f0 * 1.25], [1, f0 * 0.9]], formants: [[band, 12, 3], [band * 1.1, 12, 2]], length: len, gain, attack: 0.03, release: 0.06, rough: 0.6, roughRate: 31, vibrato: 18 });
+    const band = core.rand(680, 1170) * pitch;
+    core.voiced(v, { contour: [[0, f0], [0.5, f0 * 1.25], [1, f0 * 0.9]], formants: [[band, 8, 1.9], [band * 1.43, 12, 1.4]], length: len, gain, attack: 0.03, release: 0.06,
+      rough: 0.35, roughRate: core.rand(18, 38), vibrato: 7 });
+    core.noise(v, { colour: "pink", f: band * 0.54, to: band, q: 1.4, attack: len * 0.24,
+      tail: len, gain: gain * 1.9 });
     return v?.done();
   }
 
@@ -105,6 +115,11 @@ export function createWorld(core, { call }) {
     const hiss = core.bed({ colour: "pink", type: "bandpass", f: 1300, q: 0.7, bus: "world" });
     hiss.pan.disconnect();
     hiss.pan.connect(out);
+    // Water rushing under the bow has weight even at low speed. A
+    // separate narrow hiss rises out of it as the wake breaks.
+    const wash = core.bed({ colour: "pink", type: "lowpass", f: 420, q: -3, bus: "world" });
+    wash.pan.disconnect();
+    wash.pan.connect(out);
     const lanes = [0, 1].map(() => {
       const osc = core.counted.createOscillator();
       const env = core.counted.createGain();
@@ -113,13 +128,16 @@ export function createWorld(core, { call }) {
       osc.start();
       return { osc, env, free: 0 };
     });
-    return { out, air, pan, sendB, hiss, lanes, credit: 0, next: 0, made: [out, air, pan, sendB, ...lanes.flatMap((l) => [l.osc, l.env])] };
+    return { out, air, pan, sendB, hiss, wash, lanes, interval: 1, credit: 0, next: 0, made: [out, air, pan, sendB, ...lanes.flatMap((l) => [l.osc, l.env])] };
   }
 
   function dropBoat() {
-    for (const s of boat.hiss.sources) s.stop();
-    core.stats.loops -= boat.hiss.sources.length;
-    boat.hiss.pan.disconnect();
+    for (const bed of [boat.hiss, boat.wash]) {
+      for (const s of bed.sources) s.stop();
+      core.stats.loops -= bed.sources.length;
+      bed.pan.disconnect();
+    }
+    lastVr = lastRollSign = 0;
     for (const l of boat.lanes) l.osc.stop();
     for (const n of boat.made) n.disconnect();
     boat = null;
@@ -150,17 +168,25 @@ export function createWorld(core, { call }) {
       set(boat.sendB.gain, 0);
     }
     const s = Math.min(1.3, Math.abs(b.speed ?? 0) / TOP_SPEED);
-    set(boat.hiss.gain.gain, 0.03 * s * s, 0.5);
-    // The bow's chuckle.
+    const roll = b.roll ?? 0;
+    const vr = b.vr ?? 0;
+    const heel = Math.max(-1, Math.min(1, roll * 8));
+    set(boat.hiss.gain.gain, 0.025 * s * s, 0.23);
+    set(boat.hiss.filter.frequency, 860 + 1020 * s, 0.2);
+    set(boat.wash.gain.gain, 0.008 * s * (1 + Math.min(0.35, Math.abs(vr))), 0.18);
+    set(boat.wash.filter.frequency, 260 + 320 * s, 0.32);
+    set(boat.wash.pan.pan, b.aboard ? heel * 0.33 : 0, 0.15);
+    // Irregular pockets of entrained air break free at the bow.
     boat.credit += (s > 0.03 ? 2 + 10 * s : 0) * Math.min(0.1, b.dt ?? 1 / 30);
-    while (boat.credit >= 1) {
-      boat.credit--;
+    while (boat.credit >= boat.interval) {
+      boat.credit -= boat.interval;
+      boat.interval = core.rand(0.56, 1.44);
       const lane = boat.lanes[boat.next++ % 2];
       const t = Math.max(now + 0.02 + core.random() * 0.03, lane.free);
       const f = core.rand(400, 900);
-      const g = 0.005 * (0.6 + 0.6 * core.random());
+      const g = 0.004 * core.vary(1, 0.37) * Math.min(1, s * 1.6);
       lane.osc.frequency.setValueAtTime(f, t);
-      lane.osc.frequency.exponentialRampToValueAtTime(f * 1.6, t + 0.035);
+      lane.osc.frequency.exponentialRampToValueAtTime(f * core.rand(1.09, 1.4), t + 0.035);
       lane.env.gain.setValueAtTime(0, t);
       lane.env.gain.linearRampToValueAtTime(g, t + 0.002);
       lane.env.gain.exponentialRampToValueAtTime(g * 0.002, t + 0.035);
@@ -168,8 +194,6 @@ export function createWorld(core, { call }) {
       lane.free = t + 0.05;
     }
     // A creak at each turn of the roll, if the boat is working at all.
-    const vr = b.vr ?? 0;
-    const roll = b.roll ?? 0;
     if (Math.sign(vr) !== Math.sign(lastVr) && Math.abs(roll) > 0.03 && now - lastCreak > 1.2) {
       lastCreak = now;
       creak({ gain: 0.012 * Math.min(1, Math.abs(roll) / 0.08), where });
@@ -184,7 +208,7 @@ export function createWorld(core, { call }) {
     }
     if (sign) lastRollSign = sign;
     // The painter coming taut.
-    const nowTaut = (b.stretch ?? -1) > 0.02;
+    const nowTaut = (b.stretch ?? -1) > (taut ? 0.005 : 0.02);
     if (nowTaut && !taut) painter(where);
     taut = nowTaut;
   }

@@ -187,7 +187,7 @@ function installCounters() {
 function pageHelper({ island }) {
   const s = window.skycope;
   const L = s.landscape;
-  const gl = L.renderer.getContext();
+  const gl = L.renderer.getContext?.();
   const device = [s.gpu?.gpu, s.gpu?.device, s.gpu?.device?.device].find((d) => typeof d?.queue?.onSubmittedWorkDone === "function");
   const pixel = new Uint8Array(4);
   const land = document.querySelector("#landscape");
@@ -313,7 +313,7 @@ function pageHelper({ island }) {
       return rendered - before;
     },
     async sync() {
-      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+      gl?.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
       if (device) await device.queue.onSubmittedWorkDone();
     },
     // Whole-frame time of k frames, GPU drained before and after (ms/frame).
@@ -334,7 +334,7 @@ function pageHelper({ island }) {
       const r = L.renderer.info;
       return {
         triangles: r.render.triangles, calls: r.render.calls,
-        geometries: r.memory.geometries, textures: r.memory.textures, programs: r.programs?.length ?? null,
+        geometries: r.memory?.geometries ?? null, textures: r.memory?.textures ?? null, programs: r.programs?.length ?? null,
         shadowPending: !!L.shadows?.pending,
       };
     },
@@ -360,7 +360,7 @@ function pageHelper({ island }) {
       const r = L.renderer.info;
       return {
         heap: performance.memory?.usedJSHeapSize ?? null,
-        geometries: r.memory.geometries, textures: r.memory.textures, programs: r.programs?.length ?? null,
+        geometries: r.memory?.geometries ?? null, textures: r.memory?.textures ?? null, programs: r.programs?.length ?? null,
         counts: JSON.parse(JSON.stringify(window.__counts ?? {})),
         objects: (() => { let n = 0; L.scene.traverse(() => n++); return n; })(),
       };
