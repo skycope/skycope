@@ -75,7 +75,7 @@ const WALK_KEYS = new Set([
 ]);
 
 // Phones and small or low-core machines get a lighter budget throughout.
-const unified = new URLSearchParams(location.search).get("renderer") !== "classic";
+const unified = new URLSearchParams(location.search).get("renderer") === "unified";
 const LIGHT =
   window.matchMedia("(pointer: coarse)").matches ||
   (navigator.hardwareConcurrency ?? 8) <= 4 ||
