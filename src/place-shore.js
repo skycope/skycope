@@ -152,6 +152,16 @@ export function buildBoat(p, materials, { light = false, seed = 1 } = {}) {
   for (const log of boatLogs(p)) {
     const pts = log.map((q) => new THREE.Vector3(q.x - p.x, q.y, q.z - p.z));
     wood.push(part(sweep(pts, [0.12, 0.13, 0.12, 0.1], light ? 6 : 8), { colour: DRIFTWOOD, anchor }));
+    // Wedge the bearer on uneven sand. Its upper contact is set by
+    // the gunwale, which can leave the downhill log hanging in air.
+    for (const i of [1, 2]) {
+      const q = pts[i], base = ground(q.x, q.z);
+      if (q.y - base <= LOG_R) continue;
+      const foot = new THREE.Vector3(q.x, base - 0.09, q.z);
+      const chock = part(sweep([foot, q], [0.17, 0.105], 6), { colour: DRIFTWOOD, anchor });
+      wood.push(chock);
+      woodFar.push(chock);
+    }
     // solid: the cat walked through the logs' ends; now it steps up on them.
     lowTiles.push(timberTile(log, LOG_R));
     woodFar.push(part(sweep(pts, [0.12, 0.13, 0.12, 0.1], 4), { colour: DRIFTWOOD, anchor }));

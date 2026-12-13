@@ -93,6 +93,9 @@ export function createBoatDynamics({ sea, bed, solids = null } = {}) {
     slopeX: 0,
     slopeZ: 0,
     water: new Float64Array(9),
+    // Support includes dry ground. Only the sea can clip timber or make a wake.
+    waterline: new Float32Array(9).fill(-1),
+    immersion: 0,
     // How hard the swell and wind are working the boat (0…1), breaking
     // water at the bow (0…1), and contact: grounded on sand (0…1), the
     // last bump's strength and when (seconds since).
@@ -122,12 +125,7 @@ export function createBoatDynamics({ sea, bed, solids = null } = {}) {
     water.breaking = w.breaking;
     return water.level;
   }
-  // The surface as drawn (sea.drawn), else as felt; the seabed where dry.
-  function surfaceAt(x, z) {
-    const d = sea?.drawn ? sea.drawn(x, z) : -Infinity;
-    if (Number.isFinite(d)) return d;
-    return levelAt(x, z);
-  }
+
 
   function place(x, z, heading = s.heading) {
     s.x = x;
@@ -507,12 +505,28 @@ export function createBoatDynamics({ sea, bed, solids = null } = {}) {
   }
 
   // The water over the 3 × 3 grid round a pose, into s.water.
-  function sampleWater(x, z, heading) {
+  function sampleWater(x, z, heading, pose = s) {
+    let immersed = 0;
     const fx = Math.sin(heading), fz = Math.cos(heading);
     for (let i = 0; i < 9; i++) {
       const u = (Math.floor(i / 3) - 1) * WATER_GRID.u, v = ((i % 3) - 1) * WATER_GRID.v;
-      s.water[i] = surfaceAt(x + fx * u + fz * v, z + fz * u - fx * v);
+      const px = x + fx * u + fz * v, pz = z + fz * u - fx * v;
+      let level = sea?.drawn?.(px, pz);
+      if (!Number.isFinite(level)) {
+        const ground = bed(px, pz);
+        level = sea ? sea.at(px, pz, ground).level : STILL.level;
+        if (!Number.isFinite(level)) {
+          s.water[i] = ground;
+          s.waterline[i] = -1; // below the keel, never interpolate infinities
+          continue;
+        }
+      }
+      s.water[i] = level;
+      s.waterline[i] = level;
+      const keel = pose.y + u * pose.pitch - BOAT.draft + BOAT.rocker * (u / HALF) ** 2;
+      immersed += Math.max(0, Math.min(1, (level - keel) / BOAT.draft));
     }
+    s.immersion = immersed / 9;
     return s.water;
   }
 

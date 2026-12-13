@@ -441,3 +441,63 @@ test("open water needs only one sweep of the hull per substep", () => {
   // 12 contact points, nine surface samples, midship flow and draft.
   assert.equal(calls, 23);
 });
+
+test("launch crosses the bearers without a one-frame drop or pitch flip", async () => {
+  const { createBoatRide } = await import("../src/boat-ride.js");
+  for (const seed of SEEDS) {
+    const { walker, sea, tick, places } = world(seed);
+    const landmark = places.layout.find(p => p.id === "boat");
+    for (const hz of [30, 60, 120]) {
+      const r = createBoatRide({ landmark, sea, bed: walker.bed, solids: walker.solids });
+      r.launch();
+      let previous;
+      for (let i = 0; i < 18 * hz && !r.afloat; i++) {
+        tick(i / hz);
+        r.update(1 / hz, { move: [0, 0] }, walker.cat);
+        const p = r.afloat ? r.state : r.ride.pose;
+        if (previous) {
+          const label = `seed ${seed} at ${hz} Hz, frame ${i}`;
+          assert.ok(Math.abs(p.y - previous.y) * hz < 2.6, label + " heave");
+          assert.ok(Math.abs(p.pitch - previous.pitch) * hz < 2.3, label + " pitch");
+          assert.ok(Math.abs(p.roll - previous.roll) * hz < 3, label + " roll");
+        }
+        previous = { y: p.y, pitch: p.pitch, roll: p.roll };
+      }
+      assert.ok(r.afloat);
+      assert.ok(r.state.water.some(v => v !== 0), "water grid ready on first floating frame");
+    }
+  }
+});
+
+test("front-facing bilge closes the gaps below the floorboards", async () => {
+  const { buildBoatForms, HULL } = await import("../src/boat-forms.js");
+  for (const light of [true, false]) {
+    const forms = buildBoatForms({ light });
+    const mesh = new THREE.Mesh(forms.hull, new THREE.MeshBasicMaterial());
+    const ray = new THREE.Raycaster();
+    for (const z of [-1.2, -0.45, 0.4, 0.75]) {
+      for (const x of [-0.24, 0, 0.24]) {
+        ray.set(new THREE.Vector3(x, HULL.floor - 0.005, z), new THREE.Vector3(0, -1, 0));
+        assert.ok(ray.intersectObject(mesh).some(hit => hit.distance < 0.04), `floor at ${x},${z}`);
+      }
+    }
+    mesh.material.dispose();
+    for (const g of Object.values(forms)) g.dispose();
+  }
+});
+
+test("only wet contacts clip the hull and generate wake, even at the same height", () => {
+  const sea = { at: (x, z) => ({ level: z > 0 ? 0 : -Infinity }) };
+  const dyn = createBoatDynamics({ sea, bed: () => 0.4 });
+  const pose = { y: 0, pitch: 0 };
+  dyn.sampleWater(0, -4, 0, pose);
+  assert.ok(dyn.state.water.every(h => h === 0.4));
+  assert.ok(dyn.state.waterline.every(h => h < -BOAT.draft));
+  assert.equal(dyn.state.immersion, 0);
+  dyn.sampleWater(0, 0, 0, pose);
+  assert.equal(dyn.state.waterline[7], 0);
+  assert.ok(dyn.state.waterline[1] < -BOAT.draft);
+  assert.ok(dyn.state.immersion > 0 && dyn.state.immersion < 1);
+  dyn.sampleWater(0, 4, 0, { ...pose, y: 1 });
+  assert.equal(dyn.state.immersion, 0);
+});

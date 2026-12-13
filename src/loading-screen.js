@@ -11,12 +11,8 @@
 // tone.wgsl's own curve (the GLSL the land layer uses, tone-glsl.js) and
 // dithered: smooth at any DPR, crisp at the horizon.
 //
-// The hand-over is a focus pull: when the first real frame is up the veil
-// fades off a world that is still out of focus (index.html `.focus`, a
-// backdrop blur over both canvases, driven by body[data-focus]), and the
-// blur then eases to nothing, so the land resolves out of soft colour under
-// the same sky. The light rises with real progress and, at the hand-over,
-// sinks toward where the real wisp will rise.
+// Fade the temporary sky over the completed frame. Land and water may
+// finish independently. The wisp descends as the real one appears.
 //
 // Cheap on purpose: index.html loads this before main.js; drawing is one
 // full-screen triangle per change; motion is CSS transforms and opacity.
@@ -176,12 +172,12 @@ export function createPainter(canvas) {
 
 const WEATHER_KEY = "skycope.veil-weather";
 const WEATHER_AGE_MS = 3 * 3600 * 1000;
-// Device pixels, at most: a phone's whole screen, a big monitor's at 2×.
-const MAX_PIXELS = 3840 * 2400;
+// The temporary gradient sky overlaps the first full-resolution game frame.
+const MAX_PIXELS = 2560000;
 
 export function createLoadingScreen({ document: doc = globalThis.document, storage = safeStorage() } = {}) {
   const root = doc?.querySelector?.("#loading-screen");
-  const noop = { progress() {}, scene() {}, ready() {}, fail() {}, dispose() {} };
+  const noop = { progress() {}, scene() {}, ready(options) { options?.onShown?.(); }, fail() {}, dispose() {} };
   if (!root) return noop;
   const view = doc.defaultView;
   const body = doc.body;
@@ -419,7 +415,7 @@ export function createLoadingScreen({ document: doc = globalThis.document, stora
     // slow machine, and fading the veil then showed the sea where the land
     // was about to appear. So the veil waits for a fence on the land
     // canvas's context to pass (polled, never blocking), and two frames.
-    ready({ view: camera = null, cat = null, submitted = null } = {}) {
+    ready({ view: camera = null, cat = null, submitted = null, unified = false, settled = null, onShown = null } = {}) {
       if (state !== "loading") return;
       state = "arriving";
       view.performance?.mark?.("loading:ready", { detail: { pitch: camera?.pitch ?? null, veilPitch: (tween?.to ?? scene.view).pitch } });
@@ -428,7 +424,7 @@ export function createLoadingScreen({ document: doc = globalThis.document, stora
       if (camera) setView(camera, 0.3);
       let complete = !submitted;
       submitted?.then(() => { complete = true; }, () => { complete = true; });
-      const land = submitted ? null : doc.querySelector?.("#landscape")?.getContext?.("webgl2") ?? null;
+      const land = unified ? null : doc.querySelector?.("#landscape")?.getContext?.("webgl2") ?? null;
       let fence = null;
       try {
         fence = land?.fenceSync(land.SYNC_GPU_COMMANDS_COMPLETE, 0) ?? null;
@@ -437,20 +433,30 @@ export function createLoadingScreen({ document: doc = globalThis.document, stora
         fence = null;
       }
       const started = performance.now();
-      let after = 2;
+      let after = 2, warmAt = null;
       const wait = () => {
         pullFrame = 0;
         if (state !== "arriving") return;
-        let done = complete && !fence;
+        let landDone = !fence;
         if (fence) {
           const status = land.clientWaitSync(fence, 0, 0);
-          done = status === land.ALREADY_SIGNALED || status === land.CONDITION_SATISFIED || status === land.WAIT_FAILED;
+          landDone = status === land.ALREADY_SIGNALED || status === land.CONDITION_SATISFIED || status === land.WAIT_FAILED;
         }
         // At most 8 s: a lost context must not hold the veil for ever.
-        if ((done && after-- <= 0) || performance.now() - started > 8000) {
+        const now = performance.now();
+        let ready = false;
+        if (complete && landDone) {
+          warmAt ??= now;
+          // Exercise subsequent shader variants before the fade. Bound
+          // this independently so slower devices can still start playing.
+          ready = (settled ? settled() : after-- <= 0) || now - warmAt > 650;
+        }
+        if (ready || now - started > 8000) {
           if (fence) land.deleteSync(fence);
           view.performance?.mark?.("loading:shown");
-          return leave(camera, cat);
+          leave(camera, cat);
+          onShown?.();
+          return;
         }
         pullFrame = view.requestAnimationFrame(wait);
       };

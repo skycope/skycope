@@ -307,6 +307,10 @@ export function createWalker(obstacles, sea = null, wake = null) {
         target = null;
         rt.jumpUntil = rt.ledgeUntil = rt.escapeUntil = wall.at = -1;
         rt.blocked = rt.pinned = 0;
+        if (!wasAboard && ride.aboard && !free) {
+          aim.distance = Math.max(aim.distance, BOAT_VIEW.distance);
+          aim.elevation = Math.max(aim.elevation, BOAT_VIEW.elevation);
+        }
         updateCamera(cameraDt, false);
         return cat;
       }
@@ -864,7 +868,7 @@ export function createWalker(obstacles, sea = null, wake = null) {
       const v = ride.view;
       if (rt.clock - rt.lastDrag > 2.5) {
         const rate = (0.45 + 0.5 * Math.min(1, Math.abs(v.speed) / 1.5)) * smooth(0.5, 0.95, v.align ?? 1);
-        aim.yaw += wrap(v.heading - aim.yaw) * Math.min(1, dt * rate);
+        aim.yaw += clamp(wrap(v.heading - aim.yaw) * rate, -0.85, 0.85) * dt;
       }
       aim.distance = clamp(aim.distance, BOAT_VIEW.min, BOAT_VIEW.max);
       aim.elevation = clamp(aim.elevation, BOAT_VIEW.low, BOAT_VIEW.high);

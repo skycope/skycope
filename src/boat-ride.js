@@ -251,6 +251,7 @@ export function createBoatRide({ landmark, sea, bed, solids = null, magic = null
         const run = Math.hypot(cove.x - landmark.x, cove.z - landmark.z) || 1;
         ride.launch = Math.min(1, Math.max(ride.t / RIDE.launch, Math.hypot(pose.x - landmark.x, pose.z - landmark.z) / run));
         if (pose.phase === "slide" && ride.t - dt < 2.6 && ride.t >= 2.6) events.push({ type: "scrape", gain: 1 });
+        if (pose.phase === "slide") dyn.sampleWater(pose.x, pose.z, pose.heading, pose);
         if (pose.floating) {
           // The water has it: on its way, on its painter.
           ride.state = "waiting";
@@ -261,6 +262,9 @@ export function createBoatRide({ landmark, sea, bed, solids = null, magic = null
           s.vz = pose.vz;
           s.y = pose.y;
           s.pitch = pose.pitch;
+          s.vy = pose.vy;
+          s.vp = pose.vp;
+          s.u = s.vx * Math.sin(s.heading) + s.vz * Math.cos(s.heading);
           tether = coveTether();
           events.push({ type: "launch", gain: 1 });
         }
@@ -303,24 +307,34 @@ export function createBoatRide({ landmark, sea, bed, solids = null, magic = null
           tether = null;
           ride.state = "boarding";
           ride.t = 0;
-          Object.assign(ride.hop, { x: cat.x, y: cat.y, z: cat.z, heading: cat.heading });
+          const end = toWorld(STATION.x, STATION.z);
+          const distance = Math.hypot(end.x - cat.x, end.z - cat.z);
+          Object.assign(ride.hop, {
+            x: cat.x, y: cat.y, z: cat.z, heading: cat.heading,
+            duration: clamp(distance / 3.2, RIDE.hop, 0.9),
+            side: Math.sign(toLocal(cat.x, cat.z).x),
+          });
           events.push({ type: "jump" });
         }
       }
 
       if (ride.state === "boarding") {
         stepBoat(dt, null, 0, false, null);
-        const k = Math.min(1, ride.t / RIDE.hop);
+        const k = Math.min(1, ride.t / ride.hop.duration);
         const st = toWorld(STATION.x, STATION.z);
         const endY = deckWorld(STATION.x, STATION.z);
         const e = k * k * (3 - 2 * k);
         cat.x = ride.hop.x + (st.x - ride.hop.x) * e;
         cat.z = ride.hop.z + (st.z - ride.hop.z) * e;
-        const base = ride.hop.y + (endY - ride.hop.y) * k;
-        const arc = Math.sin(Math.PI * k) * (0.35 + Math.max(0, endY - ride.hop.y) * 0.6);
+        const rise = endY - ride.hop.y;
+        const base = ride.hop.y + rise * k;
+        const peak = Math.max(1.225 * ride.hop.duration ** 2, 0.3 + Math.max(0, rise) * 0.52);
+        const arc = 4 * peak * k * (1 - k);
         cat.y = base + arc;
         cat.air = k < 1 ? Math.max(0.001, arc) : 0;
-        cat.vy = Math.cos(Math.PI * k) * 2.5;
+        cat.vy = (rise + 4 * peak * (1 - 2 * k)) / ride.hop.duration;
+        cat.sit *= Math.exp(-12 * dt);
+        cat.sleepy = 0;
         cat.airPitch = clamp(cat.vy * 0.08, -0.3, 0.3);
         cat.heading = lerpAngle(ride.hop.heading, s.heading, e);
         cat.speed = k < 1 ? 1 : 0;
@@ -332,7 +346,7 @@ export function createBoatRide({ landmark, sea, bed, solids = null, magic = null
           cat.air = 0;
           cat.vy = 0;
           // The hull dips and rocks under the cat landing in it.
-          const side = Math.sign(toLocal(ride.hop.x, ride.hop.z).x) || 1;
+          const side = ride.hop.side;
           dyn.nudge(0.28, 0.45 * side, 0.15);
           events.push({ type: "board", gain: 1 });
         }
@@ -522,8 +536,13 @@ export function createBoatRide({ landmark, sea, bed, solids = null, magic = null
       dx /= m;
       dz /= m;
     }
-    cat.heading = Math.atan2(dx, dz);
-    cat.speed = overBow ? 1.5 : 1.3;
+    // Carry the boat's horizontal velocity through takeoff. With too
+    // little lateral speed the stern can catch the cat before it lands.
+    const jumpSpeed = overBow ? 1.7 : 2.05;
+    const vx = dx * jumpSpeed + s.vx, vz = dz * jumpSpeed + s.vz;
+    cat.heading = Math.atan2(vx, vz);
+    cat.speed = Math.hypot(vx, vz);
+    cat.turn = 0;
     cat.vy = 3.6;
     cat.air = 0.001;
     cat.sit = 0;

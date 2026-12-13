@@ -127,9 +127,11 @@ const state = {
   frameMsActual: 0,
   weatherFrame: 0,
   firstFrame: false,
+  warming: false,
+  readyFrames: 0,
   // renderSizes' coarse-grid fraction (1: full size; see REVEAL_MS).
   reveal: 1,
-  revealTimer: 0,
+  resumeWarmup: 0,
   loadingRaf: 0,
   lastChirp: -10,
   // How wet the cat's paws are (from wet sand); they print on rock.
@@ -728,6 +730,7 @@ async function startAtmosphere() {
   // Pipeline layouts are fixed before the shore textures are bound.
   // Start the driver work alongside CPU island generation. All variants
   // compile independently and only need to meet before the first draw.
+  let warmup, paused = false, resume;
   await Promise.all([
     magicPipelines.sky.compile(skyTarget.write),
     magicPipelines.water.compile({ colors: [output.format] }),
@@ -742,6 +745,17 @@ async function startAtmosphere() {
         light: LIGHT, worldFactory: unified ? options => world.createGpuWorld(gpu.gpu,options,noise.createView()) : null,
       });
       state.landscape.resize(window.innerWidth,window.innerHeight,state.sizes.land);
+      // Use the WebGPU compilation window to link classic materials too.
+      // Pause hidden variants while the first visible frames settle.
+      state.landscape.setQuality(state.settings);
+      if (!unified) warmup = state.landscape.prewarm({
+        sliceMs: 2,
+        schedule: (run, defer) => {
+          if (state.disposed || state.gpu !== gpu) return;
+          if (paused) resume = defer;
+          else run();
+        },
+      });
       return state.landscape.native?.ready;
     }),
   ]);
@@ -785,7 +799,6 @@ async function startAtmosphere() {
   state.thread.attach(); // thread: the island's discoveries, watch and dawn lapse
   joinWorld();
   state.landscape.resize(window.innerWidth, window.innerHeight, state.sizes.land);
-  state.landscape.setQuality(state.settings);
   await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   if (state.disposed) return;
   loading.progress("shaders");
@@ -802,9 +815,10 @@ async function startAtmosphere() {
   gpu.gpu.lost.then((info) => {
     if (!state.disposed && state.gpu === gpu) useFallback(info.message);
   });
-  // Do not hold the first frame hostage to every hidden WebGL variant.
-  // The reference path continues linking in idle slices after this budget.
-  if (!unified) await Promise.race([state.landscape.prewarm(), new Promise(resolve => setTimeout(resolve, 400))]);
+  if (warmup) {
+    await Promise.race([warmup, new Promise(resolve => setTimeout(resolve, 400))]);
+    paused = true;
+  }
   if (state.disposed || state.gpu !== gpu) return;
   note("prewarm-end");
   const gpuClock = clock(gpu);
@@ -942,24 +956,30 @@ async function startAtmosphere() {
       note("first-frame");
       state.loadingRaf = requestAnimationFrame(() => {
         note("veil-ready");
-        loading.ready({ view: state.flight, cat: state.walker.cat, submitted: unified ? gpu.gpu.queue.onSubmittedWorkDone() : null });
-        state.thread.arrive(); // thread: the name, as the world sharpens
-        sharpen();
+        if (state.disposed || state.gpu !== gpu) return;
+        loading.ready({
+          view: state.flight, cat: state.walker.cat, unified,
+          submitted: gpu.gpu.queue.onSubmittedWorkDone(),
+          settled: motionPreference.matches ? null : () => {
+            state.warming = true;
+            return state.readyFrames >= 3 || motionPreference.matches;
+          },
+          onShown() {
+            if (state.disposed || state.gpu !== gpu) return;
+            state.revealedAt = performance.now();
+            note("reveal", { ms: REVEAL_MS });
+            state.thread.arrive();
+            if (warmup) state.resumeWarmup = setTimeout(() => {
+              paused = false;
+              if (!state.disposed && state.gpu === gpu) resume?.();
+            }, 3000);
+          },
+        });
       });
     }
   };
   document.body.dataset.renderer = "webgpu";
   syncLoop();
-}
-
-// The pull from soft to sharp as the veil hands over is the loading
-// screen's (body[data-focus] in index.html, set by loading.ready()): one
-// owner for the canvases' filter, so the two never fight. This only records
-// the moment for the budget and the stability log.
-function sharpen() {
-  clearTimeout(state.revealTimer);
-  state.revealedAt ??= performance.now();
-  note("reveal", { ms: REVEAL_MS });
 }
 
 function createUniforms() {
@@ -1469,6 +1489,12 @@ function measureCadence(ms) {
 
 function tick(timestamp) {
   state.raf = requestAnimationFrame(tick);
+  // Keep the queue short while the first frame is still on the GPU.
+  // The veil polls its own fences independently of this animation loop.
+  if (state.firstFrame && !state.warming && state.revealedAt === undefined) {
+    state.lastFrame = null;
+    return;
+  }
   measureRefresh(timestamp);
   // quality: the budget may pace below 60 under sustained load.
   const targetFps = Math.min(settled() ? IDLE_FPS : ACTIVE_FPS, state.settings.fps);
@@ -1487,6 +1513,9 @@ function tick(timestamp) {
     state.atBoundary = false;
   }
   state.frameMsActual = state.lastFrame === null ? 0 : timestamp - state.lastFrame;
+  if (state.warming && state.revealedAt === undefined) {
+    state.readyFrames = state.frameMsActual > 0 && state.frameMsActual < 42 ? state.readyFrames + 1 : 0;
+  }
   state.lastFrame = timestamp;
   frame(state.gpu, state.renderFrame);
   if (showFps) measureCadence(state.frameMsActual);
@@ -1529,7 +1558,7 @@ function useFallback(error) {
   // pending reveal step) must not touch them.
   state.skyTarget = null;
   state.cloudTarget = null;
-  clearTimeout(state.revealTimer);
+  clearTimeout(state.resumeWarmup);
   state.renderFrame = null;
   gpu?.dispose();
   state.landscape?.dispose();
@@ -1539,7 +1568,7 @@ function useFallback(error) {
 
 function stopAtmosphere() {
   state.disposed = true;
-  clearTimeout(state.revealTimer);
+  clearTimeout(state.resumeWarmup);
   events.abort();
   clearInterval(state.clockTimer);
   clearInterval(state.weatherTimer);

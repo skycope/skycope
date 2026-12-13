@@ -236,7 +236,11 @@ export function createBoat(land, { light = false, shared, landmark, hull = null,
       if (!ride || !ride.afloat) {
         // Scraping into the shallows: its keel already in the water.
         const p = ride?.ride.pose;
-        if (ride?.ride.state === "launching" && p.phase === "slide") wake?.boat(p.x, p.z, p.heading, p.y, Math.hypot(p.vx, p.vz), 0, 0.3, 0);
+        if (ride?.ride.state === "launching" && p.phase === "slide" && ride.state.immersion > 0) {
+          const wet = ride.state.immersion;
+          const speed = p.vx * Math.sin(p.heading) + p.vz * Math.cos(p.heading);
+          wake?.boat(p.x, p.z, p.heading, p.y, speed * wet, 0, 0.3 * wet, p.vy * wet);
+        }
         else wake?.noBoat();
         return;
       }
@@ -333,6 +337,10 @@ export function createBoat(land, { light = false, shared, landmark, hull = null,
       if (hullBody) {
         const hx = Math.sin(pose.heading) * 1.6, hz = Math.cos(pose.heading) * 1.6;
         setCapsule(hullBody, pose.x - hx, pose.y + 0.1, pose.z - hz, pose.x + hx, pose.y + 0.1, pose.z + hz, 0.62);
+        // On deck the camera pivot rides inside the hull's padded
+        // capsule. Crossing its boundary in a swell must not retract the
+        // boom. The post, shoreline and other obstacles still block it.
+        hullBody.lens = !ride.aboard;
         hullBody.live = true;
       }
       euler.set(-pose.pitch, pose.heading, -pose.roll);
@@ -350,12 +358,10 @@ export function createBoat(land, { light = false, shared, landmark, hull = null,
       pivot.rotation.set(swing.x, 0, swing.z);
       group.updateMatrixWorld(true);
 
-      // The sea under the hull, for its waterline: the dynamics' own nine
-      // heights when it is floating (taken at this pose), else sampled
-      // here (on the sand: none, where the beach is dry).
-      const water = ride.ride.state === "launching" ? ride.dynamics.sampleWater(pose.x, pose.z, pose.heading) : s.water;
+      // Launch and sailing share the same water samples and dry-mask.
       const grid = lampUniforms.boatWater.value;
-      for (let i = 0; i < 9; i++) grid[i] = Number.isFinite(water[i]) ? water[i] : -100;
+      if (ride.afloat || pose.phase === "slide") grid.set(s.waterline);
+      else grid.fill(-1);
       lampUniforms.boatPose.value.set(pose.x, pose.z, Math.sin(pose.heading), Math.cos(pose.heading));
 
       // The lantern: lit from dusk, a small steady flame by day.
@@ -537,7 +543,7 @@ vec2 boatLocal( vec3 w ) {
   return vec2( d.x * boatPose.z + d.y * boatPose.w, d.x * boatPose.w - d.y * boatPose.z );
 }
 vec3 boatWeights( float t ) {
-  t = clamp( t, -1.3, 1.3 );
+  t = clamp( t, -1.0, 1.0 );
   return vec3( 0.5 * t * ( t - 1.0 ), 1.0 - t * t, 0.5 * t * ( t + 1.0 ) );
 }
 float boatSea( vec3 w ) {

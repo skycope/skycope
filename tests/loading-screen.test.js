@@ -283,3 +283,60 @@ test("without its markup the veil is a quiet no-op", () => {
   absent.fail();
   absent.dispose();
 });
+
+test("classic reveals once both GPU layers have completed in either order", async () => {
+  for (const landFirst of [false, true]) {
+    const page = fakePage();
+    let landDone = landFirst, shown = 0, released = 0, complete;
+    const submitted = new Promise(resolve => { complete = resolve; });
+    const gl = {
+      ALREADY_SIGNALED: 1, CONDITION_SATISFIED: 2, WAIT_FAILED: 3,
+      fenceSync: () => ({}), flush() {}, clientWaitSync: () => landDone ? 1 : 0,
+      deleteSync() { released++; },
+    };
+    const find = page.document.querySelector;
+    page.document.querySelector = s => s === "#landscape" ? { getContext: () => gl } : find(s);
+    const veil = createLoadingScreen({ document: page.document, storage: null });
+    veil.ready({ submitted, onShown: () => shown++ });
+    if (!landFirst) complete();
+    await Promise.resolve();
+    for (let i = 0; i < 5; i++) page.flush();
+    assert.equal(shown, 0);
+    landDone = true;
+    complete();
+    await Promise.resolve();
+    for (let i = 0; i < 5; i++) page.flush();
+    assert.equal(shown, 1);
+    assert.equal(released, 1);
+    veil.dispose();
+  }
+});
+
+test("unified handoff leaves the hidden WebGL canvas untouched", async () => {
+  const page = fakePage();
+  const find = page.document.querySelector;
+  page.document.querySelector = s => {
+    assert.notEqual(s, "#landscape");
+    return find(s);
+  };
+  let shown = 0;
+  const veil = createLoadingScreen({ document: page.document, storage: null });
+  veil.ready({ unified: true, submitted: Promise.resolve(), onShown: () => shown++ });
+  await Promise.resolve();
+  for (let i = 0; i < 5; i++) page.flush();
+  assert.equal(shown, 1);
+  veil.dispose();
+});
+
+test("the title waits for the visible frame sequence to settle", () => {
+  const page = fakePage();
+  const veil = createLoadingScreen({ document: page.document, storage: null });
+  let ready = false, shown = 0;
+  veil.ready({ settled: () => ready, onShown: () => shown++ });
+  for (let i = 0; i < 6; i++) page.flush();
+  assert.equal(shown, 0);
+  ready = true;
+  page.flush();
+  assert.equal(shown, 1);
+  veil.dispose();
+});

@@ -84,7 +84,7 @@ export function restPose(landmark, bed = bareSand) {
 // logs(x, z): the top of the logs it lay on (−∞ off them): once it is on
 // its keel it slides over them, not through them.
 export function createLaunch({ landmark, to, bed, water, logs = null }) {
-  const over = logs ? (x, z) => Math.max(bed(x, z), logs(x, z)) : bed;
+
   const dx = to.x - landmark.x, dz = to.z - landmark.z;
   const run = Math.hypot(dx, dz) || 1;
   const ux = dx / run, uz = dz / run;
@@ -101,52 +101,53 @@ export function createLaunch({ landmark, to, bed, water, logs = null }) {
   // Resting on its keel at (x, z, heading): height and pitch from the sand
   // under its keel stations (and the logs while it is still on them).
   const rest = { y: 0, pitch: 0 };
-  function onKeel(x, z, heading, lift = 0) {
+  let previousTime = -1, pitch = logPitch, height = rest0.y;
+  function onKeel(x, z, heading, dt) {
     const fx = Math.sin(heading), fz = Math.cos(heading);
     // Each keel station's height were the hull level there (sand less its
     // keel's own height), the pitch that lays it on both ends, and the
     // height that keeps every station on or above its sand.
-    const h = KEEL.map(([u, k]) => over(x + fx * u, z + fz * u) + lift - k);
+    const h = KEEL.map(([u, k]) => bed(x + fx * u, z + fz * u) - k);
     const first = KEEL[0][0], last = KEEL[KEEL.length - 1][0];
     let tan = Math.max(-0.25, Math.min(0.25, (h[h.length - 1] - h[0]) / (last - first)));
     let y = -Infinity;
     for (let i = 0; i < KEEL.length; i++) y = Math.max(y, h[i] - KEEL[i][0] * tan);
     // The logs are narrower than the stations' spacing: the bottom bears
-    // on them wherever it crosses one. Over a log it see-saws: it settles
-    // on the two supports either side of its middle (the log and the sand
-    // or the other log), as low as they let its middle go, instead of
-    // being lifted level and perched on the log with both ends in the air.
+    // on them wherever it crosses one. Include those contacts in the
+    // same support calculation as the sand.
     if (logs) {
       let n = 0;
       for (let i = 0; i < KEEL.length; i++) {
         support[n++] = KEEL[i][0];
         support[n++] = h[i];
       }
-      let onLog = false;
       for (const [u, v, k] of BOTTOM) {
         const top = logs(x + fx * u + fz * v, z + fz * u - fx * v);
-        if (top > -Infinity && top + lift - k > y + u * tan - 1e-4) onLog = true;
         if (top > -Infinity) {
           support[n++] = u;
-          support[n++] = top + lift - k;
+          support[n++] = top - k;
         }
       }
-      if (onLog) {
-        // The lowest middle over every pair of supports astride it.
-        let best = -Infinity, slope = tan;
-        for (let i = 0; i < n; i += 2) {
-          if (support[i] > 0) continue;
-          for (let j = 0; j < n; j += 2) {
-            if (support[j] <= 0) continue;
-            const s = (support[j + 1] - support[i + 1]) / (support[j] - support[i]);
-            const mid = support[i + 1] - support[i] * s;
-            if (mid > best) { best = mid; slope = s; }
-          }
-        }
-        tan = Math.max(-0.4, Math.min(0.4, slope));
-        y = -Infinity;
-        for (let i = 0; i < n; i += 2) y = Math.max(y, support[i + 1] - support[i] * tan);
+      // The lowest legal centre height is a convex function of slope.
+      // Penalise departures from the beach grade so that a bearer moving
+      // across the centre of mass cannot flip the hull between two slopes.
+      const grade = tan;
+      function centre(slope) {
+        let floor = -Infinity;
+        for (let i = 0; i < n; i += 2) floor = Math.max(floor, support[i + 1] - support[i] * slope);
+        return floor;
       }
+      let lo = -0.4, hi = 0.4;
+      for (let i = 0; i < 11; i++) {
+        const mid = (lo + hi) * 0.5;
+        const gradient = (centre(mid + 0.001) - centre(mid - 0.001)) * 500;
+        if (gradient + 2.5 * (mid - grade) < 0) lo = mid;
+        else hi = mid;
+      }
+      const target = Math.atan((lo + hi) * 0.5);
+      pitch += (target - pitch) * (1 - Math.exp(-dt * 12));
+      tan = Math.tan(pitch);
+      y = centre(tan);
     }
     rest.pitch = Math.atan(tan);
     rest.y = y;
@@ -160,12 +161,16 @@ export function createLaunch({ landmark, to, bed, water, logs = null }) {
     return level;
   }
 
-  let slideFrom = 0;
+  const slideFrom = 0.6;
   return {
     bowFirst,
     slideHeading,
     // The pose `t` seconds after the cat's push.
     pose(t, out) {
+      const previousY = out.y, previousPitch = out.pitch;
+      out.vy = out.vp = 0;
+      const dt = previousTime < 0 || t < previousTime ? 1 : t - previousTime;
+      previousTime = t;
       const rockEnd = LAUNCH.rock, rollEnd = LAUNCH.rock + LAUNCH.roll;
       out.vx = out.vz = 0;
       out.floating = false;
@@ -192,13 +197,14 @@ export function createLaunch({ landmark, to, bed, water, logs = null }) {
         out.x = landmark.x + ux * along;
         out.z = landmark.z + uz * along;
         const logs = LAUNCH.logs * (1 - smooth01(k * 1.6));
-        const sand = onKeel(out.x, out.z, out.heading);
+        const sand = onKeel(out.x, out.z, out.heading, dt);
         out.pitch = logPitch * (1 - k) + sand.pitch * k;
         // Its lowest point on the logs or the sand beneath it; coming onto
         // its keel, the keel's own rest.
         const support = Math.max(logY + logs, bed(out.x, out.z));
         out.y = Math.max(support - lowest(out.roll), k > 0.7 ? sand.y - 0.3 * (1 - smooth01((k - 0.7) / 0.3)) : -Infinity);
-        slideFrom = 0.6;
+
+        height = out.y;
         return out;
       }
       // Down the sand: pushed, then running with the slope, then afloat.
@@ -213,18 +219,25 @@ export function createLaunch({ landmark, to, bed, water, logs = null }) {
       out.z = landmark.z + uz * along;
       out.vx = ux * speed;
       out.vz = uz * speed;
-      const sand = onKeel(out.x, out.z, out.heading);
+      const sand = onKeel(out.x, out.z, out.heading, dt);
       const level = afloatAt(out.x, out.z, out.heading);
       out.pitch = sand.pitch;
-      out.y = sand.y;
+      // Once a log drops away, limit the descent rate instead of
+      // dropping the full bearer height in one frame.
+      height = Math.max(sand.y, height - 1.6 * dt);
+      out.y = height;
       // The sea lifts it once its surface is above where the sand holds it.
       if (Number.isFinite(level) && level > sand.y - 0.03) {
         const lift = Math.min(1, (level - sand.y + 0.03) / 0.08);
-        out.y = Math.max(sand.y, level);
+        out.y = Math.max(height, level);
         out.pitch *= 1 - lift;
         out.floating = lift >= 1 || along > run + 2;
       }
       if (along > run + 6) out.floating = true;
+      if (dt > 0 && dt < 0.1 && Number.isFinite(previousY) && Number.isFinite(previousPitch)) {
+        out.vy = Math.max(-1.6, Math.min(1.6, (out.y - previousY) / dt));
+        out.vp = Math.max(-1, Math.min(1, (out.pitch - previousPitch) / dt));
+      }
       return out;
     },
   };

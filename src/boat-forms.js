@@ -142,13 +142,14 @@ export function buildBoatForms({ light = false } = {}) {
   const perStrake = light ? 2 : 3;
   const hull = [];
   const p = [0, 0, 0], q = [0, 0, 0];
+  const aSection = [0, 0, 0];
   const normalAt = (s, t, side, out) => {
     // The section's outward normal (in the x–y plane, tilted a touch fore
     // and aft by the hull's taper).
     const e = 0.002;
-    hullPoint(s, Math.min(1, t + e), side, p);
+    hullPoint(s, Math.min(1, t + e), side, aSection);
     hullPoint(s, Math.max(0, t - e), side, q);
-    const dx = p[0] - q[0], dy = p[1] - q[1];
+    const dx = aSection[0] - q[0], dy = aSection[1] - q[1];
     const l = Math.hypot(dx, dy) || 1;
     out[0] = dy / l * side;
     out[1] = -dx / l * side;
@@ -183,8 +184,8 @@ export function buildBoatForms({ light = false } = {}) {
           const lap = j === 0 ? 0.002 : HULL.plank * (1 - (t - t0) / (t1 - t0)) * 0.8 + 0.002;
           hullPoint(s, t, side, p);
           normalAt(s, t, side, nrm);
-          // Planks taper out to nothing at the stem.
-          const fade = s > 0.92 ? Math.max(0, (1 - s) / 0.08) : 1;
+          // Meet the transom on its exact perimeter, with no open lap.
+          const fade = Math.min(1, (1 - Math.abs(s)) / 0.08);
           positions.push(p[0] + nrm[0] * lap * fade, p[1] + nrm[1] * lap * fade, p[2]);
           outerColour(t, k, p[1], s, c1);
           if (j === 0) c1.multiplyScalar(0.55);
@@ -243,7 +244,7 @@ export function buildBoatForms({ light = false } = {}) {
   // ---- Transom: outside blue (antifouling low), inside buff.
   {
     const outside = [], inside = [];
-    const n = 10;
+    const n = HULL.strakes * perStrake;
     const z = -H;
     for (let j = 0; j < n; j++) {
       const a0 = hullPoint(-1, j / n, -1, [0, 0, 0]), a1 = hullPoint(-1, j / n, 1, [0, 0, 0]);
@@ -294,7 +295,7 @@ export function buildBoatForms({ light = false } = {}) {
       const s0 = -0.97 + (i / nb) * 1.6, s1 = -0.97 + ((i + 1) / nb) * 1.6;
       const w0 = breadthAt(s0, HULL.floor - 0.03), w1 = breadthAt(s1, HULL.floor - 0.03);
       const y = HULL.floor - 0.03;
-      positions.push(-w0, y, s0 * H, w0, y, s0 * H, -w1, y, s1 * H, w0, y, s0 * H, w1, y, s1 * H, -w1, y, s1 * H);
+      positions.push(-w0, y, s0 * H, -w1, y, s1 * H, w0, y, s0 * H, w0, y, s0 * H, -w1, y, s1 * H, w1, y, s1 * H);
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));

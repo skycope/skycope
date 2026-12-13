@@ -342,11 +342,11 @@ export function createLandscape(canvas, seed, { light = false, worldFactory = nu
     // compiled 9 programs mid-frame). stability: a slice at a time in idle
     // time (src/prewarm.js). Lights are read from the scene as it is (their
     // count is part of every program). Resolves when every program is in.
-    prewarm({ idle = prewarmIdle, sliceMs = 4 } = {}) {
+    prewarm({ idle = prewarmIdle, sliceMs = 4, schedule = null } = {}) {
       if (native) return native.ready;
       const holder = new THREE.Scene(); // compile walks only its children
       return runPrewarm(prewarmWork(scene), {
-        idle,
+        idle: schedule ? fn => idle(() => schedule(fn, () => idle(fn))) : idle,
         sliceMs,
         programs: () => renderer.info.programs.length,
         linked: (materials) => materials.every((m) => renderer.properties.get(m).currentProgram?.isReady?.() ?? true),

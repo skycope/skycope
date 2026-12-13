@@ -77,7 +77,7 @@ export const SHOTS = {
   seafolk: { elevation: 0.62, distance: 8, wide: [0.75, 10] },
   // The boat rises off its logs and glides down to its cove (8 s): the
   // camera stands back and turns with the hull, and holds longer.
-  boat: { elevation: 0.3, distance: 8, wide: [0.36, 12], follow: true, camHome: 8.5, end: 10 },
+  boat: { elevation: 0.55, distance: 3.9, wide: [0.76, 4.5], follow: true, camHome: 8.5, end: 10 },
 };
 
 // move: a ceremony's dive and wide shots, searched for a clear view
@@ -140,13 +140,14 @@ export function createJourney({ state, card, findLine, now, onChange = () => {},
     state.walker.freeCamera(true);
     cam.free = true;
   }
+  const clampStep = (delta, limit) => Math.min(limit, Math.max(-limit, delta));
   function camAim(yaw, elevation, distance, rate, dt) {
     if (!cam.free) return;
     const k = 1 - Math.exp(-dt * rate);
-    const limit = 1.45 * dt;
+    const limit = 1.05 * dt;
     const dy = Math.max(-limit, Math.min(limit, wrap(yaw - cam.yaw) * k));
-    const de = (elevation - cam.elevation) * k;
-    const target = cam.distance + (distance - cam.distance) * k;
+    const de = clampStep((elevation - cam.elevation) * k, 0.55 * dt);
+    const target = cam.distance + clampStep((distance - cam.distance) * k, 3.2 * dt);
     state.walker.orbit(dy, de);
     state.walker.zoom(target / cam.distance);
     cam.yaw += dy;
@@ -401,11 +402,12 @@ export function createJourney({ state, card, findLine, now, onChange = () => {},
     let yaw = c.yaw;
     // The boat: keep the hull in the picture as it glides to its cove.
     const ride = s.follow ? state.boat?.ride : null;
-    if (ride?.cove && g >= 0) {
-      const k = ride.ride?.state === "launching" ? ride.ride.launch : ride.ride?.state === "ready" ? 0 : 1; // boat: ready on its logs until the cat launches it
-      const hx = c.place.x + (ride.cove.x - c.place.x) * k;
-      const hz = c.place.z + (ride.cove.z - c.place.z) * k;
-      yaw = Math.atan2(hx - cat.x, hz - cat.z);
+    // Follow the rendered hull rather than predicting its travel from
+    // elapsed time. On the logs it can roll in place for several seconds.
+    const hull = ride?.ride?.state === "launching" ? ride.ride.pose : ride?.afloat ? ride.state : null;
+    if (hull && g >= 0) {
+      const dx = hull.x - cat.x, dz = hull.z - cat.z;
+      if (Math.hypot(dx, dz) > 0.75) yaw = Math.atan2(dx, dz);
     }
     const f = c.frames ? (g < 0 ? c.frames.dive : c.frames.wide) : null;
     // Once movement resumes, yield the shot to the player immediately.
@@ -415,7 +417,16 @@ export function createJourney({ state, card, findLine, now, onChange = () => {},
       // boat glides and the straight-on yaw follows it.)
       const turn = f ? f.yaw - c.yaw : 0;
       camAim(yaw + turn, f ? f.elevation : g < 0 ? s.elevation : s.wide[0], f ? f.distance : g < 0 ? s.distance : s.wide[1], g < 0 ? 1.6 : s.follow ? 0.9 : 0.45, dt);
-      if (f) state.walker.lookAt?.(f.look, 1);
+      if (f && hull && g >= 0) {
+        // Aim between the cat and the moving hull. A fixed point from
+        // the opening shot can end up behind the camera as it swings.
+        const w = Math.min(0.48, 2.8 / Math.max(1, Math.hypot(hull.x - cat.x, hull.z - cat.z)));
+        state.walker.lookAt?.({
+          x: cat.x + (hull.x - cat.x) * w,
+          y: cat.y + 0.28 + (hull.y - cat.y) * w,
+          z: cat.z + (hull.z - cat.z) * w,
+        }, 1);
+      } else if (f) state.walker.lookAt?.(f.look, 1);
     } else if (cam.free) {
       camAim(cam.home.yaw, cam.home.elevation, cam.home.distance, 1.8, dt);
       state.walker.lookAt?.(null);
