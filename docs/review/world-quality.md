@@ -65,3 +65,26 @@ Repeat of the first revision loaded in 1625 ms with an 82.3 ms intro maximum. Pa
 - **Give water memory.** Prototype a small moving height and foam grid driven by paw, hull and rock impulses. Inject energy from relative speed, advect foam and decay it, then blend to offshore waves at the edge. Test a figure eight and a stationary cat. No wake should appear at rest in still water. Share impact timing with spatial audio.
 - **Build a playable night encounter.** A meow disturbs a pool of fireflies. Their path reveals a tide channel. A boat crossing leaves a luminous wake that briefly shows a submerged constellation. Reuse the interaction grid, prewarm the effect and stagger sound voices. Test whether players find the route without a prompt and whether repeat triggers remain smooth.
 - **Connect surfaces.** Compare continuous branch junctions, wind shelter, root litter, damp kelp and contact grit against the same triangle budget. Spend detail on silhouettes and contact zones first. Drop any layer that disappears in blind moving comparisons.
+
+## 13 December · frame delivery follow-up
+
+Previous production revision 76579a51. Classic stays the default. Open /?fps or /?renderer=unified&fps to see rendered callbacks per second versus target, the worst interval in the last sample, the renderer and quality level. Q0 is full quality. Walk for at least 15 seconds and compare the same view. Standing idle for six seconds deliberately lowers the target to 30. The counter runs locally, sends no reports and cannot tell whether every submitted frame reached the display.
+
+The old limiter restarted its timer after each accepted callback. This lost fractional refresh intervals. With ideal timestamps over 60 simulated seconds, the old and new callback rates were as follows.
+
+| Refresh Hz | Old fps | New fps |
+| ---: | ---: | ---: |
+| 60 | 60 | 60 |
+| 75 | 37.5 | 60 |
+| 90 | 45 | 60 |
+| 100 | 50 | 60 |
+| 120 | 60 | 60 |
+| 144 | 72 | 60 |
+| 165 | 55 | 60 |
+| 240 | 60 | 60 |
+
+The limiter carries the next deadline forward and discards debt on a long stall or pace change. Non-divisible refresh rates still have uneven intervals. The result on ideal 60 and 120 Hz displays is unchanged, so this alone cannot explain very slow performance on those screens.
+
+Classic previously ignored delivery intervals whenever mesh GPU timing was available. The governor now also checks actual intervals between selected animation callbacks. Sustained intervals above 1.5 times the target period trigger a reduction after one second, subject to the two-second minimum dwell since the last change. At 2.5 times the target period or worse it can skip straight to the first smaller ocean pass. This may lower detail sooner under browser or system contention. A synthetic 20 fps stream with a misleading 5 ms GPU timer reduced ocean scale to 0.82 on both budgets. Isolated 90 ms spikes did not. The startup grace period remains 2.5 seconds.
+
+All 18 quality tests passed and the entry module passed syntax checking. These simulations exclude GPU work. The cloud workspace lacked the dependencies for the full game suite and a hardware-backed replay. Next compare the overlay against presented frames and GPU spans on the device reporting the issue, including the first wake and a sustained forest run.

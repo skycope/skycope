@@ -56,7 +56,7 @@ import { HOME_VIEW } from "./loading-sky.js";
 // thread: discoveries, score inputs, photo mode, small moments (thread.js).
 import { createThread } from "./thread.js";
 // quality: render sizes and what to shed under load (src/quality.js).
-import { intervalCost, baseSettings, qualityLadder, renderSizes, createQualityState, stepQuality, pinQuality, qualitySettings } from "./quality.js";
+import { frameDue, intervalCost, baseSettings, qualityLadder, renderSizes, createQualityState, stepQuality, pinQuality, qualitySettings } from "./quality.js";
 // stability: the `?perf` event log scripts/stability.mjs reads.
 import { note, noteFrame, stabilityLog } from "./stability-log.js";
 import { previewDate } from "./moments.js";
@@ -122,7 +122,9 @@ const state = {
   pointers: new Map(),
   pinch: 0,
   lastInput: 0,
-  lastFrame: 0,
+  pacer: {},
+  lastFrame: null,
+  frameMsActual: 0,
   weatherFrame: 0,
   firstFrame: false,
   // renderSizes' coarse-grid fraction (1: full size; see REVEAL_MS).
@@ -1293,6 +1295,7 @@ function adaptQuality(deltaTime, cpuMs) {
   // say nothing about the steady cost.
   if (review || state.quality.pinned) return;
   if (state.revealedAt === undefined || performance.now() - state.revealedAt < 2500) return;
+  const frameMs = intervalCost(state.frameMsActual / 1000, settled());
   const mesh = state.landscape?.gpuMs ?? null;
   let sample;
   if (mesh !== null) {
@@ -1301,9 +1304,8 @@ function adaptQuality(deltaTime, cpuMs) {
     sample = { cost: Math.max(cpuMs, mesh + (state.gpuMs ?? mesh * 0.3)), source: "gpu" };
   } else {
     // Settled 30 fps pacing is intentional, not evidence of missed work.
-    const cost = intervalCost(deltaTime, settled());
-    if (!cost) return;
-    sample = { cost, source: "interval" };
+    if (!frameMs) return;
+    sample = { cost: frameMs, source: "interval" };
   }
   const level = state.quality.level;
   // stability: the budget restores only while the camera moves, and sheds
@@ -1315,7 +1317,7 @@ function adaptQuality(deltaTime, cpuMs) {
   const now = performance.now() / 1000;
   if (moved) state.budgetMoved = now;
   const still = now - (state.budgetMoved ?? 0) > 0.5;
-  state.quality = stepQuality(state.quality, { now, still, ...sample });
+  state.quality = stepQuality(state.quality, { now, still, frameMs, ...sample });
   // Applied before the next frame (tick), never inside this one: resizing
   // the sea's swap chain after its texture was acquired destroys it before
   // the submit.
@@ -1434,9 +1436,35 @@ function previewAt(minutes, labels = true) {
 function syncLoop() {
   cancelAnimationFrame(state.raf);
   state.raf = 0;
+  state.lastFrame = null;
+  state.pacer = {};
   if (!state.gpu || !state.renderFrame || document.hidden) return;
   if (motionPreference.matches) renderStill();
   else state.raf = requestAnimationFrame(tick);
+}
+
+// Optional local diagnostic. Count rendered callbacks only, excluding
+// idle tabs, and update the DOM at most once per second.
+const showFps = new URLSearchParams(location.search).has("fps");
+let meter, elapsedMs = 0, frames = 0, worstMs = 0;
+function measureCadence(ms) {
+  if (ms <= 0 || ms >= 1000) {
+    elapsedMs = frames = worstMs = 0;
+    return;
+  }
+  elapsedMs += ms;
+  frames++;
+  worstMs = Math.max(ms, worstMs);
+  if (elapsedMs < 1000) return;
+  if (!meter) {
+    meter = document.createElement("div");
+    meter.setAttribute("aria-hidden", "true");
+    meter.style.cssText = "position:fixed;left:12px;bottom:12px;z-index:9999;pointer-events:none;background:#101819dc;color:white;padding:5px 9px;border-radius:6px;font:12px monospace";
+    document.body.append(meter);
+  }
+  const fps = Math.round(frames * 1000 / elapsedMs);
+  meter.textContent = `${fps}/${state.targetFps} fps · worst ${Math.round(worstMs)} ms · ${unified ? "unified" : "classic"} · Q${state.quality.level}`;
+  elapsedMs = frames = worstMs = 0;
 }
 
 function tick(timestamp) {
@@ -1444,13 +1472,12 @@ function tick(timestamp) {
   measureRefresh(timestamp);
   // quality: the budget may pace below 60 under sustained load.
   const targetFps = Math.min(settled() ? IDLE_FPS : ACTIVE_FPS, state.settings.fps);
-  const interval = 1000 / targetFps;
   // (A DOM write only when the pacing changes, not every display refresh.)
   if (targetFps !== state.targetFps) {
     state.targetFps = targetFps;
     canvas.dataset.targetFps = String(targetFps);
   }
-  if (timestamp - state.lastFrame < interval - 3) return;
+  if (!frameDue(state.pacer, timestamp, targetFps)) return;
   // quality: a new level's sizes, at the frame boundary.
   if (state.qualityChanged || state.sizesPending) {
     state.atBoundary = true;
@@ -1459,8 +1486,10 @@ function tick(timestamp) {
     state.qualityChanged = state.sizesPending = false;
     state.atBoundary = false;
   }
+  state.frameMsActual = state.lastFrame === null ? 0 : timestamp - state.lastFrame;
   state.lastFrame = timestamp;
   frame(state.gpu, state.renderFrame);
+  if (showFps) measureCadence(state.frameMsActual);
 }
 
 function renderStill() {

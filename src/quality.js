@@ -153,6 +153,7 @@ export function createQualityState(ladder) {
   return {
     ladder,
     level: 0,
+    missed: 0,
     cost: null,
     source: null,
     changed: -Infinity,
@@ -168,7 +169,7 @@ export function createQualityState(ladder) {
 // One measurement in; the (new) state out. `now` is seconds; `cost` ms;
 // `source` "gpu" or "interval"; `still` the camera at rest. Never mutates
 // `state`.
-export function stepQuality(state, { now, cost, source, still = false }) {
+export function stepQuality(state, { now, cost, source, still = false, frameMs = 0 }) {
   if (state.pinned || !(cost > 0) || !Number.isFinite(cost)) return state;
   const s = { ...state };
   if (source !== s.source) {
@@ -183,6 +184,15 @@ export function stepQuality(state, { now, cost, source, still = false }) {
   s.cost = s.cost === null ? cost : s.cost + (cost - s.cost) * k;
   const tune = TUNING[source] ?? TUNING.interval;
   const period = 1000 / s.ladder[s.level].fps;
+  // GPU timers miss browser scheduling and presentation delays. Require
+  // a sustained shortfall before acting, even with a healthy timer.
+  s.missed = frameMs > period * 1.5 ? s.missed + dt : 0;
+  if (s.missed >= 1 && s.level < s.ladder.length - 1 && now - s.changed >= TUNING.dwellSevere) {
+    // Under 24 fps at a 60 fps target, reach the first cheaper water
+    // pass immediately instead of waiting through two cloud-only steps.
+    const water = frameMs >= period * 2.5 ? s.ladder.findIndex(l => l.seaScale < 1) : -1;
+    return change(s, Math.max(s.level + 1, water), now);
+  }
   const severe = s.cost > TUNING.severe * period * (source === "interval" ? tune.shed : 1);
   const over = s.level < s.ladder.length - 1 && s.cost > tune.shed * period;
   s.over = over ? s.over + dt : 0;
@@ -190,14 +200,14 @@ export function stepQuality(state, { now, cost, source, still = false }) {
   const patience = severe ? TUNING.shedAfterSevere : still ? TUNING.shedAfterStill : TUNING.shedAfter;
   if (over && s.over >= patience && since >= (severe ? TUNING.dwellSevere : TUNING.dwell)) return change(s, s.level + 1, now);
   const up = s.level - 1;
-  const roomy = up >= 0 && s.cost < tune.restore * (1000 / s.ladder[up].fps);
+  const roomy = s.missed === 0 && up >= 0 && s.cost < tune.restore * (1000 / s.ladder[up].fps);
   s.under = roomy ? s.under + dt : 0;
   if (roomy && !still && s.under >= TUNING.restoreAfter && since >= TUNING.restoreDwell && now >= s.notBefore[up]) return change(s, up, now);
   return s;
 }
 
 function change(s, level, now) {
-  const next = { ...s, level, changed: now, over: 0, under: 0, cost: null, lastSample: undefined };
+  const next = { ...s, level, changed: now, missed: 0, over: 0, under: 0, cost: null, lastSample: undefined };
   if (level > s.level && now - s.restoredAt < TUNING.failWindow) {
     // The level just restored could not hold: back off before retrying it.
     const failed = s.level;
@@ -238,4 +248,18 @@ export function easeBias(eased, target, dt, { rate = 0.06, quantum = 0.01 } = {}
 export function intervalCost(seconds, idle) {
   if (idle || !(seconds > 0 && seconds < 1)) return 0;
   return Math.min(100, seconds * 1000);
+}
+
+// Preserve fractional progress on displays whose refresh is not a
+// multiple of the cap. Discard debt after a stall or a change in pace.
+export function frameDue(pacer, timestamp, fps) {
+  const period = 1000 / fps;
+  if (pacer.fps !== fps || timestamp - pacer.next >= period) {
+    pacer.fps = fps;
+    pacer.next = timestamp + period;
+    return true;
+  }
+  if (timestamp + 1 < pacer.next) return false;
+  pacer.next += period;
+  return true;
 }

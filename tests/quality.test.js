@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   intervalCost,
+  frameDue,
   STEPS,
   TUNING,
   baseSettings,
@@ -204,4 +205,38 @@ test("slow frames trigger adaptation even below eight fps", () => {
   assert.ok(s.level > 0);
   assert.equal(intervalCost(1 / 30, true), 0);
   assert.equal(intervalCost(4, false), 0);
+});
+
+test("frame limiter holds the requested average across uneven display rates", () => {
+  for (const hz of [60, 75, 90, 100, 120, 144, 165, 240]) {
+    for (const fps of [30, 60]) {
+      let frames = 0;
+      const pacer = {};
+      for (let i = 0; i < hz * 10; i++) {
+        if (frameDue(pacer, i * 1000 / hz, fps)) frames++;
+      }
+      assert.ok(Math.abs(frames - 10 * fps) <= 1, `${hz} Hz yielded ${frames / 10} fps`);
+    }
+  }
+});
+
+test("waking from idle draws immediately and a stall creates no burst", () => {
+  const p = {};
+  assert.ok(frameDue(p, 0, 30));
+  assert.ok(frameDue(p, 8, 60));
+  assert.ok(frameDue(p, 1500, 60));
+  assert.ok(!frameDue(p, 1508, 60));
+  assert.ok(frameDue(p, 1517, 60));
+});
+
+test("sustained slow delivery overrides optimistic GPU readings, not isolated stalls", () => {
+  for (const light of [false, true]) {
+    let s = createQualityState(qualityLadder(baseSettings({ light })));
+    const step = (now, frameMs) => stepQuality(s, { now, cost: 5, source: "gpu", frameMs });
+    for (let i = 0; i < 180; i++) s = step(i / 60, i % 15 ? 16.67 : 90);
+    assert.equal(s.level, 0);
+    for (let i = 0; i < 25; i++) s = step(3 + i / 20, 50);
+    assert.equal(qualitySettings(s).seaScale, 0.82);
+    assert.equal(qualitySettings(s).fps, 60);
+  }
 });
