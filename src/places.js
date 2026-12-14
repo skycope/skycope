@@ -16,7 +16,8 @@ import { markSolid, SOLID_ORDER } from "./cat-coat.js";
 //
 //   createPlaces(group, seed, { light, shared }) → {
 //     pois: [{ id, title, x, z, r, foot?, top? }],
-//     obstacles: { trunks, domes },   // walker.js formats
+//     obstacles: { trunks, domes, waters },   // walker.js formats (waters:
+//                                     // still bodies, place-kit stillWater)
 //     blockers: [...],                // camera/body solids (blockers.js)
 //     update({ time, night, wind, eye, pose }), dispose() }
 
@@ -31,7 +32,7 @@ export function createPlaces(group, seed, { light = false, shared } = {}) {
   root.matrixAutoUpdate = false;
   group.add(root);
   const materials = createMaterials(shared);
-  const obstacles = { trunks: [], domes: [] };
+  const obstacles = { trunks: [], domes: [], waters: [] };
   const blockers = [];
   const built = [];
   for (const p of layout) {
@@ -52,6 +53,7 @@ export function createPlaces(group, seed, { light = false, shared } = {}) {
     if (b.extra) root.add(b.extra);
     obstacles.trunks.push(...b.surfaces.trunks);
     obstacles.domes.push(...b.surfaces.tiles);
+    obstacles.waters.push(...b.surfaces.waters);
     blockers.push(...b.surfaces.solids);
     built.push({ place: p, ...b });
   }

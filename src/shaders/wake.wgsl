@@ -469,3 +469,145 @@ export fn hull_shade(bed: vec2f, depth: f32, up: vec3f, hull: Hull) -> f32 {
   let soft = 0.06 + 0.05 * rise;
   return mix(0.08, 1.0, smoothstep(-soft, soft, e));
 }
+
+// ---- Other bodies in the water: seals, penguins, the whale (src/wake.js
+// `source`, animal-forms.js waterMark). Their own gate (texel 64), so a
+// seal off the rocks does not widen the cat's circle. Each source: the
+// froth where its body cuts the surface and the water it heaps ahead, a
+// short churned trail, and from each trail point rings sized to the body
+// (a penguin's are the cat's, a seal's longer, a whale's a slow swell of
+// rings); a big body smooths the water it has passed through (a whale's
+// "footprint"). Then the rings of entries, surfacings and footfalls.
+// At most SOURCES * SOURCE_TRAIL segments for a pixel inside every
+// source's circle at once; a pixel outside the gate pays one load.
+const MOVERS: i32 = 64;
+const SOURCES: i32 = 4;
+const SOURCE_TRAIL: i32 = 6;
+const MOVER_STRIDE: i32 = 9;
+const MOVER_RINGS: i32 = 101;
+const SOURCE_RINGS: i32 = 8;
+
+export fn movers_near(p: vec2f, wake: texture_2d<f32>) -> bool {
+  let gate = textureLoad(wake, vec2i(MOVERS, 0), 0);
+  let d = p - gate.xy;
+  return gate.z > 0.0 && dot(d, d) < gate.z * gate.z;
+}
+
+// A body of size r's ripples (wake.js sourceRipple): wavenumber, speed.
+fn source_k(r: f32) -> f32 {
+  return clamp(4.2 / max(r, 0.02), 2.2, 50.0);
+}
+fn source_speed(k: f32) -> f32 {
+  return max(0.3, 0.5 * sqrt(9.81 / k));
+}
+
+export fn movers_sea(p: vec2f, pixel: f32, time: f32, wake: texture_2d<f32>) -> RockSea {
+  var out: RockSea;
+  out.edge = 99.0;
+  var foam = 0.0;
+  var bubbles = 0.0;
+  var calm = 0.0;
+  let gate = textureLoad(wake, vec2i(MOVERS, 0), 0);
+  let packed = i32(gate.w);
+  let n = clamp(packed % 16, 0, SOURCES);
+  let m = clamp(packed / 16, 0, SOURCE_RINGS);
+  for (var s = 0; s < n; s++) {
+    let base = MOVERS + 1 + s * MOVER_STRIDE;
+    let bound = textureLoad(wake, vec2i(base + 2, 0), 0);
+    let bd = p - bound.xy;
+    if (bound.z <= 0.0 || dot(bd, bd) > bound.z * bound.z) { continue; }
+    let pose = textureLoad(wake, vec2i(base, 0), 0);
+    let shape = textureLoad(wake, vec2i(base + 1, 0), 0);
+    let speed = max(shape.x, 0.0);
+    let half = max(shape.y, 0.0);
+    let radius = max(shape.z, 0.02);
+    let k = source_k(radius);
+    let c = source_speed(k);
+    let life = min(9.0, 3.0 * sqrt(max(radius, 0.1) / 0.1));
+    let tau = 1.6 + radius * 2.5;
+    // Big bodies smooth the water behind them; a penguin's is nothing.
+    let slick = clamp((radius - 0.35) / 1.0, 0.0, 1.0);
+    let count = clamp(i32(shape.w), 0, SOURCE_TRAIL);
+    let head = textureLoad(wake, vec2i(base + 3, 0), 0);
+    var prev = select(head.xy, pose.xy, pose.w > 0.02);
+    var prev_age = select(max(time - head.z, 0.0), 0.0, pose.w > 0.02);
+    for (var i = 0; i < count; i++) {
+      let t = textureLoad(wake, vec2i(base + 3 + i, 0), 0);
+      let age = time - t.z;
+      if (age < 0.0 || t.w <= 0.0) { continue; }
+      // A full trail's oldest point fades as its successor comes due.
+      let keep = select(1.0, 1.0 - bound.w, i == SOURCE_TRAIL - 1);
+      let seg = t.xy - prev;
+      let h = clamp(dot(p - prev, seg) / max(dot(seg, seg), 1e-6), 0.0, 1.0);
+      let d = length(p - prev - seg * h);
+      let a = mix(prev_age, age, h);
+      let width = radius * (1.0 + a * 0.4) + 0.03;
+      let x = d / width;
+      if (x < 3.0) {
+        let fade = exp(-a / tau) * t.w * mix(1.0, keep, h);
+        let flank = exp(-(x - 0.85) * (x - 0.85) * 5.0);
+        foam = max(foam, fade * max(flank * 0.45, exp(-x * x * 1.5) * 0.25) * (1.0 - slick * 0.7));
+        bubbles = max(bubbles, fade * exp(-x * x) * 0.7);
+        calm = max(calm, slick * exp(-a / (tau * 3.0)) * exp(-x * x * 0.7) * t.w * keep * 0.75);
+      }
+      if (age < life) {
+        let front = c * age + radius;
+        let amp = (0.16 / k) * t.w * keep * exp(-age / (life * 0.35)) * sqrt(radius / (radius + c * age));
+        ripple(&out, p - t.xy, front, radius * 0.6 + 0.06 * age, amp, k, pixel);
+      }
+      prev = t.xy;
+      prev_age = age;
+    }
+    // The body where it cuts the water: a capsule along its heading.
+    if (pose.w > 0.02) {
+      let fwd = vec2f(sin(pose.z), cos(pose.z));
+      let side = vec2f(fwd.y, -fwd.x);
+      let q = p - pose.xy;
+      let u = dot(q, fwd);
+      let v = dot(q, side);
+      let cu = clamp(u, -half, half);
+      let off = vec2f(u - cu, v);
+      let edge = length(off) - radius;
+      let oe = max(edge, 0.0);
+      let reach = 0.03 + radius * 0.12 + min(speed, 2.5) * 0.04;
+      let cling = exp(-oe / reach) * smoothstep(-0.05, 0.0, edge) * pose.w;
+      foam = max(foam, cling * (0.3 + 0.4 * min(speed / 1.2, 1.0)) * (1.0 - slick * 0.5));
+      bubbles = max(bubbles, cling * 0.6);
+      // Water heaped before the head, drawn down along the flanks.
+      let ahead = smoothstep(-0.3, 0.6, (u - half * 0.4) / (radius + 0.1)) * 1.6 - 0.6;
+      let rise = min(speed, 2.5) * (0.01 + radius * 0.03) * pose.w;
+      let bump = exp(-oe / (radius * 0.6 + 0.05)) * rise * ahead;
+      let dir = (fwd * off.x + side * off.y) / max(length(off), 0.001);
+      out.height += bump;
+      out.slope -= dir * bump / (radius * 0.6 + 0.05) * step(0.0, edge);
+      out.occlusion = max(out.occlusion, exp(-oe / (0.1 + radius * 0.2)) * 0.4 * pose.w);
+      out.edge = min(out.edge, edge);
+    }
+  }
+  // Rings: an entry, a surfacing, a foot in the wash.
+  for (var j = 0; j < m; j++) {
+    let r = textureLoad(wake, vec2i(MOVER_RINGS + j, 0), 0);
+    let size = max(r.w, 0.02);
+    let age = time - r.z;
+    let k = source_k(size);
+    let c = source_speed(k);
+    let life = min(9.0, 3.0 * sqrt(max(size, 0.1) / 0.1));
+    if (age < 0.0 || age > life) { continue; }
+    let q = p - r.xy;
+    let front = c * age + size * 0.5;
+    let width = size * 0.5 + 0.08 * age;
+    let spread = size * (1.0 + sqrt(age));
+    let extent = max(front + 3.0 * width, spread * 3.0);
+    let q2 = dot(q, q);
+    if (q2 > extent * extent) { continue; }
+    ripple(&out, q, front, width, (0.18 / k) * exp(-age / (life * 0.35)) * sqrt(size / (size + c * age)), k, pixel);
+    let burst = exp(-age / (0.5 + size)) * exp(-q2 / (spread * spread));
+    foam = max(foam, burst * 0.7);
+    bubbles = max(bubbles, burst);
+  }
+  out.foam = min(foam, 1.0);
+  out.bubbles = min(bubbles, 1.0);
+  out.shelter = min(calm, 0.85);
+  out.lace = p * 2.4;
+  return out;
+}
