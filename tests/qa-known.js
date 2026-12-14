@@ -42,7 +42,6 @@ export const KNOWN = [
   { key: "pop-in/succulents", id: 'QA-10', title: "plants and rocks fill in at sizes the eye resolves" },
   { key: "pop-in/turf", id: 'QA-10', title: "plants and rocks fill in at sizes the eye resolves" },
   { key: "pop-in/wood", id: 'QA-10', title: "plants and rocks fill in at sizes the eye resolves" },
-  { key: "jolt/wisp", id: 'QA-16', title: "the wisp darts at accelerations no drifting light has, and more so at higher frame rates" },
   { key: "seam/bark-along", id: 'QA-22', title: "bark breaks at every trunk segment ring" },
   { key: "seam/bark-round", id: 'QA-22', title: "bark breaks at every trunk segment ring" },
   // The sweep's new rules (draft, overlap, placement, seam) found these on

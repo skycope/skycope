@@ -761,8 +761,11 @@ export function interactionMatrix(world, { hz = 30 } = {}) {
 // The wisp (the little light that leads): its mind runs without a browser
 // (wisp-mind.js), so its drawn position is traced like any mover while a
 // cat follows it, stops, runs, sits and calls. Flags a jump, a jolt (an
-// acceleration no light on a spring makes), a tremor (its travel reversing
-// several times a second), and going under the ground or into a trunk.
+// acceleration no light on a spring makes), more speed, acceleration or
+// jerk than a drifting light has (the same bounds at every frame rate), a
+// tremor (its travel reversing several times a second), and going under the
+// ground, into a trunk, a landmark's solid or the cat.
+export const WISP_BOUNDS = { speed: 12, accel: 25, jerkP99: 150, jerkMax: 1000, catClear: 0.35 };
 export async function wispCensus(world, { hz = 60 } = {}) {
   const { createWispMind } = await import('../src/wisp-mind.js');
   const dt = 1 / hz;
@@ -773,7 +776,7 @@ export async function wispCensus(world, { hz = 60 } = {}) {
   const inland = Math.atan2(ISLAND.x - HOME_START.x, ISLAND.z - HOME_START.z);
   placeCat(walker, HOME_START.x, HOME_START.z, inland);
   mind.appear(cat);
-  const stats = { frames: 0, maxStep: 0, maxSpeed: 0, accel: [], jolts: 0, teleports: 0, reversals: 0, movingSeconds: 0, under: 0, worstUnder: 0, inTrunk: 0, modes: new Set(), first: {} };
+  const stats = { frames: 0, maxStep: 0, maxSpeed: 0, accel: [], jerk: [], jolts: 0, teleports: 0, reversals: 0, movingSeconds: 0, under: 0, worstUnder: 0, inTrunk: 0, inSolid: 0, minCat: Infinity, minLens: Infinity, modes: new Set(), first: {} };
   let was = null;
   const phases = [
     ['follow at a walk', 35, () => ({ move: [0, 1], run: false, jump: false }), true],
@@ -803,8 +806,11 @@ export async function wispCensus(world, { hz = 60 } = {}) {
         const note = (kind) => { stats.first[kind] ??= { phase, mode: mind.mode, from: was.mode, t: +(f * dt).toFixed(2), step: +step.toFixed(2), at: [+now.x.toFixed(1), +now.y.toFixed(2), +now.z.toFixed(1)] }; };
         if (step > Math.max(0.35, 9 * Math.max(dt, 1 / 60) * 3)) { stats.teleports++; note('teleport'); now.v = null; }
         if (now.v && was.v) {
-          const a = Math.hypot(now.v[0] - was.v[0], now.v[1] - was.v[1], now.v[2] - was.v[2]) / dt;
+          now.a = [(now.v[0] - was.v[0]) / dt, (now.v[1] - was.v[1]) / dt, (now.v[2] - was.v[2]) / dt];
+          const a = Math.hypot(...now.a);
           stats.accel.push(a);
+          if (was.a) { stats.jerk.push(Math.hypot(now.a[0] - was.a[0], now.a[1] - was.a[1], now.a[2] - was.a[2]) / dt); if (stats.jerk.at(-1) > WISP_BOUNDS.jerkMax) note('jerk'); }
+          if (a > WISP_BOUNDS.accel) note('accel');
           if (a > 90 && a * dt > 0.6) { stats.jolts++; note('jolt'); }
           const s0 = Math.hypot(...was.v), s1 = Math.hypot(...now.v);
           if (s0 > 0.4 && s1 > 0.4) {
@@ -815,6 +821,10 @@ export async function wispCensus(world, { hz = 60 } = {}) {
       }
       const under = walker.surface(now.x, now.z) - now.y;
       if (under > 0.02) { stats.under++; if (under > stats.worstUnder) stats.worstUnder = under; }
+      if (walker.solids.distance(now.x, now.y, now.z, 0.5) < -0.02) { stats.inSolid++; stats.first.solid ??= { phase, mode: mind.mode, from: mind.mode, t: +(f * dt).toFixed(2), step: 0, at: [+now.x.toFixed(1), +now.y.toFixed(2), +now.z.toFixed(1)] }; }
+      stats.minCat = Math.min(stats.minCat, Math.hypot(now.x - cat.x, now.y - (cat.y + 0.2), now.z - cat.z));
+      const lens = walker.camera;
+      if (Number.isFinite(lens?.x)) stats.minLens = Math.min(stats.minLens, Math.hypot(now.x - lens.x, now.y - lens.y, now.z - lens.z));
       for (const t of world.obstacles.trunks) {
         if (Math.abs(t.x - now.x) > t.r || Math.abs(t.z - now.z) > t.r) continue;
         if (Math.hypot(t.x - now.x, t.z - now.z) < t.r - 0.03 && now.y < groundHeight(t.x, t.z) + 2) { stats.inTrunk++; break; }
@@ -823,15 +833,22 @@ export async function wispCensus(world, { hz = 60 } = {}) {
     }
   }
   stats.accel.sort((a, b) => a - b);
-  const row = { class: 'wisp', hz, frames: stats.frames, modes: [...stats.modes].join(' '), maxSpeed: +stats.maxSpeed.toFixed(2), maxStep: +stats.maxStep.toFixed(3), teleports: stats.teleports, accelP99: +quantile(stats.accel, 0.99).toFixed(1), accelMax: +(stats.accel.at(-1) ?? 0).toFixed(1), jolts: stats.jolts, reversalsPerMovingSecond: +(stats.reversals / Math.max(1, stats.movingSeconds)).toFixed(2), underGround: stats.under, worstUnder: +stats.worstUnder.toFixed(2), inTrunk: stats.inTrunk };
+  stats.jerk.sort((a, b) => a - b);
+  const B = WISP_BOUNDS;
+  const row = { class: 'wisp', hz, frames: stats.frames, modes: [...stats.modes].join(' '), maxSpeed: +stats.maxSpeed.toFixed(2), maxStep: +stats.maxStep.toFixed(3), teleports: stats.teleports, accelP99: +quantile(stats.accel, 0.99).toFixed(1), accelMax: +(stats.accel.at(-1) ?? 0).toFixed(1), jerkP99: +quantile(stats.jerk, 0.99).toFixed(0), jerkMax: +(stats.jerk.at(-1) ?? 0).toFixed(0), jolts: stats.jolts, reversalsPerMovingSecond: +(stats.reversals / Math.max(1, stats.movingSeconds)).toFixed(2), underGround: stats.under, worstUnder: +stats.worstUnder.toFixed(2), inTrunk: stats.inTrunk, inSolid: stats.inSolid, minCat: +stats.minCat.toFixed(2), minLens: +stats.minLens.toFixed(2) };
   const findings = [];
   const F = (rule, severity, message, at) => findings.push({ rule, class: 'wisp', seed: world.seed, hz, severity, message, at });
   const say = (k) => { const e = stats.first[k]; return e ? ` (first: ${e.phase}, mode ${e.from}→${e.mode}, t=${e.t}s, step ${e.step} m)` : ''; };
   if (stats.teleports) F('teleport', 3, `the wisp jumped up to ${stats.maxStep.toFixed(2)} m in one frame ${stats.teleports}× at ${hz} Hz${say('teleport')}`, stats.first.teleport?.at);
   if (stats.jolts) F('jolt', stats.jolts > 10 ? 3 : 2, `the wisp's velocity jolted (over 90 m/s², 0.6 m/s in a frame) ${stats.jolts}× at ${hz} Hz${say('jolt')}`, stats.first.jolt?.at);
+  if (row.maxSpeed > B.speed) F('speed', 2, `the wisp moved at ${row.maxSpeed} m/s at ${hz} Hz (a drifting light: at most ${B.speed})`);
+  if (row.accelMax > B.accel) F('accel', 2, `the wisp accelerated at ${row.accelMax} m/s² at ${hz} Hz (at most ${B.accel}, the same at every frame rate)${say('accel')}`, stats.first.accel?.at);
+  if (row.jerkP99 > B.jerkP99 || row.jerkMax > B.jerkMax) F('jerk', 2, `the wisp's acceleration changed at ${row.jerkP99} m/s³ (99th percentile; most ${row.jerkMax}) at ${hz} Hz: its path kinks (at most ${B.jerkP99} and ${B.jerkMax})${say('jerk')}`, stats.first.jerk?.at);
   if (row.reversalsPerMovingSecond > 1.5) F('jitter', 2, `the wisp reverses its travel ${row.reversalsPerMovingSecond}× per moving second at ${hz} Hz: its trail zigzags${say('reversal')}`);
   if (stats.under > 5) F('buried', 2, `the wisp was under the ground or a rock for ${stats.under} frame(s), up to ${stats.worstUnder.toFixed(2)} m`);
   if (stats.inTrunk > 5) F('buried', 2, `the wisp was inside a trunk for ${stats.inTrunk} frame(s)`);
+  if (stats.inSolid > 5) F('penetration', 2, `the wisp was inside a landmark's solid for ${stats.inSolid} frame(s)${say('solid')}`, stats.first.solid?.at);
+  if (stats.minCat < B.catClear) F('penetration', 2, `the wisp came within ${row.minCat} m of the middle of the cat's body (at least ${B.catClear})`);
   return { rows: [row], findings };
 }
 

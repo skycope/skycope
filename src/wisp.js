@@ -21,6 +21,9 @@ const smoothstep = THREE.MathUtils.smoothstep;
 // group, so positions are coast metres.
 
 const TRAIL = 14;
+// Seconds between the trail's points: 13 steps, about 0.22 s of streak
+// (what it drew at 60 Hz while moving before it was sampled evenly).
+const TRAIL_STEP = 1 / 60;
 const EMBERS = 6;
 // Slots: what each vertex belongs to (the ribbon's are RIBBON + index).
 const SLOT = { halo: 0, core: 1, kindle: 2, ember: 3, ribbon: 100 };
@@ -316,8 +319,11 @@ export function createWisp(group, { light = false } = {}) {
   let state = null;
   let surface = null;
   let magic = null;
-  let lastSample = -Infinity;
-  let lastTime = 0;
+  // The trail's sample times (index 0 is the head, always now), the next
+  // sample time, and the last frame's time (`head`: its position).
+  const stamps = new Float64Array(TRAIL).fill(-Infinity);
+  let lastSample = 0;
+  let lastTime = -Infinity;
   let paletteKey = "";
   const head = { x: 0, y: -100, z: 0 };
 
@@ -368,33 +374,36 @@ export function createWisp(group, { light = false } = {}) {
           uniforms.paletteCount.value = n;
         }
       }
-      // The trail: a new point whenever the wisp has moved a little (or a
-      // moment has passed); older points fade with age.
-      const dt = Math.max(0, time - lastTime);
-      lastTime = time;
+      // The trail: where it was every TRAIL_STEP seconds (interpolated
+      // between frames, so the points are even in time at any frame rate
+      // and the ribbon cannot kink or gap), the head where it is now; each
+      // point fades with its age. A leap (a jump of the clock, or of the
+      // light: a fall's streak is its trail) starts it afresh.
       const moved = Math.hypot(x - head.x, y - head.y, z - head.z);
-      // (Not when it falls out of the sky: a fall's streak is its trail.)
-      if (moved > 14) {
+      if (moved > 14 || time < lastTime || time - lastTime > 1) {
         for (let i = 0; i < TRAIL; i++) {
-          trail[i * 4] = x;
-          trail[i * 4 + 1] = y;
-          trail[i * 4 + 2] = z;
-          trail[i * 4 + 3] = 0;
+          trail.set([x, y, z, 0], i * 4);
+          stamps[i] = -Infinity;
         }
+        lastSample = Math.ceil(time / TRAIL_STEP) * TRAIL_STEP;
+        lastTime = time;
+        Object.assign(head, { x, y, z });
       }
-      if (moved > 0.05 || time - lastSample > 0.04) {
-        trail.copyWithin(4, 0, (TRAIL - 1) * 4);
-        lastSample = time;
-        head.x = x;
-        head.y = y;
-        head.z = z;
+      for (; lastSample <= time; lastSample += TRAIL_STEP) {
+        const f = time > lastTime ? (lastSample - lastTime) / (time - lastTime) : 1;
+        trail.copyWithin(8, 4, (TRAIL - 1) * 4);
+        stamps.copyWithin(2, 1, TRAIL - 1);
+        trail[4] = head.x + (x - head.x) * f;
+        trail[5] = head.y + (y - head.y) * f;
+        trail[6] = head.z + (z - head.z) * f;
+        stamps[1] = lastSample;
       }
-      trail[0] = x;
-      trail[1] = y;
-      trail[2] = z;
+      lastTime = time;
+      head.x = trail[0] = x;
+      head.y = trail[1] = y;
+      head.z = trail[2] = z;
       trail[3] = 1;
-      const fade = Math.exp(-dt * 2.6);
-      for (let i = 1; i < TRAIL; i++) trail[i * 4 + 3] *= fade;
+      for (let i = 1; i < TRAIL; i++) trail[i * 4 + 3] = Math.exp(-(time - stamps[i]) * 2.6);
     },
     dispose() {
       geometry.dispose();

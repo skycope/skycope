@@ -25,6 +25,8 @@ import { createWispMind, WISP } from "../src/wisp-mind.js";
 import { groundHeight, shoreDistance } from "../src/terrain.js";
 import { placesLayout } from "../src/place-layout.js";
 import { seededRandom } from "../src/random.js";
+import * as THREE from "three";
+import { createWisp } from "../src/wisp.js";
 
 const SWIM_LIMIT = 24;
 const HOME = { x: 12.906, z: 9.297 };
@@ -294,4 +296,82 @@ test("a cat pinned on a trunk gets the light back beside it, holding still", () 
   assert.ok(mind.distanceTo(cat.x, cat.z) < 2, `beside the cat (${mind.distanceTo(cat.x, cat.z).toFixed(2)} m)`);
   const spread = Math.max(...at.map(([x, z]) => Math.hypot(x - at[0][0], z - at[0][1])));
   assert.ok(spread < 0.3, `holding still (${spread.toFixed(2)} m)`);
+});
+
+// One body at every frame rate (qa: QA-16, the light darted at up to 376
+// m/s² at 120 Hz while it waited ahead). Follow, stop, run, sit and call,
+// at 30, 60 and 120 Hz: the same bounds on speed, acceleration and jerk at
+// each, and never inside the cat.
+function traceAt(hz) {
+  const dt = 1 / hz;
+  const mind = makeWisp();
+  const cat = makeCat();
+  mind.appear(cat);
+  const target = place("lighthouse");
+  const phases = [["walk", 30, 1.2], ["stop", 12, 0], ["run", 10, 3.2], ["sit", 20, 0], ["walk", 10, 1.2]];
+  const out = { accel: [], jerk: [], speed: 0, nearCat: Infinity };
+  let was = null;
+  for (const [phase, seconds, speed] of phases)
+    for (let f = 0; f < seconds * hz; f++) {
+      if (speed > 0) {
+        cat.sit = 0;
+        walkCat(cat, mind.position, dt, speed);
+      } else {
+        cat.speed = 0;
+        cat.sit = phase === "sit" ? 1 : 0;
+      }
+      mind.update(dt, { cat, target, call: phase === "sit" && f === 12 * hz, trying: speed > 0 });
+      const p = { x: mind.position.x, y: mind.position.y, z: mind.position.z };
+      out.nearCat = Math.min(out.nearCat, Math.hypot(p.x - cat.x, p.y - (cat.y + 0.2), p.z - cat.z));
+      if (was) {
+        p.v = [(p.x - was.x) / dt, (p.y - was.y) / dt, (p.z - was.z) / dt];
+        out.speed = Math.max(out.speed, Math.hypot(...p.v));
+        if (was.v) {
+          p.a = p.v.map((v, i) => (v - was.v[i]) / dt);
+          out.accel.push(Math.hypot(...p.a));
+          if (was.a) out.jerk.push(Math.hypot(...p.a.map((a, i) => (a - was.a[i]) / dt)));
+        }
+      }
+      was = p;
+    }
+  const q = (a, p) => [...a].sort((x, y) => x - y)[Math.floor(p * (a.length - 1))];
+  return { speed: out.speed, accel: q(out.accel, 1), accelP99: q(out.accel, 0.99), jerkP99: q(out.jerk, 0.99), nearCat: out.nearCat };
+}
+
+test("the light moves the same at 30, 60 and 120 Hz, with bounded speed, acceleration and jerk", () => {
+  const runs = [30, 60, 120].map((hz) => ({ hz, ...traceAt(hz) }));
+  for (const r of runs) {
+    assert.ok(r.speed < 12, `${r.hz} Hz: ${r.speed.toFixed(1)} m/s`);
+    assert.ok(r.accel < 25, `${r.hz} Hz: ${r.accel.toFixed(1)} m/s²`);
+    assert.ok(r.jerkP99 < 150, `${r.hz} Hz: jerk p99 ${r.jerkP99.toFixed(0)} m/s³`);
+    assert.ok(r.nearCat > 0.35, `${r.hz} Hz: ${r.nearCat.toFixed(2)} m from the cat's middle`);
+  }
+  const [a, , c] = runs;
+  assert.ok(Math.abs(a.accelP99 - c.accelP99) < 0.2 * c.accelP99, `acceleration p99 ${a.accelP99.toFixed(1)} at 30 Hz, ${c.accelP99.toFixed(1)} at 120`);
+  assert.ok(Math.abs(a.jerkP99 - c.jerkP99) < 0.35 * c.jerkP99, `jerk p99 ${a.jerkP99.toFixed(0)} at 30 Hz, ${c.jerkP99.toFixed(0)} at 120`);
+});
+
+test("the trail is sampled evenly in time: the same streak at 30, 60 and 120 Hz", () => {
+  const streak = (hz) => {
+    const wisp = createWisp(new THREE.Group());
+    const record = { position: [0, 2, 0], glow: 1, visible: true, colour: [1, 1, 1], streak: 0 };
+    wisp.follow(record, () => 0, null);
+    // A light moving at 5 m/s along a gentle curve for two seconds.
+    for (let f = 0; f <= 2 * hz; f++) {
+      const t = f / hz;
+      record.position[0] = 5 * t;
+      record.position[2] = Math.sin(t);
+      wisp.update(t, 0, 800);
+    }
+    return wisp.mesh.material.uniforms.trail.value;
+  };
+  const [a, b, c] = [30, 60, 120].map(streak);
+  for (let i = 1; i < 14; i++) {
+    // Even spacing: 5 m/s × 1/60 s between points (from point 1 on).
+    if (i > 1) assert.ok(Math.abs(c[(i - 1) * 4] - c[i * 4] - 5 / 60) < 1e-3, `point ${i} spaced ${(c[(i - 1) * 4] - c[i * 4]).toFixed(4)} m`);
+    for (const k of [0, 2, 3]) {
+      assert.ok(Math.abs(a[i * 4 + k] - c[i * 4 + k]) < 0.01, `point ${i}.${k}: ${a[i * 4 + k].toFixed(3)} at 30 Hz, ${c[i * 4 + k].toFixed(3)} at 120`);
+      assert.ok(Math.abs(b[i * 4 + k] - c[i * 4 + k]) < 0.01, `point ${i}.${k}: ${b[i * 4 + k].toFixed(3)} at 60 Hz, ${c[i * 4 + k].toFixed(3)} at 120`);
+    }
+  }
 });
