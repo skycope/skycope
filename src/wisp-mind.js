@@ -27,7 +27,7 @@
 import { groundHeight, shoreDistance, ISLAND } from "./terrain.js";
 import { seededRandom } from "./random.js";
 import { createRoutes } from "./wisp-route.js";
-import { createBlockers, primitiveDistance } from "./blockers.js";
+import { createBlockers, cylinder, primitiveDistance } from "./blockers.js";
 
 export const WISP = {
   // How high it waits while leading (inland, over the scrub, higher).
@@ -80,9 +80,11 @@ const MOTION = {
 // The integrator's step (s): every frame is cut into steps no longer.
 const STEP = 1 / 120;
 // The fields that keep it out of things: how far out each starts pushing
-// (m), and how hard each pushes (m/s² at its band's inner edge).
-const BAND = { ground: 0.15, trunk: 0.5, solid: 0.45, cat: 0.3 };
-const PUSH = { ground: 48, trunk: 24, solid: 24, cat: 24 };
+// (m), and how hard each pushes (m/s² at its band's inner edge). Behind the
+// solids' field, a hard stop this far out (m).
+const BAND = { ground: 0.15, solid: 0.45, cat: 0.3 };
+const PUSH = { ground: 48, solid: 24, cat: 24 };
+const STOP = 0.05;
 // The cat's body, as the light keeps clear of it: a sphere this far above
 // its feet, this big.
 const CAT = { y: 0.2, r: 0.42 };
@@ -90,7 +92,6 @@ const CAT = { y: 0.2, r: 0.42 };
 const SAND = 0.25;
 
 const TAU = Math.PI * 2;
-const NONE = [];
 // Modes nothing interrupts (a meow, a meteor, an animal).
 const BUSY = new Set(["dive", "fall", "landed", "rise", "reach", "aloft", "script"]);
 // Modes that place it rather than steer it.
@@ -101,9 +102,11 @@ export function createWispMind({ seed = 1, obstacles = null, surface = groundHei
   const random = seededRandom((seed ^ 0x3157a1) >>> 0);
   const world = obstacles ?? { trunks: [], domes: [] };
   const grid = obstacleGrid(world);
-  // The landmarks' walls, timbers and towers (not the milkwood's leafy
-  // crown: a light may go among leaves).
-  const solids = createBlockers((world.blockers ?? []).filter((p) => p.k !== 3), []);
+  // What it keeps out of: the landmarks' walls, timbers and towers (not the
+  // milkwood's leafy crown: a light may go among leaves), and every trunk,
+  // WISP.clear wide, up to its top.
+  const posts = grid.trunks.map((t) => cylinder(t.x, t.z, t.r + WISP.clear - STOP, t.top - 40, t.top));
+  const solids = createBlockers([...(world.blockers ?? []).filter((p) => p.k !== 3), ...posts], []);
   const reach = swimLimit - WISP.sea;
   // The body: where it is drawn, and its velocity. The goal its mind wants,
   // and the aim it is steering for (the goal, eased).
@@ -258,9 +261,6 @@ export function createWispMind({ seed = 1, obstacles = null, surface = groundHei
     // sand puff; -Infinity before it has.
     get landedAt() {
       return landedAt;
-    },
-    get clock() {
-      return clock;
     },
     // After a light: a climb to WISP.reach[lit] over 2.2 s, a hang, a slow
     // sink back (`lit`: lights lit, 0…6). With every light lit it does not
@@ -617,7 +617,7 @@ export function createWispMind({ seed = 1, obstacles = null, surface = groundHei
           goal.x = cat.x + Math.sin(orbit) * r;
           goal.z = cat.z + Math.cos(orbit) * r;
           goal.y = catY + 0.6;
-          if (since() > 2.6) set(previous === "hidden" ? "lead" : previous);
+          if (since() > 2.6) set(previous);
           break;
         }
         case "peek": {
@@ -812,10 +812,7 @@ export function createWispMind({ seed = 1, obstacles = null, surface = groundHei
       push.z = az;
       if (fields) {
         groundField(into, h);
-        if (!into) {
-          trunkField();
-          solidField();
-        }
+        if (!into) solidField();
         catField(cat, catY);
       }
       vel.x += push.x * h;
@@ -850,23 +847,8 @@ export function createWispMind({ seed = 1, obstacles = null, surface = groundHei
     floorFelt = Number.isFinite(floorFelt) && Math.abs(ahead - floorFelt) < 3 ? floorFelt + (ahead - floorFelt) * (1 - Math.exp(-h * 10)) : ahead;
     field(0, 1, 0, floorFelt + lift + BAND.ground - body.y, BAND.ground, PUSH.ground);
   }
-  // A trunk is solid up to its top, rounded over it: the distance from the
-  // body to its axis (and the way out, in `normal`), less its clearance.
-  function trunkGap(t) {
-    const dx = body.x - t.x;
-    const dy = Math.max(0, body.y - t.top);
-    const dz = body.z - t.z;
-    const d = Math.hypot(dx, dy, dz);
-    if (d > 1e-4) Object.assign(normal, { x: dx / d, y: dy / d, z: dz / d });
-    else Object.assign(normal, { x: 1, y: 0, z: 0 });
-    return d - t.r - WISP.clear;
-  }
-  function trunkField() {
-    for (const t of grid.trunksAt(body.x, body.z)) {
-      const gap = trunkGap(t);
-      field(normal.x, normal.y, normal.z, BAND.trunk - gap, BAND.trunk, PUSH.trunk);
-    }
-  }
+  // (A solid's distance is exact over its edges and tops, so the push is
+  // continuous there too.)
   function solidField() {
     const d = solids.distance(body.x, body.y, body.z, BAND.solid + 0.2);
     if (d >= BAND.solid) return;
@@ -910,12 +892,8 @@ export function createWispMind({ seed = 1, obstacles = null, surface = groundHei
   // ground or past the swim limit.
   function stops(into) {
     if (!into) {
-      for (const t of grid.trunksAt(body.x, body.z)) {
-        const gap = trunkGap(t);
-        if (gap < 0) shove(normal, -gap);
-      }
       const d = solids.distance(body.x, body.y, body.z, 0.3);
-      if (d < 0.05) shove(solidNormal(), 0.05 - d);
+      if (d < STOP) shove(solidNormal(), STOP - d);
     }
     const p = keepInside(body.x, body.z);
     body.x = p.x;
@@ -1168,19 +1146,19 @@ function obstacleGrid({ trunks = [], domes = [] }) {
         if (o.top !== undefined) c.trunks.push(o);
       }
   };
-  for (const t of trunks) {
+  const all = trunks.map((t) => {
     // Tall as its girth says (forest.js: r = height × 0.034 + 0.02), plus its crown.
     const height = Math.max(2, (t.r - 0.02) / 0.034);
-    add({ x: t.x, z: t.z, r: t.r, top: groundHeight(t.x, t.z) + height * 1.05 }, t.r + 1);
-  }
+    const o = { x: t.x, z: t.z, r: t.r, top: groundHeight(t.x, t.z) + height * 1.05 };
+    add(o, t.r + 1);
+    return o;
+  });
   for (const d of domes) add({ x: d.x, z: d.z, r: d.r }, d.r + 1);
   const at = (x, z) => cells.get(Math.floor(x / cell) * 4096 + Math.floor(z / cell));
   return {
+    trunks: all,
     near(x, z) {
       return at(x, z)?.all ?? empty;
-    },
-    trunksAt(x, z) {
-      return at(x, z)?.trunks ?? empty;
     },
     // Is the straight line (ax, az) → (bx, bz) clear of trunks?
     clearLine(ax, az, bx, bz, margin = 0) {
