@@ -519,10 +519,11 @@ export function createLandscape(canvas, seed, { light = false, worldFactory = nu
         const lowSun = THREE.MathUtils.smoothstep(sunWorld.y, 0.12, 0.38);
         for (let i = 0; i < 3; i++) {
           const albedo = luma * (SAND_TINT[i] + (LEAF_TINT[i] - SAND_TINT[i]) * tint);
-          // Half: the environment's own ground already returns the island's mean.
+          // A third: the environment's own ground already returns the island's
+          // mean, and at a half the coat went ginger on sand.
           // (A low sun's long shadows cover most of the ground nearby, and
           // this cannot see them: its share fades out below ~20°.)
-          catBounce[i] = albedo * (groundLight.sun[i] * openSky * openSky * lowSun + groundLight.sky[i] * (0.4 + 0.6 * openSky)) * 0.5;
+          catBounce[i] = albedo * (groundLight.sun[i] * openSky * openSky * lowSun + groundLight.sky[i] * (0.4 + 0.6 * openSky)) * 0.3;
         }
       }
       cat.update(pose, dt, time, surface, onStep, {

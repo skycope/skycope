@@ -223,8 +223,11 @@ Coat coatAt( vec3 p, vec4 region, vec3 n, vec3 flow, float nose, float mouth ) {
   // is a warm brown flecked finely with dark tips, redder low on the flanks.
   // The flecks are hair-sized: kept soft, so at a distance they average to
   // the ground instead of reading as salt-and-pepper noise.
-  vec3 agoutiLight = lin( vec3( 0.6, 0.52, 0.41 ) );
-  vec3 agoutiDark = lin( vec3( 0.41, 0.35, 0.27 ) );
+  // A shade lighter than it was (0.6, 0.52, 0.41 and 0.41, 0.35, 0.27) and
+  // no warmer (warmer went ginger under the grade), the stripes left as dark: the coat sat at the value of the
+  // forest floor and the sand's shade, and the markings were low in contrast.
+  vec3 agoutiLight = lin( vec3( 0.64, 0.555, 0.435 ) );
+  vec3 agoutiDark = lin( vec3( 0.435, 0.37, 0.285 ) );
   vec3 stripe = lin( vec3( 0.19, 0.145, 0.1 ) );
   vec3 cream = lin( vec3( 0.88, 0.8, 0.64 ) );
   #ifdef COAT_FILTERED
@@ -629,7 +632,10 @@ export function coatMaterial(uniforms, { shell = false, baked = false } = {}) {
           float rim = pow( 1.0 - clamp( dot( normal, normalize( vViewPosition ) ), 0.0, 1.0 ), 2.5 ) * ( 1.0 - furGloss );
           // Flow-oriented grazing scatter remains on the body at far LOD.
           float grazingFlow = 1.0 - abs( dot( furT, normalize( vViewPosition ) ) );
-          reflectedLight.indirectDiffuse *= 1.0 + rim * grazingFlow * ( 0.35 - vWet * 0.2 );
+          // Stronger on the edges that face the sky: under trees, with no sun
+          // on it, the coat's upper outline is what parts it from the floor.
+          float skyEdge = 0.5 + 0.5 * inverseTransformDirection( normal, viewMatrix ).y;
+          reflectedLight.indirectDiffuse *= 1.0 + rim * ( grazingFlow * 0.35 + skyEdge * 0.6 ) * ( 1.0 - vWet * 0.55 );
           #if NUM_HEMI_LIGHTS > 0
           if ( furGloss > 0.5 ) {
             // The cornea mirrors the sky above and the ground below.

@@ -152,7 +152,9 @@ export function createContactShadow(parent, uniforms) {
         float touch = 1.0 - smoothstep( 0.0, 0.035 * catScale, catPaws[ i ].z );
         paws += ( exp( -d2 / ( 0.00012 * s2 ) ) * 0.65 + exp( -d2 / ( 0.0006 * s2 ) ) * 0.35 ) * touch;
       }
-      float ao = clamp( body * 0.45 + paws * 0.6, 0.0, 0.8 );
+      // (Stronger than before the factor was encoded for the canvas: it had
+      // been darkening as its 2.2th power.)
+      float ao = clamp( body * 0.72 + paws * 0.85, 0.0, 0.92 );
       // The share of the light here that comes straight from the sun (the
       // same sun and sky the land is lit by, as for the prints): what the
       // body takes away, as a tree's shadow takes it from the sand beside
