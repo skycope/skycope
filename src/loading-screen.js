@@ -289,23 +289,45 @@ export function createLoadingScreen({ document: doc = globalThis.document, stora
   const SETTLE = "cubic-bezier(0.45, 0.05, 0.3, 1)";
   // Quick away from where it is, then slower and slower toward the next lamp.
   const DRIFT = "cubic-bezier(0.1, 0.62, 0.22, 1)";
-  const moveWisp = ([x, y], seconds, easing = SETTLE) => {
+  const HOP = 0.7;
+  const at = ([x, y]) => `translate3d(${(x * 100).toFixed(2)}vw, ${(y * 100).toFixed(2)}vh, 0)`;
+  let flight = null;
+  // To `point` over `seconds`; by way of `via` first (the lamp just
+  // reached, HOP seconds) when there is one. One transform animation from
+  // wherever the light is now, handed to the compositor whole, so both legs
+  // run while the build holds this thread. Without the Web Animations API
+  // (or with reduced motion) the CSS transition alone, straight to `point`.
+  const moveWisp = (point, seconds, easing = SETTLE, via = null) => {
     if (!wisp) return;
-    wisp.style.setProperty("--move", `${reduced ? 0 : seconds}s`);
+    const [x, y] = point;
+    const from = !reduced && typeof wisp.animate === "function" ? view.getComputedStyle?.(wisp).transform : null;
+    const flying = Boolean(from && from !== "none");
+    flight?.cancel();
+    flight = null;
+    wisp.style.setProperty("--move", `${reduced || flying ? 0 : seconds}s`);
     wisp.style.setProperty("--ease", easing);
     wisp.style.setProperty("--x", `${(x * 100).toFixed(2)}vw`);
     wisp.style.setProperty("--y", `${(y * 100).toFixed(2)}vh`);
+    if (!flying) return;
+    const frames = via
+      ? [{ transform: from, easing: SETTLE }, { transform: at(via), offset: HOP / (HOP + seconds), easing }, { transform: at(point) }]
+      : [{ transform: from, easing }, { transform: at(point) }];
+    flight = wisp.animate(frames, { duration: (seconds + (via ? HOP : 0)) * 1000, fill: "both" });
   };
-  // Up from low over the sea toward the horizon as the world builds: past
-  // the lamp of the milestone just reached and on toward the next one,
-  // slowing all the way (one transition, so it runs on the compositor
-  // while the build holds this thread). Reduced motion: lamp to lamp.
+  // Up from low over the sea toward the horizon as the world builds: to
+  // the lamp of the milestone just reached, then on toward the next one,
+  // slowing all the way. Reduced motion: lamp to lamp.
+  let reachedAt = -1e9;
   const placeWisp = () => {
     const h = horizonAt(tween?.to ?? scene.view);
     root.style.setProperty("--h", h.toFixed(4));
+    const on = (p) => [0.5, h + (1 - h) * wayAt(p)];
     const drift = reduced || !stage ? null : driftAfter(stage);
-    if (drift) moveWisp([0.5, h + (1 - h) * wayAt(drift.to)], drift.seconds, DRIFT);
-    else moveWisp([0.5, h + (1 - h) * wayAt(progress)], 2.4);
+    // The lamp first, while it is still ahead (a resize or the real
+    // camera arriving later must not send the light back to it).
+    const via = drift && LAMPS.includes(stage) && performance.now() - reachedAt < HOP * 1000 ? on(STAGES[stage]) : null;
+    if (drift) moveWisp(on(drift.to), drift.seconds, DRIFT, via);
+    else moveWisp(on(progress), 2.4);
   };
   const light = () => lamps.forEach((lamp, k) => STAGES[LAMPS[k]] <= progress + 1e-6 && (lamp.dataset.lit = ""));
   const paint = () => {
@@ -378,6 +400,8 @@ export function createLoadingScreen({ document: doc = globalThis.document, stora
     clearTimeout(resizeTimer);
     view.cancelAnimationFrame?.(fadeFrame);
     view.cancelAnimationFrame?.(pullFrame);
+    flight?.cancel();
+    flight = null;
     timers.forEach(clearTimeout);
     timers.length = 0;
     delete body?.dataset.focus;
@@ -424,7 +448,10 @@ export function createLoadingScreen({ document: doc = globalThis.document, stora
     progress(name) {
       if (state !== "loading") return;
       const next = progressAt(name, progress);
-      if (next > progress) stage = name;
+      if (next > progress) {
+        stage = name;
+        reachedAt = performance.now();
+      }
       setProgress(next);
       stamp();
       view.performance?.mark?.(`loading:${name}`);
@@ -460,6 +487,7 @@ export function createLoadingScreen({ document: doc = globalThis.document, stora
       // The last lamp; the light goes on toward the horizon while the
       // first frames settle.
       stage = "ready";
+      reachedAt = performance.now();
       setProgress(1);
       stamp();
       state = "arriving";
