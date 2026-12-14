@@ -3,7 +3,7 @@ import { seededRandom } from "./random.js";
 import { islandPoint, shoreRadius, ISLAND } from "./terrain.js";
 import {
   sculpt, ellipsoid, capsule, animalMaterial, animalMesh, DEFORM_GLSL, placeInstance, formGeometry, herdBounds,
-  clamp, smooth,
+  clamp, smooth, waterMark,
 } from "./animal-forms.js";
 
 // A southern right whale offshore (they come to the Cape coast in winter
@@ -132,7 +132,7 @@ export function createWhale(group, { seed, theta, light = false, spray = null })
   };
   const interest = { x: 0, y: 0, z: 0, kind: "whale", near: false, d: 0 };
   // The frame's distance to the cat and sea level, for the helpers below.
-  const ctx = { dc: 0, level: 0 };
+  const ctx = { dc: 0, level: 0, wake: null };
   function say(type, gain) {
     const w = whale;
     events.push({ type, x: w.x, z: w.z, d: ctx.dc, gain: gain * clamp(1 - ctx.dc / 260, 0, 1) });
@@ -176,9 +176,11 @@ export function createWhale(group, { seed, theta, light = false, spray = null })
     spray.emit({ x: w.x, y: level + 1, z: w.z, count: Math.round(n / 2), vy: 2, spread: 4, size: 2.4, grow: 2.5, life: 4.5, fall: 0.12, drag: 1, opacity: 0.5 });
   }
   function splashTail(w, level) {
-    if (!spray) return;
     const fx = Math.sin(w.heading);
     const fz = Math.cos(w.heading);
+    // The flukes' rings on the water, the same frame as the crack.
+    ctx.wake?.ring(w.x - fx * 7, w.z - fz * 7, 0.9, 1.2);
+    if (!spray) return;
     spray.emit({ x: w.x - fx * 7, y: level + 0.3, z: w.z - fz * 7, count: light ? 12 : 24, vy: 5, spread: 3.5, size: 0.8, grow: 1.6, life: 2, fall: 0.9, drag: 0.4, opacity: 0.85 });
   }
   let show = 0;
@@ -191,7 +193,7 @@ export function createWhale(group, { seed, theta, light = false, spray = null })
     pois: [],
     events,
     whale,
-    update({ dt, time, night, wind, pose, water, eye }) {
+    update({ dt, time, night, wind, pose, water, eye, wake = null }) {
       shared.time.value = time;
       const w = whale;
       // Cruise along the beat, slowly, turning back at its ends.
@@ -215,6 +217,7 @@ export function createWhale(group, { seed, theta, light = false, spray = null })
       const level = water ? finite(water(w.x, w.z).level) : 0;
       ctx.dc = dc;
       ctx.level = level;
+      ctx.wake = wake;
       let y = -4;
       let pitch = 0;
       let roll = 0;
@@ -276,11 +279,6 @@ export function createWhale(group, { seed, theta, light = false, spray = null })
           say("breach", 1);
           splash(w, level, 0.5);
         }
-        if (!w.crashed && k > 0.7) {
-          w.crashed = true;
-          say("crash", 1);
-          splash(w, level, 1);
-        }
         if (k >= 1) go("under", 30 + random() * 40);
       } else if (w.state === "slap" || w.state === "sail") {
         // Head down, flukes up: slapped down (with a crack) or held aloft in
@@ -304,6 +302,13 @@ export function createWhale(group, { seed, theta, light = false, spray = null })
         if (k >= 1) go("under", 40 + random() * 40);
       }
       w.y += (y + level - w.y) * Math.min(1, dt * (w.state === "breach" ? 30 : 1.4));
+      // The water: its footprint, its back's froth and rings where it breaks the surface; a breach comes down when the body meets the sea, so the crash, the rings and the spray are one frame (animal-forms.js).
+      const hit = waterMark(wake, w, { x: w.x, z: w.z, y: w.y, heading: w.heading, level: water ? water(w.x, w.z).level : 0, radius: 1.6, length: 14.6, eye: eye ?? pose, light });
+      if (w.state === "breach" && !w.crashed && (hit > 0 || w.t / 6.5 > 0.8) && w.t / 6.5 > 0.5) {
+        w.crashed = true;
+        say("crash", 1);
+        splash(w, level, 1);
+      }
       w.pitch += (pitch - w.pitch) * Math.min(1, dt * (w.state === "breach" ? 10 : 1.2));
       w.roll += (roll - w.roll) * Math.min(1, dt * (w.state === "breach" ? 6 : 1));
       w.arch += (arch - w.arch) * Math.min(1, dt * 1.5);

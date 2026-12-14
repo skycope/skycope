@@ -3,7 +3,7 @@ import { seededRandom } from "./random.js";
 import { islandPoint, shoreDistance, ISLAND } from "./terrain.js";
 import {
   sculpt, ellipsoid, capsule, animalMaterial, animalMesh, DEFORM_GLSL, placeInstance, formGeometry, herdBounds,
-  surfaceOf, domeHeight, wrap, clamp, smooth, turnToward, WORLD_SCALE,
+  surfaceOf, domeHeight, wrap, clamp, smooth, turnToward, WORLD_SCALE, waterMark,
 } from "./animal-forms.js";
 
 // Cape fur seals hauled out on a boulder at the waterline: they loll in the
@@ -281,7 +281,7 @@ export function createSeals(group, { seed, domes, cluster, light = false, blobs 
     events,
     seals,
     rock: rockCentre,
-    update({ dt, time, night, pose, water, eye = null }) {
+    update({ dt, time, night, pose, water, eye = null, wake = null }) {
       clock += dt;
       shared.time.value = time;
       sea0 = water;
@@ -420,8 +420,6 @@ export function createSeals(group, { seed, domes, cluster, light = false, blobs 
             s.state = "swim";
             s.wet = 1;
             s.target = sea(s, 8 + random() * 6);
-            say("splash", s, dc, 1);
-            spray?.emit({ x: s.x, y: level + 0.1, z: s.z, count: light ? 10 : 18, vx: s.vx * 0.2, vy: 2.4, vz: s.vz * 0.2, spread: 1.4, size: 0.18, grow: 0.5, life: 1.1, fall: 0.85, drag: 0.6, opacity: 0.85 });
           }
         }
         if (s.state === "swim" || s.state === "play" || s.state === "climb-swim") {
@@ -515,7 +513,6 @@ export function createSeals(group, { seed, domes, cluster, light = false, blobs 
             const arc = Math.sin(Math.PI * k);
             y = level - 0.45 + arc * 0.75;
             s.pitchTarget = -Math.cos(Math.PI * k) * 0.7;
-            if (k < s.lastK) say("splash", s, dc, 0.35);
             s.lastK = k;
           } else s.pitchTarget = 0;
           s.y = y;
@@ -583,6 +580,9 @@ export function createSeals(group, { seed, domes, cluster, light = false, blobs 
           slope = Math.atan2(surface(s.x - fx, s.z - fz) - surface(s.x + fx, s.z + fz), 1.1);
         }
         placeInstance(mesh, s.i, s.x, s.y, s.z, s.heading, clamp(s.pitch + slope, -1.3, 1.3), s.roll, s.size * grow);
+        // The water: its wake, rings, entry spray, and the splash heard with them (animal-forms.js).
+        const splashed = waterMark(wake, s, { x: s.x, z: s.z, y: s.y + 0.14 * s.size, heading: s.heading, level: sea0 ? sea0(s.x, s.z).level : -Infinity, radius: 0.14 * s.size, length: 1.5 * s.size, bed: s.state === "gallop" || s.state === "home" || s.state === "climb" ? surface(s.x, s.z) : -Infinity, standing: s.state !== "swim" && s.state !== "play" && s.state !== "leap" && s.state !== "climb-swim", eye: eye ?? pose, spray, light });
+        if (splashed) say("splash", s, dc, Math.min(1, splashed));
         bounds.add(s.x, s.y, s.z, 1.15 * s.size);
         attrs.pose.setXYZW(s.i, s.headYaw, s.headPitch, s.lift, s.bend);
         attrs.pose2.setXYZW(s.i, s.fore, s.scratch, s.gait, s.gaitAmp);

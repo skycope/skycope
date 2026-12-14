@@ -78,6 +78,10 @@ const SKEW = [0.3, 0.6, -0.3, -0.6];
 // cat's trail through it.
 export function createWalker(obstacles, sea = null, wake = null) {
   const grid = spatialGrid(obstacles);
+  // Still water the places hold (the pool, place-kit.js stillWater): the
+  // cat wades in it as in the sea, and the wake ripples it, not the sea.
+  const stills = obstacles.waters ?? [];
+  wake?.still?.(stills);
   // solid: the landmarks' walls, towers, timbers and limbs (places.js).
   const solids = createBlockers(obstacles.blockers ?? [], obstacles.bodies ?? []);
   const cat = {
@@ -831,7 +835,10 @@ export function createWalker(obstacles, sea = null, wake = null) {
   }
 
   function waterAt(x, z, bed) {
-    return sea ? sea.at(x, z, bed, true) : NO_WATER;
+    const w = sea ? sea.at(x, z, bed, true) : NO_WATER;
+    // A pool over the point stands above the sea there: its level, no swell.
+    for (const s of stills) if (s.level > w.level && s.contains(x, z)) return s.at(x, z);
+    return w;
   }
 
   // The rig jumps to where camera.yaw, elevation, distance and targetY say
