@@ -42,6 +42,9 @@ const SHORE = `__kit.shore = (t, inland) => {
 }`;
 ROUTES.custom = { pre: arg("pre", "true"), live: 1200, at: () => arg("at", "true") };
 const route = ROUTES[ROUTE];
+// Every round settles live (the follow camera eases in real time: frames
+// stepped back to back barely advance it, and two tabs then differ).
+route.live ??= 1200;
 const browser = await launch({ cdp: CDP, profile: join(OUT, "profile") });
 try {
   const tabs = [];
@@ -87,7 +90,7 @@ try {
   }
   if (SHOTS) for (const t of tabs) {
     await t.tab.activate();
-    await t.tab.evaluate(`${route.at(0)}; __kit.step(6); true`);
+    await t.tab.evaluate(`__kit.resume(); ${route.at(0)}; true`); await sleep(1500); await t.tab.evaluate(`await __kit.pause(); __kit.step(2); true`);
     const shot = await t.tab.send("Page.captureScreenshot", { format: "png" });
     await writeFile(join(SHOTS, `${ROUTE}-${t.name}.png`), Buffer.from(shot.result.data, "base64"));
   }
