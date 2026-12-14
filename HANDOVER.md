@@ -2,6 +2,15 @@
 
 For the next lead session. Read this, then `docs/progress/status.js` (the board), then `docs/review/qa-register.md`.
 
+## The rule that guides everything
+
+Sky, 15 December: "performance is the overarching theme - this is what should guide everything."
+
+- Every brief states its frame budget. Every change, visual or behavioural, comes back with an interleaved whole-frame A/B (`scripts/hw/ab.mjs`) in the scenes it touches; no A/B, no deploy.
+- Rank work that frees frame time first. Spend on realism only from measured headroom (`docs/review/performance-pass.md`: about 7.8 ms spare in the forest, 5 to 7 swimming, 2 in a storm, little at sea).
+- Debt from 14 December, to pay first: these went live WITHOUT an A/B and need one each (forest, shore, storm forest, swimming, sea-back, boat near shore, at Q0): the lighting and colour pass, the rebuilt camera (CPU), tide pool and animal wakes (wake shader worst case went from 37 to 61 trail segments per pixel), seals/penguins/birds (CPU), wisp (fixed 1/120 s substeps), floating-parts (+2,400 triangles on the far milkwood). Revert or fix anything that costs frames.
+- The governor now sheds quality only when frames arrive late; verify that on a real display, and on a phone.
+
 ## State
 
 - **Live:** `master` = `magic-round2` = `62997a5` plus this handover commit. 469 tests pass, 0 fail, 30 known findings tracked as `todo`. Six shaders validate. Build passes.
