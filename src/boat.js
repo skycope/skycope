@@ -215,7 +215,10 @@ export function createBoat(land, { light = false, shared, landmark, hull = null,
       ride.attachHull(hull);
       // The post in the cove: the cat swims round it, the boat fends off it.
       const p = ride.post;
-      postBody = capsule({ x: p.x, y: p.bed - 0.3, z: p.z }, { x: p.x, y: POST.top, z: p.z }, 0.09, { live: false });
+      // (No obstacle to the lens: a 9 cm post between it and the cat is
+      // dissolved by the hull's shader, see the hints; as a lens solid it
+      // drew the whole boom in, in one frame, whenever the boat lay by it.)
+      postBody = capsule({ x: p.x, y: p.bed - 0.3, z: p.z }, { x: p.x, y: POST.top, z: p.z }, 0.09, { live: false, lens: false });
       walker.solids.addBody(postBody);
       postMesh = new THREE.Mesh(buildPost(p.bed - 0.3, seed), wood);
       postMesh.matrixAutoUpdate = false;

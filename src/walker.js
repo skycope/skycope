@@ -167,6 +167,10 @@ export function createWalker(obstacles, sea = null, wake = null) {
     look: { x: 0, v: 0 }, lookAt: null,
     // How far up (0…1 of 1.6 m) the look-down-from-above view is clear.
     up: 1,
+    // boat: how far the rig is the boat's (0 ashore … 1 afloat), eased, so
+    // the pivot's height and the look's lift do not step at the hop aboard
+    // or ashore; and how far a solid has drawn the lens in afloat (1 clear).
+    afloat: 0, pull: 1,
     // What the rig last wrote to camera.yaw, elevation, distance, targetY.
     wrote: [NaN, NaN, NaN, NaN],
   };
@@ -177,6 +181,8 @@ export function createWalker(obstacles, sea = null, wake = null) {
   // Where the aim is easing to when it is not simply following: the slow
   // drift of sitting to watch the sky. { yaw, elevation, distance, rate }
   let goal = null;
+  // The boom easing back to where a ceremony found it (see `settleTo`).
+  let homing = null;
   let free = false;
   // A point the view turns partly toward ({ x, y, z, share }), or null.
   let look = null;
@@ -232,12 +238,14 @@ export function createWalker(obstacles, sea = null, wake = null) {
     // drag's uneven pointer steps and a wheel's notches come out smooth.
     orbit(dx, dy) {
       goal = null;
+      homing = null;
       aim.yaw += dx;
       heldX = heldZ = 0;
       aim.elevation = free ? clamp(aim.elevation + dy, FREE.low, FREE.high) : clamp(aim.elevation + dy, 0.06, 1.2);
       if (!free) rt.lastDrag = rt.clock;
     },
     zoom(factor) {
+      homing = null;
       if (free) {
         aim.distance = clamp(aim.distance * factor, FREE.min, FREE.max);
         return;
@@ -259,11 +267,20 @@ export function createWalker(obstacles, sea = null, wake = null) {
       }
       free = Boolean(on);
       goal = null;
+      homing = null;
       if (!free) {
         aim.elevation = clamp(aim.elevation, 0.06, 1.2);
         aim.distance = clamp(aim.distance, CAMERA.min, CAMERA.max);
         rt.lastDrag = rt.clock;
       }
+    },
+    // A shot that yields to the player hands the boom back where it found
+    // it: the follow camera eases to that elevation and distance (the yaw is
+    // the player's) at a shot's own rates, until a drag or a wheel takes
+    // over. Without it a ceremony's high wide shot stayed for good: the
+    // boat's launch was then watched from straight overhead.
+    settleTo(view) {
+      homing = view && !free ? { elevation: clamp(view.elevation, 0.06, 1.2), distance: clamp(view.distance, CAMERA.min, CAMERA.max) } : null;
     },
     // Turn the view partly (`share` 0…1) toward a point (coast x, y, z),
     // keeping the cat in the frame; null turns back to the cat.
@@ -866,6 +883,7 @@ export function createWalker(obstacles, sea = null, wake = null) {
       // drag wins for a while), only once the bow has come round toward
       // where the cat is steering: sooner would drag the steering with it.
       const v = ride.view;
+      homing = null;
       if (rt.clock - rt.lastDrag > 2.5) {
         const rate = (0.45 + 0.5 * Math.min(1, Math.abs(v.speed) / 1.5)) * smooth(0.5, 0.95, v.align ?? 1);
         aim.yaw += clamp(wrap(v.heading - aim.yaw) * rate, -0.85, 0.85) * dt;
@@ -874,6 +892,13 @@ export function createWalker(obstacles, sea = null, wake = null) {
       aim.elevation = clamp(aim.elevation, BOAT_VIEW.low, BOAT_VIEW.high);
     } else {
       if (!free && (aim.distance > CAMERA.max || aim.distance < CAMERA.min)) aim.distance = clamp(aim.distance, CAMERA.min, CAMERA.max);
+      if (homing && !free) {
+        const k = 1 - Math.exp(-dt * 1.8);
+        const de = homing.elevation - aim.elevation, dd = homing.distance - aim.distance;
+        aim.elevation += clamp(de * k, -0.55 * dt, 0.55 * dt);
+        aim.distance += clamp(dd * k, -3.2 * dt, 3.2 * dt);
+        if (Math.abs(de) < 0.004 && Math.abs(dd) < 0.02) homing = null;
+      }
       // Swing round behind the cat while it walks, unless the viewer is
       // steering the camera themselves.
       if (moving && !free && rt.clock - rt.lastDrag > 1.2) {
@@ -910,7 +935,8 @@ export function createWalker(obstacles, sea = null, wake = null) {
     const tx = spring(rig.px, cx, afloat ? RIG.pivot * 0.3 : RIG.pivot, dt);
     const tz = spring(rig.pz, cz, afloat ? RIG.pivot * 0.3 : RIG.pivot, dt);
     camera.targetY = spring(rig.py, cy, afloat ? 1.2 : RIG.pivotY, dt);
-    const ty = camera.targetY + (afloat ? 0.35 : 0.26 * CAT_SCALE);
+    rig.afloat = dt === 0 ? (afloat ? 1 : 0) : rig.afloat + ((afloat ? 1 : 0) - rig.afloat) * (1 - Math.exp(-dt * 3));
+    const ty = camera.targetY + 0.26 * CAT_SCALE + (0.35 - 0.26 * CAT_SCALE) * rig.afloat;
     const horizontal = Math.cos(camera.elevation) * camera.distance;
     const rise = Math.sin(camera.elevation) * camera.distance;
     const sin = Math.sin(camera.yaw);
@@ -968,7 +994,7 @@ export function createWalker(obstacles, sea = null, wake = null) {
     // Sweep the actual spring-smoothed boom, not just the endpoint.
     // A thin wall can pass entirely between the cat and a clear lens
     // when orbiting. The ideal arm above already uses a wider margin.
-    pullClear(tx, ty, tz);
+    pullClear(tx, ty, tz, afloat ? dt : -1);
     // Pulled right in to the cat's back: look down on it from above
     // instead, as far up as is clear, blending in as the boom shortens
     // (a switch here flicked between the two views frame to frame).
@@ -993,7 +1019,7 @@ export function createWalker(obstacles, sea = null, wake = null) {
     const dx = tx - camera.x;
     const dz = tz - camera.z;
     let azimuth = Math.atan2(dx, dz);
-    let pitch = Math.atan2(ty - camera.y, hyp(dx, dz)) + LOOK_LIFT * (afloat ? 0.6 : 1);
+    let pitch = Math.atan2(ty - camera.y, hyp(dx, dz)) + LOOK_LIFT * (1 - 0.4 * rig.afloat);
     const share = spring(rig.look, look ? look.share : 0, 3, dt);
     if (look) {
       // The wide shot may choose a different line past an obstacle.
@@ -1031,8 +1057,16 @@ export function createWalker(obstacles, sea = null, wake = null) {
 
   // The lens drawn in along the line to the pivot until it is clear of the
   // landmarks' solids.
-  function pullClear(tx, ty, tz) {
-    const f = solids.trace(tx, ty, tz, camera.x, camera.y, camera.z, LENS_GUARD, true);
+  // boat: afloat (`ease` ≥ 0, the frame's dt) the draw-in is eased: the
+  // pivot is the hull's middle, and a landmark's timber passing through it
+  // (the wreck's ribs, a jetty pile) put the lens on the pivot in one frame,
+  // a cut of the whole boom's length.
+  function pullClear(tx, ty, tz, ease = -1) {
+    let f = solids.trace(tx, ty, tz, camera.x, camera.y, camera.z, LENS_GUARD, true);
+    if (ease >= 0) {
+      rig.pull = ease === 0 ? f : rig.pull + (f - rig.pull) * (1 - Math.exp(-ease * (f < rig.pull ? 6 : 2)));
+      f = rig.pull;
+    } else rig.pull = 1;
     if (f >= 1) return;
     camera.x = tx + (camera.x - tx) * f;
     camera.y = ty + (camera.y - ty) * f;
