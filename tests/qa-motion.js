@@ -280,7 +280,7 @@ function createGaitMeter(world) {
 // A hitch: an acceleration no spring makes (m/s², °/s²) that also moves the
 // picture (a change of m/s, °/s within the frame).
 const HITCH = { accel: 54, dv: 0.4, alpha: 1680, dw: 14 };
-function traces(world) {
+export function traces(world) {
   const { walker } = world;
   const home = HOME_START;
   const inland = Math.atan2(ISLAND.x - home.x, ISLAND.z - home.z);
@@ -336,7 +336,7 @@ function traces(world) {
   return list;
 }
 
-export function cameraCensus(world, { hz = 60, only = null } = {}) {
+export function cameraCensus(world, { hz = 60, only = null, onFrame = null } = {}) {
   const dt = 1 / hz;
   const { walker } = world;
   const rows = [], findings = [];
@@ -377,6 +377,7 @@ export function cameraCensus(world, { hz = 60, only = null } = {}) {
           if (dw > worstAng) { worstAng = dw; angWorstAt = +t.toFixed(2); }
         }
       }
+      onFrame?.({ trace: trace.id, f, t, now, prev });
       prev2 = prev; prev = now;
       catWas[0] = cat.x; catWas[1] = cat.z; catWas[2] = cat.y;
       // The lens inside something, or under the ground.

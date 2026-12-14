@@ -9,6 +9,12 @@
 // `lens: false` keeps a primitive out of the camera's way (a penguin is too
 // small to pull the arm in for).
 //
+// To the camera every primitive is either a stick (thin across two of its
+// three dimensions: a rib, a limb, a post, a pile) or a slab (a wall, a
+// tower, a hull, a crown). The boom draws in for a slab as it nears the
+// line to the cat; a stick it passes, unless the stick goes on hiding the
+// cat (walker.js, the boom's clearance solve).
+//
 //   roof(x0, z0, cell, n, under, over) – a coarse crown: per cell, solid
 //                                      between `under` and `over` (the
 //                                      milkwood's leaves and limbs)
@@ -21,6 +27,8 @@
 // are few and are tested directly. Nothing allocates per query.
 
 const CELL = 4;
+// Under this across (m), a primitive is a stick to the camera.
+export const STICK = 0.5;
 const KEY = (i, j) => i * 4096 + j;
 
 export function box(x, z, yaw, hu, hv, y0, y1, extra = {}) {
@@ -108,7 +116,7 @@ export function createBlockers(list = [], bodies = []) {
   // The primitives near a segment's footprint, gathered once per query.
   const near = [];
   let count = 0;
-  const gather = (x0, z0, x1, z1, margin, bodyOnly = false, boom = false) => {
+  const gather = (x0, z0, x1, z1, margin, bodyOnly = false) => {
     const stamp = ++queryId;
     const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
     const rx = Math.abs(x1 - x0) / 2 + margin, rz = Math.abs(z1 - z0) / 2 + margin;
@@ -120,7 +128,7 @@ export function createBlockers(list = [], bodies = []) {
         const c = cells.get(KEY(i, j));
         if (!c) continue;
         for (const p of c) {
-          if (p.mark === stamp || (bodyOnly ? p.body === false : p.lens === false || (boom && p.liftOver))) continue;
+          if (p.mark === stamp || (bodyOnly ? p.body === false : p.lens === false)) continue;
           p.mark = stamp;
           // Cell overlap can gather the entire wreck for a single paw.
           // Reject by the primitive's enclosing disc before SDF work.
@@ -129,7 +137,7 @@ export function createBlockers(list = [], bodies = []) {
         }
       }
     for (const p of bodies) {
-      if (p.live === false || (bodyOnly ? p.body === false : p.lens === false || (boom && p.liftOver))) continue;
+      if (p.live === false || (bodyOnly ? p.body === false : p.lens === false)) continue;
       if (Math.abs(p.x - cx) > rx + p.r || Math.abs(p.z - cz) > rz + p.r) continue;
       near[count++] = p;
     }
@@ -144,33 +152,43 @@ export function createBlockers(list = [], bodies = []) {
     }
     return best;
   };
-  // Low cylinders and capsules are a floor for the boom. Give their
-  // footprint a sloping margin to avoid a cut at the tangent.
-  const low = list.concat(bodies).filter(p => p.liftOver);
-  function floorAt(p, x, z) {
-    if (Math.abs(x - p.x) > p.r + 1 || Math.abs(z - p.z) > p.r + 1) return -Infinity;
-    if (p.k === 2) {
-      const dx = p.bx - p.ax, dz = p.bz - p.az;
-      const u = Math.min(1, Math.max(0, ((x - p.ax) * dx + (z - p.az) * dz) / (dx * dx + dz * dz || 1)));
-      x -= p.ax + u * dx;
-      z -= p.az + u * dz;
-    } else {
-      x -= p.x;
-      z -= p.z;
+  // The camera's view of what was gathered: the nearest slab and the nearest
+  // stick (see the header), apart.
+  // (Only within `within` metres: anything further reads as ∞. A cheap
+  // bound skips most primitives, and with them a call whose number would be
+  // allocated; the boom asks this a few dozen times a frame.)
+  const nearestApart = (x, y, z, within, out) => {
+    let slab = Infinity, stick = Infinity;
+    for (let n = 0; n < count; n++) {
+      const p = near[n];
+      const ox = x - p.x, oz = z - p.z;
+      const reach = p.r + within;
+      if (ox * ox + oz * oz > reach * reach || y > p.y1 + within || y < p.y0 - within) continue;
+      const d = primitiveDistance(p, x, y, z);
+      if (d > within) continue;
+      if (isStick(p)) { if (d < stick) stick = d; }
+      else if (d < slab) slab = d;
     }
-    return p.y1 - 3 * Math.max(0, Math.hypot(x, z) - p.rad - 0.15);
-  }
+    out.slab = slab;
+    out.stick = stick;
+    return out;
+  };
   return {
     list,
     bodies,
     addBody(p) {
       bodies.push(p);
-      if (p.liftOver) low.push(p);
     },
-    cameraFloor(x, z) {
-      let floor = -Infinity;
-      for (const p of low) if (p.live !== false && p.lens !== false) floor = Math.max(floor, floorAt(p, x, z));
-      return floor;
+    // The camera's boom: gather the solids near the ground under a segment
+    // (margin metres round it) once, then ask `field` at as many points along
+    // it as needed ({ slab, stick }: the signed distance to the nearest of
+    // each, ∞ when none within `within`). Any other query in between
+    // re-gathers.
+    gatherBoom(x0, z0, x1, z1, margin) {
+      return gather(x0, z0, x1, z1, margin);
+    },
+    field(x, y, z, within, out) {
+      return nearestApart(x, y, z, within, out);
     },
     hit,
     // Signed distance to the nearest solid from (x, y, z) (∞ when none is
@@ -178,6 +196,16 @@ export function createBlockers(list = [], bodies = []) {
     distance(x, y, z, reach = 1) {
       if (!gather(x, z, x, z, reach)) return Infinity;
       return nearestGathered(x, y, z);
+    },
+    // The same, blended smoothly where two solids are near alike (a smooth
+    // minimum over `blend` metres): the camera's lens slides along it, and
+    // where the nearest solid changes its push must turn, not flip.
+    // (`slabs`: the slabs alone, see the header.)
+    smoothDistance(x, y, z, reach = 1, blend = 0.2, slabs = false) {
+      if (!gather(x, z, x, z, reach)) return Infinity;
+      let d = Infinity;
+      for (let n = 0; n < count; n++) if (!slabs || !isStick(near[n])) d = smoothMin(d, primitiveDistance(near[n], x, y, z), blend);
+      return d;
     },
     // Whether a body of `radius` centred at (x, y, z) touches a solid it
     // cannot pass (`body` primitives). On contact `hit` holds the outward
@@ -208,9 +236,9 @@ export function createBlockers(list = [], bodies = []) {
     // stopped it. The pad shrinks to stay clear of a solid the start is
     // already close to, so a cat pressed to a wall still gets a camera.
     // Sphere-traced, with a minimum step and bisection back to the surface.
-    trace(ox, oy, oz, ex, ey, ez, pad, boom = false) {
+    trace(ox, oy, oz, ex, ey, ez, pad) {
       hit.prim = null;
-      if (!gather(ox, oz, ex, ez, pad + 0.5, false, boom)) return 1;
+      if (!gather(ox, oz, ex, ez, pad + 0.5)) return 1;
       const dx = ex - ox, dy = ey - oy, dz = ez - oz;
       const length = Math.sqrt(dx * dx + dy * dy + dz * dz);
       if (length < 1e-4) return 1;
@@ -245,4 +273,23 @@ export function createBlockers(list = [], bodies = []) {
       return previous;
     },
   };
+}
+
+// Thin across two of its three dimensions (see the header). Cached.
+export function isStick(p) {
+  if (p.stick === undefined) {
+    if (p.k === 3) p.stick = false;
+    else if (p.k === 0) {
+      const a = 2 * p.hu, b = 2 * p.hv, c = p.y1 - p.y0;
+      p.stick = a + b + c - Math.max(a, b, c) - Math.min(a, b, c) < STICK;
+    } else p.stick = 2 * p.rad < STICK;
+  }
+  return p.stick;
+}
+
+// min(a, b), rounded where they are within `k` of each other (never above
+// the min, at most k/4 below it), so its gradient turns instead of flipping.
+export function smoothMin(a, b, k) {
+  const h = Math.max(k - Math.abs(a - b), 0) / k;
+  return Math.min(a, b) - h * h * k * 0.25;
 }
