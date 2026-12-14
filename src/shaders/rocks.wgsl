@@ -2,8 +2,11 @@
 // row of ten texels in shore_rocks: its world-to-local transform (0..2, the
 // unit corestone), its waterline centre, reach radius and phase (3), sixteen
 // waterline radii (4..7), its albedo with the radius its grid entries
-// reach (8), and a bounding sphere (9). shore_grid
-// lists up to eight rocks per 2 m cell as 16-bit (index + 1) pairs.
+// reach (8), and a bounding sphere (9). shore_grid holds, for each 2 m
+// cell, (first list texel, count) in its top GRID_CELLS rows and the lists
+// after them: eight 16-bit rock indices to a texel. A cell lists every rock
+// with any weight in it, so nothing may stop at a cell's edge: each term
+// below fades to nothing before its rock stops being listed.
 
 const TAU: f32 = 6.283185;
 const GRID_ORIGIN: vec2f = vec2f(-42.0, -30.0);
@@ -14,14 +17,26 @@ const CORE: f32 = 0.93;
 // How far the lapping ripples, foam and shelter reach beyond the waterline.
 const REACH: f32 = 3.2;
 
-export fn rock_slots(p: vec2f, grid: texture_2d<u32>) -> vec4u {
+// How far offshore any rock's weight can reach (rocks.js SHORE_SUPPORT):
+// beyond it the sea need not look at the grid at all.
+export const ROCK_SUPPORT: f32 = 22.0;
+const LIST_MAX: u32 = 48u;
+
+// A cell's list: (first list texel, count); count 0 where no rock reaches.
+export fn rock_slots(p: vec2f, grid: texture_2d<u32>) -> vec2u {
   let c = floor((p - GRID_ORIGIN) / GRID_CELL);
-  if (any(c < vec2f(0.0)) || any(c >= vec2f(GRID_CELLS))) { return vec4u(0u); }
-  return textureLoad(grid, vec2i(c), 0);
+  if (any(c < vec2f(0.0)) || any(c >= vec2f(GRID_CELLS))) { return vec2u(0u); }
+  return textureLoad(grid, vec2i(c), 0).xy;
 }
 
-export fn rock_index(slots: vec4u, s: i32) -> i32 {
-  return i32((slots[s >> 1u] >> (u32(s & 1) * 16u)) & 0xffffu) - 1;
+// The list texel holding entries s..s+7 (s a multiple of eight).
+fn rock_words(slots: vec2u, s: u32, grid: texture_2d<u32>) -> vec4u {
+  let texel = slots.x + (s >> 3u);
+  return textureLoad(grid, vec2i(i32(texel % u32(GRID_CELLS)), i32(texel / u32(GRID_CELLS))), 0);
+}
+
+fn rock_index(words: vec4u, s: u32) -> i32 {
+  return i32((words[(s & 7u) >> 1u] >> ((s & 1u) * 16u)) & 0xffffu);
 }
 
 // The waterline's radius at an angle round the rock, from its sixteen samples.
@@ -71,14 +86,15 @@ export struct RockSea {
 // Its lee is sheltered from the chop; foam clings to the contact line, is
 // thrown out on the crests and drains round into the lee.
 export fn rock_sea(p: vec2f, pixel: f32, time: f32, wind: f32, swell: vec4f,
-  slots: vec4u, rocks: texture_2d<f32>) -> RockSea {
+  slots: vec2u, grid: texture_2d<u32>, rocks: texture_2d<f32>) -> RockSea {
   let r1 = exp(-0.65 * (14.0 * pixel) * (14.0 * pixel));
   let r2 = exp(-0.65 * (25.0 * pixel) * (25.0 * pixel));
   var out: RockSea;
   out.edge = 99.0;
-  for (var s = 0; s < 8; s++) {
-    let n = rock_index(slots, s);
-    if (n < 0) { break; }
+  var words = vec4u(0u);
+  for (var s = 0u; s < min(slots.y, LIST_MAX); s++) {
+    if ((s & 7u) == 0u) { words = rock_words(slots, s, grid); }
+    let n = rock_index(words, s);
     let info = textureLoad(rocks, vec2i(3, n), 0);
     if (info.z <= 0.0) { continue; }
     let d = p - info.xy;
@@ -93,6 +109,10 @@ export fn rock_sea(p: vec2f, pixel: f32, time: f32, wind: f32, swell: vec4f,
     let along = atan2(island.y, island.x) * 62.0;
     let now = surge(along, time, swell);
     let out_edge = max(edge, 0.0);
+    // Everything a rock does to the water is gone before REACH, where the
+    // rock is dropped: the lee of a big stone was still a third calmer
+    // there, and stopped on a ring.
+    let support = 1.0 - smoothstep(REACH - 1.3, REACH - 0.1, edge);
     // The face the swell hits: the seaward side reflects it strongly, the
     // lee only a little.
     let seaward = normalize(island);
@@ -109,12 +129,12 @@ export fn rock_sea(p: vec2f, pixel: f32, time: f32, wind: f32, swell: vec4f,
     // Compression at impact, then a tongue of returning water. The retarded
     // signal peaks farther out as the sheet starts to drain off the granite.
     let returning = max(then - now, 0.0);
-    let a1 = (0.003 + 0.016 * then + 0.009 * returning) * exp(-out_edge / 0.9) * spread * (0.35 + 0.65 * facing);
+    let a1 = (0.003 + 0.016 * then + 0.009 * returning) * exp(-out_edge / 0.9) * spread * (0.35 + 0.65 * facing) * support;
     let phase1 = k1 * out_edge - k1 * c1 * time + info.w + wobble;
     // Chop reflected off the rock face: ~25 cm, capillary-gravity speed.
     let k2 = 25.0;
     let c2 = 0.62;
-    let a2 = (0.002 + 0.0005 * min(wind, 12.0)) * exp(-out_edge / 0.6) * spread * (0.5 + 0.5 * facing);
+    let a2 = (0.002 + 0.0005 * min(wind, 12.0)) * exp(-out_edge / 0.6) * spread * (0.5 + 0.5 * facing) * support;
     // Far off the rings are only roughness.
     if (r1 > 0.01) {
       let phase2 = k2 * out_edge - k2 * c2 * time + info.w * 3.1 - wobble * 1.3;
@@ -124,9 +144,9 @@ export fn rock_sea(p: vec2f, pixel: f32, time: f32, wind: f32, swell: vec4f,
     }
     out.variance += 0.5 * ((a1 * k1) * (a1 * k1) * (1.0 - r1 * r1) + (a2 * k2) * (a2 * k2) * (1.0 - r2 * r2));
     // The lee: the shoreward side of the rock, relative to the incoming sea.
-    let lee = smoothstep(-0.1, 0.8, -dot(dir, seaward));
+    let lee = smoothstep(-0.1, 0.8, -dot(dir, seaward)) * support;
     out.shelter = max(out.shelter, lee * exp(-out_edge / (0.9 * contact + 0.4)));
-    out.occlusion = max(out.occlusion, exp(-out_edge / (0.25 + 0.2 * contact)) * 0.6);
+    out.occlusion = max(out.occlusion, exp(-out_edge / (0.25 + 0.2 * contact)) * 0.6 * support);
     // Foam: a collar clinging to the contact line, fattening on the surge;
     // whitewater washing out round the rock as each bore breaks on it and
     // draining away after; lace thrown out on each surge ring's crest; and
@@ -141,7 +161,7 @@ export fn rock_sea(p: vec2f, pixel: f32, time: f32, wind: f32, swell: vec4f,
     out.slope -= dir * (heap / reach) * smoothstep(-0.06, 0.03, edge);
     // A little air trapped in the outflow catches light between the rings.
     let drain = returning * spread * (0.45 + 0.55 * facing) * (1.0 - smoothstep(0.6, 2.4, edge));
-    let wash = then * exp(-out_edge / (0.25 + 0.45 * contact)) * (0.45 + 0.55 * facing) * smoothstep(-0.1, 0.0, edge);
+    let wash = then * exp(-out_edge / (0.25 + 0.45 * contact)) * (0.45 + 0.55 * facing) * smoothstep(-0.1, 0.0, edge) * support;
     let crest = smoothstep(0.4, 1.0, cos(phase1)) * r1 * (then + drain) * exp(-out_edge / 0.7) * 0.7;
     let trail = lee * exp(-out_edge / (0.4 + contact * 0.3)) * 0.3 * (0.3 + 0.7 * now);
     let foam = max(max(cling * (0.63 + 0.67 * now), wash * 0.9 + drain * 0.48), max(crest, trail));
@@ -207,10 +227,11 @@ fn corestone(o: vec3f, d: vec3f, soft: f32, spread: f32, fade: f32, hit: ptr<fun
 // waterline band: the rock mesh on the land layer covers this pixel, so the
 // water need not be shaded at all. Conservative: rocks far from the sea
 // point are not listed, and those rays are shaded as usual.
-export fn rock_hides(eye: vec3f, ray: vec3f, distance: f32, slots: vec4u, rocks: texture_2d<f32>) -> bool {
-  for (var s = 0; s < 8; s++) {
-    let n = rock_index(slots, s);
-    if (n < 0) { break; }
+export fn rock_hides(eye: vec3f, ray: vec3f, distance: f32, slots: vec2u, grid: texture_2d<u32>, rocks: texture_2d<f32>) -> bool {
+  var words = vec4u(0u);
+  for (var s = 0u; s < min(slots.y, LIST_MAX); s++) {
+    if ((s & 7u) == 0u) { words = rock_words(slots, s, grid); }
+    let n = rock_index(words, s);
     let sphere = textureLoad(rocks, vec2i(9, n), 0);
     if (!grazes(eye, ray, sphere)) { continue; }
     let m0 = textureLoad(rocks, vec2i(0, n), 0);
@@ -241,16 +262,17 @@ fn grazes(origin: vec3f, ray: vec3f, sphere: vec4f) -> bool {
 // sphere. Every rock fades out before the grid stops listing it, or shadows
 // and reflections would stop dead at the edge of a grid cell.
 export fn rock_traces(origin: vec3f, light: vec3f, reflected: vec3f, refracted: vec3f, roughness: f32,
-  slots: vec4u, rocks: texture_2d<f32>) -> RockHits {
+  slots: vec2u, grid: texture_2d<u32>, rocks: texture_2d<f32>) -> RockHits {
   var hits: RockHits;
   var shadow: RockHit;
   hits.mirrored.t = 1e6;
   hits.sunk.t = 1e6;
   shadow.t = 1e6;
   let lifted = origin + vec3f(0.0, 0.02, 0.0);
-  for (var s = 0; s < 8; s++) {
-    let n = rock_index(slots, s);
-    if (n < 0) { break; }
+  var words = vec4u(0u);
+  for (var s = 0u; s < min(slots.y, LIST_MAX); s++) {
+    if ((s & 7u) == 0u) { words = rock_words(slots, s, grid); }
+    let n = rock_index(words, s);
     let sphere = textureLoad(rocks, vec2i(9, n), 0);
     let to_sun = light.y > 0.0 && grazes(lifted, light, sphere);
     let to_sky = grazes(origin, reflected, sphere);
@@ -271,7 +293,42 @@ export fn rock_traces(origin: vec3f, light: vec3f, reflected: vec3f, refracted: 
       corestone(o, vec3f(dot(m0.xyz, reflected), dot(m1.xyz, reflected), dot(m2.xyz, reflected)), 0.03, roughness * 0.25, fade, &hits.mirrored, m0, m1, m2, colour.rgb, origin.y, reflected.y);
     }
     if (to_bed) {
-      corestone(o, vec3f(dot(m0.xyz, refracted), dot(m1.xyz, refracted), dot(m2.xyz, refracted)), 0.04, 0.01, fade, &hits.sunk, m0, m1, m2, colour.rgb, origin.y, refracted.y);
+      var own: RockHit;
+      own.t = 1e6;
+      corestone(o, vec3f(dot(m0.xyz, refracted), dot(m1.xyz, refracted), dot(m2.xyz, refracted)), 0.04, 0.01, fade, &own, m0, m1, m2, colour.rgb, origin.y, refracted.y);
+      // At the surface the mesh's own waterline decides, not the corestone:
+      // the jointed mesh is flatter here and fuller there than the ellipsoid,
+      // which left a crescent of phantom rock on the water beside a flat
+      // face and a band of sand under a full one (the mesh fades into the
+      // sea below 18 cm, so its foot is what this pass draws). Deeper, the
+      // ellipsoid stands in, as before.
+      let info = textureLoad(rocks, vec2i(3, n), 0);
+      if (info.z > 0.0) {
+        let out = origin.xz - info.xy;
+        let reach = length(out);
+        if (reach < info.z + 0.4) {
+          let within = 1.0 - smoothstep(-0.05, 0.03, reach - waterline(rocks, n, atan2(out.y, out.x)));
+          let shallow = 1.0 - smoothstep(0.05, 0.3, origin.y - own.y);
+          if (own.cover > 0.0) {
+            own.cover = mix(own.cover, within * fade, shallow);
+          } else if (within > 0.0) {
+            own.cover = within * fade;
+            own.t = 0.0;
+            own.normal = normalize(vec3f(out.x, 1.5 * max(reach, 0.05), out.y));
+            own.albedo = colour.rgb;
+            own.y = origin.y;
+          }
+        }
+      }
+      if (own.cover > 0.0) {
+        hits.sunk.cover = max(hits.sunk.cover, own.cover);
+        if (own.t < hits.sunk.t) {
+          hits.sunk.t = own.t;
+          hits.sunk.normal = own.normal;
+          hits.sunk.albedo = own.albedo;
+          hits.sunk.y = own.y;
+        }
+      }
     }
   }
   hits.shadow = shadow.cover;

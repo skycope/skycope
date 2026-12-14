@@ -5,6 +5,8 @@ import { createWake, WAKE } from "../src/wake.js";
 import { createWaveModes } from "../src/wave-modes.js";
 import { swashState } from "../src/sea-surface.js";
 import { swellUniform } from "../src/swell.js";
+import { survey, PANEL } from "../scripts/coast-lab.mjs";
+import { SHORE_CELL_MAX } from "../src/rocks.js";
 
 test("swash CPU and shipping GLSL agree over run-up, retreat and cycle wrap", () => {
   const glsl = readFileSync(new URL("../src/surf.js", import.meta.url), "utf8");
@@ -173,3 +175,19 @@ test("shoaling crest slope matches its drawn height throughout the break", () =>
     }
   }
 });
+
+// rocks.js lists every rock with weight in each 2 m shore cell. A list cut
+// short (it was the nearest eight) drops a rock's shadow, reflection or foam
+// collar along a cell edge: 845 of 33,217 edge samples on seed 1847.
+for (const seed of PANEL) {
+  test(`seed ${seed}: no rock's weight on the water stops at a grid cell edge`, () => {
+    const s = survey(seed);
+    assert.equal(s.traceSupportLost, 0, `shadow/reflection lost at ${JSON.stringify(s.worst)}`);
+    assert.equal(s.seaSupportLost, 0, `ripples/foam lost at ${JSON.stringify(s.worst)}`);
+    assert.equal(s.collarLost, 0, "a contact line changes across an edge");
+    assert.equal(s.unlisted, 0, "a rock has weight in a cell that does not list it");
+    assert.equal(s.beyondGate, 0, "a rock has weight beyond the sea's lookup gate");
+    assert.equal(s.overfull, 0, "a cell list was truncated");
+    assert.ok(s.longest <= SHORE_CELL_MAX, `longest list ${s.longest}`);
+  });
+}

@@ -70,7 +70,14 @@ export fn archipelago_radiance(origin: vec3f, ray: vec3f, islands: texture_2d<f3
   let hit = archipelago_hit(origin, lifted, islands, 1e9);
   if (hit.cover <= 0.0) { return vec4f(0.0); }
   let clearance = hit.normal.x - blur;
-  let cover = smoothstep(-blur, blur, clearance) * hit.cover;
+  // How much of the mirror lobe (the ray's elevation ± blur, none of it
+  // below the horizon) still meets the skyline. A low island far off fills
+  // little of a rough sea's wide lobe: its image is a faint, tall smear. A
+  // sharp edge here drew it as a dark slab lying along the horizon.
+  let rise = ray.y / max(length(ray.xz), 1e-4);
+  let low = max(rise - blur, 0.0);
+  let filled = clamp((rise + clearance - low) / max(rise + blur - low, 1e-4), 0.0, 1.0);
+  let cover = filled * filled * (3.0 - 2.0 * filled) * hit.cover;
   if (cover <= 0.0) { return vec4f(0.0); }
   // A slope facing the viewer, tipped toward the sky; flanks lit by a low
   // sun, crests brighter than the shore.
