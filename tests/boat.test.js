@@ -76,7 +76,13 @@ test("random sailing for ten minutes stays on the water, clear and inside the li
         input = { dir: [Math.sin(a), Math.cos(a)], throttle: random() < 0.15 ? 0 : 1, hurry: random() < 0.3 };
       }
       tick(t);
+      const before = Math.hypot(boat.state.vx, boat.state.vz);
       const s = boat.step(dt, input);
+      // Contact stops or turns the hull; it never places it. (A push out of
+      // a sunken boulder moved it up to 0.3 m in a frame, seen in the
+      // browser as the boat jumping sideways about once a second.)
+      const moved = Math.hypot(s.x - lastX, s.z - lastZ);
+      assert.ok(moved <= (Math.max(before, Math.hypot(s.vx, s.vz)) + 0.6) * dt + 1e-6, `seed ${seed}: the hull jumped ${moved.toFixed(3)} m in a step at ${t.toFixed(1)} s`);
       for (const k of ["x", "z", "heading", "vx", "vz", "r", "y", "pitch", "roll", "level", "slopeX", "slopeZ"])
         assert.ok(Number.isFinite(s[k]), `seed ${seed}: ${k} finite at ${t.toFixed(1)} s`);
       assert.ok(shoreDistance(s.x, s.z) < 0, `seed ${seed}: on land at ${t.toFixed(1)} s`);

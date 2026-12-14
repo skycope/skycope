@@ -85,7 +85,7 @@ export function createPlaces(group, seed, { light = false, shared } = {}) {
     obstacles,
     blockers,
     // The prop contracts' data, for the systems that will read it:
-    // covers for precipitation.js, affordances for affordances.js.
+    // covers for precipitation.js, affordances for sound and tests.
     covers: built.flatMap((b) => b.covers.map((c) => ({ place: b.place.id, ...c }))),
     affordances: built.flatMap((b) => b.affordances.map((a) => ({ place: b.place.id, ...a }))),
     // waking.js: where a keepsake's light is kindled, by place id (coast

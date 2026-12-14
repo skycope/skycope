@@ -501,6 +501,7 @@ export function animalMesh(parent, geometry, material, count, attributes = {}) {
   const mesh = new THREE.InstancedMesh(geometry, material, count);
   mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   mesh.frustumCulled = false;
+  mesh.userData.girth = GIRTH[material.userData.faunaKind] ?? 1;
   // No cast sun shadow: the map re-renders only when the light or the cat's
   // anchor moves (landscape.js), so a moving animal's shadow would stay
   // behind. Contact shadows come from createBlobs. Receiving is free of
@@ -592,6 +593,11 @@ void turnAbout( inout vec3 p, inout vec3 n, vec3 pivot, mat3 m, float w ) {
 `;
 
 export const WORLD_SCALE = 1.4; // the island is drawn 1.4x life (the cat is CAT_SCALE 1.4): animals take the same
+// qa: a body's girth against its sculpt (x and z of every instance; height
+// and the per-fragment paint, which works in the rest pose, are untouched).
+// The penguin's sculpt displaced 17 litres at life size for a 2–4 kg bird
+// (tests/qa-census.js scaleTable, rule "bulk"): slimmed to a real one's build.
+export const GIRTH = { [faunaKinds.penguin]: 0.78 };
 // One placement helper for every module (no allocation per call).
 const _position = new THREE.Vector3();
 const _quaternion = new THREE.Quaternion();
@@ -604,7 +610,8 @@ export function placeInstance(mesh, index, x, y, z, heading, pitch = 0, roll = 0
   _position.set(x, y, z);
   _euler.set(pitch, heading, roll);
   _quaternion.setFromEuler(_euler);
-  _scale.setScalar(scale);
+  const girth = scale * (mesh.userData.girth ?? 1);
+  _scale.set(girth, scale, girth);
   _matrix.compose(_position, _quaternion, _scale);
   mesh.setMatrixAt(index, _matrix);
 }

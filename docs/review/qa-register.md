@@ -1,0 +1,143 @@
+# QA register
+
+Every defect the whole-game scan has found, ranked as a player would feel it, with its evidence, suspected cause, whether it is one object or a class of object, and the systemic fix. Rows are grouped into fix batches that separate agents can take without touching the same files.
+
+Status of this version: the Node census (Deliverable 1) has run on the seed panel 1847, 1, 42, 128, 755, 889, 2026. The browser sweep (`scripts/qa-sweep.mjs`) is written but has not been run yet, so nothing here has been confirmed by eye and the "reads as real" ratings are from the code only. Rows marked *census* are measured; rows marked *to verify* are Sky's observations that the census cannot see.
+
+## How to rerun
+
+| What | Command | Time |
+|---|---|---|
+| The census, whole panel, 30/60/120 Hz on the first seed | `node scripts/qa-scan.mjs` (writes `docs/review/qa/scan.md` and `scan.json`; exits 1 on a finding that is not in the register) | about 5 min |
+| One seed, or some rules | `node scripts/qa-scan.mjs --seeds 1847 --only movers,camera` | 30 s |
+| The gate in the test suite | `node --test tests/qa-census.test.js tests/qa-parts.test.js` (checks the committed `scan.json` against `tests/qa-known.js`) | 3 s |
+| The census live inside the test | `QA_CENSUS=1 node --test tests/qa-census.test.js` | 40 s |
+| The visual sweep | `node scripts/qa-sweep.mjs <outDir>` (starts its own dev server and one headless Chrome per batch) | not yet run |
+
+## The rule
+
+Every fix adds an invariant to the census and removes its line from `tests/qa-known.js`.
+
+- A new object needs no new test. The census finds drawables and movers by walking the built scene. A drawable that matches no row of `CLASSES` in `tests/qa-census.js` fails the coverage rule until it is given a row saying what it is, how big the real thing is and what holds it up. The class-wide rules then run on it.
+- A finding of severity 2 or 3 that is not listed in `tests/qa-known.js` fails the suite. Each listed finding has a `todo` test that turns green when it is fixed.
+- Nothing goes into `tests/qa-known.js` without a row here saying why it is not being fixed now.
+- After changing anything the census measures, rerun the scan and commit the new `scan.json`.
+
+## What the census checks
+
+| Rule | Covers | How |
+|---|---|---|
+| coverage | every mesh, line and point set in the scene | must belong to a census class |
+| scale, bulk | every animal and the cat | built size and body volume against a table of the real animal, and against the cat |
+| grounding, buried | rocks, wood, every vegetation class | each instance must touch ground, rock, wood or a plant at some vertex; wood must chain to the ground |
+| parts, under-gap | six landmarks, the home lantern, the boat | connected pieces voxelised at 5 cm; a piece that touches nothing that reaches the ground is floating; base outline against the terrain over the whole footprint |
+| form parts | nine plant forms, five animal bodies, five rock variants | no part further than 3% of the form's size from the rest (rest pose) |
+| pop-in | every level-of-detail class | share of instances dropped at each level against their size on a 1080 px screen |
+| movers | every instanced animal, read back from its instance matrices each frame | teleports, impossible speed, heading snaps, tremor, size pops, floating, inside rock; gait against ground covered |
+| camera | 27 scripted input traces per seed | acceleration and jerk percentiles, jolts, lens inside a solid or under the ground |
+| solidity | 40 random walks per seed | inside a solid, trunk or animal; under the terrain; trapped at the end |
+| interaction | cat, seals, penguins, whale, boat against tide pool, shallows, surf, deep water, wet sand | which of ripple, wake, spray, wetness, print, sound and pose answers |
+
+## What passed
+
+- No rock floats or is swallowed on any seed (253 to 270 rocks each).
+- No wood piece is detached: all 50,000 trunk, bough, twig and root segments chain to the ground.
+- No landmark has a detached part bigger than a leaf clump, apart from the two rows below. The wreck, the pool, the beacon and the home lantern are whole.
+- The cat was never inside a solid, a trunk or an animal and was never trapped: 280 random walks, 100,800 frames, 7 seeds.
+- No animal slides: gait covers 98% or more of the ground travelled for penguins, seals, the tortoise and the oystercatchers.
+- The whale, the tortoise and the two flocks move without a single flag.
+
+## Scale
+
+The island is drawn 1.4 times life, so "life" is what the built animal would measure in the real world. Litres is the body's volume at life size.
+
+| Animal | Built | Life | Real | Litres | Real mass | Against the cat's shoulder | Real |
+|---|---|---|---|---|---|---|---|
+| Cat (shoulder) | 0.35 m | 0.25 m | 0.23–0.27 m | 5.5 | 3.6–5.5 kg | 1 | 1 |
+| Penguin, before | 0.85 m | 0.61 m | 0.45–0.6 m standing | 17.2 | 2.2–3.7 kg | 2.4 | 1.7–2.6 |
+| Penguin, now | 0.73 m | 0.52 m | 0.45–0.6 m standing | 8.0 | 2.2–3.7 kg | 2.1 | 1.7–2.6 |
+| Seal (length) | 2.65 m | 1.90 m | 1.2–2.3 m | 158 | 40–300 kg | 7.6 | 4.4–10 |
+| Whale (length) | 14.6 m | 14.6 m | 13–17 m | 73,000 | 35–80 t | 42 | 48–74 |
+| Tortoise (head to tail) | 0.43 m | 0.30 m | 0.17–0.31 m | 2.7 | 0.7–2.1 kg | 1.2 | 0.6–1.4 |
+| Oystercatcher (length) | 0.49 m | 0.35 m | 0.42–0.5 m | 1.5 | 0.6–0.8 kg | 1.4 | 1.6–2.2 |
+| Standing gull (length) | 0.64 m | 0.46 m | 0.54–0.65 m | 2.3 | 0.9–1.35 kg | 1.8 | 2.0–2.8 |
+| Dolphin (length) | 2.35 m | 1.68 m | 1.7–2.5 m | 56 | 70–150 kg | 6.7 | 6.3–10.9 |
+| Ghost crab (span) | 0.09 m | 0.06 m | 0.06–0.12 m | | | 0.25 | 0.2–0.5 |
+| Butterfly (span) | 0.07 m | 0.05 m | 0.045–0.07 m | | | 0.19 | 0.2–0.3 |
+| Soaring gull (span) | 1.25 m | 0.89 m | 1.25–1.42 m | | | 3.6 | 4.6–6.2 |
+| Cormorant (span) | 0.95 m | 0.68 m | 0.95–1.1 m | | | 2.7 | 3.5–4.8 |
+
+**The penguin.** Sky was right, and the height was the smaller part of it. The bird stood 0.61 m at life size, the top of the real range, but its body displaced 17 litres. A real African penguin weighs about 3 kg, so it had more than three times the bulk of the cat when it should have less than the cat's. Fixed at the source in this branch: `GIRTH` in `src/animal-forms.js` narrows the body to 0.78 across (applied in `placeInstance`, so the painted markings stay aligned), and the size constant in `src/penguins.js` goes from 1.07 to 0.9. It is now 0.52 m and 8 litres. Not yet seen in the browser. The collision cylinder in `src/wildlife.js` still uses radius 0.17 × size, which is now a little generous; that file belongs to another lane.
+
+The other birds are small rather than big: the critters in `src/critters.js` and the flocks in `src/fauna.js` are drawn at life size on an island drawn at 1.4, so the gulls and oystercatchers read about a quarter small beside the cat (QA-07).
+
+## Interaction matrix
+
+What answers when each actor meets each medium (seed 1847; the same on all seven).
+
+| Actor | Tide pool | Wet sand | Shallows | Surf | Deep water |
+|---|---|---|---|---|---|
+| Cat | **nothing** | print, sound | ripple, spray, sound, pose | ripple, wake, spray, wet coat, sound, pose | ripple, wake, spray, wet coat, sound, pose |
+| Seals | – | – | pose, wet look only | spray on entry, sound, wet look; **no wake or ripple** | sound, wet look; **no wake or ripple** |
+| Penguins | – | **nothing** (no prints) | **nothing** | wet look; **no wake, spray or ripple** | wet look; **no wake or ripple** |
+| Whale | – | – | – | – | spray, sound; **no mark on the surface** |
+| Boat | – | sound | wake, ripple, sound | wake, sound; no bow spray | wake, sound |
+
+Both things Sky named are missing code paths, not tuning.
+
+- **Cat in the tide pool.** The pool's water is a flat painted mesh (`buildPool` in `src/place-shore.js`). It stands 0.29 m over the basin floor, deeper than the cat's 0.28 m leg. `walker.water()` knows only the sea, so in the pool it returns dry: no wading pose, no ripple, no wet coat, no sound, and the paws never count as in water.
+- **Seals and penguins in the sea.** `src/wake.js` has slots for the cat and the boat only, and nothing in `src/seals.js`, `src/penguins.js` or `src/whale.js` calls it. A seal throws one puff of spray as it leaps in; a swimming seal or penguin leaves the surface untouched. Penguins do not call the shared spray at all.
+
+## Register
+
+Severity: 3 a player sees it at once, 2 seen on a close look, 1 cosmetic. "Seeds" is how many of the seven showed it.
+
+| ID | Area | What is wrong | Evidence | Sev | Seeds | Suspected cause | One-off or class | Systemic fix |
+|---|---|---|---|---|---|---|---|---|
+| QA-01 | Water | The cat in the tide pool gets no water response of any kind. | census `interaction/cat × tide pool` | 3 | 7 | `buildPool` draws still water as a mesh; `walker.waterAt` asks only the sea | Class: any standing water a landmark draws | Places declare water bodies in the prop contract (`surfaces.water: { x, z, r, level }`); `walker.water()` returns the highest of the sea and any body under the point, so wading, the coat, the wake rings and footstep sound follow. The pool's own surface takes the ring list. Invariant: every mesh using `materials.water` has a declared body. |
+| QA-02 | Water | Seals, penguins and the whale leave no mark on the sea. Penguins also leave no prints and no spray. | census `interaction/seals × …`, `penguins × …`, `whale × deep water` (9 cells) | 3 | 7 | `wake.js` packs only the cat and the boat; animal modules never call it | Class: every animal that enters water | Give `wildlife.update` the wake. One helper in `animal-forms.js` (`afloat(animal, level, speed)`) drops rings on entry, surfacing and porpoising and a short trail while swimming, capped by distance from the cat. `wake.js` needs a small ring pool for others (it has 16 rings, shared). Invariant: the matrix has no empty cell. |
+| QA-03 | Camera | The view jolts when the boom meets trunks, timbers or walls. Worst: running through the wreck on seed 1847 the lens moves 2.8 m in one frame; weaving through trunks on four seeds it gains 8 m/s in a frame; on one seed it sat inside a solid for 113 frames. | census `camera-hitch/…` (10 traces), `camera-inside/camera:past-trunks`; repro: cat at penguin centre −9 m east, run 6.6 s (seed 1847, near −1.8, 39.9) | 3 | 5 | `walker.js` stage 5 guards are instant by design ("instant, and rare"): `pullClear` and the trunk guard move the lens outside the springs; the arm spring lets out at 2.4 rad/s but draws in on a step | Class: every solid the boom can cross | Move the guards inside the spring: trace the boom a few frames ahead along the cat's velocity and ease the arm target before contact, so the hard guard never fires in normal play. Invariant: zero jolts on all 27 traces at 30, 60 and 120 Hz; add a trace per landmark run-through. |
+| QA-04 | Seals | Seals snap between states. A seal moves 1 m in one frame when it starts to climb out (7 seeds), drops 0.7 m in a frame when a leap ends, turns 63° in a frame once, and on three seeds spends 2% of frames up to 2 m inside rock. | census `teleport/seal`, `speed/seal`, `heading-snap/seal`, `buried/seal` | 3 | 7 | `seals.js` writes position on a state change (leap → swim sets no vertical blend; climb-swim → climb jumps to the climb's start; the haul spot is assigned, not approached) | Class: state machines that assign position | Every state change keeps position and velocity; the new state eases from them. Reuse the oystercatchers' landing blend, which the existing test already holds to 0.15 m a frame. Invariant: no step over 3 frames of top speed, for every instanced animal. |
+| QA-05 | Penguins | Penguins pop vertically at the waterline (0.22 m in a frame on 6 seeds, 1.5 m on seed 42), tremble in heading about 27 times a minute each, and on seed 42 stand 1.5 m inside a rock for 7% of frames. | census `speed/penguin`, `teleport/penguin`, `jitter/penguin`, `buried/penguin` | 2 | 7 | `penguins.js` switches between standing height and floating height on a depth threshold with only the `swim` blend to soften it; the tremor is steering reversing each frame near a target or a neighbour | Class: as QA-04 | As QA-04, plus a dead band on the steering. The penguin lane owns `penguins.js` motion: hand this row to it. |
+| QA-06 | Penguins | Too big: 17 litres for a 3 kg bird, 2.4 cat-shoulders tall. | census `bulk/penguin` (before the fix) | 3 | 7 | Sculpt radii and the 1.07 size factor | One-off, but the bulk rule now covers every animal | **Fixed in this branch** (see Scale). To verify by eye in the sweep. |
+| QA-07 | Shore birds and critters | Standing gulls turn up to 67° in a single frame (61 times in the run) and drop 1.1 m in one frame when they land. Oystercatchers, gulls and crabs walk through boulders (oystercatcher 9% of frames, up to 3 m inside). Butterflies flip 180° in a frame. Gulls and oystercatchers are drawn at life size, about a quarter small beside the cat. | census `heading-snap/standing-gull`, `speed/standing-gull`, `buried/oystercatcher`, `buried/standing-gull`, `heading-snap/butterfly`, `scale/standing-gull`, `scale/oystercatcher` | 2 | 7 | `critters.js` assigns heading and height on state change; its boulder list is rock centres plus a margin, and `shore-life.js` oystercatchers use `groundHeight`, which ignores rocks; no `WORLD_SCALE` in `critters.js` or `fauna.js` | Class: everything in `critters.js`, `shore-life.js`, `fauna.js` | One shared steering and placement helper for small animals: surface from `surfaceOf(domes)`, blocked cells from the same tiles the cat walks, `turnToward` for every heading, `WORLD_SCALE` applied in one place. |
+| QA-08 | Trees | About 2% of leaf clusters (2,000 of 88,000 per seed) hang 12 to 46 cm clear of any branch. On the old milkwood three or more clumps of up to 0.85 m hang 20 to 30 cm from the nearest bough. | census `grounding/shoots`, `parts/milkwood` | 2 | 7 | Leaf clusters are placed on a branch's ideal line; twigs below a size are not drawn at near levels, and `place-milkwood.js` scatters crown foliage by volume, not from limb ends | Class: all foliage | Place each cluster from the end of a drawn wood segment and keep that segment in every level that keeps the cluster. Invariant already in place: no instance further than 12 cm from wood, ground or plant. |
+| QA-09 | Boat | The beached boat's lantern is three separate pieces, 5 to 10 cm apart, 1.1 to 1.5 m above the sand. | census `parts/boat` | 2 | 7 | `hurricaneLantern` in `place-shore.js`: font, globe and cap are built with gaps and no guard wires joining them at this size | One-off (the home lantern and the afloat boat pass) | Close the gaps or add the frame; the boat lane owns the boat. |
+| QA-10 | Level of detail | Plants and rocks appear at sizes the eye resolves. Ground detail ends at 30 m where a piece is 25 px across. A quarter of the wood and 15% of leaf clusters are dropped at 16 m, at 32 px. 75% of grass tufts are dropped at 42 m (35 px), 80% of rocks at 55 m (33 px), all shrubs at 75 m (20 px). Each dissolves over 1.6 to 4 m, which is 0.3 to 0.7 s at a run. | census `pop-in/…` (9 classes) | 3 | all | `addInstances` levels in `forest.js`: `keep` drops instances at fixed distances chosen for cost; the screen-door fade is short and reads as fill-in | Class: every level-of-detail set | Choose each level's start from projected size (drop only what is under about 6 px) and let `grow` cover the area, as `shoots` already does at far levels. Belongs to the renderer performance lane, because it trades against triangles. |
+| QA-11 | Shadows | Animals cast no sun shadow, only a soft blob. | code: `animalMesh` in `animal-forms.js` ("No sun shadows") | 2 | all | The sun's map is refreshed in slices and only when the cat's anchor moves | Class: every animal | *To verify.* The lighting lane owns shadows. Candidate: a small second shadow map for movers near the cat. |
+| QA-12 | Lighthouse | The lantern room sits 5 to 10 cm clear of the tower. | census `parts/lighthouse` (severity 1) | 1 | 7 | Gallery and lantern built as separate lathes with a gap | One-off | Overlap the parts by a few centimetres. |
+| QA-13 | Small things under rocks | A few plants per seed lie wholly under a rock or a landmark's tile (up to 31 flowers, 24 needles), and crabs spend a fifth of their time inside rock. | census `buried/…` (severity 1) | 1 | 7 | `plantClear` checks landmarks by zone, not by tile; crabs as QA-07 | Class | Filter instances against `surfaceOf(domes)` at build. |
+| QA-14 | Water | Splashes read as low-resolution tokens. | Sky; code: `createSpray` in `animal-forms.js` is one quad puff per emit; the cat's splash is point grains | 2 | – | Billboards without lighting, soft depth or motion blur | Class: all spray | *To verify.* |
+| QA-15 | Reflections | Island reflections in calm water look wrong. | Sky | 2 | – | Not looked at yet | – | *To verify* (sweep: sheet `water`, four bearings at low sun). |
+| QA-16 | Wisp | The trace of the little light looks wrong. | Sky | 2 | – | Not looked at yet | – | *To verify* (sweep: batch `wisp`). The wisp mind is not in the mover census yet. |
+| QA-17 | Look | Assets read as flat, low-quality or 2D up close; translucency against the sun; shadows on the cat. | Sky | 2 | – | Not looked at yet | – | *To verify* (sweep: three-distance series of every class, sun and shade). |
+
+Severity 1 findings not given a row: the soaring flocks are drawn at life size (far away); the dolphin is slim for its length; base outlines of the lighthouse, the wreck and the boat hang up to 0.45 m above the terrain in the under-gap measure, which cannot tell a hovering base from an overhang and needs the sheets.
+
+## Fix batches
+
+Each batch touches files no other batch touches.
+
+| Batch | Rows | Files | Notes |
+|---|---|---|---|
+| A. Standing water | QA-01 | `src/place-shore.js` (pool only), `src/place-kit.js` (prop contract), `src/places.js`, `src/walker.js` (`waterAt` only) | Coordinate with batch C on `walker.js`: A touches `waterAt`, C touches `updateCamera`. |
+| B. Animals on water | QA-02 | `src/wake.js`, `src/shaders/wake.wgsl`, `src/wildlife.js` (pass the wake), `src/animal-forms.js` (helper), one call each in `src/seals.js`, `src/whale.js` | `penguins.js` and `wildlife.js` are being edited by the penguin lane: give that agent the penguin call and the `wildlife.js` line. |
+| C. Camera | QA-03 | `src/walker.js` (`updateCamera`, `armReach`, guards) | Largest single win for "jerky". |
+| D. Seal motion | QA-04 | `src/seals.js` | After batch B's one-line call lands, or in the same hands. |
+| E. Penguin motion | QA-05 | `src/penguins.js` | Penguin lane. |
+| F. Small animals | QA-07, crabs in QA-13 | `src/critters.js`, `src/shore-life.js`, `src/fauna.js` | |
+| G. Foliage attachment | QA-08, plants in QA-13 | `src/vegetation.js`, `src/place-milkwood.js` | |
+| H. Level of detail | QA-10 | `src/forest.js` (`addInstances` callers), `src/instance-lod.js` | Renderer performance lane. |
+| I. Props | QA-09, QA-12 | `src/place-shore.js` (`hurricaneLantern`), `src/place-lighthouse.js` | Boat lane for QA-09. Batch A edits `buildPool` in the same file: different function, merge in order. |
+| J. Look, to verify first | QA-11, QA-14 to QA-17 | – | Needs the sweep before anyone is assigned. |
+
+## What the scanner cannot see yet
+
+- Anything about appearance: shading, flatness, texture resolution, translucency, reflections, shadow quality. The sweep exists for this and has not run.
+- Animation inside a body. Animal poses are deformed in the vertex shader, so floating or detached parts are checked in the rest pose only.
+- The wisp and the fireflies. Their minds run in Node (`wisp-mind.js`, `createFlySteer`) but are not yet wired into the mover census.
+- The cat's own feet: foot-slide is measured for the animals, not the cat's rig.
+- The dolphin pod's continuity: its instances are whichever members are surfacing, so an index is not one animal.
+- The boat's launch and boarding, lighting and colour, renderer cost, rock shore-grid seams and the species and skin inventory: other lanes own these and the census does not duplicate them.
+- Hovering bases on slopes: the under-gap measure flags overhangs too, so it reports at severity 1 until the sheets say which are real.
+- The ceremony cameras. The existing `tests/movement.test.js` checks that each ends on a clear view; their motion is not traced here.
