@@ -36,9 +36,10 @@ for (const [x,z] of [[HOME_START.x,HOME_START.z],[85,47],[58,70],[54,18],[35,55]
         if (frustum.intersectsObject(m)) {next += tris; kept++;}
         if (j) return;
         for(let k=0;k<m.count;k++){
-          const id = c.plan.rows[l][k]-1;
+          // (Rows code source row and level: levels sharing a geometry share a mesh.)
+          const code = c.plan.rows[l][k]-1, L = c.levels.length, id = Math.floor(code/L);
           const p = new T.Vector3().fromArray(c.positions,id*3);
-          assert.ok(p.distanceTo(m.boundingSphere.center)+c.radii[id]*c.levels[l].grow+1.5 <= m.boundingSphere.radius+1e-5);
+          assert.ok(p.distanceTo(m.boundingSphere.center)+c.radii[id]*c.levels[code%L].grow+1.5 <= m.boundingSphere.radius+1e-5);
         }
       });
     });

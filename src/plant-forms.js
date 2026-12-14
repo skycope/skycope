@@ -543,12 +543,11 @@ export function proteaGeometry(detail = 1) {
 
 // A daisy: a ring of slender ray petals, slightly cupped, around a raised
 // dark disc.
-export function daisyGeometry() {
+export function daisyGeometry(petals = 12) {
   const m = mesher();
   const disc = [0.26, 0.17, 0.07];
   const centre = m.vertex(new THREE.Vector3(0, 0.24, 0), disc);
   const ring = [];
-  const petals = 12;
   for (let i = 0; i < petals; i++) {
     const a = (i / petals) * Math.PI * 2;
     ring.push(m.vertex(new THREE.Vector3(Math.cos(a) * 0.22, 0.14, Math.sin(a) * 0.22), disc));
@@ -558,7 +557,8 @@ export function daisyGeometry() {
     const a = ((i + 0.5) / petals) * Math.PI * 2;
     const c = Math.cos(a);
     const s = Math.sin(a);
-    const w = 0.12;
+    // (Fewer petals, each wider: the same white.)
+    const w = 0.12 * Math.min(2, 12 / petals);
     const phase = i / petals;
     const base = [0.75, 0.72, 0.6];
     const p0 = m.vertex(new THREE.Vector3(c * 0.18 - s * w * 0.6, 0.12, s * 0.18 + c * w * 0.6), base, phase, 0);
