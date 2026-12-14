@@ -241,6 +241,21 @@ test("sustained slow delivery overrides optimistic GPU readings, not isolated st
   }
 });
 
+test("a high GPU timer with every frame on time holds quality; late frames shed", () => {
+  const ladder = qualityLadder(baseSettings({ dpr: 2 }));
+  let s = createQualityState(ladder);
+  // Timers sum past the frame (17 ms) while frames arrive every 16.7 ms.
+  for (let i = 0; i < 60 * 60; i++) s = stepQuality(s, { now: i / 60, cost: 17, source: "gpu", frameMs: 16.7 });
+  assert.equal(s.level, 0);
+  // The same timers with a fifth of the frames taking two refreshes.
+  for (let i = 0; i < 60 * 20; i++) s = stepQuality(s, { now: 60 + i / 60, cost: 17, source: "gpu", frameMs: i % 5 ? 16.7 : 33.4 });
+  assert.ok(s.level > 0);
+  // Deliberate idle pacing (frameMs 0) neither sheds nor restores.
+  const level = s.level;
+  for (let i = 0; i < 60 * 60; i++) s = stepQuality(s, { now: 80 + i / 60, cost: 17, source: "gpu", frameMs: 0, still: true });
+  assert.equal(s.level, level);
+});
+
 test("unified sheds actual work on every rung and keeps classic's effective floor", () => {
   for (const light of [true, false]) for (const refresh of [60, 120]) {
     const base = baseSettings({ light });

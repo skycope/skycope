@@ -68,7 +68,7 @@ the reveal; no budget change while the camera is still unless it sheds;
 budget changes at least 8 s apart; a time jump settled in one frame with
 0 steps after it and shadows swapped in that frame; `leaves --weather
 cloudy` with the environment rebuilt a handful of times a minute, not 4×/s.
-The before/after tables are in `docs/review/stability/`.
+The before/after tables were in `docs/review/stability/` (removed 14 Dec 2026; see git history).
 
 `ONLY=surf,rocks` renders just those fixtures; `BENCH=1` adds per-pass throughput,
 and `BASE_WATER=<other checkout>/src/shaders/water.wgsl` benches that water shader

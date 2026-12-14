@@ -26,6 +26,9 @@ export const PENGUIN_EVENTS = ["bray", "honk", "threat", "splash"];
 const AWARE = 7;
 const SHY = 2.7;
 const HOME_CALM = 5;
+// The boat's plan (boat-forms.js HULL: 4.6 m by 1.55 m), half each way.
+const HULL_HALF = 2.3;
+const HULL_BEAM = 0.78;
 
 // solid: grown in and out over the last 20 m before the hide radius, so
 // the herd never pops in or out of view.
@@ -166,7 +169,10 @@ export function createPenguins(group, { seed, domes, cluster, light = false, blo
   const near = domes.filter((d) => Math.hypot(d.x - cluster.x, d.z - cluster.z) < 26);
   const surface = surfaceOf(near);
   // Moves a standing bird to (x, z) unless that is up on a rock.
+  // lane: the boat's launch corridor while it is still ashore (boat-launch.js
+  // `clearance`: metres outside it, negative inside); hull: the moving boat.
   let lane = null;
+  let laneKept = null;
   const easeTo = (q, x, z) => {
     if (lane && lane.clearance(x, z) < 0.35) return;
     if (surface(x, z) - groundHeight(x, z) > 0.3) return;
@@ -283,8 +289,16 @@ export function createPenguins(group, { seed, domes, cluster, light = false, blo
     birds,
     centre,
     entry,
-    update({ dt, time, night, pose, water, eye = null, slipway = null }) {
+    // slipway: the launch corridor, while the boat is ashore; hull: the boat
+    // once it moves ({ x, z, heading, vx, vz }), launching or afloat.
+    update({ dt, time, night, pose, water, eye = null, slipway = null, hull = null }) {
       lane = slipway;
+      // The colony keeps its beach and gives the boat only its way down to
+      // the water: a nest in the corridor moves just outside it, once.
+      if (lane && laneKept !== lane) {
+        laneKept = lane;
+        for (const b of birds) keepOffLane(b);
+      }
       clock += dt;
       shared.time.value = time;
       const catD = Math.hypot(pose.x - centre.x, pose.z - centre.z);
@@ -356,6 +370,41 @@ export function createPenguins(group, { seed, domes, cluster, light = false, blo
             b.mode = "away";
             b.target = clearSpot(pose.x + ax * 4.5, pose.z + az * 4.5, b);
             b.pace = 0.4;
+          }
+        }
+        // The hull, under way: a bird in its path sees it coming a few
+        // seconds off and walks out to the side; any bird it would touch is
+        // eased off its planks (below), swimming or standing.
+        b.aside = Math.max(0, (b.aside ?? 0) - dt);
+        b.hullX = b.hullZ = 0;
+        if (hull) {
+          const hx = b.x - hull.x, hz = b.z - hull.z;
+          const fx = Math.sin(hull.heading), fz = Math.cos(hull.heading);
+          const u = hx * fx + hz * fz, v = hx * fz - hz * fx;
+          const du = Math.abs(u) - HULL_HALF, dv = Math.abs(v) - HULL_BEAM;
+          const gap = Math.hypot(Math.max(du, 0), Math.max(dv, 0)) + Math.min(0, Math.max(du, dv));
+          const speed = Math.hypot(hull.vx, hull.vz);
+          if (speed > 0.15) {
+            const ax = hull.vx / speed, az = hull.vz / speed;
+            const along = hx * ax + hz * az, side = hx * az - hz * ax;
+            if (along > -HULL_HALF && along < HULL_HALF + 1 + speed * 3 && Math.abs(side) < HULL_BEAM + 1.1) {
+              b.calm = 0;
+              if (onLand && b.threat <= 0 && b.aside === 0 && (b.mode === "colony" || b.mode === "away")) {
+                const out = (side >= 0 ? 1 : -1) * (HULL_BEAM + 1.8 - Math.abs(side));
+                const spot = clearSpot(b.x + az * out, b.z - ax * out, b);
+                if (spot) {
+                  b.mode = "away";
+                  b.target = spot;
+                  b.pace = 0.5;
+                  b.aside = 2;
+                }
+              }
+            }
+          }
+          if (gap < 0.5) {
+            const s = (v >= 0 ? 1 : -1) * (0.5 - gap) * 2.5;
+            b.hullX = fz * s;
+            b.hullZ = -fx * s;
           }
         }
         // Back home once the cat has gone.
@@ -525,6 +574,8 @@ export function createPenguins(group, { seed, domes, cluster, light = false, blo
             pz += (cz / cd) * (0.6 - cd) * 2.5;
           }
         }
+        px += b.hullX;
+        pz += b.hullZ;
         let nx = b.x + Math.sin(b.heading) * b.speed * dt + px * dt * 3;
         let nz = b.z + Math.cos(b.heading) * b.speed * dt + pz * dt * 3;
         // Round the stones: a rock too tall to hop is walked round.
@@ -698,6 +749,43 @@ export function createPenguins(group, { seed, domes, cluster, light = false, blo
       group.remove(mesh);
     },
   };
+
+  // A nest inside the launch corridor (or within a bird's room of it) moves
+  // straight out of it, to the nearest sand that is not up a rock; a bird
+  // standing on that nest goes with it.
+  function keepOffLane(b) {
+    const h = b.home;
+    if (lane.clearance(h.x, h.z) >= 0.9) return;
+    let x = h.x, z = h.z;
+    for (let k = 0; k < 80 && lane.clearance(x, z) < 1.1; k++) {
+      const g = lane.clearance(x, z);
+      const gx = lane.clearance(x + 0.05, z) - g, gz = lane.clearance(x, z + 0.05) - g;
+      const n = Math.hypot(gx, gz);
+      if (n < 1e-6) break;
+      x += (gx / n) * 0.15;
+      z += (gz / n) * 0.15;
+    }
+    // Clear of the stones and above the swash, feeling along the edge.
+    for (let k = 0; k < 24 && (tall(x, z) || shoreDistance(x, z) < 0.7 || birds.some((o) => o !== b && Math.hypot(o.home.x - x, o.home.z - z) < 0.5)); k++) {
+      const a = k * 2.4, r = 0.3 + k * 0.12;
+      const qx = x + Math.cos(a) * r, qz = z + Math.sin(a) * r;
+      if (lane.clearance(qx, qz) >= 1.1 && !tall(qx, qz) && shoreDistance(qx, qz) >= 0.7 && !birds.some((o) => o !== b && Math.hypot(o.home.x - qx, o.home.z - qz) < 0.5)) {
+        x = qx;
+        z = qz;
+        break;
+      }
+    }
+    if (lane.clearance(x, z) < 0.9) return;
+    const there = b.mode === "colony" && Math.hypot(b.x - h.x, b.z - h.z) < 0.6;
+    h.x = x;
+    h.z = z;
+    if (there) {
+      b.x = x;
+      b.z = z;
+      b.y = surface(x, z);
+      b.target = null;
+    }
+  }
 
   function clearSpot(x, z, b) {
     // Toward (x, z), but on the sand, not in a rock or the sea.

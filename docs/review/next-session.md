@@ -59,3 +59,36 @@ Run from a misty hill into a break in the storm. Wind turns the leaf backs towar
 | Sound and weather | Repeating steps, detached surf, harsh magic, silent resume | Record blind A/B clips at matched levels. Map one contact event to animation, ripples and layered audio. Check unlock, mute, background and resume |
 
 **Proposed release gate.** On M4 Chrome and iPhone Safari run three cold and three warm passes per renderer on the same route at matched resolution and pacing. Log build, seed, DPR, power mode, weather, quality transitions, p50/p95/p99 intervals, frames over 50 and 100 ms, CPU spans and available GPU times. Separate timed runs from image capture. Aim for 16.7 ms desktop and 33.3 ms phone. Reject repeatable p95 regressions over 5%, new stalls or worse visible detail. Inspect video at speed and frame by frame with exposures matched. Keep classic until unified wins the moving comparison. Archive raw traces and matched crops with the decision.
+
+## Content inventory, 14 December
+
+`node scripts/inventory.mjs` builds each world as `landscape.js` does (forest, landmark stones merged, animals with the boat's place) with no renderer. `--against old.json` compares with another checkout's `--json` (`INVENTORY_SRC=<its src>`). `tests/inventory.test.js` fails a seed with no penguins, a missing species, place, island biome or cat coat material. This is expected → generated only. Loaded and visible were not checked in a browser.
+
+| Seed | Far isles | Places | Penguins (at; m from home; m from boat) | Seals (at; m from home) | Whale | Tortoise | Oystercatchers | Gulls / cormorants / dolphins | Butterflies / crabs / beach gulls | Missing |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 1847 | 5 | 6 | 14 (−5.1, 36.2; 32.3; 81.9) | 5 (133.6, 84.5; 142.2) | 1 | 1 | 2 | 26 / 96 / 7 | 16 / 9 / 5 | none |
+| 1 | 4 | 6 | 14 (36.9, 14.7; 24.6; 109.3) | 5 (128.1, 100.5; 146.9) | 1 | 1 | 2 | 26 / 96 / 7 | 16 / 9 / 5 | none |
+| 42 | 4 | 6 | 14 (−3.5, 35.1; 30.6; 117.4) | 5 (66.1, 22.3; 54.8) | 1 | 1 | 2 | 26 / 96 / 7 | 16 / 9 / 5 | none |
+| 73 | 5 | 6 | 14 (37.7, 14.8; 25.4; 108.9) | 5 (−6.2, 27.1; 26.1) | 1 | 1 | 2 | 26 / 96 / 7 | 16 / 9 / 5 | none |
+| 128 | 5 | 6 | 14 (−9.7, 56.6; 52.4; 41.8) | 5 (63.4, 20.9; 51.8) | 1 | 1 | 2 | 26 / 96 / 7 | 16 / 9 / 5 | none |
+| 755 | 5 | 6 | 14 (−2.3, 27.3; 23.6; 42) | 5 (54.4, 21.4; 43.2) | 1 | 1 | 2 | 26 / 96 / 7 | 16 / 9 / 5 | none |
+| 889 | 5 | 6 | 14 (38.7, 16; 26.7; 38) | 5 (−12.5, 64.2; 60.5) | 1 | 1 | 2 | 26 / 96 / 7 | 16 / 9 / 5 | none |
+| 948 | 5 | 6 | 14 (−9, 58.2; 53.6; 31.8) | 5 (78, 32.5; 69.1) | 1 | 1 | 2 | 26 / 96 / 7 | 16 / 9 / 5 | none |
+| 2026 | 4 | 6 | 14 (−7.3, 46.7; 42.5; 113.2) | 5 (68.9, 27.4; 58.9) | 1 | 1 | 2 | 26 / 96 / 7 | 16 / 9 / 5 | none |
+| 8675309 | 4 | 6 | 14 (36.1, 13.8; 23.6; 79.1) | 5 (−6.6, 74.6; 68.1) | 1 | 1 | 2 | 26 / 96 / 7 | 16 / 9 / 5 | none |
+
+Every seed has all four island biomes, the six places (lighthouse, beacon, milkwood, wreck, boat, pool), a keepsake for each of the five lights, and the whale 100 m offshore. **Nothing shrank in count against `bad9eec`.** The 18 m boat rule moved things instead:
+
+| Seed | Colony | Seals | Other |
+|---|---|---|---|
+| 128 | moved 32.9 m; walk from home 21.5 → 52.4 m | | |
+| 755 | moved 43.1 m; 26.7 → 23.6 m | moved 102.7 m; 133.2 → 43.2 m | oystercatchers moved 25.6 m |
+| 889 | moved 40.6 m; 19.6 → 26.7 m | moved 53.7 m; 11.1 → 60.5 m | oystercatchers moved 25.6 m |
+| 948 | moved 28 m; 27 → 53.6 m | | |
+| 1847 | | moved 82 m; 64.6 → 142.2 m | |
+
+Four of ten colonies and three of ten seal sites moved. Seeds 128 and 948 roughly doubled the walk to the penguins. Seed 1847's seals went to the far side of the island. Seeds 1, 42, 73, 2026 and 8675309 are unchanged. `wildlife.js` was not edited.
+
+- **Skins.** There are none to unlock. The cat has one coat, a brown mackerel tabby, drawn by four materials chosen by distance (`coat`, `coatFar`, `coatFarthest`, `fur`). All four build on every seed. Penguins have one paint. No commit in history adds a selectable skin.
+- **Latent crash.** `wildlife.js` falls back to `[fallback(+0.4), fallback(−0.4)].find(clear)` when no outcrop qualifies. If both lie within 18 m of the boat it returns `undefined` and the next line reads `colonyRock.theta`. No panel seed reaches it.
+- **Debug port.** Two capture runs here attached to another agent's Chrome on CDP port 9471, and `pkill -f remote-debugging-port=9471` was run three times, which will have closed that agent's browser. Give each agent a port and kill by PID only.

@@ -159,6 +159,9 @@ export function createJourney({ state, card, findLine, now, onChange = () => {},
     if (!cam.free) return;
     cam.free = false;
     state.walker.freeCamera(false);
+    // The shot found the boom at `home`: hand it back there, however early
+    // the player took over.
+    state.walker.settleTo?.(cam.home);
   }
 
   // ---- The beginning ------------------------------------------------------

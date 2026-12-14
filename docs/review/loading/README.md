@@ -1,5 +1,35 @@
 # Loading screen: before and after
 
+## Second pass (14 Dec 2026): what it is, how far along, that you can move
+
+Owner: "The loading screen is bad and uninspiring. Don't add slop text, but it can be a lot more. Like you log in currently and you have no idea what's going on."
+
+Strips in `told/` (`before-*` is master `588a6ed`, `after-*` this pass; `slow` = Fast 3G and CPU 4×, first visit, dusk; `fast` = unthrottled first visit, noon; `warm` = unthrottled second visit, noon; desktop 1440×900, phone 375×812). Each runs from navigation to ten seconds after the veil lifts.
+
+**Before**: a sky and sea with no name on it, a dot, and a 128 px bar that reached 94 % at the `shaders` milestone and then stood still for as long as the first frame took (20 s in the slow desktop run). Nothing said what the site was. After the veil lifted the name faded in on the horizon, over the rocks; the first word about moving came no sooner than seven seconds later.
+
+**After**, with every word on screen being `cape town · 19:42` and `sky cope`:
+
+- From the first paint the veil carries the arrival title, in the open sky: the place, its hour now (which is why it is dusk, or dark), and the name. At the hand-over it does not move or blink: the world comes up under it, then it gives way to the header as before.
+- The bar is gone. The light crosses the sea toward the horizon past five lamps, one per milestone (`gpu`, `island`, `world`, `shaders`, `ready`; `loading-sky.js` `LAMPS`). A lamp lights only when `main.js` reports that milestone. Between lamps the light drifts toward the next one, decelerating and never reaching it (`driftAfter`): one CSS transform transition per milestone, so it keeps moving on the compositor while the island's build holds the main thread, and a milestone that lands early simply takes over. On a fast load the lamps light in quick succession and nothing waits for them.
+- 1.3 s after the veil starts to lift, a wordless glyph in the hint's place: `w a s d` keycaps, or a tap ring on touch. It goes at the first key or touch and is not shown on that browser again (`skycope.invited`; never to someone whose `walk` lesson is done). When a written lesson shows in `#hint` it steps aside.
+- Reduced motion: the light steps lamp to lamp, no drift, no pulsing, and the veil cross-fades as before.
+
+Time to control (`loading:shown`, ms from navigation, unthrottled production build, 1440×900). The machine was shared with five other agents (load average 30–60), so the builds were loaded alternately, one load per Chrome, three rounds:
+
+| | first visit | second visit | `ready` → `shown` |
+|---|---|---|---|
+| before | 6422, 6127, 8326 | 5382, 8153, 8314 | 341–692 |
+| after | 5697, 6885, 6397 | 4554, 7285, 6166 | 263–686 |
+
+An earlier, quieter batch (three loads in a row per build, without the light's two-leg flight): before 3434, 3342, 2727 first visit and 2781, 3484, 3263 second; after 4394, 3337, 3241 and 2673, 2534, 3017. The spread in both is the world build under load; nothing in either batch shows the veil adding to it.
+
+`told/frame-*.jpg` are full-size frames: the veil just before the last lamp, and the world two seconds after the veil began to lift. The reveal gate, prewarm order and renderer set-up are untouched; no hook was added outside `loading-screen.js`, `loading-sky.js` and `index.html`.
+
+Regenerate: `node scripts/loading-capture.mjs strip <out> --port <port> --scenes dusk-clear --tail 10000` (add `--throttle none` and `--warm`).
+
+## First pass
+
 Owner, on the live site: "loading screen is off - looks weird and low res and then what appears is completely different".
 
 **Before** (`before-*.jpg`): a dark placeholder gradient, then at ~1.5 s a small canvas scaled up (a painted hill silhouette and flat ground guessed from seed 1, not the visitor's island), then a cut to a different picture.

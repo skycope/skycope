@@ -34,6 +34,12 @@ const PORT = Number(opt("port", 5358));
 const CDP = Number(opt("cdp", 9428));
 const HOST = opt("host", `http://127.0.0.1:${PORT}`);
 const SEED = opt("seed", "1847");
+// strip: `--throttle none` for the machine's own speed, `--warm` for a
+// second visit (cache and storage kept), `--tail 10000` to follow the first
+// ten seconds after the hand-over.
+const THROTTLE = opt("throttle", "fast3g");
+const WARM = rest.includes("--warm");
+const TAIL = Number(opt("tail", 3500));
 
 // Minutes in Cape Town (UTC+2) on 15 Nov 2026: sunrise ~05:32, sunset ~19:35.
 export const SCENES = {
@@ -150,6 +156,17 @@ async function launch() {
   };
 }
 
+// The veil has begun to lift (or the page has failed).
+async function untilShown(page, limit = 180000) {
+  const started = Date.now();
+  while (Date.now() - started < limit) {
+    await sleep(500);
+    const ok = await page.evaluate(`performance.getEntriesByName("loading:shown").length > 0 || "leaving" in (window.__veilStates ?? {}) || "failed" in (window.__veilStates ?? {})`).catch(() => false);
+    if (ok) return true;
+  }
+  return false;
+}
+
 const FAST_3G = { offline: false, latency: 562.5, downloadThroughput: (1.6 * 1024 * 1024 * 0.9) / 8, uploadThroughput: (750 * 1024 * 0.9) / 8 };
 
 // The load's timeline, from the page's own clock (ms from navigation).
@@ -174,10 +191,18 @@ async function strip(browser, sceneName, viewportName) {
   const scene = SCENES[sceneName];
   const viewport = VIEWPORTS[viewportName];
   const page = await browser.page(viewport);
-  await page.s("Network.setCacheDisabled", { cacheDisabled: true });
-  await page.s("Network.emulateNetworkConditions", FAST_3G);
-  await page.s("Emulation.setCPUThrottlingRate", { rate: 4 });
+  const url = `${HOST}/?seed=${SEED}&weather=${scene.weather}`;
   await page.s("Page.addScriptToEvaluateOnNewDocument", { source: clockShift(scene.minutes) });
+  // --warm: a first visit fills the cache and the storage; the strip is the second.
+  if (WARM) {
+    await page.s("Page.navigate", { url });
+    await untilShown(page);
+    await sleep(1500);
+  } else await page.s("Network.setCacheDisabled", { cacheDisabled: true });
+  if (THROTTLE === "fast3g") {
+    await page.s("Network.emulateNetworkConditions", FAST_3G);
+    await page.s("Emulation.setCPUThrottlingRate", { rate: 4 });
+  }
   // Frames go straight to disk (memory stays flat on long loads).
   const dir = await mkdtemp(join(process.env.TMPDIR ?? "/tmp", "skycope-frames-"));
   const frames = [];
@@ -189,14 +214,14 @@ async function strip(browser, sceneName, viewportName) {
   });
   await page.s("Page.startScreencast", { format: "jpeg", quality: 78, everyNthFrame: 1 });
   const started = Date.now();
-  await page.s("Page.navigate", { url: `${HOST}/?seed=${SEED}&weather=${scene.weather}` });
+  await page.s("Page.navigate", { url });
   // Until the veil is gone and the world has had a moment to sharpen.
   let gone = 0;
   while (Date.now() - started < 120000) {
     await sleep(400);
     const state = await page.evaluate(`(() => { const v = document.querySelector("#loading-screen"); return !v ? "missing" : v.hidden ? "gone" : (v.dataset.state ?? "loading"); })()`).catch(() => "");
     if (state === "gone" || state === "failed" || state === "missing") gone ||= Date.now();
-    if (gone && Date.now() - gone > 2500) break;
+    if (gone && Date.now() - gone > Math.max(2500, TAIL - 1000)) break;
   }
   await page.s("Page.stopScreencast");
   await page.s("Emulation.setCPUThrottlingRate", { rate: 1 });
@@ -227,6 +252,8 @@ async function composeSheet(browser, run, file) {
   for (let t = Math.max(0, Math.floor(first / 100) * 100); t <= painted + 500; t += 100) times.push(t);
   for (let t = Math.ceil((painted + 600) / 1000) * 1000; t < ready - 600; t += 1000) times.push(t);
   for (let t = Math.round((ready - 500) / 100) * 100; t <= ready + 3500; t += 100) times.push(t);
+  // --tail: the first moments after it, every half second.
+  for (let t = Math.round((ready + 4000) / 100) * 100; t <= ready + TAIL; t += 500) times.push(t);
   const cells = times.map((t) => ({ t, frame: frameAt(frames, t) })).filter((c) => c.frame);
   const phone = run.viewport === "phone";
   const thumb = phone ? 150 : 288;
@@ -249,7 +276,7 @@ async function composeSheet(browser, run, file) {
     const g = canvas.getContext("2d");
     g.fillStyle = "#111"; g.fillRect(0, 0, canvas.width, canvas.height);
     g.font = "12px monospace"; g.fillStyle = "#ddd";
-    g.fillText(${JSON.stringify(`${run.scene} · ${run.viewport} · Fast 3G, CPU 4× · ms from navigation; first real frame at `)} + ready + " ms", 6, 15);
+    g.fillText(${JSON.stringify(`${run.scene} · ${run.viewport} · ${THROTTLE === "fast3g" ? "Fast 3G, CPU 4×" : "unthrottled"}${WARM ? ", second visit" : ", first visit"} · ms from navigation; first real frame at `)} + ready + " ms", 6, 15);
     cells.forEach((c, k) => {
       const x = 4 + (k % cols) * (w + 4), y = 26 + Math.floor(k / cols) * (h + label + 4);
       g.drawImage(images[k], x, y + label, w, h);
@@ -456,20 +483,20 @@ async function runTiming() {
   const results = [];
   try {
     for (let i = 0; i < runs; i++) {
-      const page = await browser.page(VIEWPORTS.desktop);
-      await page.s("Network.setCacheDisabled", { cacheDisabled: true });
+      const page = await browser.page(VIEWPORTS[opt("viewport", "desktop")]);
+      const url = `${HOST}/?seed=${SEED}&weather=clear`;
+      await page.s("Page.addScriptToEvaluateOnNewDocument", { source: clockShift(750) });
+      if (WARM) {
+        await page.s("Page.navigate", { url });
+        await untilShown(page);
+        await sleep(1500);
+      } else await page.s("Network.setCacheDisabled", { cacheDisabled: true });
       if (throttled === "fast3g") {
         await page.s("Network.emulateNetworkConditions", FAST_3G);
         await page.s("Emulation.setCPUThrottlingRate", { rate: 4 });
       }
-      await page.s("Page.addScriptToEvaluateOnNewDocument", { source: clockShift(750) });
-      const started = Date.now();
-      await page.s("Page.navigate", { url: `${HOST}/?seed=${SEED}&weather=clear` });
-      while (Date.now() - started < 180000) {
-        await sleep(500);
-        const ok = await page.evaluate(`performance.getEntriesByName("loading:ready").length > 0 || "leaving" in (window.__veilStates ?? {}) || "failed" in (window.__veilStates ?? {})`).catch(() => false);
-        if (ok) break;
-      }
+      await page.s("Page.navigate", { url });
+      await untilShown(page);
       await page.s("Emulation.setCPUThrottlingRate", { rate: 1 });
       const t = await page.evaluate(TIMELINE);
       results.push(t);
@@ -479,7 +506,7 @@ async function runTiming() {
   } finally {
     await browser.close();
   }
-  await writeFile(join(out, `timing-${label}-${throttled}.json`), JSON.stringify(results, null, 2));
+  await writeFile(join(out, `timing-${label}-${throttled}${WARM ? "-warm" : ""}.json`), JSON.stringify(results, null, 2));
 }
 
 const modes = { strip: runStrips, agree: runAgree, timing: runTiming };

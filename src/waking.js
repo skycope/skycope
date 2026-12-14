@@ -30,7 +30,7 @@ export const WAKING = { start: 0.35, tau: 1.5, hold: 3.0, fade: 3.0, end: 16 };
 // (the stars). ripple: light from under moving water (seafolk). body: how
 // far the body light carries (m) before it is windowed out: a lamp's light
 // lights its own place, not the island (only the glints run on to `reach`).
-// Calibrated by eye at night and noon (docs/review/waking/): the design's
+// Calibrated by eye at night and noon: the design's
 // first values were about five times too dim to read against the night
 // exposure, and an unwindowed inverse square washed whole beaches.
 export const WAKE_LIGHT = {

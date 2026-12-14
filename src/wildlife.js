@@ -24,9 +24,11 @@ export function createWildlife(group, seed, { obstacles, light = false, boatPlac
   const random = seededRandom(seed ^ 0x3b1d5a97);
   const blobs = createBlobs(group, 48);
   const spray = createSpray(group, light ? 96 : 192, random);
-  // Allow the nesting area, its path to the surf and the turn on the logs.
-  const clear = c => !boatPlace || Math.hypot(c.x - boatPlace.x, c.z - boatPlace.z) > 18;
-  const clusters = boulderClusters(domes).filter(clear);
+  // The boat's beach keeps its animals: nothing is placed by where the boat
+  // lies (an 18 m exclusion round it once moved the colony and the seals
+  // 30–40 m down the shore). The birds give up only the launch's swept
+  // corridor (penguins.js `slipway`), and step out of a moving hull's way.
+  const clusters = boulderClusters(domes);
   const signed = (theta) => Math.atan2(Math.sin(theta - HOME_THETA), Math.cos(theta - HOME_THETA));
   // The colony: the nearest outcrop along the shore from where the cat
   // starts that is far enough to be a walk (and is mostly on land).
@@ -34,7 +36,7 @@ export function createWildlife(group, seed, { obstacles, light = false, boatPlac
     .map((c) => ({ c, a: angleBetween(c.theta, HOME_THETA) }))
     .sort((p, q) => p.a - q.a);
   const fallback = (t) => ({ ...islandPoint(t, 1), theta: t, inland: 1, members: domes.slice(0, 1) });
-  const colonyRock = (byDistance.find(({ c, a }) => a > 0.22 && c.inland > -2) ?? byDistance[0])?.c ?? [fallback(HOME_THETA + 0.4), fallback(HOME_THETA - 0.4)].find(clear);
+  const colonyRock = (byDistance.find(({ c, a }) => a > 0.22 && c.inland > -2) ?? byDistance[0])?.c ?? fallback(HOME_THETA + 0.4);
   // The seals: a waterline outcrop, preferably on the other side of home
   // from the penguins, so the two encounters pull the cat different ways.
   const side = Math.sign(signed(colonyRock.theta)) || 1;

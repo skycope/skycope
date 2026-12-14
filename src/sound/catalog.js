@@ -167,8 +167,6 @@ export const CUES = [
   { id: "walk", n: 13, name: "Beach → grass (a bush, a meow) → rock (a jump) → wading and a swim → the boat (scene, 60 s)", says: "the whole mix: quiet, the sea underneath, each surface answering the paws; nothing you want to turn off", seconds: 60, scene: WALK.conditions, script: WALK.script, setup: WALK.setup, music: true },
 ];
 
-export const CUE_IDS = CUES.map((c) => c.id);
-
 // Plays a catalogue entry on a running sound (the audition page and the
 // render harness share this). Returns its length (s); scenes are driven by
 // `tick(t)` the caller calls each frame.
