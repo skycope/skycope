@@ -340,3 +340,72 @@ test("the title waits for the visible frame sequence to settle", () => {
   assert.equal(shown, 1);
   veil.dispose();
 });
+
+test("the light's way: lamps in order toward the horizon, the drift never reaches the next one", async () => {
+  const { LAMPS, DRIFT, driftAfter, wayAt } = await import("../src/loading-sky.js");
+  const names = Object.keys(STAGES);
+  assert.deepEqual(LAMPS, names.slice(1), "a lamp for every milestone after the first");
+  let last = wayAt(0);
+  for (const name of names) {
+    const at = wayAt(STAGES[name]);
+    assert.ok(at < last && at > 0, `${name} is nearer the horizon`);
+    const drift = driftAfter(name);
+    const next = names[names.indexOf(name) + 1];
+    assert.ok(drift.to > STAGES[name], `${name}: the light moves on`);
+    if (next) assert.ok(drift.to < STAGES[next], `${name}: but not to the next lamp`);
+    assert.ok(wayAt(drift.to) > 0, "nor over the horizon");
+    assert.ok(DRIFT[name] > 0);
+    last = at;
+  }
+  assert.equal(driftAfter("unknown"), null);
+});
+
+test("a lamp lights only when its milestone is reached, and the title carries Cape Town's hour", () => {
+  const page = fakePage();
+  const lamps = [0, 1, 2, 3, 4].map(() => ({ dataset: {}, style: { setProperty() {} } }));
+  const stamps = [{ textContent: "" }, { textContent: "" }];
+  page.root.querySelectorAll = (s) => (s === ".way i" ? lamps : []);
+  page.document.querySelectorAll = (s) => (s === ".cape-time" ? stamps : []);
+  const veil = createLoadingScreen({ document: page.document, storage: null });
+  const lit = () => lamps.map((l) => "lit" in l.dataset);
+  for (const stamp of stamps) assert.match(stamp.textContent, /^ · \d\d:\d\d$/);
+  assert.deepEqual(lit(), [false, false, false, false, false]);
+  veil.progress("start");
+  assert.deepEqual(lit(), [false, false, false, false, false]);
+  veil.progress("gpu");
+  assert.deepEqual(lit(), [true, false, false, false, false]);
+  veil.progress("world");
+  assert.deepEqual(lit(), [true, true, true, false, false]);
+  veil.progress("island");
+  assert.deepEqual(lit(), [true, true, true, false, false], "never back");
+  veil.ready();
+  assert.deepEqual(lit(), [true, true, true, true, true]);
+  veil.dispose();
+});
+
+test("the invitation: shown once the world is up, gone at the first input, not again", async () => {
+  const { invite } = await import("../src/loading-screen.js");
+  const make = (saved = {}) => {
+    const listeners = {};
+    const el = { dataset: {}, hidden: true };
+    const store = { ...saved };
+    const storage = { getItem: (k) => store[k] ?? null, setItem: (k, v) => (store[k] = v) };
+    const view = { addEventListener: (type, fn, o) => { listeners[type] = fn; o.signal.addEventListener("abort", () => delete listeners[type]); } };
+    const doc = { defaultView: view, querySelector: (s) => (s === "#invite" ? el : null) };
+    return { el, store, listeners, handle: invite({ doc, view, storage, delay: 5 }) };
+  };
+  const first = make();
+  assert.equal(first.el.hidden, false);
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(first.el.dataset.state, "in");
+  first.listeners.keydown({ metaKey: true });
+  assert.equal(first.el.dataset.state, "in", "a shortcut is not walking");
+  first.listeners.pointerdown({});
+  assert.equal(first.el.dataset.state, "out");
+  assert.equal(first.store["skycope.invited"], "1");
+  assert.deepEqual(first.listeners, {}, "nothing left listening");
+  first.handle.dismiss();
+  assert.equal(make({ "skycope.invited": "1" }).handle, null);
+  assert.equal(make({ "skycope.lessons": '["walk"]' }).handle, null, "someone who has walked here");
+  assert.equal(invite({ doc: { querySelector: () => null } }), null);
+});

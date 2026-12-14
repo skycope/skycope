@@ -1,4 +1,5 @@
-// The loading veil: the sky of this moment, and one small light.
+// The loading veil: the sky of this moment, the place's name and hour, and
+// one small light crossing the sea.
 //
 // It paints only what it can get right before the world exists: the sky
 // and sea the renderer is about to draw (loading-sky.js), framed by the
@@ -14,10 +15,21 @@
 // Fade the temporary sky over the completed frame. Land and water may
 // finish independently. The wisp descends as the real one appears.
 //
+// What a visitor is told, in the picture's own terms:
+// - where and when: "cape town · 19:42" over the name, set as the arrival
+//   title is (index.html .arrival) and in its place, so at the hand-over
+//   the title is simply still there as the world comes up under it;
+// - how far along: the light crosses the sea toward the horizon past five
+//   dark lamps, and each lamp lights when its milestone is really reached
+//   (loading-sky.js LAMPS); between them the light drifts on, never past
+//   the next lamp;
+// - that they can move: once the world is sharp, a wordless glyph (keys, or
+//   a tap ring on touch) until the first input, once per browser (invite).
+//
 // Cheap on purpose: index.html loads this before main.js; drawing is one
 // full-screen triangle per change; motion is CSS transforms and opacity.
-import { skyAt } from "./astronomy.js";
-import { HALF, HOME_VIEW, STAGES, TABLE_W, cssSky, horizonAt, progressAt, project, skyTable, wispRise } from "./loading-sky.js";
+import { capeTime, skyAt } from "./astronomy.js";
+import { HALF, HOME_VIEW, LAMPS, STAGES, TABLE_W, cssSky, driftAfter, horizonAt, progressAt, project, skyTable, wayAt, wispRise } from "./loading-sky.js";
 import toneSource from "./shaders/tone.wgsl?raw";
 import { toneBlock, wgslToGlsl } from "./tone-glsl.js";
 import { presetWeather } from "./weather-panel.js";
@@ -184,6 +196,18 @@ export function createLoadingScreen({ document: doc = globalThis.document, stora
   const reduced = Boolean(view?.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
   const canvas = root.querySelector("canvas");
   const wisp = root.querySelector(".wisp");
+  // The lamps on the light's way, one per milestone (LAMPS), each placed
+  // where the light is when that milestone lands.
+  const lamps = [...(root.querySelectorAll?.(".way i") ?? [])];
+  lamps.forEach((lamp, k) => lamp.style.setProperty("--f", wayAt(STAGES[LAMPS[k]] ?? 1).toFixed(3)));
+  // The hour in Cape Town, on the veil's title and on the arrival title
+  // that takes its place (index.html writes the first one before this
+  // module has loaded).
+  const stamp = () => {
+    const hour = ` · ${capeTime(new Date())}`;
+    for (const el of doc.querySelectorAll?.(".cape-time") ?? []) if (el.textContent !== hour) el.textContent = hour;
+  };
+  stamp();
   const params = new URLSearchParams(view?.location?.search ?? "");
   const scene = {
     celestial: skyAt(new Date()),
@@ -199,6 +223,7 @@ export function createLoadingScreen({ document: doc = globalThis.document, stora
   let pullFrame = 0;
   let resizeTimer = 0;
   let progress = 0;
+  let stage = null;
   let state = "loading";
   const timers = [];
   const events = new AbortController();
@@ -261,17 +286,28 @@ export function createLoadingScreen({ document: doc = globalThis.document, stora
     tween = { from: { ...scene.view }, to, start: performance.now(), seconds };
     kick();
   };
-  const moveWisp = ([x, y], seconds) => {
+  const SETTLE = "cubic-bezier(0.45, 0.05, 0.3, 1)";
+  // Quick away from where it is, then slower and slower toward the next lamp.
+  const DRIFT = "cubic-bezier(0.1, 0.62, 0.22, 1)";
+  const moveWisp = ([x, y], seconds, easing = SETTLE) => {
     if (!wisp) return;
     wisp.style.setProperty("--move", `${reduced ? 0 : seconds}s`);
+    wisp.style.setProperty("--ease", easing);
     wisp.style.setProperty("--x", `${(x * 100).toFixed(2)}vw`);
     wisp.style.setProperty("--y", `${(y * 100).toFixed(2)}vh`);
   };
-  // Up from low over the sea toward the horizon as the world builds.
+  // Up from low over the sea toward the horizon as the world builds: past
+  // the lamp of the milestone just reached and on toward the next one,
+  // slowing all the way (one transition, so it runs on the compositor
+  // while the build holds this thread). Reduced motion: lamp to lamp.
   const placeWisp = () => {
     const h = horizonAt(tween?.to ?? scene.view);
-    moveWisp([0.5, h + (1 - h) * (0.62 - 0.5 * progress)], 2.4);
+    root.style.setProperty("--h", h.toFixed(4));
+    const drift = reduced || !stage ? null : driftAfter(stage);
+    if (drift) moveWisp([0.5, h + (1 - h) * wayAt(drift.to)], drift.seconds, DRIFT);
+    else moveWisp([0.5, h + (1 - h) * wayAt(progress)], 2.4);
   };
+  const light = () => lamps.forEach((lamp, k) => STAGES[LAMPS[k]] <= progress + 1e-6 && (lamp.dataset.lit = ""));
   const paint = () => {
     const { celestial, weather } = scene;
     const next = [
@@ -331,6 +367,7 @@ export function createLoadingScreen({ document: doc = globalThis.document, stora
   const setProgress = (value) => {
     progress = value;
     root.style.setProperty("--glow", progress.toFixed(3));
+    light();
     if (table && state === "loading") placeWisp();
   };
   setProgress(0.04);
@@ -384,10 +421,13 @@ export function createLoadingScreen({ document: doc = globalThis.document, stora
     };
   return {
     // A milestone (STAGES) reached.
-    progress(stage) {
+    progress(name) {
       if (state !== "loading") return;
-      setProgress(progressAt(stage, progress));
-      view.performance?.mark?.(`loading:${stage}`);
+      const next = progressAt(name, progress);
+      if (next > progress) stage = name;
+      setProgress(next);
+      stamp();
+      view.performance?.mark?.(`loading:${name}`);
     },
     // What the world will show: { celestial, weather, view } (any of them).
     // Nothing once the hand-over has begun.
@@ -417,9 +457,13 @@ export function createLoadingScreen({ document: doc = globalThis.document, stora
     // canvas's context to pass (polled, never blocking), and two frames.
     ready({ view: camera = null, cat = null, submitted = null, unified = false, settled = null, onShown = null } = {}) {
       if (state !== "loading") return;
+      // The last lamp; the light goes on toward the horizon while the
+      // first frames settle.
+      stage = "ready";
+      setProgress(1);
+      stamp();
       state = "arriving";
       view.performance?.mark?.("loading:ready", { detail: { pitch: camera?.pitch ?? null, veilPitch: (tween?.to ?? scene.view).pitch } });
-      setProgress(1);
       // The real first camera, if it has moved since: the horizon follows it.
       if (camera) setView(camera, 0.3);
       let complete = !submitted;
@@ -480,6 +524,7 @@ export function createLoadingScreen({ document: doc = globalThis.document, stora
   // The hand-over itself, once the world's first frame is on screen.
   function leave(camera, cat) {
     state = "leaving";
+    invite({ doc, view, storage });
     if (reduced) {
       root.dataset.state = "leaving";
       return finish(0.9);
@@ -504,6 +549,55 @@ export function createLoadingScreen({ document: doc = globalThis.document, stora
     if (rise && rise[0] > 0.04 && rise[0] < 0.96 && rise[1] > 0.04 && rise[1] < 0.96) moveWisp(rise, 1.3);
     finish(1.6);
   }
+}
+
+// ---- The invitation --------------------------------------------------------
+
+// That you can move, without a word: the keys (or a tap ring on touch,
+// index.html #invite) low in the view once the world is sharp, gone at the
+// first key or touch and not shown on this browser again. The written
+// lessons (moments.js, #hint) use the same place later: when one shows,
+// this steps aside. Nothing here runs per frame.
+const INVITED_KEY = "skycope.invited";
+
+export function invite({ doc = globalThis.document, view = doc?.defaultView, storage = safeStorage(), delay = 1300 } = {}) {
+  const el = doc?.querySelector?.("#invite");
+  if (!el || !view) return null;
+  try {
+    if (storage?.getItem(INVITED_KEY)) return null;
+    // Someone who has walked here before needs no telling.
+    if (JSON.parse(storage?.getItem("skycope.lessons") ?? "[]").includes("walk")) return null;
+  } catch {
+    // Unreadable storage: show it this once.
+  }
+  const events = new AbortController();
+  let timer = 0;
+  let watcher = null;
+  const dismiss = (seen = true) => {
+    if (events.signal.aborted) return;
+    events.abort();
+    clearTimeout(timer);
+    watcher?.disconnect();
+    if (seen)
+      try {
+        storage?.setItem(INVITED_KEY, "1");
+      } catch {
+        // This visit only.
+      }
+    el.dataset.state = "out";
+    timer = setTimeout(() => (el.hidden = true), 1300);
+  };
+  el.hidden = false;
+  timer = setTimeout(() => (el.dataset.state = "in"), delay);
+  const options = { signal: events.signal, capture: true, passive: true };
+  view.addEventListener("keydown", (event) => !(event.metaKey || event.ctrlKey || event.altKey) && dismiss(), options);
+  view.addEventListener("pointerdown", () => dismiss(), options);
+  const hint = doc.querySelector("#hint");
+  if (hint && view.MutationObserver) {
+    watcher = new view.MutationObserver(() => hint.dataset.hidden === "false" && dismiss());
+    watcher.observe(hint, { attributes: true, attributeFilter: ["data-hidden"] });
+  }
+  return { dismiss };
 }
 
 function recentWeather(storage) {
