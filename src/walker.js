@@ -1010,7 +1010,7 @@ export function createWalker(obstacles, sea = null, wake = null) {
       camera.x += (tx + bx * up - camera.x) * over;
       camera.y += (ty + 1.6 * up - camera.y) * over;
       camera.z += (tz + bz * up - camera.z) * over;
-      if (solids.distance(camera.x, camera.y, camera.z, LENS_CLEARANCE) < LENS_GUARD * 0.5) pullClear(tx, ty, tz);
+      if (solids.distance(camera.x, camera.y, camera.z, LENS_CLEARANCE) < LENS_GUARD * 0.5 && !afloat) pullClear(tx, ty, tz);
     }
     camera.arm = rig.arm.x;
     camera.lift = rig.lift.x;
@@ -1045,14 +1045,16 @@ export function createWalker(obstacles, sea = null, wake = null) {
   }
 
   // What the lens must stay above at (x, z): the land and its rocks
-  // ashore; at sea, only a moored or drifting hull (its deck raised to the
-  // gunwale), never the sea surface (−∞).
+  // ashore; at sea nothing (−∞), never the sea surface. Not the boat: a
+  // moored or beached hull is a low solid the boom lifts over (its capsule,
+  // solids.cameraFloor). As ground, its deck raised to the gunwale was a
+  // wall a hand's breadth behind a cat that had just hopped out over the
+  // bow: more than the arm may lift over, so the arm drew in to its minimum
+  // and the lens came down inside the boat, looking at the lantern (filmed:
+  // 0.9 s after the hop, when the deck came back into play).
   function lensGround(x, z) {
     const inland = shoreDistance(x, z);
-    if (inland > -1) return surface(x, z, inland);
-    if (!ride) return -Infinity;
-    const deck = ride.deck(x, z);
-    return deck > -Infinity ? deck + 0.5 : -Infinity;
+    return inland > -1 ? base(x, z, inland) : -Infinity;
   }
 
   // The lens drawn in along the line to the pivot until it is clear of the
@@ -1064,7 +1066,7 @@ export function createWalker(obstacles, sea = null, wake = null) {
   function pullClear(tx, ty, tz, ease = -1) {
     let f = solids.trace(tx, ty, tz, camera.x, camera.y, camera.z, LENS_GUARD, true);
     if (ease >= 0) {
-      rig.pull = ease === 0 ? f : rig.pull + (f - rig.pull) * (1 - Math.exp(-ease * (f < rig.pull ? 6 : 2)));
+      rig.pull = ease === 0 ? f : rig.pull + (f - rig.pull) * (1 - Math.exp(-ease * (f < rig.pull ? 2.5 : 1.5)));
       f = rig.pull;
     } else rig.pull = 1;
     if (f >= 1) return;

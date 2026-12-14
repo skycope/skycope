@@ -210,7 +210,8 @@ try {
     } else {
       await note("ahead");
       await key("w", true);
-      await film(5);
+      await film(opt.sail === "short" ? 2.5 : 5);
+      if (opt.sail !== "short") {
       await note("hard a");
       await key("a", true); await key("w", false);
       await film(3.5);
@@ -222,14 +223,16 @@ try {
       await key("s", true);
       await film(2.5);
       await key("s", false);
+      }
+      await key("w", false);
       await note("to the beach");
-      await js(`(() => { const r = skycope.boat.ride, c = r.cove; r.sailTo(c.x + Math.sin(c.heading) * 6, c.z + Math.cos(c.heading) * 6); })()`);
+      await js(`(() => { const r = skycope.boat.ride, p = skycope.boat.landmark; r.sailTo(p.x, p.z); })()`);
       let ashore = null;
       await film(seconds, async (t) => {
         const st = await status();
         if (st.state !== "aboard" && ashore === null) { ashore = t; await note("ashore"); }
         if (ashore !== null && t - ashore > 2.5) return "done";
-        if (st.state === "aboard" && !st.bow && t > 3 && Math.floor(t) % 4 === 0) await js(`(() => { const r = skycope.boat.ride, c = r.cove; if (!r.ride.target) r.sailTo(c.x + Math.sin(c.heading) * 6, c.z + Math.cos(c.heading) * 6); })()`);
+        if (st.state === "aboard" && !st.bow && t > 3 && Math.floor(t) % 4 === 0) await js(`(() => { const r = skycope.boat.ride, p = skycope.boat.landmark; if (!r.ride.target) r.sailTo(p.x, p.z); })()`);
       });
     }
   }
