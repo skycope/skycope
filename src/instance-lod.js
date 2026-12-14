@@ -18,7 +18,7 @@
 // reshuffles). A level that keeps nothing ends the set. What may be dropped
 // where is the census's `pop-in` rule (tests/qa-census.js): nothing vanishes
 // while it is wider than about a pixel and a half, except by thinning that
-// the survivors' growth pays back in area, and that only below 4 px.
+// the survivors' growth pays back in area, and that only below 3.5 px.
 //
 // `scale` (the land's real focal length in pixels over the reference's,
 // times the render budget's bias) moves every start: a sharper render

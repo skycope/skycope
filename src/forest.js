@@ -168,7 +168,7 @@ export function createForest(scene, seed, { light = false } = {}) {
       { geometry: prism, px: WOOD_PRISM_PX },
       woodEnd,
     ],
-    { size: woodSize, set: "wood" },
+    { size: woodSize, own: true, set: "wood" },
   );
   addInstances(
     scene,
@@ -177,7 +177,7 @@ export function createForest(scene, seed, { light = false } = {}) {
     trunks.filter((w) => w.scale.x < TWIG),
     true,
     [{ geometry: prism, px: WOOD_PRISM_PX }, woodEnd],
-    { size: woodSize, set: "twigs" },
+    { size: woodSize, own: true, set: "twigs" },
   );
   const clusterMaterial = new THREE.MeshStandardMaterial({
     color: 0xffffff,
@@ -193,16 +193,23 @@ export function createForest(scene, seed, { light = false } = {}) {
     bent: 0.5,
   });
   // Keep the folds near the lens. shootGeometry scales each card by
-  // 1/sqrt(count), so fewer cards still cover the same area. At a distance
-  // also thin whole shoots, compensating for their area with grow.
+  // 1/sqrt(count), so fewer cards still cover the same area (`grow` makes
+  // up for their overlap). Every shoot is drawn, as fewer and larger leaf
+  // cards, until it is a few pixels across; only then are they thinned, the
+  // survivors grown to cover the same area. Shoots deep inside a crown
+  // (vegetation.js `inner`) go with the first thinning: the outer ones
+  // grow to cover them too.
+  const oneLeaf = shootGeometry(1, 0);
+  const SHOOT_FAR = 1.9;
+  const thinShoots = (share) => ({ geometry: oneLeaf, keep: (c) => !c.inner && shootShare(c) < share, grow: SHOOT_FAR * Math.sqrt(1 / (0.85 * share)) });
   addInstances(scene, shootGeometry(10, 1), clusterMaterial, clusters, true, [
     { geometry: shootGeometry(6, 0), grow: 1.12, px: 117 },
-    // Shoots deep inside a crown (vegetation.js `inner`) are hidden by the
-    // outer ones from anywhere but under the tree: drawn near only.
-    { geometry: shootGeometry(4, 0), grow: 1.2, keep: (c) => !c.inner, px: 58.6 },
-    { geometry: shootGeometry(3, 0), grow: 1.35, keep: (c) => !c.inner, px: 32.3 },
-    { geometry: shootGeometry(2, 0), grow: 1.35 * Math.SQRT2, keep: (c) => !c.inner && shootShare(c) < 0.5, px: 19.5 },
-    { geometry: shootGeometry(1, 0), grow: 1.9 * Math.sqrt(3), keep: (c) => !c.inner && shootShare(c) < 0.34, px: 9.4 },
+    { geometry: shootGeometry(4, 0), grow: 1.2, px: 58.6 },
+    { geometry: shootGeometry(3, 0), grow: 1.35, px: 45 },
+    { geometry: shootGeometry(2, 0), grow: 1.35, px: 30 },
+    { geometry: oneLeaf, grow: SHOOT_FAR, px: 16 },
+    { ...thinShoots(0.5), px: THIN_PX },
+    { ...thinShoots(0.25), px: THIN_PX / 2 },
   ], { shadowGrow: SHADOW_GROW });
   const bladeMaterial = new THREE.MeshStandardMaterial({
     color: 0xffffff,
@@ -212,13 +219,14 @@ export function createForest(scene, seed, { light = false } = {}) {
   });
   bladeMaterial.name = "blades";
   patchMaterial(bladeMaterial, shared, { sway: true, flutter: 0.08, foliage: true, bent: 0.45, pliant: true, rooted: 0.25, sheen: 0.3 });
+  // Leaf blades run from a bulb's grass-like leaf to a palm's: each by its
+  // own size, flat past a few pixels, gone under a pixel and a half.
   addInstances(scene, leafGeometry(1), bladeMaterial, leaves, true, [
-    { geometry: leafGeometry(0), keep: (l) => l.scale.y > 0.18 || l.scale.x > 0.05, px: 4.2 },
-    { geometry: leafGeometry(0), keep: (l) => l.scale.y > 0.5, px: 1.9 },
-    { geometry: leafGeometry(0), keep: (l) => l.scale.y > 1.2, px: 1.2 },
-  ], { size: "own" });
+    { geometry: leafGeometry(0), px: 4.2 },
+    { keep: () => false, px: END_PX },
+  ], { own: true });
   // Turf shades as a soft lawn (normals bent up) and only near clumps cast
-  // shadows; far away a sparse subset stands in for the rest.
+  // shadows.
   const turfMaterial = new THREE.MeshStandardMaterial({
     color: 0xffffff,
     roughness: 0.7,
@@ -229,33 +237,40 @@ export function createForest(scene, seed, { light = false } = {}) {
   patchMaterial(turfMaterial, shared, { sway: true, flutter: 0.06, foliage: true, bent: 0.55, pliant: true, rooted: 0.12 });
   // Full tufts (5 mm blades, flowering culms) only round the cat; past
   // ~10 m a blade is under a pixel wide. The near-ground carpet thickens
-  // the sward between them, so a tuft needs fewer blades of its own.
+  // the sward between them, so a tuft needs fewer blades of its own. Far
+  // off every tuft is still there, as three wide single-triangle blades: a
+  // tuft never comes down to a few pixels on this island (it is a metre
+  // across), so none is ever dropped.
   addInstances(scene, tuftGeometry(20, 3, 2), turfMaterial, turf, false, [
     { geometry: tuftGeometry(10, 2), px: 259 },
     { geometry: tuftGeometry(5, 2), grow: 1.15, px: 106 },
-    { geometry: tuftGeometry(5, 2), keep: (t) => t.far, grow: 1.3, px: 55.6 },
-    { keep: () => false, px: 31.1 },
+    { geometry: tuftGeometry(3, 1), grow: 1.2, px: 50 },
+    { keep: () => false, px: END_PX },
   ]);
   // Restio clumps share the tufts' pliant, vertex-coloured material.
   addInstances(scene, reedGeometry(30, 1), turfMaterial, reeds, true, [
     { geometry: reedGeometry(14, 0), px: 132 },
-    { keep: () => false, px: 26.5 },
+    { keep: () => false, px: END_PX },
   ], { chunk: 40, label: "reeds" });
-  // Fern and palm fronds: one organ per frond. Palms (tall anchors) stay
-  // to the horizon; fern fronds drop out where they'd be a few pixels.
+  // Fern and palm fronds: one organ per frond, each by its own size.
   addInstances(scene, frondGeometry(16, 2), bladeMaterial, fronds, true, [
     { geometry: frondGeometry(12, 1), px: 102 },
-    { geometry: frondGeometry(8, 0), keep: (f) => f.scale.y > 1.5 || shootShare(f) < 0.6, px: 26.5 },
-    { geometry: frondGeometry(6, 0), keep: (f) => f.scale.y > 1.5, px: 14 },
-  ], { label: "fronds", size: "own" });
+    { geometry: frondGeometry(8, 0), px: 26.5 },
+    { geometry: frondGeometry(6, 0), px: 14 },
+    { keep: () => false, px: END_PX },
+  ], { label: "fronds", own: true });
   // Heath shoots: needles, on the same foliage material as leafy shoots.
+  const fewNeedles = needleGeometry(4);
   addInstances(scene, needleGeometry(26), clusterMaterial, needles, true, [
     { geometry: needleGeometry(10), grow: 1.15, px: 30.7 },
-    { geometry: needleGeometry(4), grow: 1.3, px: 16.5 },
-    { geometry: needleGeometry(4), grow: 1.5, keep: (c) => shootShare(c) < 0.5, px: 7.4 },
+    { geometry: fewNeedles, grow: 1.3, px: 16.5 },
+    { geometry: fewNeedles, grow: 1.3 * Math.SQRT2, keep: (c) => shootShare(c) < 0.5, px: THIN_PX },
   ], { shadowGrow: SHADOW_GROW, label: "needles" });
   // Forked fynbos shoots share one mipmapped cutout across every LOD.
-  // Depth writes stay on, including in the shadow pass.
+  // Depth writes stay on, including in the shadow pass. A shrub is a metre
+  // or more across: on this island it never comes down to a few pixels, so
+  // the farthest level (eleven sprays, 22 triangles) is drawn to the far
+  // plane.
   const shootTexture = shootMap();
   const massMaterial = new THREE.MeshStandardMaterial({
     name: "shrubs", color: 0xffffff, roughness: 0.71, vertexColors: true,
@@ -267,8 +282,7 @@ export function createForest(scene, seed, { light = false } = {}) {
     { geometry: shrubMassGeometry(2), px: 613 },
     { geometry: shrubMassGeometry(1), px: 294 },
     { geometry: shrubMassGeometry(0), px: 140 },
-    { geometry: shrubMassGeometry(0), keep: (m) => m.scale.x > 0.3 || shootShare(m) < 0.5, px: 65.4 },
-    { keep: () => false, px: 39.2 },
+    { keep: () => false, px: END_PX },
   ], { chunk: 20 });
   // Aloe leaves are thick and waxy, not translucent: plain lit, a little
   // glossy, stiff in the wind.
@@ -282,7 +296,7 @@ export function createForest(scene, seed, { light = false } = {}) {
   patchMaterial(succulentMaterial, shared, { sway: true });
   addInstances(scene, succulentGeometry(1), succulentMaterial, succulents, true, [
     { geometry: succulentGeometry(0), px: 91.6 },
-    { keep: (s) => s.scale.y > 0.35, px: 22 },
+    { keep: () => false, px: END_PX },
   ], { chunk: 40 });
   // Petals are thin and backlit like leaves; they share the flutter and the
   // translucency, with a satin sheen instead of a waxy one.
@@ -294,14 +308,18 @@ export function createForest(scene, seed, { light = false } = {}) {
   });
   petalMaterial.name = "flowers";
   patchMaterial(petalMaterial, shared, { sway: true, flutter: 0.04, foliage: true, bent: 0.35 });
-  // Daisy and bell drifts: past ~22 m a head is a pixel or two, so half of
-  // them, grown to keep the drift's colour, then none.
-  const halfDrift = (px) => ({ keep: (f) => shootShare(f) < 0.5, grow: Math.SQRT2, px });
-  addInstances(scene, daisyGeometry(), petalMaterial, flowers.daisy, false, [halfDrift(6.6), { keep: () => false, px: 3.2 }], { chunk: 40, set: "daisy" });
-  addInstances(scene, proteaGeometry(1), petalMaterial, flowers.protea, true, [{ geometry: proteaGeometry(0), px: 20.2 }, { keep: () => false, px: 4.7 }], { chunk: 40, set: "protea" });
-  addInstances(scene, pincushionGeometry(36, 1), petalMaterial, flowers.pincushion, true, [{ geometry: pincushionGeometry(14, 0), px: 19.9 }, { keep: () => false, px: 4.7 }], { chunk: 40, set: "pincushion" });
-  addInstances(scene, spikeGeometry(), petalMaterial, flowers.spike, true, [{ geometry: spikeGeometry(14), px: 19.3 }, { keep: () => false, px: 9.1 }], { chunk: 40, set: "spike" });
-  addInstances(scene, white(bellGeometry()), petalMaterial, flowers.bell, false, [halfDrift(1.6), { keep: () => false, px: 0.8 }], { chunk: 40, set: "bell" });
+  // Daisy drifts: six wider petals for twelve once a head is a dozen
+  // pixels; under a few pixels a head is a dot of colour, so half of them,
+  // grown to keep the drift's colour, then none. Bells are a pixel or two
+  // from the start.
+  const halfDrift = { keep: (f) => shootShare(f) < 0.5, grow: Math.SQRT2, px: THIN_PX };
+  const gone = { keep: () => false, px: END_PX };
+  const farDaisy = daisyGeometry(6);
+  addInstances(scene, daisyGeometry(), petalMaterial, flowers.daisy, false, [{ geometry: farDaisy, px: 12 }, { ...halfDrift, geometry: farDaisy }, gone], { chunk: 40, set: "daisy" });
+  addInstances(scene, proteaGeometry(1), petalMaterial, flowers.protea, true, [{ geometry: proteaGeometry(0), px: 20.2 }, gone], { chunk: 40, set: "protea" });
+  addInstances(scene, pincushionGeometry(36, 1), petalMaterial, flowers.pincushion, true, [{ geometry: pincushionGeometry(14, 0), px: 19.9 }, gone], { chunk: 40, set: "pincushion" });
+  addInstances(scene, spikeGeometry(), petalMaterial, flowers.spike, true, [{ geometry: spikeGeometry(14), px: 19.3 }, gone], { chunk: 40, set: "spike" });
+  addInstances(scene, white(bellGeometry()), petalMaterial, flowers.bell, false, [gone], { chunk: 40, set: "bell" });
   // move: the cat's trail through the plants (pushAt).
   const trail = { at: 0, head: 0, age: [9, 9, 9], from: [0, 0, 0] };
   return {
@@ -2597,9 +2615,12 @@ function addGroundDetails(scene, shared, details, occluders) {
   woodMaterial.name = "ground-detail";
   mineralMaterial.name = "ground-detail";
   for (const material of [woodMaterial, mineralMaterial]) patchMaterial(material, shared);
-  addInstances(scene, new THREE.CylinderGeometry(0.65, 1, 1, 3, 1, false), woodMaterial, details.twigs, false, [{ keep: () => false, px: 34.9 }], { set: "litter-twigs" });
-  addInstances(scene, new THREE.CylinderGeometry(0.4, 1, 1, 4, 1, false), woodMaterial, details.roots, false, [{ keep: () => false, px: 38.6 }], { set: "litter-roots" });
-  addInstances(scene, new THREE.IcosahedronGeometry(1, 0), mineralMaterial, details.stones, false, [{ keep: () => false, px: 4.8 }], { set: "litter-stones" });
+  // Fallen sticks and roots go as wood does, by their width on screen
+  // (`scale.x`, their radius); pebbles by their span.
+  const stick = { size: (s) => s.scale.x };
+  addInstances(scene, new THREE.CylinderGeometry(0.65, 1, 1, 3, 1, false), woodMaterial, details.twigs, false, [{ keep: () => false, px: WOOD_END_PX }], { ...stick, set: "litter-twigs" });
+  addInstances(scene, new THREE.CylinderGeometry(0.4, 1, 1, 4, 1, false), woodMaterial, details.roots, false, [{ keep: () => false, px: WOOD_END_PX }], { ...stick, set: "litter-roots" });
+  addInstances(scene, new THREE.IcosahedronGeometry(1, 0), mineralMaterial, details.stones, false, [{ keep: () => false, px: END_PX }], { set: "litter-stones" });
 }
 
 // A leafy shoot, grown the way a real one is: a short twig carrying leaves
@@ -2906,17 +2927,21 @@ function shootShare(shoot) {
 // than WOOD_END_PX, a stick's width), and thinning whose survivors grow to
 // keep the area covered only below THIN_PX.
 //
-// LOD_SIZE: where a set's pieces span a wide range of sizes (wood: twigs to
-// trunks; leaf blades: grass to palm), each instance follows its own size
-// (`size: "own"`, its bounding radius, or a function: wood's is its
-// thickness). A set of like-sized pieces (shoots, tufts, shrubs: their 5th
-// to 95th percentiles within 4×) follows one size, its 95th percentile:
-// so a whole chunk changes level together (one draw per chunk, and the
-// packer can skip it), and at most the largest twentieth of its pieces are
-// up to a third wider on screen than the threshold when they change.
+// LOD_SIZE: what size an instance's levels follow. `size` measures it (by
+// default its bounding radius; wood's and fallen sticks' is their radius,
+// the width they read at). A set of like-sized pieces (shoots, tufts,
+// shrubs: 5th to 95th percentiles within 4×) follows one size, its 95th
+// percentile: a whole chunk changes level together (one draw per chunk, and
+// the packer can skip it), and at most the largest twentieth of its pieces
+// are up to a third wider on screen than the threshold when they change.
+// Where a set's pieces span a wide range (`own`: wood, twigs to trunks in
+// every chunk; leaf blades and fronds, grass-like to palm), each instance
+// follows its own size: so a limb always outlasts the twigs it carries.
+// (Splitting such a set into like-sized ones instead cost more draws than
+// it saved triangles.)
 const END_PX = 1.5;
 const WOOD_END_PX = 1;
-const THIN_PX = 4;
+const THIN_PX = 3.5;
 // Wood's section (createForest): the width on screen below which a limb
 // turns five-sided, then three-sided.
 const WOOD_ROUND_PX = 20;
@@ -2938,7 +2963,7 @@ const LOD_EYE = { value: new THREE.Vector3() };
 const LOD_SHADOW_EYE = { value: new THREE.Vector3() };
 const byUrgency = (a, b) => b.urgency - a.urgency;
 let lodSets = 0;
-function addInstances(scene, geometry, material, instances, shadows, far = null, { chunk = CHUNK, shadowGrow = 0, label = material.name, size = null, set = label } = {}) {
+function addInstances(scene, geometry, material, instances, shadows, far = null, { chunk = CHUNK, shadowGrow = 0, label = material.name, size = null, own = false, set = label } = {}) {
   if (!instances.length) return;
   const steps = far ? (Array.isArray(far) ? far : [far]) : [];
   const levels = [{ geometry, grow: 1, keep: null, px: Infinity }, ...steps.map((level) => ({
@@ -2950,7 +2975,7 @@ function addInstances(scene, geometry, material, instances, shadows, far = null,
   for (let l = 2; l < levels.length; l++) if (!(levels[l].px < levels[l - 1].px)) throw new Error(`${set}: level ${l} must begin at a smaller size than level ${l - 1}`);
   // (The census tells sets apart by this: one per call.)
   levels.set = `${set}#${lodSets++}`;
-  levels.sizing = typeof size === "function" || size === "own" ? "own" : "shared";
+  levels.sizing = own ? "own" : "shared";
   // Every set with more than one level cross-fades between them (a change
   // of geometry at one size is still a visible swap).
   const fades = levels.length > 1;
@@ -2963,11 +2988,12 @@ function addInstances(scene, geometry, material, instances, shadows, far = null,
   const unitRadius = levels[0].geometry.boundingSphere.radius + levels[0].geometry.boundingSphere.center.length();
   // The size each instance's levels follow (see LOD_SIZE above).
   const bound = (instance) => unitRadius * Math.max(instance.scale.x, instance.scale.y, instance.scale.z);
-  const own = typeof size === "function" ? size : size === "own" ? bound : null;
+  const measure = size ?? bound;
   let shared = 0;
   if (!own) {
-    const all = instances.map(bound).sort((a, b) => a - b);
-    shared = all[Math.min(all.length - 1, Math.floor(all.length * 0.95))];
+    const all = instances.map(measure).sort((a, b) => a - b);
+    const at = (q) => all[Math.min(all.length - 1, Math.floor(all.length * q))];
+    shared = at(0.95);
   }
 
   const buckets = new Map();
@@ -3006,7 +3032,7 @@ function addInstances(scene, geometry, material, instances, shadows, far = null,
       if (taper) taper[i] = instance.taper;
       instance.position.toArray(positions, i * 3);
       radii[i] = unitRadius * Math.max(instance.scale.x, instance.scale.y, instance.scale.z);
-      sizes[i] = own ? own(instance) : shared;
+      sizes[i] = own ? measure(instance) : shared;
       levels.forEach((level, l) => {
         if (!level.keep || level.keep(instance)) kept[i] |= 1 << l;
       });
@@ -3020,6 +3046,8 @@ function addInstances(scene, geometry, material, instances, shadows, far = null,
       ...(taper ? [{ name: "taper", size: 1, data: taper }] : []),
     ];
     const lod = createLodChunk({ positions, radii, sizes, kept, fields, levels });
+    // (What each instance measures, for the census: tests/qa-census.js.)
+    lod.measures = Float32Array.from(bucket, measure);
     // Bounds follow the rows actually submitted, including the held shadow
     // eye: per slot (levels sharing a geometry share a mesh), the largest
     // of its levels.
