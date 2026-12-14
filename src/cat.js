@@ -75,7 +75,8 @@ export function createCat(parent, { light = false, sync = typeof Worker === "und
   // The cat draws in the transparent pass, after the (fading) ground and
   // rocks, and marks its pixels in the stencil buffer, so the silhouette
   // shows only where something covers it.
-  for (const material of [coat, coatFar, coatFarthest, fur])
+  const coats = [coat, coatFar, coatFarthest, fur];
+  for (const material of coats)
     Object.assign(material, {
       transparent: true,
       stencilWrite: true,
@@ -308,6 +309,7 @@ export function createCat(parent, { light = false, sync = typeof Worker === "und
 
   return {
     root,
+    coats,
     prints,
     debug,
     get ready() {

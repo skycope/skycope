@@ -36,3 +36,13 @@ test("exposure keeps daylight balanced and lets twilight darken into night", () 
     assert.ok([...light.direct, ...light.sky, light.exposure].every(Number.isFinite));
   }
 });
+
+test("storm exposure partially compensates lost daylight without lifting night", () => {
+  const storm = { cover: 1, rain: 10 };
+  const clear = lightingAt(at(60));
+  const wet = lightingAt(at(60), storm);
+  assert.ok(wet.exposure > clear.exposure);
+  const ratio = luminance(wet.sky) / luminance(clear.sky);
+  assert.ok(ratio > 0.6 && ratio < 0.85);
+  assert.equal(lightingAt(at(-15), storm).exposure, lightingAt(at(-15)).exposure);
+});

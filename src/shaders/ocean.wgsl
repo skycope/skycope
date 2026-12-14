@@ -2,7 +2,7 @@ import { band_variance, cascade_size, SEA_TILE } from "./spectrum.wgsl";
 import { lut_uv, overcast_sky } from "./skyview.wgsl";
 import { rock_slots, rock_sea, rock_traces, rock_hides, RockSea, RockHit, RockHits } from "./rocks.wgsl";
 import { cat_near, cat_sea, boat_hull, boat_sea, hull_mirror, hull_radiance, hull_sunk, hull_shade, Hull } from "./wake.wgsl";
-import { archipelago_hit, archipelago_sun, archipelago_radiance } from "./archipelago.wgsl";
+import { archipelago_sun, archipelago_radiance } from "./archipelago.wgsl";
 import { SeaPoint, tideglow, lamp_on_sea, waking_on_sea, wave_on_sea, wisp_on_sea, lantern_on_sea } from "./sea-magic.wgsl";
 
 
@@ -102,11 +102,8 @@ export fn ocean_view(
   let eye = settings.eye;
   if (eye.y <= 0.2) { return background; }
   var distance = -eye.y / direction.y;
-  // A high camera may see a distant island below the mathematical horizon;
-  // the land layer draws it. Traced only up to this ray's sea hit.
-  // In unified mode a proxy silhouette can extend beyond the actual
-  // mesh, leaving a strip of sky where water should be visible.
-  if (!unified && archipelago_hit(eye, direction, island_table, distance).distance > 0.0) { return background; }
+  // Let the island mesh own coverage. Its approximate reflection
+  // silhouette can extend beyond the coast and expose sky under land.
   // Sea the island stands on is hidden by its terrain mesh on the land
   // layer (terrain is above sea level everywhere inland), so a ray whose
   // calm-sea hit lies clearly inland is never seen: skip its shading. The

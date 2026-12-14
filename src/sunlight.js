@@ -162,7 +162,14 @@ export function lightingAt(celestial, weather = null) {
     Math.pow(Math.max(1, GROUND_REFERENCE / Math.max(ground, 1e-6)), 0.4),
   );
   const adapt = 1 + (meter - 1) * smoothstep(-0.16, 0.03, celestial.sun[1]);
-  const exposure = Math.min(cap, Math.max(0.08, (target / Math.max(luminance(zenith), 1e-6)) * adapt));
+  const cover = weather?.cover ?? 0;
+  const rain = weather?.rain ?? 0;
+  const gloom = 1 - 0.45 * smoothstep(0.3, 8, rain) - 0.12 * smoothstep(0.6, 1, cover);
+  // Recover part of the daylight lost to cloud and rain. The shared
+  // meter leaves clear days and the night floor untouched.
+  const daylight = smoothstep(-0.06, 0.16, celestial.sun[1]);
+  const weatherGain = Math.pow(gloom, -0.58 * daylight);
+  const exposure = Math.min(cap, Math.max(0.08, (target / Math.max(luminance(zenith), 1e-6)) * adapt * weatherGain));
   const moonK = moonScale(celestial.moon, celestial.moonPhase);
   // Moonlit surfaces a little brighter than the sky ratio alone: the eye
   // adapts to the lit sand, and a full moon throws real shadows.
@@ -176,9 +183,6 @@ export function lightingAt(celestial, weather = null) {
   const sky = zenith.map(
     (v, c) => (v + moonSky[c] * moonK * 0.6) * exposure + [0.01, 0.0175, 0.035][c] * night,
   );
-  const cover = weather?.cover ?? 0;
-  const rain = weather?.rain ?? 0;
-  const gloom = 1 - 0.45 * smoothstep(0.3, 8, rain) - 0.12 * smoothstep(0.6, 1, cover);
   const grey = luminance(sky);
   const overcastSky = sky.map(
     (v, c) => (v + (grey * [0.96, 0.99, 1.05][c] - v) * Math.min(1, cover * 0.85)) * gloom,

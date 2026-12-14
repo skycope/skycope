@@ -108,7 +108,7 @@ export function createBlockers(list = [], bodies = []) {
   // The primitives near a segment's footprint, gathered once per query.
   const near = [];
   let count = 0;
-  const gather = (x0, z0, x1, z1, margin, bodyOnly = false) => {
+  const gather = (x0, z0, x1, z1, margin, bodyOnly = false, boom = false) => {
     const stamp = ++queryId;
     const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
     const rx = Math.abs(x1 - x0) / 2 + margin, rz = Math.abs(z1 - z0) / 2 + margin;
@@ -120,7 +120,7 @@ export function createBlockers(list = [], bodies = []) {
         const c = cells.get(KEY(i, j));
         if (!c) continue;
         for (const p of c) {
-          if (p.mark === stamp || (bodyOnly ? p.body === false : p.lens === false)) continue;
+          if (p.mark === stamp || (bodyOnly ? p.body === false : p.lens === false || (boom && p.liftOver))) continue;
           p.mark = stamp;
           // Cell overlap can gather the entire wreck for a single paw.
           // Reject by the primitive's enclosing disc before SDF work.
@@ -129,7 +129,7 @@ export function createBlockers(list = [], bodies = []) {
         }
       }
     for (const p of bodies) {
-      if (p.live === false || (bodyOnly ? p.body === false : p.lens === false)) continue;
+      if (p.live === false || (bodyOnly ? p.body === false : p.lens === false || (boom && p.liftOver))) continue;
       if (Math.abs(p.x - cx) > rx + p.r || Math.abs(p.z - cz) > rz + p.r) continue;
       near[count++] = p;
     }
@@ -144,9 +144,34 @@ export function createBlockers(list = [], bodies = []) {
     }
     return best;
   };
+  // Low cylinders and capsules are a floor for the boom. Give their
+  // footprint a sloping margin to avoid a cut at the tangent.
+  const low = list.concat(bodies).filter(p => p.liftOver);
+  function floorAt(p, x, z) {
+    if (Math.abs(x - p.x) > p.r + 1 || Math.abs(z - p.z) > p.r + 1) return -Infinity;
+    if (p.k === 2) {
+      const dx = p.bx - p.ax, dz = p.bz - p.az;
+      const u = Math.min(1, Math.max(0, ((x - p.ax) * dx + (z - p.az) * dz) / (dx * dx + dz * dz || 1)));
+      x -= p.ax + u * dx;
+      z -= p.az + u * dz;
+    } else {
+      x -= p.x;
+      z -= p.z;
+    }
+    return p.y1 - 3 * Math.max(0, Math.hypot(x, z) - p.rad - 0.15);
+  }
   return {
     list,
     bodies,
+    addBody(p) {
+      bodies.push(p);
+      if (p.liftOver) low.push(p);
+    },
+    cameraFloor(x, z) {
+      let floor = -Infinity;
+      for (const p of low) if (p.live !== false && p.lens !== false) floor = Math.max(floor, floorAt(p, x, z));
+      return floor;
+    },
     hit,
     // Signed distance to the nearest solid from (x, y, z) (∞ when none is
     // within `reach`); `hit.prim` is the one.
@@ -183,9 +208,9 @@ export function createBlockers(list = [], bodies = []) {
     // stopped it. The pad shrinks to stay clear of a solid the start is
     // already close to, so a cat pressed to a wall still gets a camera.
     // Sphere-traced, with a minimum step and bisection back to the surface.
-    trace(ox, oy, oz, ex, ey, ez, pad) {
+    trace(ox, oy, oz, ex, ey, ez, pad, boom = false) {
       hit.prim = null;
-      if (!gather(ox, oz, ex, ez, pad + 0.5)) return 1;
+      if (!gather(ox, oz, ex, ez, pad + 0.5, false, boom)) return 1;
       const dx = ex - ox, dy = ey - oy, dz = ez - oz;
       const length = Math.sqrt(dx * dx + dy * dy + dz * dz);
       if (length < 1e-4) return 1;

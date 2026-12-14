@@ -146,3 +146,17 @@ test("the old finale's blaze is gone (story-and-wow.md 4: nothing settles at 30%
   assert.doesNotMatch(read("sky.wgsl"), /constellation_lines|FIGURE_LINE/);
   assert.doesNotMatch(readFileSync(new URL("../src/fireflies.js", import.meta.url), "utf8"), /finale/);
 });
+
+test("off-scene coat variants and shared materials get their final program key once", async () => {
+  const { lightWithMagic } = await import("../src/land-magic.js");
+  const close = new THREE.MeshStandardMaterial();
+  const far = new THREE.MeshLambertMaterial();
+  const group = new THREE.Group();
+  group.add(new THREE.Mesh(undefined, [close, close]));
+  lightWithMagic(group, {}, [close, far]);
+  const versions = [close.version, far.version];
+  group.children[0].material = far;
+  lightWithMagic(group, {}, [close, far]);
+  assert.deepEqual([close.version, far.version], versions);
+  for (const m of [close, far]) assert.match(m.customProgramCacheKey(), /\|magic$/);
+});

@@ -141,19 +141,23 @@ export function createLandscape(canvas, seed, { light = false, worldFactory = nu
   const cat = createCat(land, { light });
   const critters = createCritters(land, seed, forest.obstacles.flowers, forest.rocks); // solid: one rock list
   // wildlife: encounters round the shore (see wildlife.js).
-  const wildlife = createWildlife(land, seed, { obstacles: forest.obstacles, light });
+  const boatPlace = places.layout.find((p) => p.id === "boat");
+  const wildlife = createWildlife(land, seed, { obstacles: forest.obstacles, light, boatPlace });
   forest.obstacles.bodies = wildlife.bodies; // solid: the animals, solid to the cat and the camera
   const wildEye = { x: 0, y: 0, z: 0 };
   const wisp = createWisp(land, { light }); // wisp: drawn from magic.wisp (thread.js follows it)
   // boat: the fisherman's boat afloat (boat.js), hidden until its gift wakes.
-  const boatPlace = places.layout.find((p) => p.id === "boat");
   const boat = boatPlace ? createBoat(land, { light, shared: land.userData.forestShared, landmark: boatPlace, hull: places.boatHull, seed }) : null;
+  // Finalise shader keys before prewarm. Workers fill geometry later.
+  // Coat variants need light even while detached from the scene.
+  lightWithMagic(land, land.userData.forestShared, cat.coats);
+  groundAnimals(land, land.userData.forestShared);
   scene.add(land);
   const motes = createMotes(scene, seed);
   const moteWaveRecord = {}; // waking: reused each frame
   // land-magic: the milkwood's fireflies (one draw of points, hidden asleep).
   const fireflies = createFireflies(scene, seed, { light, crown: places.crown, surface: surfaceOf(forest.obstacles) }); // solid: surface
-  let flyPixels = 600, magicScan = 0, starLevel = 0;
+  let flyPixels = 600, starLevel = 0;
   // The distant islands: their own scene and depth range, drawn first.
   const archipelago = createArchipelago(seed, { light });
   // Veiling glare, over both layers.
@@ -370,13 +374,6 @@ export function createLandscape(canvas, seed, { light = false, worldFactory = nu
       const flies = fireflies.update({ dt, time, pose, night, level: levels?.fireflies ?? 0, call: magic?.call ?? null, eye: camera.position, pixelScale: flyPixels, born: magic?.waking?.gift === "fireflies" ? magic.waking : null }); // waking: out of the hollow
       const gifts = landMagic.update({ magic, time, dt, night, pose, flies, reduced: reducedMotion, afloat: Boolean(boat?.afloatNow) }); // land-magic: (waking: reduced motion, the boat afloat)
       starLevel = 0; // story: the stars are the ending's, not a gift that lifts the night (story-and-wow.md 5)
-      // The cat's coat and the animals take the same light (their
-      // materials are built lazily: wrapped at load and once more later).
-      if (magicScan < 2400 && magicScan % 300 === 30) {
-        lightWithMagic(land, land.userData.forestShared);
-        groundAnimals(land, land.userData.forestShared); // land-look: animals sit in the ground
-      }
-      magicScan++;
       places.update({ time, night, wind, eye: [flight.x, flight.y, flight.z], pose, lamp: gifts.lamp, lights: gifts.lampLights }); // places:
       home.update({ time, night, lit: levels?.home ?? 0, since: magic?.waking?.gift === "home" ? magic.waking.age : (magic?.clock ?? 0) - (magic?.wakeAt?.home ?? Infinity) }); // story: the home lantern
       const sinA = Math.sin(flight.azimuth);
@@ -525,7 +522,7 @@ export function createLandscape(canvas, seed, { light = false, worldFactory = nu
       interest = critters.update(dt, time, pose, night);
       // wildlife: update, and the nearer of a critter and an animal holds the cat's eye.
       wildEye.x = flight.x; wildEye.y = flight.y; wildEye.z = flight.z;
-      const wild = wildlife.update({ dt, time, night, wind, pose, water, eye: wildEye });
+      const wild = wildlife.update({ dt, time, night, wind, pose, water, eye: wildEye, slipway: boat?.ride && !boat.ride.afloat ? boat.ride.launcher : null });
       if (wild && (!interest || wild.d < Math.hypot(interest.x - pose.x, interest.z - pose.z))) interest = wild;
       // Motes glow only in daylight, dimmed by cloud like the direct sun.
       moteLight.copy(sun.color).multiplyScalar(sun.intensity * THREE.MathUtils.smoothstep(sunWorld.y, 0.0, 0.1) * (1 - night));

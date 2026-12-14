@@ -955,7 +955,7 @@ export function createWalker(obstacles, sea = null, wake = null) {
     // The ground (and boulders) below the lens: a floor that follows the
     // ground under the lens on a spring (so bumps do not jog it), and a
     // harder one close to the ground; never toward the sea surface.
-    const ground = lensGround(x, z);
+    const ground = Math.max(lensGround(x, z), solids.cameraFloor(x, z));
     const floorAt = ground > -Infinity ? ground + (afloat ? 0.6 : 0.45) : afloat ? 1.1 : 0.9;
     if (placing) settle(rig.floor, floorAt);
     const floor = spring(rig.floor, floorAt, RIG.floor, dt);
@@ -1032,7 +1032,7 @@ export function createWalker(obstacles, sea = null, wake = null) {
   // The lens drawn in along the line to the pivot until it is clear of the
   // landmarks' solids.
   function pullClear(tx, ty, tz) {
-    const f = solids.trace(tx, ty, tz, camera.x, camera.y, camera.z, LENS_GUARD);
+    const f = solids.trace(tx, ty, tz, camera.x, camera.y, camera.z, LENS_GUARD, true);
     if (f >= 1) return;
     camera.x = tx + (camera.x - tx) * f;
     camera.y = ty + (camera.y - ty) * f;
@@ -1192,11 +1192,14 @@ export function createWalker(obstacles, sea = null, wake = null) {
     // lift clears it; otherwise it shortens to just before the obstacle.
     const steps = 14;
     let lift = 0;
+    let propLift = 0;
     let blocked = -1;
     for (let i = 2; i <= steps; i++) {
       const s = (i / steps) * t;
       const px = tx + bx * s;
       const pz = tz + bz * s;
+      const prop = solids.cameraFloor(px, pz);
+      propLift = Math.max(propLift, (prop + 0.22 - ty) / s - rise);
       const under = lensGround(px, pz);
       if (under === -Infinity) continue;
       const need = under + 0.3 - (ty + rise * s);
@@ -1208,6 +1211,7 @@ export function createWalker(obstacles, sea = null, wake = null) {
       t = ((blocked - 1) / steps) * t;
       lift = 0;
     }
+    lift = Math.max(lift, Math.min(ARM_LIFT, propLift));
     // Trunks and ground never draw the lens closer than ARM_MIN (it lifts
     // over them instead); a landmark may, and then the lens rises to look
     // down from above the cat (placeCamera).
@@ -1216,13 +1220,13 @@ export function createWalker(obstacles, sea = null, wake = null) {
     // through their walls, towers, timbers and limbs; a low one (the yard
     // wall, the boat, a resting limb) is cleared by lifting further when a
     // modest lift does it, anything else stops the arm short of it.
-    let f = solids.trace(tx, ty, tz, tx + bx * t, ty + (rise + lift) * t, tz + bz * t, LENS_CLEARANCE);
+    let f = solids.trace(tx, ty, tz, tx + bx * t, ty + (rise + lift) * t, tz + bz * t, LENS_CLEARANCE, true);
     if (f < 1) {
       const prim = solids.hit.prim;
       const s = Math.max(f * t, 0.05);
       const over = prim && prim.k !== 3 ? (prim.y1 + LENS_CLEARANCE + 0.05 - (ty + rise * s)) / s : Infinity;
       if (over > lift && over < ARM_LIFT) {
-        const f2 = solids.trace(tx, ty, tz, tx + bx * t, ty + (rise + over) * t, tz + bz * t, LENS_CLEARANCE);
+        const f2 = solids.trace(tx, ty, tz, tx + bx * t, ty + (rise + over) * t, tz + bz * t, LENS_CLEARANCE, true);
         if (f2 > f) {
           f = f2;
           lift = over;
@@ -1232,7 +1236,7 @@ export function createWalker(obstacles, sea = null, wake = null) {
       // look down over it from higher up rather than from the cat's back.
       const base = lift;
       for (let k = 1; f * t * length < ARM_MIN * 1.6 && k <= 3; k++) {
-        const f2 = solids.trace(tx, ty, tz, tx + bx * t, ty + (rise + base + k * SOLID_RISE) * t, tz + bz * t, LENS_CLEARANCE);
+        const f2 = solids.trace(tx, ty, tz, tx + bx * t, ty + (rise + base + k * SOLID_RISE) * t, tz + bz * t, LENS_CLEARANCE, true);
         if (f2 > f + 0.1) {
           f = f2;
           lift = base + k * SOLID_RISE;

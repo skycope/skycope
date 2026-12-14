@@ -166,7 +166,9 @@ export function createPenguins(group, { seed, domes, cluster, light = false, blo
   const near = domes.filter((d) => Math.hypot(d.x - cluster.x, d.z - cluster.z) < 26);
   const surface = surfaceOf(near);
   // Moves a standing bird to (x, z) unless that is up on a rock.
+  let lane = null;
   const easeTo = (q, x, z) => {
+    if (lane && lane.clearance(x, z) < 0.35) return;
     if (surface(x, z) - groundHeight(x, z) > 0.3) return;
     q.x = x;
     q.z = z;
@@ -281,7 +283,8 @@ export function createPenguins(group, { seed, domes, cluster, light = false, blo
     birds,
     centre,
     entry,
-    update({ dt, time, night, pose, water, eye = null }) {
+    update({ dt, time, night, pose, water, eye = null, slipway = null }) {
+      lane = slipway;
       clock += dt;
       shared.time.value = time;
       const catD = Math.hypot(pose.x - centre.x, pose.z - centre.z);
@@ -554,6 +557,21 @@ export function createPenguins(group, { seed, domes, cluster, light = false, blo
             b.heading += (b.dodge || 1) * dt * 3;
           }
         } else if (b.speed > 0.01) b.dodge = 0;
+        // Walk or swim along the slipway edge, even while dodging a rock.
+        if (lane) {
+          const gap = lane.clearance(nx, nz);
+          if (gap < 0.9) {
+            const dx = lane.clearance(nx + 0.02, nz) - gap;
+            const dz = lane.clearance(nx, nz + 0.02) - gap;
+            const push = Math.min(1.5 * dt, 0.9 - gap) / (Math.hypot(dx, dz) || 1);
+            nx += dx * push;
+            nz += dz * push;
+            if (lane.clearance(nx, nz) < Math.min(0.35, lane.clearance(b.x, b.z))) {
+              nx = b.x;
+              nz = b.z;
+            }
+          }
+        }
         // And whatever the push (a neighbour, a dodge), never up onto a
         // rock more than a low stone's height above the sand.
         let top = nx === b.x && nz === b.z ? here : surface(nx, nz);

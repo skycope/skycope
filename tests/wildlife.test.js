@@ -198,3 +198,36 @@ test("the dolphin pod submits only surfacing members with smooth outward normals
   }
   fauna.dispose();
 });
+
+test("a nearby boat moves the colony away from the slipway at world creation", () => {
+  const { wild } = world();
+  const boatPlace = wild.penguins.centre;
+  const other = createWildlife(new THREE.Group(), 1847, { obstacles: forest.obstacles, boatPlace });
+  for (const bird of other.penguins.birds) assert.ok(Math.hypot(bird.x - boatPlace.x, bird.z - boatPlace.z) > 4);
+  other.dispose();
+  wild.dispose();
+});
+
+test("even an existing colony yields to the swept path before launch", async () => {
+  const { createLaunch } = await import("../src/boat-launch.js");
+  const { wild, pose } = world();
+  const { centre, birds } = wild.penguins;
+  const slipway = createLaunch({ landmark: { ...centre, facing: 0 },
+    to: { x: centre.x, z: centre.z + 8 }, bed: () => 0, water: () => -Infinity });
+  // Adversarial layout. Check that steering and pair separation cannot
+  // move any bird from outside to inside the reserved footprint.
+  const distance = b => slipway.clearance(b.x, b.z);
+  const previous = birds.map(distance);
+  assert.ok(previous.some(d => d < 0));
+  pose.x = centre.x + 3;
+  pose.z = centre.z;
+  for (let i = 0; i < 300; i++) {
+    wild.update({ dt: 1 / 30, time: i / 30, night: 0, wind: [3,1], pose, water, slipway });
+    birds.forEach((b, j) => {
+      const d = distance(b);
+      assert.ok(d >= Math.min(0.35, previous[j]) - 1e-6, `bird ${j} at ${i}`);
+      previous[j] = d;
+    });
+  }
+  wild.dispose();
+});

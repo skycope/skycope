@@ -187,7 +187,7 @@ export function buildBoat(p, materials, { light = false, seed = 1 } = {}) {
     woodFar.push(part(lathe([[0.42, 0.0], [0.41, 0.42], [0.12, 0.44]], 6), { matrix: m, colour: srgb("#2c3a34"), anchor }));
     // solid: a trap to hop onto or jump over (a stack of two to stop at).
     lowTiles.push(discTile(p.x + x, p.z + z, 0.42, y + 0.45));
-    if (lift === 0) blockers.push(cylinder(p.x + x, p.z + z, 0.44, y - 0.1, y + 0.95, { body: false }));
+    if (lift === 0) blockers.push(cylinder(p.x + x, p.z + z, 0.44, y - 0.1, y + 0.95, { body: false, liftOver: true }));
   };
   trap(-0.3, -2.0, 0, 0);
   trap(-0.3, -2.0, 0.47, 0.06);
@@ -226,7 +226,7 @@ export function buildBoat(p, materials, { light = false, seed = 1 } = {}) {
       const [x, y, z] = hullPoint(s, 0, 1);
       return { x: p.x + x, y: y - 0.72, z: p.z + z };
     };
-    hullBlockers.push(capsule(keelPoint(-0.6), keelPoint(0), 0.72, { body: false }), capsule(keelPoint(0), keelPoint(0.55), 0.72, { body: false })); // boat:
+    hullBlockers.push(capsule(keelPoint(-0.6), keelPoint(0), 0.72, { body: false, liftOver: true }), capsule(keelPoint(0), keelPoint(0.55), 0.72, { body: false, liftOver: true })); // boat:
     blockers.push(...hullBlockers);
   }
   // The hull's back to stand on; a cat will.

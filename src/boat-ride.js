@@ -1,3 +1,4 @@
+import { capsule, setCapsule } from "./blockers.js";
 import { shoreDistance, groundHeight, ISLAND } from "./terrain.js";
 import { createBoatDynamics, findMooring, BOAT } from "./boat-dynamics.js";
 import { seabedDepth, shoreAlong } from "./sea-surface.js";
@@ -147,7 +148,14 @@ export function createBoatRide({ landmark, sea, bed, solids = null, magic = null
     return ride.state !== "asleep" && ride.state !== "ready" && ride.state !== "launching";
   }
 
+  let hullBody, prop;
   const api = {
+    attachHull(hull) {
+      if (hullBody) return;
+      prop = hull;
+      hullBody = capsule(pose, pose, 0.62, { body: false, live: false, liftOver: true });
+      solids.addBody(hullBody);
+    },
     ride,
     dynamics: dyn,
     state: s,
@@ -211,6 +219,7 @@ export function createBoatRide({ landmark, sea, bed, solids = null, magic = null
     // The launch now (the cat's push; also for QA).
     launch() {
       if (ride.state !== "ready" && ride.state !== "asleep") return;
+      launcher.pose(0, pose);
       ride.state = "launching";
       ride.t = 0;
       ride.launch = 0;
@@ -220,187 +229,202 @@ export function createBoatRide({ landmark, sea, bed, solids = null, magic = null
     // run, jump } in camera terms; yaw: the camera's heading (to turn the
     // move into a world direction). Returns true while it has the cat.
     update(dt, input, cat, yaw = s.heading) {
-      events.length = 0;
-      ride.t += dt;
-      ride.clearFor = Math.max(0, ride.clearFor - dt);
-      if (ride.state === "asleep") {
-        if (magic?.isAwake?.("boat")) api.wake(Number.isFinite(magic.wakeAt?.boat) && magic.wakeAt.boat > -Infinity);
-        if (ride.state === "asleep") return false;
+      const carried = advance(dt, input, cat, yaw);
+      // Publish the collision shape before walking and framing this tick.
+      if (hullBody && (ride.state === "launching" || afloat())) {
+        if (!hullBody.live) prop?.launch();
+        const p = afloat() ? s : pose;
+        const hx = Math.sin(p.heading) * 1.6, hz = Math.cos(p.heading) * 1.6;
+        setCapsule(hullBody, p.x - hx, p.y + 0.1, p.z - hz, p.x + hx, p.y + 0.1, p.z + hz, 0.62);
+        hullBody.body = ride.state === "launching";
+        hullBody.lens = !api.aboard;
+        hullBody.live = true;
       }
-      // The cat's wish, as a world direction.
-      const mx = input?.move?.[0] ?? 0, mz = input?.move?.[1] ?? 0;
-      const sinY = Math.sin(yaw), cosY = Math.cos(yaw);
-      let wx = sinY * mz + cosY * mx;
-      let wz = cosY * mz - sinY * mx;
-      if (ride.state === "ready") {
-        // Ready on its logs: the cat's push, or a hop onto it, launches it.
-        if (cat && touchesUpturned(landmark, cat, wx, wz) && (cat.air === 0 || cat.y > bed(landmark.x, landmark.z) + 0.5)) {
-          api.launch();
-          // A cat on top is tipped off as it stirs.
-          if (cat.y > bed(cat.x, cat.z) + 0.35) {
-            cat.heading = Math.atan2(cat.x - landmark.x, cat.z - landmark.z);
-            cat.vy = 2.4;
-            cat.air = 0.001;
-            cat.speed = 1.1;
-          }
-        }
-        return false;
-      }
-      if (ride.state === "launching") {
-        launcher.pose(ride.t, pose);
-        const run = Math.hypot(cove.x - landmark.x, cove.z - landmark.z) || 1;
-        ride.launch = Math.min(1, Math.max(ride.t / RIDE.launch, Math.hypot(pose.x - landmark.x, pose.z - landmark.z) / run));
-        if (pose.phase === "slide" && ride.t - dt < 2.6 && ride.t >= 2.6) events.push({ type: "scrape", gain: 1 });
-        if (pose.phase === "slide") dyn.sampleWater(pose.x, pose.z, pose.heading, pose);
-        if (pose.floating) {
-          // The water has it: on its way, on its painter.
-          ride.state = "waiting";
-          ride.t = 0;
-          ride.launch = 1;
-          dyn.place(pose.x, pose.z, pose.heading);
-          s.vx = pose.vx;
-          s.vz = pose.vz;
-          s.y = pose.y;
-          s.pitch = pose.pitch;
-          s.vy = pose.vy;
-          s.vp = pose.vp;
-          s.u = s.vx * Math.sin(s.heading) + s.vz * Math.cos(s.heading);
-          tether = coveTether();
-          events.push({ type: "launch", gain: 1 });
-        }
-        return false;
-      }
-      // A tapped point on the sea, until the keys take over or it is reached.
-      if (mx || mz || input?.held) ride.target = null;
-      let brake = 0;
-      if (ride.target && ride.state === "aboard") {
-        const tx = ride.target.x - s.x, tz = ride.target.z - s.z;
-        const d = Math.hypot(tx, tz);
-        // Slow the tow progressively rather than coasting at full speed
-        // past the tap. Stop retrying a point tucked behind a headland.
-        const closing = (tx * s.vx + tz * s.vz) / Math.max(0.01, d);
-        brake = clamp((closing - Math.max(0, d - 0.9)) * 1.5, 0, 1);
-        if (d < 1 || ride.t > ride.target.deadline) ride.target = null;
-        else {
-          if (d < ride.target.best - 0.15) {
-            ride.target.best = d;
-            ride.target.deadline = ride.t + 9;
-          }
-          const pull = clamp((d - 0.7) / 3, 0.15, 1) / d;
-          wx = tx * pull;
-          wz = tz * pull;
-        }
-      }
-      const wl = Math.hypot(wx, wz);
-      if (wl > 1) {
-        wx /= wl;
-        wz /= wl;
-      }
-
-      if (ride.state === "waiting" || ride.state === "adrift") {
-        // Board: pushing at the hull from the water or the sand beside
-        // it, or jumping when close.
-        const near = cat.air === 0 && hullGap(cat.x, cat.z) < RIDE.reach;
-        const pushing = wl > 0.3 && (wx * (s.x - cat.x) + wz * (s.z - cat.z)) > 0;
-        if (near && ride.clearFor === 0 && (pushing || input?.jump)) {
-          // Cast off: the painter comes aboard with the cat.
-          tether = null;
-          ride.state = "boarding";
-          ride.t = 0;
-          const end = toWorld(STATION.x, STATION.z);
-          const distance = Math.hypot(end.x - cat.x, end.z - cat.z);
-          Object.assign(ride.hop, {
-            x: cat.x, y: cat.y, z: cat.z, heading: cat.heading,
-            duration: clamp(distance / 3.2, RIDE.hop, 0.9),
-            side: Math.sign(toLocal(cat.x, cat.z).x),
-          });
-          events.push({ type: "jump" });
-        }
-      }
-
-      if (ride.state === "boarding") {
-        stepBoat(dt, null, 0, false, null);
-        const k = Math.min(1, ride.t / ride.hop.duration);
-        const st = toWorld(STATION.x, STATION.z);
-        const endY = deckWorld(STATION.x, STATION.z);
-        const e = k * k * (3 - 2 * k);
-        cat.x = ride.hop.x + (st.x - ride.hop.x) * e;
-        cat.z = ride.hop.z + (st.z - ride.hop.z) * e;
-        const rise = endY - ride.hop.y;
-        const base = ride.hop.y + rise * k;
-        const peak = Math.max(1.225 * ride.hop.duration ** 2, 0.3 + Math.max(0, rise) * 0.52);
-        const arc = 4 * peak * k * (1 - k);
-        cat.y = base + arc;
-        cat.air = k < 1 ? Math.max(0.001, arc) : 0;
-        cat.vy = (rise + 4 * peak * (1 - 2 * k)) / ride.hop.duration;
-        cat.sit *= Math.exp(-12 * dt);
-        cat.sleepy = 0;
-        cat.airPitch = clamp(cat.vy * 0.08, -0.3, 0.3);
-        cat.heading = lerpAngle(ride.hop.heading, s.heading, e);
-        cat.speed = k < 1 ? 1 : 0;
-        dryCat(cat);
-        if (k >= 1) {
-          ride.state = "aboard";
-          ride.t = 0;
-          ride.still = 0;
-          cat.air = 0;
-          cat.vy = 0;
-          // The hull dips and rocks under the cat landing in it.
-          const side = ride.hop.side;
-          dyn.nudge(0.28, 0.45 * side, 0.15);
-          events.push({ type: "board", gain: 1 });
-        }
-        updateView();
-        return true;
-      }
-
-      if (ride.state !== "aboard") ride.throttle = 0;
-      if (ride.state === "aboard") {
-        ride.want[0] = wx;
-        ride.want[1] = wz;
-        ride.throttle = Math.min(1, wl);
-        ride.hurry = Boolean(input?.run);
-        stepBoat(dt, wl > 0.05 ? ride.want : null, ride.throttle, ride.hurry, null, brake);
-        const speed = Math.hypot(s.vx, s.vz);
-        ride.still = wl > 0.05 || speed > 0.25 ? 0 : ride.still + dt;
-        holdCat(cat, dt, wl > 0.05);
-        // Hop out over the bow when it has run up the sand (unless backing
-        // off it), or jump out on request.
-        ride.beached = s.bowGrounded && !(wl > 0.05 && wx * Math.sin(s.heading) + wz * Math.cos(s.heading) < -0.3) ? ride.beached + dt : 0;
-        if (ride.beached > RIDE.beach) leave(cat, fwd(), true);
-        else if (input?.jump) {
-          if (s.offshore < Math.min(RIDE.jumpLimit, swimLimit - 3) || s.bowGrounded) {
-            // Over the side the cat is steering toward, else toward the shore.
-            let dx = wx, dz = wz;
-            if (wl < 0.05) {
-              dx = ISLAND.x - s.x;
-              dz = ISLAND.z - s.z;
-            }
-            leave(cat, [dx, dz], false);
-          } else {
-            cat.meowing = 0.9;
-            events.push({ type: "refuse" });
-          }
-        }
-        updateView();
-        return ride.state === "aboard";
-      }
-
-      // Waiting or adrift: held at the mooring, or making for the beach.
-      if (ride.state === "adrift") {
-        home[0] = ISLAND.x - s.x;
-        home[1] = ISLAND.z - s.z;
-        stepBoat(dt, home, 0.4, false, null);
-        if (s.offshore < 9) {
-          setMoor(s.x, s.z, s.heading);
-          ride.state = "waiting";
-          ride.t = 0;
-        }
-      } else stepBoat(dt, null, 0, false, null);
-      updateView();
-      return false;
+      return carried;
     },
   };
+
+  function advance(dt, input, cat, yaw) {
+    events.length = 0;
+    ride.t += dt;
+    ride.clearFor = Math.max(0, ride.clearFor - dt);
+    if (ride.state === "asleep") {
+      if (magic?.isAwake?.("boat")) api.wake(Number.isFinite(magic.wakeAt?.boat) && magic.wakeAt.boat > -Infinity);
+      if (ride.state === "asleep") return false;
+    }
+    // The cat's wish, as a world direction.
+    const mx = input?.move?.[0] ?? 0, mz = input?.move?.[1] ?? 0;
+    const sinY = Math.sin(yaw), cosY = Math.cos(yaw);
+    let wx = sinY * mz + cosY * mx;
+    let wz = cosY * mz - sinY * mx;
+    if (ride.state === "ready") {
+      // Ready on its logs: the cat's push, or a hop onto it, launches it.
+      if (cat && touchesUpturned(landmark, cat, wx, wz) && (cat.air === 0 || cat.y > bed(landmark.x, landmark.z) + 0.5)) {
+        api.launch();
+        // A cat on top is tipped off as it stirs.
+        if (cat.y > bed(cat.x, cat.z) + 0.35) {
+          cat.heading = Math.atan2(cat.x - landmark.x, cat.z - landmark.z);
+          cat.vy = 2.4;
+          cat.air = 0.001;
+          cat.speed = 1.1;
+        }
+      }
+      return false;
+    }
+    if (ride.state === "launching") {
+      launcher.pose(ride.t, pose);
+      const run = Math.hypot(cove.x - landmark.x, cove.z - landmark.z) || 1;
+      ride.launch = Math.min(1, Math.max(ride.t / RIDE.launch, Math.hypot(pose.x - landmark.x, pose.z - landmark.z) / run));
+      if (pose.phase === "slide" && ride.t - dt < 2.6 && ride.t >= 2.6) events.push({ type: "scrape", gain: 1 });
+      if (pose.phase === "slide") dyn.sampleWater(pose.x, pose.z, pose.heading, pose);
+      if (pose.floating) {
+        // The water has it: on its way, on its painter.
+        ride.state = "waiting";
+        ride.t = 0;
+        ride.launch = 1;
+        dyn.place(pose.x, pose.z, pose.heading);
+        s.vx = pose.vx;
+        s.vz = pose.vz;
+        s.y = pose.y;
+        s.pitch = pose.pitch;
+        s.vy = pose.vy;
+        s.vp = pose.vp;
+        s.u = s.vx * Math.sin(s.heading) + s.vz * Math.cos(s.heading);
+        tether = coveTether();
+        events.push({ type: "launch", gain: 1 });
+      }
+      return false;
+    }
+    // A tapped point on the sea, until the keys take over or it is reached.
+    if (mx || mz || input?.held) ride.target = null;
+    let brake = 0;
+    if (ride.target && ride.state === "aboard") {
+      const tx = ride.target.x - s.x, tz = ride.target.z - s.z;
+      const d = Math.hypot(tx, tz);
+      // Slow the tow progressively rather than coasting at full speed
+      // past the tap. Stop retrying a point tucked behind a headland.
+      const closing = (tx * s.vx + tz * s.vz) / Math.max(0.01, d);
+      brake = clamp((closing - Math.max(0, d - 0.9)) * 1.5, 0, 1);
+      if (d < 1 || ride.t > ride.target.deadline) ride.target = null;
+      else {
+        if (d < ride.target.best - 0.15) {
+          ride.target.best = d;
+          ride.target.deadline = ride.t + 9;
+        }
+        const pull = clamp((d - 0.7) / 3, 0.15, 1) / d;
+        wx = tx * pull;
+        wz = tz * pull;
+      }
+    }
+    const wl = Math.hypot(wx, wz);
+    if (wl > 1) {
+      wx /= wl;
+      wz /= wl;
+    }
+
+    if (ride.state === "waiting" || ride.state === "adrift") {
+      // Board: pushing at the hull from the water or the sand beside
+      // it, or jumping when close.
+      const near = cat.air === 0 && hullGap(cat.x, cat.z) < RIDE.reach;
+      const pushing = wl > 0.3 && (wx * (s.x - cat.x) + wz * (s.z - cat.z)) > 0;
+      if (near && ride.clearFor === 0 && (pushing || input?.jump)) {
+        // Cast off: the painter comes aboard with the cat.
+        tether = null;
+        ride.state = "boarding";
+        ride.t = 0;
+        const end = toWorld(STATION.x, STATION.z);
+        const distance = Math.hypot(end.x - cat.x, end.z - cat.z);
+        Object.assign(ride.hop, {
+          x: cat.x, y: cat.y, z: cat.z, heading: cat.heading,
+          duration: clamp(distance / 3.2, RIDE.hop, 0.9),
+          side: Math.sign(toLocal(cat.x, cat.z).x),
+        });
+        events.push({ type: "jump" });
+      }
+    }
+
+    if (ride.state === "boarding") {
+      stepBoat(dt, null, 0, false, null);
+      const k = Math.min(1, ride.t / ride.hop.duration);
+      const st = toWorld(STATION.x, STATION.z);
+      const endY = deckWorld(STATION.x, STATION.z);
+      const e = k * k * (3 - 2 * k);
+      cat.x = ride.hop.x + (st.x - ride.hop.x) * e;
+      cat.z = ride.hop.z + (st.z - ride.hop.z) * e;
+      const rise = endY - ride.hop.y;
+      const base = ride.hop.y + rise * k;
+      const peak = Math.max(1.225 * ride.hop.duration ** 2, 0.3 + Math.max(0, rise) * 0.52);
+      const arc = 4 * peak * k * (1 - k);
+      cat.y = base + arc;
+      cat.air = k < 1 ? Math.max(0.001, arc) : 0;
+      cat.vy = (rise + 4 * peak * (1 - 2 * k)) / ride.hop.duration;
+      cat.sit *= Math.exp(-12 * dt);
+      cat.sleepy = 0;
+      cat.airPitch = clamp(cat.vy * 0.08, -0.3, 0.3);
+      cat.heading = lerpAngle(ride.hop.heading, s.heading, e);
+      cat.speed = k < 1 ? 1 : 0;
+      dryCat(cat);
+      if (k >= 1) {
+        ride.state = "aboard";
+        ride.t = 0;
+        ride.still = 0;
+        cat.air = 0;
+        cat.vy = 0;
+        // The hull dips and rocks under the cat landing in it.
+        const side = ride.hop.side;
+        dyn.nudge(0.28, 0.45 * side, 0.15);
+        events.push({ type: "board", gain: 1 });
+      }
+      updateView();
+      return true;
+    }
+
+    if (ride.state !== "aboard") ride.throttle = 0;
+    if (ride.state === "aboard") {
+      ride.want[0] = wx;
+      ride.want[1] = wz;
+      ride.throttle = Math.min(1, wl);
+      ride.hurry = Boolean(input?.run);
+      stepBoat(dt, wl > 0.05 ? ride.want : null, ride.throttle, ride.hurry, null, brake);
+      const speed = Math.hypot(s.vx, s.vz);
+      ride.still = wl > 0.05 || speed > 0.25 ? 0 : ride.still + dt;
+      holdCat(cat, dt, wl > 0.05);
+      // Hop out over the bow when it has run up the sand (unless backing
+      // off it), or jump out on request.
+      ride.beached = s.bowGrounded && !(wl > 0.05 && wx * Math.sin(s.heading) + wz * Math.cos(s.heading) < -0.3) ? ride.beached + dt : 0;
+      if (ride.beached > RIDE.beach) leave(cat, fwd(), true);
+      else if (input?.jump) {
+        if (s.offshore < Math.min(RIDE.jumpLimit, swimLimit - 3) || s.bowGrounded) {
+          // Over the side the cat is steering toward, else toward the shore.
+          let dx = wx, dz = wz;
+          if (wl < 0.05) {
+            dx = ISLAND.x - s.x;
+            dz = ISLAND.z - s.z;
+          }
+          leave(cat, [dx, dz], false);
+        } else {
+          cat.meowing = 0.9;
+          events.push({ type: "refuse" });
+        }
+      }
+      updateView();
+      return ride.state === "aboard";
+    }
+
+    // Waiting or adrift: held at the mooring, or making for the beach.
+    if (ride.state === "adrift") {
+      home[0] = ISLAND.x - s.x;
+      home[1] = ISLAND.z - s.z;
+      stepBoat(dt, home, 0.4, false, null);
+      if (s.offshore < 9) {
+        setMoor(s.x, s.z, s.heading);
+        ride.state = "waiting";
+        ride.t = 0;
+      }
+    } else stepBoat(dt, null, 0, false, null);
+    updateView();
+    return false;
+  }
 
   function setMoor(x, z, heading) {
     moor.x = x;

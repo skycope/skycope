@@ -165,6 +165,13 @@ export function createLaunch({ landmark, to, bed, water, logs = null }) {
   return {
     bowFirst,
     slideHeading,
+    // Reserve the turn on the logs and the slide before the hull moves.
+    clearance(x, z) {
+      const rx = x - landmark.x, rz = z - landmark.z;
+      const along = Math.min(run + H, Math.max(0, rx * ux + rz * uz));
+      return Math.min(Math.hypot(rx, rz) - H - slideFrom,
+        Math.hypot(rx - along * ux, rz - along * uz) - HULL.beam / 2);
+    },
     // The pose `t` seconds after the cat's push.
     pose(t, out) {
       const previousY = out.y, previousPitch = out.pitch;
