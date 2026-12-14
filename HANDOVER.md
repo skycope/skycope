@@ -1,5 +1,7 @@
 # Sky Cope · 14 December 2026
 
+
+[Performance follow-up](docs/review/performance-pass.md) · forest culling, upload memory, adaptive quality and hosting.
 Start with [Next session](docs/review/next-session.md) for the release, reproduction steps, open problems and experiment order. [World quality](docs/review/world-quality.md) records the unified launch and rollback. See [README](README.md) for project setup.
 
 ## November archive · 14 Nov 2026

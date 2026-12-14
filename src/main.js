@@ -46,7 +46,7 @@ import { archipelagoUniform, archipelagoSunVisibility, ISLAND_SLOTS } from "./ar
 import { createWeatherPanel } from "./weather-panel.js";
 import { createWalker, surfaceKind, SWIM_LIMIT } from "./walker.js";
 import { createSea } from "./sea-surface.js";
-import { createWake } from "./wake.js";
+import { createWake, WAKE } from "./wake.js";
 import { createSound } from "./sound.js";
 import { CAT_SCALE } from "./cat-rig.js";
 import { reviewFixture, applyReviewFixture, storyFixture, applyStoryFixture } from "./review-fixtures.js";
@@ -181,7 +181,7 @@ const state = {
   frameMs: 16.7,
   // quality.js: the governor's state, this frame's settings, and the render
   // sizes last applied. gpuMs: the WebGPU passes' time, where measurable.
-  quality: createQualityState(qualityLadder(baseSettings({ light: LIGHT, dpr: window.devicePixelRatio || 1 }))),
+  quality: createQualityState(qualityLadder(baseSettings({ light: LIGHT, dpr: window.devicePixelRatio || 1 }), { unified })),
   settings: baseSettings({ light: LIGHT, dpr: window.devicePixelRatio || 1 }),
   sizes: null,
   gpuMs: null,
@@ -766,7 +766,7 @@ async function startAtmosphere() {
   // The cat's wake: one row of texels, written only while it is in the water.
   state.wakeTexture = gpu.gpu.createTexture({
     label: "skycope-cat-wake",
-    size: [64, 1],
+    size: [WAKE.width, 1],
     format: "rgba32float",
     usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
   });
@@ -918,7 +918,7 @@ async function startAtmosphere() {
     });
     updateIslandTable(islandTable, state.flight, state.celestial);
     const wake = state.wake.pack();
-    if (wake) gpu.gpu.queue.writeTexture({ texture: state.wakeTexture }, wake, { bytesPerRow: 64 * 16 }, [64, 1]);
+    if (wake) gpu.gpu.queue.writeTexture({ texture: state.wakeTexture }, wake, { bytesPerRow: WAKE.width * 16 }, [WAKE.width, 1]);
     currentFrame.pass(timedPass("waves", wavesTarget), wavesPass);
     if (stepFoam) currentFrame.pass(timedPass("foam", foamTarget.write), foamPass);
     if (refreshTable) {
@@ -1401,7 +1401,7 @@ function measureRefresh(timestamp) {
   if (!(period > 2 && period < 40)) return;
   state.refreshHz = 1000 / period;
   if (!state.quality.pinned && state.quality.level === 0) {
-    state.quality = createQualityState(qualityLadder(baseSettings({ light: LIGHT, dpr: window.devicePixelRatio || 1 }), { refresh: state.refreshHz }));
+    state.quality = createQualityState(qualityLadder(baseSettings({ light: LIGHT, dpr: window.devicePixelRatio || 1 }), { refresh: state.refreshHz, unified }));
   }
 }
 

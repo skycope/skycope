@@ -21,12 +21,12 @@ for (const [device, width, height, dpr, light] of [
   ["1080p", 1920, 1080, 1, false], ["HiDPI", 1440, 900, 2, false],
   ["phone", 390, 844, 3, true], ["tablet", 1024, 768, 2, true],
 ]) {
-  const ladder = qualityLadder(baseSettings({ light, dpr }), { refresh: 60 });
   const scale = Math.min(2, Math.sqrt((light ? 1200000 : 3600000) / (width * height)));
   const still = [Math.round(width * scale), Math.round(height * scale)];
   for (const unified of [false, true]) {
+    const ladder = qualityLadder(baseSettings({ light, dpr }), { refresh: 60, unified });
     for (const [mode, settings, photo] of [
-      ["base", ladder[0], null], ["floor", ladder.at(-1), null], ["photo", ladder[0], still],
+      ["base", ladder[0], null], ["first", ladder[1], null], ["floor", ladder.at(-1), null], ["photo", ladder[0], still],
     ]) {
       const sizes = renderSizes({ width, height, dpr, light, unified, photo }, settings);
       const land = area(sizes.land), sea = area(sizes.sea);

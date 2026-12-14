@@ -58,10 +58,10 @@ export function packVertices(g, k) {
   return data;
 }
 
-export function packInstances(o, data, from, to) {
+export function packInstances(o, data, from, to, base = 0) {
   const a=o.geometry.attributes;
   for(let i=from;i<to;i++){
-    const j=i*stride;
+    const j=(i-base)*stride;
     if(a.ringA){
       for(let c=0;c<4;c++){
         data[j+c]=a.ringA.getComponent(i,c);
@@ -84,6 +84,20 @@ export function packInstances(o, data, from, to) {
     if(a.lodFade) for(let c=0;c<4;c++) data[j+20+c]=a.lodFade.getComponent(i,c);
     data[j+27]=a.canopyShade?.getX(i) ?? 0;
   }
+}
+
+// writeBuffer takes a snapshot on the calling timeline. Share staging across
+// meshes and pack just the changed span at offset zero. Ring and fauna layouts
+// leave some lanes unused, so reset them before changing owners.
+export function createInstanceWriter(queue) {
+  let scratch = new Float32Array(0);
+  return (mesh, target, from, to) => {
+    const size = (to-from)*stride;
+    if (size > scratch.length) scratch = new Float32Array(2 ** Math.ceil(Math.log2(size)));
+    else scratch.fill(0, 0, size);
+    packInstances(mesh, scratch, from, to, from);
+    queue.writeBuffer(target, from*stride*4, scratch, 0, size);
+  };
 }
 
 // Rasterize into a sampleable HDR target on the same GPUDevice and queue
@@ -210,13 +224,13 @@ export function createGpuWorld(device, {scene, camera, sun, archipelago, cat, sh
     }
     return entry;
   }
+  const writeInstances = createInstanceWriter(device.queue);
   function instances(o,n){
     const a=o.geometry.attributes,attr=a.ringA??o.instanceMatrix;
     if(!attr)return single;
     let item=instanced.get(o);
     if(!item){
-      const data=new Float32Array(attr.count*stride);
-      item={data,buffer:buffer(data.byteLength,U.VERTEX),version:-1};
+      item={buffer:buffer(attr.count*stride*4,U.VERTEX),version:-1};
       instanced.set(o,item);
     }
     const version=attr.version+(o.instanceColor?.version??0);
@@ -227,10 +241,7 @@ export function createGpuWorld(device, {scene, camera, sun, archipelago, cat, sh
       // dormant dirty rows as well, before clearing the CPU dirty range.
       const capacity = a.lodFade ? attr.count : n;
       const to = range ? Math.min(capacity,Math.max(item.version<0?n:0,Math.ceil((range.start+range.count)/attr.itemSize))) : capacity;
-      if(to>from) {
-        packInstances(o,item.data,from,to);
-        device.queue.writeBuffer(item.buffer,from*stride*4,item.data,from*stride,(to-from)*stride);
-      }
+      if(to>from) writeInstances(o,item.buffer,from,to);
       attr.clearUpdateRanges();
       o.instanceColor?.clearUpdateRanges();
       for(const name of ["anchorHeight","canopyShade","bendNormal","taper","lodFade","ringB","ringTint"])a[name]?.clearUpdateRanges();

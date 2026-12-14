@@ -2886,7 +2886,7 @@ function addInstances(scene, geometry, material, instances, shadows, far = null,
   for (const level of levels) withFlutter(level.geometry);
   levels.forEach((level) => level.geometry.computeBoundingSphere());
   const unitRadius = levels[0].geometry.boundingSphere.radius + levels[0].geometry.boundingSphere.center.length();
-  const maxGrow = Math.max(...levels.map((level) => level.grow));
+
   const buckets = new Map();
   for (const instance of instances) {
     const key = `${Math.floor(instance.position.x / chunk)},${Math.floor(instance.position.z / chunk)}`;
@@ -2935,13 +2935,11 @@ function addInstances(scene, geometry, material, instances, shadows, far = null,
       ...(taper ? [{ name: "taper", size: 1, data: taper }] : []),
     ];
     const lod = createLodChunk({ positions, radii, kept, fields, levels });
-    // One bounding sphere for every level: all the chunk's instances at
-    // their largest, with the sway margin.
-    const centre = new THREE.Vector3((lod.min[0] + lod.max[0]) / 2, (lod.min[1] + lod.max[1]) / 2, (lod.min[2] + lod.max[2]) / 2);
-    let radius = 0;
-    for (let i = 0; i < n; i++)
-      radius = Math.max(radius, Math.hypot(positions[i * 3] - centre.x, positions[i * 3 + 1] - centre.y, positions[i * 3 + 2] - centre.z) + radii[i] * maxGrow);
-    const sphere = new THREE.Sphere(centre, radius + SWAY_MARGIN);
+    // Bounds follow the rows actually submitted, including the held shadow eye.
+    lod.extent = levels.map(level => {
+      const b = level.geometry.boundingSphere;
+      return level.grow * Math.max(1, shadowGrow) * Math.max(1, (b.radius + b.center.length()) / unitRadius);
+    });
     lod.outputs = [];
     lod.meshes = levels.map((level, l) => {
       const capacity = lod.capacity[l];
@@ -2978,12 +2976,36 @@ function addInstances(scene, geometry, material, instances, shadows, far = null,
       mesh.castShadow = shadows;
       if (depthMaterial) mesh.customDepthMaterial = depthMaterial;
       mesh.receiveShadow = true;
-      mesh.boundingSphere = sphere;
+      mesh.boundingSphere = new THREE.Sphere();
       scene.add(mesh);
       return mesh;
     });
     registry.push(lod);
   }
+}
+
+// Reuse source row IDs so no matrices need decoding. A count-only change
+// matters too (a cached suffix can reappear without a buffer upload).
+function fitPackedBounds(sphere, chunk, level, count) {
+  const { positions, radii } = chunk;
+  const rows = chunk.plan.rows[level], grow = chunk.extent[level];
+  let x0 = Infinity, y0 = Infinity, z0 = Infinity;
+  let x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
+  for (let i = 0; i < count; i++) {
+    const j = rows[i] - 1, r = radii[j] * grow;
+    const x = positions[j*3], y = positions[j*3+1], z = positions[j*3+2];
+    x0 = Math.min(x0, x-r); x1 = Math.max(x1, x+r);
+    y0 = Math.min(y0, y-r); y1 = Math.max(y1, y+r);
+    z0 = Math.min(z0, z-r); z1 = Math.max(z1, z+r);
+  }
+  const c = sphere.center.set((x0+x1)/2, (y0+y1)/2, (z0+z1)/2);
+  let radius = 0;
+  for (let i = 0; i < count; i++) {
+    const j = rows[i] - 1;
+    const x = positions[j*3]-c.x, y = positions[j*3+1]-c.y, z = positions[j*3+2]-c.z;
+    radius = Math.max(radius, Math.sqrt(x*x+y*y+z*z) + radii[j]*grow);
+  }
+  sphere.radius = radius + SWAY_MARGIN;
 }
 
 // Re-packs the chunks whose instances have moved between levels, nearest
@@ -3057,6 +3079,9 @@ function packLod(group, eye, bias) {
       const mesh = chunk.meshes[level];
       if (!mesh) continue;
       const count = counts[level];
+      if (count && (mesh.count !== count || chunk.dirtyTo[level])) {
+        fitPackedBounds(mesh.boundingSphere, chunk, level, count);
+      }
       mesh.count = count;
       mesh.visible = count > 0;
       const from = chunk.dirtyFrom[level], to = chunk.dirtyTo[level];

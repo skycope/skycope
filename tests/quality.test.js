@@ -240,3 +240,29 @@ test("sustained slow delivery overrides optimistic GPU readings, not isolated st
     assert.equal(qualitySettings(s).fps, 60);
   }
 });
+
+test("unified sheds actual work on every rung and keeps classic's effective floor", () => {
+  for (const light of [true, false]) for (const refresh of [60, 120]) {
+    const base = baseSettings({ light });
+    const classic = qualityLadder(base, { refresh });
+    const unified = qualityLadder(base, { refresh, unified: true });
+    // Only the redundant light rung should vanish. Desktop still reduces 44→32.
+    assert.equal(unified.length, classic.length - Number(light));
+    assert.deepEqual(unified[0], base);
+    assert.deepEqual(unified.at(-1), { ...classic.at(-1), shadowSlices: base.shadowSlices });
+    for (let i = 1; i < unified.length; i++) {
+      assert.equal(unified[i].shadowSlices, base.shadowSlices);
+      assert.ok(["cloudSteps", "skyScale", "seaScale", "lodBias", "fps"]
+        .some(k => unified[i][k] < unified[i - 1][k]));
+    }
+    assert.equal(unified[1].cloudSteps, 32);
+    assert.equal(unified[1].skyScale, light ? 0.75 : 1);
+  }
+});
+
+test("a moving unified phone under moderate load reduces cloud work on the first change", () => {
+  const ladder = qualityLadder(baseSettings({ light: true }), { unified: true });
+  const { state } = run(createQualityState(ladder), { source: "interval", cost: 22, fps: 45, seconds: 4 });
+  assert.equal(qualitySettings(state).skyScale, 0.75);
+  assert.equal(qualitySettings(state).seaScale, 1);
+});

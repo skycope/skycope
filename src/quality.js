@@ -55,13 +55,17 @@ export function baseSettings({ light = false, dpr = 2 } = {}) {
 // The levels of one budget, best first. A pace is only offered where the
 // display can hold it evenly (40 fps on 120 Hz, not on 60 Hz, where it
 // would alternate one and two refreshes).
-export function qualityLadder(base, { refresh = 60 } = {}) {
+export function qualityLadder(base, { refresh = 60, unified = false } = {}) {
   const ladder = [{ ...base }];
   for (const step of STEPS) {
     if (step.fps && Math.abs(refresh / step.fps - Math.round(refresh / step.fps)) > 0.08) continue;
     const previous = ladder[ladder.length - 1];
     const next = { ...previous };
     for (const [key, value] of Object.entries(step)) {
+      // Only classic slices the shadow map. On light WebGPU, clouds
+      // already start at 32 steps, so the first rung otherwise burns
+      // a full dwell interval without reducing any work.
+      if (unified && key === "shadowSlices") continue;
       // A step only ever sheds: never raises what the budget starts below
       // (more shadow slices is the cheaper direction).
       next[key] = key === "shadowSlices" ? Math.max(previous[key], value) : Math.min(previous[key], value);
