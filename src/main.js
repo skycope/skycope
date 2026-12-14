@@ -24,6 +24,8 @@ import { createCloudNoise } from "./cloud-noise.js";
 import { createStarAtlas, createStarCatalog } from "./stars.js";
 // arrival: this visit's seed, hour and weather, as the veil drew them.
 import { arrivalNow, currentArrival } from "./arrival.js";
+// visits: memory across visits (the counter, islands, what was seen).
+import { rememberVisit } from "./visits.js";
 import {
   capeTime,
   capeMinutes,
@@ -199,6 +201,8 @@ const state = {
   gpuMs: null,
   refreshHz: 0,
   disposed: false,
+  // visits.js: this browser's memory of its visits, once recorded.
+  memory: null,
 };
 
 // The score is seeded by the world's seed, so a permalink plays the same.
@@ -254,6 +258,17 @@ async function start() {
   refreshWeather();
   state.clockTimer = setInterval(updateTime, 1000);
   state.weatherTimer = setInterval(refreshWeather, WEATHER_REFRESH_MS);
+  // This visit into the memory, and old islands' keys tidied, once the
+  // browser has a quiet moment (a few small storage reads, off the load).
+  (window.requestIdleCallback ?? ((f) => setTimeout(f, 4000)))(() => {
+    let storage = null;
+    try {
+      storage = window.localStorage;
+    } catch {
+      storage = null;
+    }
+    state.memory = rememberVisit({ storage, seed: state.seed, arrival });
+  }, { timeout: 10000 });
   try {
     await startAtmosphere();
   } catch (error) {

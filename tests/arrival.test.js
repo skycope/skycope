@@ -30,7 +30,6 @@ test("consecutive visits never open on the same hour or the same weather", () =>
         assert.notEqual(a.hour, last.hour, "hour repeated");
         assert.notEqual(a.weather, last.weather, "weather repeated");
       }
-      assert.equal(JSON.parse(storage.store[ARRIVAL_KEY]).n, visit + 1, "the visit counter");
       last = a;
     }
   }
@@ -84,7 +83,7 @@ test("the very first visit on a browser opens on a clear morning or noon", () =>
 });
 
 test("the same seed after the same visit draws the same arrival", () => {
-  const input = { search: "", now: moments[5], fresh: 123456789, last: { hour: "dusk", weather: "rain", n: 4 }, returning: true };
+  const input = { search: "", now: moments[5], fresh: 123456789, last: { hour: "dusk", weather: "rain" }, returning: true };
   assert.deepEqual(drawArrival(input), drawArrival({ ...input }));
   const other = new Set(Array.from({ length: 30 }, (_, k) => JSON.stringify([drawArrival({ ...input, fresh: k + 1 }).hour, drawArrival({ ...input, fresh: k + 1 }).weather])));
   assert.ok(other.size > 5, "different seeds, different arrivals");
@@ -92,7 +91,7 @@ test("the same seed after the same visit draws the same arrival", () => {
 
 test("explicit URL parameters win: no deck, the real clock, the URL's seed", () => {
   for (const search of ["?seed=1847&minutes=750&weather=clear", "?seed=1847", "?weather=storm", "?perf&minutes=750", "?perf&seed=1847&review=home-noon", "?perf&at=beacon", "?perf&seed=1847&weather=clear&minutes=750&magic=boat"]) {
-    const storage = memory({ [ARRIVAL_KEY]: JSON.stringify({ hour: "night", weather: "cloudy", n: 3 }) });
+    const storage = memory({ [ARRIVAL_KEY]: JSON.stringify({ hour: "night", weather: "cloudy" }) });
     const a = arrivalFrom(search, storage, moments[2], 99);
     assert.equal(a.deck, false, search);
     assert.equal(a.offset, 0);
@@ -101,7 +100,7 @@ test("explicit URL parameters win: no deck, the real clock, the URL's seed", () 
     if (search.includes("seed=")) assert.equal(a.seed, sceneSeed(search));
     // The deck's last arrival is still the one the next deck visit avoids.
     const kept = JSON.parse(storage.store[ARRIVAL_KEY]);
-    assert.deepEqual([kept.hour, kept.weather, kept.n], ["night", "cloudy", 4]);
+    assert.deepEqual([kept.hour, kept.weather], ["night", "cloudy"]);
   }
   assert.equal(arrivalFrom("?seed=1847", null, 0, 99).seed, 1847);
   assert.equal(arrivalFrom("?seed=0", null, 0, 99).seed, 99, "an invalid seed is a fresh one, as sceneSeed");
@@ -136,11 +135,11 @@ function runHead({ now, search = "", saved = {}, fresh = 31337 }) {
 
 test("the veil's draw is the world's: drawn once in <head>, read by the veil and main.js", async (t) => {
   for (const now of moments.slice(0, 20)) {
-    const saved = { "skycope.invited": "1", [ARRIVAL_KEY]: JSON.stringify({ hour: "golden", weather: "cloudy", n: 2 }) };
+    const saved = { "skycope.invited": "1", [ARRIVAL_KEY]: JSON.stringify({ hour: "golden", weather: "cloudy" }), "skycope.memory": JSON.stringify({ visits: 2, hours: { golden: 1, noon: 1 }, weathers: { cloudy: 1, clear: 1 } }) };
     const head = runHead({ now, saved });
     // The same inputs through the module give the same arrival.
     assert.deepEqual(head.arrival, arrivalFrom("", memory(saved), now, 31337));
-    assert.equal(JSON.parse(head.storage.store[ARRIVAL_KEY]).n, 3, "remembered once");
+    assert.equal(JSON.parse(head.storage.store[ARRIVAL_KEY]).hour, head.arrival.hour, "remembered");
     // The first-paint hour is the arrival's hour.
     assert.equal(head.stamp, ` · ${capeTime(arrivalNow(head.arrival, now))}`);
     assert.match(head.sky, /^linear-gradient\(rgb/);
@@ -219,3 +218,23 @@ function veilPage(stamps) {
   const document = { defaultView: view, body: element(), querySelector: (s) => (s === "#loading-screen" ? root : null), querySelectorAll: (s) => (s === ".cape-time" ? stamps : []) };
   return { document };
 }
+
+test("the deck favours the hours and weathers this browser has seen least", () => {
+  const seen = { hours: { dawn: 6, morning: 6, noon: 6, golden: 6, dusk: 6, night: 0 }, weathers: { clear: 5, cloudy: 5, overcast: 0, rain: 5 } };
+  const count = (withSeen) => {
+    const tally = {};
+    for (let s = 1; s <= 600; s++) {
+      const a = drawArrival({ search: "", now: moments[4], fresh: s * 2246822519, last: { hour: "noon", weather: "rain" }, returning: true, seen: withSeen ? seen : null });
+      tally[a.hour] = (tally[a.hour] ?? 0) + 1;
+      tally[a.weather] = (tally[a.weather] ?? 0) + 1;
+    }
+    return tally;
+  };
+  const plain = count(false);
+  const favoured = count(true);
+  assert.ok(favoured.night > plain.night * 1.8, `night ${plain.night} -> ${favoured.night}`);
+  assert.ok(favoured.overcast > plain.overcast * 1.5, `overcast ${plain.overcast} -> ${favoured.overcast}`);
+  // Seen least, still never the last visit's.
+  const a = drawArrival({ search: "", now: moments[4], fresh: 9, last: { hour: "night", weather: "overcast" }, returning: true, seen });
+  assert.ok(a.hour !== "night" && a.weather !== "overcast");
+});

@@ -1086,13 +1086,12 @@
   // As random.js sceneSeed: a URL seed, else a fresh one.
   var seed = /^\d+$/.test(raw || "") && parsed > 0 && parsed <= 0xffffffff ? parsed : (o.fresh >>> 0) || 1;
   var last = o.last && typeof o.last === "object" ? o.last : null;
-  var visits = (last && last.n > 0 ? Math.floor(last.n) : 0) + 1;
   var explicit = EXPLICIT.some(function (k) { return params.has(k); });
   if (explicit) {
     // The deck is off; the last deck arrival is still the one to avoid.
     return {
       deck: false, seed: seed, hour: null, weather: null, minutes: null, at: o.now, offset: 0,
-      record: { hour: last ? last.hour || null : null, weather: last ? last.weather || null : null, seed: seed, n: visits, t: o.now },
+      record: { hour: last ? last.hour || null : null, weather: last ? last.weather || null : null, seed: seed, t: o.now },
     };
   }
 
@@ -1106,14 +1105,22 @@
   };
   rand();
 
-  // Which (hour, weather) pairs may be dealt.
+  // Which (hour, weather) pairs may be dealt, and how likely: the less an
+  // hour or a weather has been seen here than the most familiar, the likelier.
+  var seen = o.seen || {};
+  var favour = function (counts, names, name) {
+    counts = counts || {};
+    var least = Infinity;
+    for (var k in names) least = Math.min(least, counts[k] || 0);
+    return 1 / (1 + ((counts[name] || 0) - least) * 0.5);
+  };
   var pairs = [];
   var first = !o.returning;
   for (var h in DECK)
     for (var w = 0; w < DECK[h].weathers.length; w++) {
       var weather = DECK[h].weathers[w];
       if (first ? (h === "morning" || h === "noon") && weather === "clear" : h !== (last && last.hour) && weather !== (last && last.weather))
-        pairs.push([h, weather, ODDS[weather]]);
+        pairs.push([h, weather, ODDS[weather] * favour(seen.hours, DECK, h) * favour(seen.weathers, ODDS, weather)]);
     }
   var total = pairs.reduce(function (s, p) { return s + p[2]; }, 0);
   var pick = rand() * total;
@@ -1178,19 +1185,22 @@
   var at = day + minutes * 6e4;
   return {
     deck: true, seed: seed, hour: hour, weather: chosen[1], minutes: minutes, at: at, offset: at - o.now,
-    record: { hour: hour, weather: chosen[1], seed: seed, n: visits, t: o.now },
+    record: { hour: hour, weather: chosen[1], seed: seed, t: o.now },
   };
 }
         function arrivalFrom(search, storage, now, fresh) {
   var last = null;
   var returning = false;
+  var seen = null;
   try {
     last = JSON.parse(storage.getItem("skycope.arrival") || "null");
-    returning = Boolean(last || storage.getItem("skycope.invited") || storage.getItem("skycope.lessons"));
+    returning = Boolean(last || storage.getItem("skycope.memory") || storage.getItem("skycope.invited") || storage.getItem("skycope.lessons"));
+    var memory = JSON.parse(storage.getItem("skycope.memory") || "null");
+    if (memory && typeof memory === "object") seen = { hours: memory.hours, weathers: memory.weathers };
   } catch (e) {
     last = null;
   }
-  var arrival = drawArrival({ search: search, now: now, fresh: fresh, last: last, returning: returning });
+  var arrival = drawArrival({ search: search, now: now, fresh: fresh, last: last, returning: returning, seen: seen });
   try {
     storage.setItem("skycope.arrival", JSON.stringify(arrival.record));
   } catch (e) {
