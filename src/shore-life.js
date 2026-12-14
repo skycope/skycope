@@ -133,7 +133,9 @@ void animalDeform( inout vec3 p, inout vec3 n ) {
   }
 }`;
 
-export function createTortoise(group, { seed, flowers, light = false, blobs = null, home = null }) {
+// keepOff: [{ x, z, r }] places its range keeps clear of (the home lantern:
+// QA-19, it lived a metre inside the lantern's zone).
+export function createTortoise(group, { seed, flowers, light = false, blobs = null, home = null, keepOff = [] }) {
   const random = seededRandom(seed ^ 0x70270153);
   const events = [];
   const geometry = formGeometry("tortoise", { light }, tortoiseGeometry);
@@ -146,7 +148,7 @@ export function createTortoise(group, { seed, flowers, light = false, blobs = nu
   // beach (so it is met early, on the way up from the sand).
   const patch = (flowers ?? [])
     .map((f) => ({ f, inland: shoreDistance(f.x, f.z), d: home ? Math.hypot(f.x - home.x, f.z - home.z) : 0 }))
-    .filter((p) => p.inland > 7 && p.inland < 22)
+    .filter((p) => p.inland > 7 && p.inland < 22 && keepOff.every((k) => Math.hypot(p.f.x - k.x, p.f.z - k.z) > k.r))
     .sort((a, b) => a.d - b.d)
     .slice(0, 12)
     .map((p) => p.f);
@@ -535,7 +537,11 @@ export function createOystercatchers(group, { seed, theta, light = false, blobs 
         if (b.state === "fly" ? surface(nx, nz) <= b.y + 0.02 : footing.canStep(b.y, nx, nz, b.speed * dt)) {
           b.x = nx;
           b.z = nz;
-        } else if (b.state !== "fly") {
+        } else if (b.state === "fly") {
+          // (Held under a ledge while it climbs: it slows, so it does not
+          // shoot off at full speed the moment it is clear.)
+          b.speed = Math.min(b.speed, 0.8);
+        } else {
           // A stone in the way: stop and turn along it.
           b.speed = 0;
           b.target = null;

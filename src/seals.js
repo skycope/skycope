@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { seededRandom } from "./random.js";
 import { islandPoint, shoreDistance, ISLAND } from "./terrain.js";
 import { spring } from "./walker.js";
+import { groundOf } from "./footing.js";
 import {
   sculpt, ellipsoid, capsule, animalMaterial, animalMesh, DEFORM_GLSL, placeInstance, formGeometry, herdBounds,
   surfaceOf, domeHeight, wrap, clamp, smooth, turnToward, WORLD_SCALE,
@@ -143,13 +144,16 @@ void animalDeform( inout vec3 p, inout vec3 n ) {
 }`;
 
 // domes: forest.obstacles.domes; cluster: the outcrop they haul out on.
-export function createSeals(group, { seed, domes, cluster, light = false, blobs = null, spray = null }) {
+// keepOff: [{ x, z, r }] landmark zones the haul-out spots keep clear of
+// (QA-19: on seed 1 they lay in the tide pool's rim).
+export function createSeals(group, { seed, domes, cluster, light = false, blobs = null, spray = null, keepOff = [] }) {
+  const clearAt = (x, z, m) => keepOff.every((k) => Math.hypot(x - k.x, z - k.z) > k.r + m);
   const random = seededRandom(seed ^ 0x5ea15ea1);
   const events = [];
   const hauled = light ? 3 : 4;
   const count = hauled + 1;
-  const near = domes.filter((d) => Math.hypot(d.x - cluster.x, d.z - cluster.z) < 30);
-  const surface = surfaceOf(near);
+  const near = domes.filter((d) => Math.hypot(d.x - cluster.x, d.z - cluster.z) < 30 + d.r); // (any tile reaching within 30 m)
+  const surface = groundOf(near); // (footing.js: tiles by their true extent)
   // Water a seal swims in: out where the swimmers keep, and deep enough
   // over the bed and any stone that its body, riding low, clears it.
   const swimmable = (x, z, level) => shoreDistance(x, z) < -1.5 && level - surface(x, z) > 0.6;
@@ -166,7 +170,7 @@ export function createSeals(group, { seed, domes, cluster, light = false, blobs 
       for (const h of d.heights) if (h > top - 0.3) flat++;
       return { d, top, flat: flat * d.cell * d.cell, inland: shoreDistance(d.x, d.z) };
     })
-    .filter((r) => r.top > 0.45 && r.top < 3.2 && r.inland < 3)
+    .filter((r) => r.top > 0.45 && r.top < 3.2 && r.inland < 3 && clearAt(r.d.x, r.d.z, 3))
     .sort((a, b) => b.flat - b.inland * 0.3 - (a.flat - a.inland * 0.3));
   for (const r of rocks) {
     const { d } = r;
@@ -181,6 +185,7 @@ export function createSeals(group, { seed, domes, cluster, light = false, blobs 
       const gz = domeHeight(d, x, z + e) - domeHeight(d, x, z - e);
       if (!(Math.abs(gx) < 0.35 && Math.abs(gz) < 0.35)) continue;
       if (spots.some((s) => Math.hypot(s.x - x, s.z - z) < 1.0)) continue;
+      if (!clearAt(x, z, 3.5)) continue;
       spots.push({ x, z, rock: d, heading: random() * Math.PI * 2 });
     }
     if (spots.length >= hauled) break;
@@ -654,11 +659,11 @@ export function createSeals(group, { seed, domes, cluster, light = false, blobs 
                 say("splash", s, dc, 0.35);
               }
             } else spring(s.sea, depth, s.dive > 0 ? 2.2 : 3.5, dt);
-            // Never down through the bed or a ledge on a plunge: the
-            // shallows brake it over the last quarter metre.
+            // Never down through the bed or a ledge on a plunge: it brakes
+            // (at 4 g at most) in time to stop over it.
             const bed = surface(s.x, s.z) + 0.1 - level;
             const room = s.sea.x - bed;
-            if (s.sea.v < 0 && room < 0.25) s.sea.v *= Math.exp(-dt * 30 * (1 - Math.max(0, room) / 0.25));
+            if (s.sea.v < 0 && room < (s.sea.v * s.sea.v) / 80 + 0.05) s.sea.v = Math.min(0, s.sea.v + 40 * dt);
             // (A step in the bed under it lifts it over a few frames.)
             if (s.sea.x < bed) {
               s.sea.x = Math.min(bed, s.sea.x + 1.5 * dt);
@@ -809,8 +814,9 @@ export function createSeals(group, { seed, domes, cluster, light = false, blobs 
     s.vz = Math.cos(s.heading) * v;
     s.vy = vy;
   }
-  // Whether that leap clears the rock all the way down into the water (a
-  // ledge under it would stop it dead): once per leap, a few dozen samples.
+  // Whether that leap clears the rock all the way down into water deep
+  // enough to plunge into (a ledge or the shallows would stop it dead):
+  // once per leap, a few dozen samples.
   function clearLeap(s) {
     launch(s);
     let x = s.x, y = s.y, z = s.z, vy = s.vy;
@@ -820,7 +826,8 @@ export function createSeals(group, { seed, domes, cluster, light = false, blobs 
       x += s.vx * h;
       z += s.vz * h;
       y += vy * h;
-      if (y < levelAt(x, z) - 0.1) return true;
+      // (into water deep enough to take the plunge, not a shallow ledge)
+      if (y < levelAt(x, z) - 0.1) return swimmable(x, z, levelAt(x, z));
       if (y < surface(x, z) - 0.02) return false;
     }
     return false;

@@ -6,6 +6,7 @@ import { createSeals } from "./seals.js";
 import { createWhale } from "./whale.js";
 import { createTortoise, createOystercatchers } from "./shore-life.js";
 import { cylinder, capsule, setCapsule } from "./blockers.js";
+import { layoutFor } from "./place-layout.js";
 
 // The island's larger animals, each a module with the same interface:
 //   { pois: [{ id, title, x, z, r }], update(frame) → interest | null,
@@ -19,7 +20,8 @@ import { cylinder, capsule, setCapsule } from "./blockers.js";
 //   { type, x, z, d, gain, source }  (source: "penguins", "seals", ...)
 // See each module's header for its event types and the sounds they want.
 
-export function createWildlife(group, seed, { obstacles, light = false, boatPlace = null }) {
+// lantern: the home lantern's site (place-home.js), kept clear like a landmark.
+export function createWildlife(group, seed, { obstacles, light = false, boatPlace = null, lantern = null }) {
   const { domes, flowers } = obstacles;
   const random = seededRandom(seed ^ 0x3b1d5a97);
   const blobs = createBlobs(group, 48);
@@ -28,7 +30,12 @@ export function createWildlife(group, seed, { obstacles, light = false, boatPlac
   // lies (an 18 m exclusion round it once moved the colony and the seals
   // 30–40 m down the shore). The birds give up only the launch's swept
   // corridor (penguins.js `slipway`), and step out of a moving hull's way.
-  const clusters = boulderClusters(domes);
+  // qa: QA-19. No home inside a landmark's zone: the colony once stood in
+  // the shipwreck (a chasing cat jammed in its boiler), the seals in the
+  // tide pool. (The boat is the exception above: its beach is shared.)
+  const layout = layoutFor(seed);
+  const clearOf = (c, r) => layout.every((p) => p.id === "boat" || Math.hypot(c.x - p.x, c.z - p.z) - (p.r ?? 5) - r > 0);
+  const clusters = boulderClusters(domes).filter((c) => clearOf(c, 3));
   const signed = (theta) => Math.atan2(Math.sin(theta - HOME_THETA), Math.cos(theta - HOME_THETA));
   // The colony: the nearest outcrop along the shore from where the cat
   // starts that is far enough to be a walk (and is mostly on land).
@@ -36,11 +43,15 @@ export function createWildlife(group, seed, { obstacles, light = false, boatPlac
     .map((c) => ({ c, a: angleBetween(c.theta, HOME_THETA) }))
     .sort((p, q) => p.a - q.a);
   const fallback = (t) => ({ ...islandPoint(t, 1), theta: t, inland: 1, members: domes.slice(0, 1) });
-  const colonyRock = (byDistance.find(({ c, a }) => a > 0.22 && c.inland > -2) ?? byDistance[0])?.c ?? fallback(HOME_THETA + 0.4);
+  const colonyRock = (byDistance.find(({ c, a }) => a > 0.22 && c.inland > -2 && clearOf(c, 6)) ?? byDistance.find(({ c, a }) => a > 0.22 && c.inland > -2) ?? byDistance[0])?.c ?? fallback(HOME_THETA + 0.4);
   // The seals: a waterline outcrop, preferably on the other side of home
   // from the penguins, so the two encounters pull the cat different ways.
   const side = Math.sign(signed(colonyRock.theta)) || 1;
-  const sealRock = byDistance.find(({ c, a }) => c !== colonyRock && c.inland < 0.5 && a > 0.25 && Math.sign(signed(c.theta)) !== side)?.c
+  // (Every stone of theirs clear: they lie on the members, not the mean.)
+  const sealClear = (c) => c.members.every((d) => clearOf(d, 2));
+  const sealRock = byDistance.find(({ c, a }) => c !== colonyRock && c.inland < 0.5 && a > 0.25 && Math.sign(signed(c.theta)) !== side && sealClear(c))?.c
+    ?? byDistance.find(({ c }) => c !== colonyRock && c.inland < 0.5 && sealClear(c))?.c
+    ?? byDistance.find(({ c, a }) => c !== colonyRock && c.inland < 0.5 && a > 0.25 && Math.sign(signed(c.theta)) !== side)?.c
     ?? byDistance.find(({ c }) => c !== colonyRock && c.inland < 0.5)?.c
     ?? byDistance.find(({ c }) => c !== colonyRock)?.c
     ?? colonyRock;
@@ -62,9 +73,9 @@ export function createWildlife(group, seed, { obstacles, light = false, boatPlac
   const home = HOME_START;
   const shared = { light, blobs, spray };
   const penguins = add("penguins", createPenguins(group, { seed, domes, cluster: colonyRock, ...shared }));
-  const seals = add("seals", createSeals(group, { seed, domes, cluster: sealRock, ...shared }));
+  const seals = add("seals", createSeals(group, { seed, domes, cluster: sealRock, keepOff: layout.filter((p) => p.id !== "boat").map((p) => ({ x: p.x, z: p.z, r: p.r ?? 5 })), ...shared }));
   const whale = add("whale", createWhale(group, { seed, theta: whaleTheta, ...shared }));
-  const tortoise = add("tortoise", createTortoise(group, { seed, flowers, home, ...shared }));
+  const tortoise = add("tortoise", createTortoise(group, { seed, flowers, home, keepOff: lantern ? [{ x: lantern.x, z: lantern.z, r: 4 }] : [], ...shared }));
   const oystercatchers = add("oystercatchers", createOystercatchers(group, { seed, theta: HOME_THETA - side * 0.16, avoid: tall, domes, ...shared }));
   const events = [];
   const pois = modules.flatMap((m) => m.pois);

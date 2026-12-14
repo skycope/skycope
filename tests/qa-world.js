@@ -51,7 +51,7 @@ export function buildWorld(seed, { keep = false, wind = [4, 2] } = {}) {
   const cat = createCat(land, { sync: true });
   const critters = createCritters(land, seed, forest.obstacles.flowers, forest.obstacles);
   const boatPlace = places.layout.find((p) => p.id === 'boat') ?? null;
-  const wildlife = createWildlife(land, seed, { obstacles: forest.obstacles, boatPlace });
+  const wildlife = createWildlife(land, seed, { obstacles: forest.obstacles, boatPlace, lantern: homeSite });
   forest.obstacles.bodies = wildlife.bodies;
   const wisp = createWisp(land, {});
   const boat = boatPlace ? createBoat(land, { shared: land.userData.forestShared, landmark: boatPlace, hull: places.boatHull, seed }) : null;

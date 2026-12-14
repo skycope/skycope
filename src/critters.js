@@ -342,6 +342,8 @@ export function createCritters(group, seed, flowers, obstacles = null) {
           if (g.state === "fly" ? surface(nx, nz) <= g.lift.x + 0.02 : inland > 0.1 && inland < 6 && footing.canStep(g.y, nx, nz, step)) {
             g.x = nx;
             g.z = nz;
+          } else if (g.state === "fly") {
+            g.speed = Math.min(g.speed, 0.8); // (held under a ledge while it climbs)
           } else if (g.state === "walk") {
             // Blocked by a stone or the sea: turn along it.
             g.want = g.heading + 1.2;
