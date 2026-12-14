@@ -1,5 +1,5 @@
 import { groundHeight } from "./terrain.js";
-import { surfaceOf, spring } from "./walker.js";
+import { tileHeight, spring } from "./walker.js";
 
 // One ground and one way of moving for the island's small animals
 // (critters.js, shore-life.js; seals.js stands on the same surface).
@@ -34,7 +34,7 @@ import { surfaceOf, spring } from "./walker.js";
 // a predicate for places to keep off, for a caller that has no tiles.
 // Nothing allocates per call.
 export function createFooting({ domes = null, avoid = null } = {}) {
-  const surface = domes?.length ? surfaceOf({ domes }) : groundHeight;
+  const surface = domes?.length ? groundOf(domes) : groundHeight;
   const canStep = (y, x, z, run) => {
     if (avoid?.(x, z)) return false;
     const s = surface(x, z);
@@ -49,6 +49,33 @@ export function createFooting({ domes = null, avoid = null } = {}) {
       && Math.abs(surface(x, z + e) - s) < 0.12 && Math.abs(surface(x, z - e) - s) < 0.12;
   };
   return { surface, canStep, flat };
+}
+
+// The ground under (x, z): sand, or the highest tile there. Tiles are
+// bucketed in 4 m cells by their true extent, not their nominal radius (a
+// boulder's tile runs past its r, and a culling by r left penguins walking
+// 0.7 m inside one on seed 42). No allocation per query.
+export function groundOf(domes) {
+  const CELL = 4;
+  const cells = new Map();
+  for (const d of domes) {
+    const x1 = d.x0 + (d.nx - 1) * d.cell, z1 = d.z0 + (d.nz - 1) * d.cell;
+    for (let i = Math.floor(d.x0 / CELL); i <= Math.floor(x1 / CELL); i++)
+      for (let j = Math.floor(d.z0 / CELL); j <= Math.floor(z1 / CELL); j++) {
+        const key = i * 4096 + j;
+        if (!cells.has(key)) cells.set(key, []);
+        cells.get(key).push(d);
+      }
+  }
+  return (x, z) => {
+    let y = groundHeight(x, z);
+    const c = cells.get(Math.floor(x / CELL) * 4096 + Math.floor(z / CELL));
+    if (c) for (let k = 0; k < c.length; k++) {
+      const h = tileHeight(c[k], x, z);
+      if (h > y) y = h;
+    }
+    return y;
+  };
 }
 
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
