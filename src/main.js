@@ -995,10 +995,22 @@ function createUniforms() {
   const view = state.flight ?? HOME_VIEW;
   const sky = state.celestial;
   const weather = state.weather;
-  if (state.lightSky !== sky || state.lightWeather !== weather) {
-    state.lighting = lightingAt(sky, weather);
+  // grade: the eye opens under trees (sunlight.js lightingAt). Eased over
+  // a couple of seconds and stepped in fiftieths, so walking through a
+  // gap neither pumps the exposure nor recomputes the light every frame.
+  const cat = state.walker?.cat;
+  const open = cat && state.landscape?.skyVisible ? state.landscape.skyVisible(cat.x, cat.z) : 1;
+  const wantShelter = Math.min(1, Math.max(0, (1 - open) / 0.7));
+  const shelterNow = performance.now();
+  const ease = state.shelterAt === undefined ? 1 : 1 - Math.exp(-Math.min(1, (shelterNow - state.shelterAt) / 1000) / 2.2);
+  state.shelterAt = shelterNow;
+  state.shelter = (state.shelter ?? wantShelter) + (wantShelter - (state.shelter ?? wantShelter)) * ease;
+  const shelter = Math.round(state.shelter * 50) / 50;
+  if (state.lightSky !== sky || state.lightWeather !== weather || state.lightShelter !== shelter) {
+    state.lighting = lightingAt(sky, weather, shelter);
     state.lightSky = sky;
     state.lightWeather = weather;
+    state.lightShelter = shelter;
   }
   const light = state.lighting;
   return {

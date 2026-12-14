@@ -50,6 +50,8 @@ const VIEWS = {
   hilltop: { x: 60, z: 80, tx: 12, tz: 9, el: 0.3, dist: 8 },
   // The cat close, for its shadows and coat: sun side, and into the sun.
   cat: { shore: [0.2, 4], yaw: 0.6, el: 0.16, dist: 1.15, heading: 1.5 },
+  // Into the low sun through the crowns, for transmitted light.
+  backlit: { x: 70, z: 60, yaw: -0.75, el: 0.02, dist: 3 },
   "cat-back": { shore: [0.2, 4], yaw: 3.5, el: 0.1, dist: 1.15, heading: 1.3 },
 };
 

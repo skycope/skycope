@@ -165,7 +165,11 @@ export function createContactShadow(parent, uniforms) {
       lit *= 1.0 - ao * ( 1.0 - direct * 0.5 );
       // What's left in the shadow is skylight: a little bluer.
       vec3 tint = mix( vec3( 1.0 ), vec3( 0.94, 0.97, 1.06 ), shadow * direct );
-      gl_FragColor = vec4( tint * lit, 1.0 );`,
+      // This multiplies the canvas, which holds display-encoded colour: a
+      // linear factor there darkens as its 2.2th power (a shadow meant to
+      // keep 16% of the light kept 2%, five times darker than the shade of
+      // a rock on the same sand). Encode the factor as the canvas is.
+      gl_FragColor = vec4( pow( max( tint * lit, vec3( 0.0 ) ), vec3( 1.0 / 2.2 ) ), 1.0 );`,
   });
   material.uniforms = local;
   const mesh = new THREE.Mesh(geometry, material);

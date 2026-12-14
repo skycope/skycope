@@ -302,6 +302,8 @@ export function createForest(scene, seed, { light = false } = {}) {
     rocks, // solid: the one final rock list (landmark stones included), for critters.js
     // The island's top surface for reflections in the sea (land-field.js).
     landField: landFieldData(clusters),
+    // Sky visibility at a coast point (0.3 under dense crowns … 1 open).
+    skyVisible: visible,
     surf,
     // The cat's legs in the swash (wake.js), each frame.
     updateCatWater(paws, flow) {
