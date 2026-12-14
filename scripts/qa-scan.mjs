@@ -44,6 +44,7 @@ for (const [n, seed] of seeds.entries()) {
   if (want('ground')) {
     take('rocks', seed, census.rockGrounding(world));
     take('vegetation', seed, census.vegetationGrounding(world));
+    take('anchoring', seed, census.lodAnchoring(world));
     lap('grounding');
   }
   if (want('parts')) { take('parts', seed, census.assetParts(world)); lap('parts'); }
@@ -101,6 +102,7 @@ const first = (name) => (all.tables[name] ?? []).filter((r) => r.seed === seeds[
 print(`Scale (seed ${seeds[0]}; the island is drawn 1.4× life)`, first('scale'), ['class', 'real', 'measure', 'built', 'life', 'realRange', 'ratio', 'litres', 'realMass', 'vsCat', 'vsCatReal', 'massVsCat', 'massVsCatReal']);
 print(`Interaction matrix (seed ${seeds[0]})`, first('matrix'), ['actor', 'medium', 'reached', 'responds', 'missing', 'notes']);
 print('Grounding: vegetation, all seeds', all.tables.vegetation, ['seed', 'class', 'count', 'floating', 'worstGap', 'at', 'buried', 'deepest']);
+print('Anchoring at every level of detail: what is drawn from each distance (a loose piece hangs from wood left out though wider than a pixel)', all.tables.anchoring, ['seed', 'distance', 'woodDrawn', 'woodLoose', 'thickestLoose', 'shootsDrawn', 'shootsLoose', 'worstGap']);
 print('Grounding: rocks', all.tables.rocks, ['seed', 'class', 'count', 'floating', 'worstGap', 'buried']);
 print('Parts: detached pieces and hanging bases', all.tables.parts, ['seed', 'asset', 'pieces', 'detached', 'largest', 'baseColumns', 'hanging', 'hangShare', 'worstHang']);
 print(`Pop-in: lod transitions (seed ${seeds[0]}; 1080 px view)`, all.tables['pop-in'], ['class', 'level', 'start', 'grow', 'dropped', 'ends', 'pixels', 'pixelsBig', 'fadeMetres', 'fadeSeconds']);
@@ -113,7 +115,7 @@ fs.mkdirSync(outDir, { recursive: true });
 const full = !only && !arg('seeds', null) && !rates;
 const stem = full ? 'scan' : 'scan-partial';
 fs.writeFileSync(path.join(outDir, `${stem}.md`), md.join('\n') + '\n');
-fs.writeFileSync(path.join(outDir, `${stem}.json`), JSON.stringify({ seeds, findings: list.map((f) => ({ ...f, seeds: [...f.seeds], hz: [...f.hz] })), tables: { scale: all.tables.scale, matrix: all.tables.matrix, parts: all.tables.parts, vegetation: all.tables.vegetation, 'pop-in': all.tables['pop-in'], gait: all.tables.gait, fuzz: all.tables.fuzz } }, null, 1));
+fs.writeFileSync(path.join(outDir, `${stem}.json`), JSON.stringify({ seeds, findings: list.map((f) => ({ ...f, seeds: [...f.seeds], hz: [...f.hz] })), tables: { scale: all.tables.scale, matrix: all.tables.matrix, parts: all.tables.parts, vegetation: all.tables.vegetation, anchoring: all.tables.anchoring, 'pop-in': all.tables['pop-in'], gait: all.tables.gait, fuzz: all.tables.fuzz } }, null, 1));
 process.stderr.write(`\nwrote ${path.join(outDir, `${stem}.md`)}\n`);
 if (fresh.length) {
   process.stderr.write(`\n${fresh.length} finding(s) not in tests/qa-known.js:\n${fresh.map((f) => `  S${f.severity} ${f.key}: ${f.message}`).join('\n')}\n`);
