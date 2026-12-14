@@ -1,21 +1,16 @@
 # QA scan
 
-Seeds 1847, 1, 42, 128, 755, 889, 2026. 65 distinct findings (17 severity 3, 25 severity 2), 1 not in the known list. Regenerate: `node scripts/qa-scan.mjs`.
+Seeds 1847, 1, 42, 128, 755, 889, 2026. 49 distinct findings (12 severity 3, 19 severity 2), 4 not in the known list. Regenerate: `node scripts/qa-scan.mjs`.
 
 ## Findings, worst first
 
 | S | rule / class | seeds | register | what |
 |---|---|---|---|---|
-| 3 | floating/penguin | 7/7 @30,60,120Hz | QA-05 | penguin afloat rides on top of the water: its underside is at or above the surface in 39% of its frames at sea (up to 0.35 m clear), so the whole body shows dry (seed 1847 at -17.4, 0.2, 39.1) |
-| 3 | floating/seal | 7/7 @30,60,120Hz | QA-04 | seal swims with only 41% of its height under water: it lies on the sea as on a rock, body dry (a swimming seal shows its head and back) |
-| 3 | heading-snap/standing-gull | 7/7 @30,60,120Hz | QA-07 | standing-gull turned more than 50° in a single frame 61× at 60 Hz (first: -57° at t=5.68s) (seed 1847 at 25.5, 0.0, 7.6) |
-| 3 | jolt/wisp | 7/7 @30,60,120Hz | QA-16 | the wisp's velocity jolted (over 90 m/s², 0.6 m/s in a frame) 48× at 60 Hz (first: stop, mode lead→lead, t=6.3s, step 0.01 m) (seed 1847 at -9.5, 1.7, 39.3) |
+| 3 | jolt/wisp | 7/7 @30,60,120Hz | QA-16 | the wisp's velocity jolted (over 90 m/s², 0.6 m/s in a frame) 47× at 60 Hz (first: stop, mode lead→lead, t=6.3s, step 0.01 m) (seed 1847 at -9.5, 1.7, 39.3) |
 | 3 | seam/bark-along | 7/7 | QA-22 | the bark pattern slips along the trunk at 1599 of 1608 segment joins (99%), by up to 74.0 m of pattern: each segment measures "along" on its own axis from the world origin, so any bend restarts the bark (seed 1847 at 90.6, 16.0, 79.9) |
 | 3 | seam/bark-round | 7/7 | QA-22 | the bark pattern jumps round the trunk at 1198 of 1608 joins (75%), by up to 45.7 cm: each segment scales its circle by its own base radius and its own roll, and the taper is left out (seed 1847 at 90.6, 16.0, 79.9) |
-| 3 | placement/penguin | 4/7 | QA-19 | the penguins live inside the wreck's zone (their ground overlaps it by 11.7 m): animals stand among its parts and a chase ends in them (seed 1847 at -5.1, 0.0, 36.2) |
 | 3 | camera-hitch/camera:past-trunks | 2/7 @60,120Hz | QA-03 | past-trunks @120 Hz: the view's turn rate jolted (over 1680°/s²) 7× (worst 16°/s in one frame at t=4.37s) |
-| 3 | placement/seal | 2/7 | QA-19 | the seals live inside the pool's zone (their ground overlaps it by 6.5 m): animals stand among its parts and a chase ends in them (seed 1 at 128.1, 0.0, 100.5) |
-| 3 | teleport/penguin | 2/7 @60Hz | QA-05 | penguin jumped 1.51 m in one frame 5× at 60 Hz (first: instance 6 at t=68.82s, -9.4,-0.12,28.6 → -9.4,1.4,28.6, 74 m from the eye) (seed 42 at -9.4, 1.4, 28.6) |
+| 3 | placement/penguin | 2/7 | QA-19 | the penguins live inside the boat's zone (their ground overlaps it by 7.8 m): animals stand among its parts and a chase ends in them (seed 755 at 39.0, 0.0, 15.1) |
 | 3 | camera-bound/camera:orbit-while-running | 1/7 @60Hz | QA-03 | orbit-while-running @60 Hz: the lens accelerated at 223.5 m/s² (bound 60) |
 | 3 | camera-bound/camera:past-trunks | 1/7 @60Hz | QA-03 | past-trunks @60 Hz: the lens moved at 15.9 m/s (bound 15): a cut |
 | 3 | camera-bound/camera:round-milkwood | 1/7 @60Hz | QA-03 | round-milkwood @60 Hz: the lens moved at 51.0 m/s (bound 15): a cut |
@@ -25,71 +20,58 @@ Seeds 1847, 1, 42, 128, 755, 889, 2026. 65 distinct findings (17 severity 3, 25 
 | 3 | pop-in/wood | 1/7 | QA-10 | wood: 26% of instances are dropped at 16 m, where one is 36 px across (the largest 107 px): they fill in over 1.6 m (0.29 s at a run) as the cat approaches, on a screen-door dissolve |
 | 2 | anchoring/shoots | 7/7 | QA-24 | from 16 m, 20952 of 77608 drawn leaf shoots grow from no drawn wood that reaches the ground (worst far from any) (seed 1847 at 62.1, 14.7, 96.9) |
 | 2 | anchoring/wood | 7/7 | QA-24 | from 16 m, 2420 of 44387 drawn wood pieces hang from wood the level leaves out though it would be 1.5 px wide (thickest loose 2.4 cm across) (seed 1847 at 76.0, 12.1, 96.0) |
-| 2 | heading-snap/butterfly | 7/7 @30,60,120Hz | QA-07 | butterfly turned more than 50° in a single frame 51× at 60 Hz (first: -180° at t=6.35s) (seed 1847 at 58.6, 0.0, 44.9) |
 | 2 | interaction/penguins × wet sand | 7/7 | QA-02 | penguins in wet sand: nothing answers at all (no ripple, wake, spray, wetness or sound) |
-| 2 | scale/oystercatcher | 7/7 | QA-07 | oystercatcher length is 0.35 m at life size (0.49 m drawn); a real African oystercatcher is 0.42–0.5 m |
-| 2 | scale/standing-gull | 7/7 | QA-07 | standing-gull length is 0.46 m at life size (0.64 m drawn); a real kelp gull (standing) is 0.54–0.65 m |
-| 2 | speed/penguin | 7/7 @60,120Hz | QA-05 | penguin reached 13.6 m/s at 60 Hz (instance 13 at t=114.13s, -16.8,-0.16,37.14 → -16.8,0.06,37.11 in one frame); a real one tops out near 6.0 m/s (8.4 drawn) (seed 1847 at -16.8, 0.1, 37.1) |
-| 2 | speed/standing-gull | 7/7 @60,120Hz | QA-07 | standing-gull reached 64.1 m/s at 60 Hz (instance 3 at t=283.9s, -8.8,1.13,39.29 → -8.81,0.06,39.31 in one frame); a real one tops out near 16.0 m/s (22.4 drawn) (seed 1847 at -8.8, 0.1, 39.3) |
-| 2 | buried/oystercatcher | 6/7 @30,60,120Hz | QA-07 | oystercatcher was 3.34 m inside the ground or a rock (19.9% of frames): it walks through what the cat walks over (seed 1847 at 54.7, 0.1, 22.9) |
-| 2 | jitter/penguin | 6/7 @30,60,120Hz | QA-05 | penguin heading trembles (reverses every frame at over 90°/s for 4+ frames) 22.7× a minute per animal at 60 Hz |
-| 2 | placement/tortoise | 5/7 | QA-19 | the tortoises live inside the home-lantern's zone (their ground overlaps it by 1.1 m): animals stand among its parts and a chase ends in them (seed 1847 at 11.3, 0.0, 16.0) |
-| 2 | buried/penguin | 1/7 @60Hz | QA-05 | penguin was 1.32 m inside the ground or a rock (7.2% of frames): it walks through what the cat walks over (seed 42 at -7.4, -0.0, 28.2) |
-| 2 | buried/standing-gull | 1/7 @60Hz | QA-07 | standing-gull was 1.12 m inside the ground or a rock (3.2% of frames): it walks through what the cat walks over (seed 755 at 37.8, 0.4, 15.5) |
+| 2 | interaction/seals × shallows | 6/7 | **NEW** | seals in shallows: nothing answers at all (no ripple, wake, spray, wetness or sound) |
+| 2 | buried/penguin | 4/7 @30,60Hz | QA-05 | penguin was 0.62 m inside the ground or a rock (3.9% of frames): it walks through what the cat walks over (seed 1847 at 45.6, -0.3, 14.5) |
+| 2 | jolt/penguin | 2/7 @60Hz | QA-05 | penguin changed velocity by over 4 m/s in a single frame 1× at 60 Hz (worst: 4.6 m/s, instance 11 at t=89.4s): its pose was set, not moved on (seed 1847 at 49.3, 0.2, 20.6) |
 | 2 | camera-hitch/camera:orbit-while-running | 1/7 @60Hz | QA-03 | orbit-while-running @60 Hz: the lens jolted (over 54 m/s²) 3× (worst 3.72 m/s in one frame at t=2.2s, when the cat itself stepped 0.053 m) |
 | 2 | camera-hitch/camera:round-milkwood | 1/7 @60Hz | QA-03 | round-milkwood @60 Hz: the lens jolted (over 54 m/s²) 4× (worst 50.94 m/s in one frame at t=4.28s, when the cat itself stepped 0.016 m) |
 | 2 | camera-hitch/camera:through-penguins | 1/7 @60Hz | QA-03 | through-penguins @60 Hz: the lens jolted (over 54 m/s²) 2× (worst 4.03 m/s in one frame at t=9.42s, when the cat itself stepped 0.054 m) |
-| 2 | camera-hitch/camera:weave-trunks | 1/7 @60Hz | **NEW** | weave-trunks @60 Hz: the view's turn rate jolted (over 1680°/s²) 1× (worst 29°/s in one frame at t=5.97s) |
-| 2 | overlap/seal | 1/7 @60Hz | QA-18 | two seals are within a fifth of a body length of each other, centre to centre, in 6% of frames (closest 0.03 body lengths): one inside another |
+| 2 | camera-hitch/camera:weave-trunks | 1/7 @60Hz | QA-03 | weave-trunks @60 Hz: the view's turn rate jolted (over 1680°/s²) 1× (worst 29°/s in one frame at t=5.97s) |
+| 2 | jolt/oystercatcher | 1/7 @120Hz | **NEW** | oystercatcher changed velocity by over 4 m/s in a single frame 2× at 120 Hz (worst: 6.1 m/s, instance 1 at t=849.43s): its pose was set, not moved on (seed 1847 at -7.9, 0.1, 36.2) |
+| 2 | jolt/seal | 1/7 @30Hz | **NEW** | seal changed velocity by over 4 m/s in a single frame 1× at 30 Hz (worst: 5 m/s, instance 4 at t=555.6s): its pose was set, not moved on (seed 1847 at -17.5, -0.4, 49.4) |
+| 2 | overlap/oystercatcher | 1/7 @60Hz | **NEW** | two oystercatchers are within a fifth of a body length of each other, centre to centre, in 21% of frames (closest 0.04 body lengths): one inside another |
 | 2 | pop-in/fronds | 1/7 | QA-10 | fronds: 37% of instances are dropped at 50 m, where one is 26 px across (the largest 82 px): they fill in over 4 m (0.74 s at a run) as the cat approaches, on a screen-door dissolve |
 | 2 | pop-in/reeds | 1/7 | QA-10 | reeds: 100% of instances end at 90 m, where one is 15 px across (the largest 28 px): they fill in over 4 m (0.74 s at a run) as the cat approaches, on a screen-door dissolve |
 | 2 | pop-in/rock | 1/7 | QA-10 | rock: 80% of instances are dropped at 55 m, where one is 33 px across (the largest 156 px): they fill in over 4 m (0.74 s at a run) as the cat approaches, on a screen-door dissolve |
 | 2 | pop-in/shrubs | 1/7 | QA-10 | shrubs: 100% of instances end at 75 m, where one is 20 px across (the largest 40 px): they fill in over 4 m (0.74 s at a run) as the cat approaches, on a screen-door dissolve |
 | 2 | pop-in/succulents | 1/7 | QA-10 | succulents: 27% of instances are dropped at 75 m, where one is 13 px across (the largest 22 px): they fill in over 4 m (0.74 s at a run) as the cat approaches, on a screen-door dissolve |
 | 2 | pop-in/turf | 1/7 | QA-10 | turf: 75% of instances are dropped at 42 m, where one is 35 px across (the largest 57 px): they fill in over 4 m (0.74 s at a run) as the cat approaches, on a screen-door dissolve |
-| 2 | speed/oystercatcher | 1/7 @120Hz | QA-07 | oystercatcher reached 41.8 m/s at 120 Hz (instance 0 at t=855.98s, -9.27,0.43,41.53 → -9.28,0.08,41.53 in one frame); a real one tops out near 16.0 m/s (22.4 drawn) (seed 1847 at -9.3, 0.1, 41.5) |
 | 1 | bulk/dolphin | 7/7 |  | dolphin body is 56.0 litres at life size; a real dusky / common dolphin weighs 70–150 kg: thin (0.89× the least it should displace) |
-| 1 | buried/crab | 7/7 @30,60,120Hz |  | crab was 3.92 m inside the ground or a rock (18.1% of frames): it walks through what the cat walks over (seed 1847 at 127.0, 0.5, 69.8) |
 | 1 | buried/flowers | 7/7 |  | 17 of 19109 flowers instances lie wholly under a walkable surface (deepest 0.16 m): swallowed by a rock or a landmark's tile (seed 1847 at 81.8, 0.0, 46.7) |
 | 1 | buried/ground-detail | 7/7 |  | 12 of 3730 ground-detail instances lie wholly under a walkable surface (deepest 13.08 m): swallowed by a rock or a landmark's tile (seed 1847 at 125.0, 0.0, 60.1) |
 | 1 | interaction/boat × surf | 7/7 |  | boat in surf: answers with wake, sound, pose but not spray |
 | 1 | interaction/boat × wet sand | 7/7 |  | boat in wet sand: answers with sound, pose but not print |
 | 1 | interaction/penguins × shallows | 7/7 |  | penguins in shallows: answers with pose, ripple but not spray, sound |
-| 1 | scale/cormorant-flock | 7/7 |  | cormorant-flock span is 0.68 m at life size (0.95 m drawn); a real Cape cormorant (flying) is 0.95–1.1 m |
-| 1 | scale/gull-flock | 7/7 |  | gull-flock span is 0.89 m at life size (1.25 m drawn); a real kelp gull (soaring) is 1.25–1.42 m |
 | 1 | under-gap/boat | 7/7 |  | boat: 73% of its base outline (206 of 284 columns) hangs above the terrain, worst 0.45 m (a candidate: an overhang reads the same; look at the sheet) (seed 1847 at 77.9, 0.0, 38.9) |
 | 1 | under-gap/lighthouse | 7/7 |  | lighthouse: 20% of its base outline (203 of 996 columns) hangs above the terrain, worst 0.44 m (a candidate: an overhang reads the same; look at the sheet) (seed 1847 at 121.6, 0.0, 54.5) |
 | 1 | under-gap/wreck | 7/7 |  | wreck: 27% of its base outline (236 of 873 columns) hangs above the terrain, worst 0.45 m (a candidate: an overhang reads the same; look at the sheet) (seed 1847 at -6.4, 0.0, 34.4) |
 | 1 | buried/needles | 6/7 |  | 3 of 7878 needles instances lie wholly under a walkable surface (deepest 0.11 m): swallowed by a rock or a landmark's tile (seed 1847 at 81.8, 0.0, 46.5) |
 | 1 | parts/milkwood | 6/7 |  | milkwood: a 0.32 m part (1 piece(s), places-foliage) touches nothing: 5 cm from the rest, 4.10 m above the ground (seed 1847 at 21.0, 12.5, 67.1) |
-| 1 | interaction/cat × wet sand | 5/7 |  | cat never met wet sand in the probe (not measured) |
 | 1 | buried/blades | 4/7 |  | 1 of 11047 blades instances lie wholly under a walkable surface (deepest 0.42 m): swallowed by a rock or a landmark's tile (seed 42 at 24.3, 0.0, 67.3) |
-| 1 | interaction/seals × shallows | 4/7 |  | seals never met shallows in the probe (not measured) |
+| 1 | interaction/cat × wet sand | 4/7 |  | cat never met wet sand in the probe (not measured) |
 | 1 | buried/succulents | 3/7 |  | 1 of 2869 succulents instances lie wholly under a walkable surface (deepest 0.02 m): swallowed by a rock or a landmark's tile (seed 42 at 64.7, 0.0, 118.3) |
-| 1 | speed/butterfly | 3/7 @60,120Hz |  | butterfly reached 27.4 m/s at 120 Hz (instance 13 at t=678.9s, 3.56,7.82,15.66 → 3.75,7.82,15.78 in one frame); a real one tops out near 5.0 m/s (7.0 drawn) (seed 1847 at 3.8, 7.8, 15.8) |
 | 1 | buried/turf | 2/7 |  | 2 of 12607 turf instances lie wholly under a walkable surface (deepest 1.02 m): swallowed by a rock or a landmark's tile (seed 1847 at 17.9, 0.0, 74.2) |
 | 1 | buried/shrubs | 1/7 |  | 1 of 6555 shrubs instances lie wholly under a walkable surface (deepest 0.04 m): swallowed by a rock or a landmark's tile (seed 128 at 76.1, 0.0, 115.0) |
 | 1 | interaction/seals × surf | 1/7 |  | seals in surf: answers with pose, wet, wake, ripple but not spray, sound |
 | 1 | under-gap/milkwood | 1/7 |  | milkwood: 18% of its base outline (9 of 51 columns) hangs above the terrain, worst 0.43 m (a candidate: an overhang reads the same; look at the sheet) (seed 889 at 56.4, 0.0, 96.0) |
 
-Known findings that did not show in this run (fixed, or outside what was run): QA-03 camera-hitch/camera:orbit-fast; QA-04 buried/seal; QA-04 speed/seal; QA-04 teleport/seal
-
 ### Scale (seed 1847; the island is drawn 1.4× life)
 
 | class | real | measure | built | life | realRange | ratio | litres | realMass | vsCat | vsCatReal | massVsCat | massVsCatReal |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| gull-flock | kelp gull (soaring) | span | 1.25 | 0.893 | 1.25–1.42 | 0.67 | 0.13 |  | 3.57 | 4.63–6.17 |  |  |
-| cormorant-flock | Cape cormorant (flying) | span | 0.95 | 0.679 | 0.95–1.1 | 0.66 | 0.18 |  | 2.71 | 3.52–4.78 |  |  |
+| gull-flock | kelp gull (soaring) | span | 1.89 | 1.35 | 1.25–1.42 | 1.01 | 0.5 |  | 5.4 | 4.63–6.17 |  |  |
+| cormorant-flock | Cape cormorant (flying) | span | 1.4 | 1 | 0.95–1.1 | 0.98 | 0.63 |  | 4 | 3.52–4.78 |  |  |
 | dolphin | dusky / common dolphin | length | 2.35 | 1.679 | 1.7–2.5 | 0.8 | 56.02 | 70–150 | 6.71 | 6.3–10.87 | 10.2 | 12.73–41.67 |
 | cat | domestic cat | shoulder | 0.35 | 0.25 | 0.23–0.27 | 1 | 5.49 | 3.6–5.5 | 1 | 0.85–1.17 | 1 | 0.65–1.53 |
-| butterfly | cabbage white / painted lady | span | 0.068 | 0.049 | 0.045–0.07 | 0.84 | 0 |  | 0.19 | 0.17–0.3 |  |  |
-| crab | ghost crab (legs out) | span | 0.088 | 0.063 | 0.06–0.12 | 0.7 | 0.01 |  | 0.25 | 0.22–0.52 |  |  |
-| standing-gull | kelp gull (standing) | length | 0.637 | 0.455 | 0.54–0.65 | 0.76 | 2.28 | 0.9–1.35 | 1.82 | 2–2.83 | 0.42 | 0.16–0.38 |
-| penguin | African penguin (standing) | height | 0.664 | 0.475 | 0.45–0.6 | 0.9 | 5.42 | 2.2–3.7 | 1.9 | 1.67–2.61 | 0.99 | 0.4–1.03 |
-| seal | Cape fur seal | length | 2.762 | 1.973 | 1.2–2.3 | 1.13 | 177.89 | 40–300 | 7.89 | 4.44–10 | 32.4 | 7.27–83.33 |
+| butterfly | cabbage white / painted lady | span | 0.095 | 0.068 | 0.045–0.07 | 1.18 | 0 |  | 0.27 | 0.17–0.3 |  |  |
+| crab | ghost crab (legs out) | span | 0.123 | 0.088 | 0.06–0.12 | 0.98 | 0.02 |  | 0.35 | 0.22–0.52 |  |  |
+| standing-gull | kelp gull (standing) | length | 0.846 | 0.604 | 0.54–0.65 | 1.02 | 3.3 | 0.9–1.35 | 2.42 | 2–2.83 | 0.6 | 0.16–0.38 |
+| penguin | African penguin (standing) | height | 0.665 | 0.475 | 0.45–0.6 | 0.9 | 5.44 | 2.2–3.7 | 1.9 | 1.67–2.61 | 0.99 | 0.4–1.03 |
+| seal | Cape fur seal | length | 2.791 | 1.994 | 1.2–2.3 | 1.14 | 183.58 | 40–300 | 7.97 | 4.44–10 | 33.44 | 7.27–83.33 |
 | whale | southern right whale | length | 14.561 | 14.561 | 13–17 | 0.97 | 73097.86 | 35000–80000 | 41.6 | 48.15–73.91 | 13314.73 | 6363.64–22222.22 |
 | tortoise | angulate tortoise (head to tail) | length | 0.425 | 0.303 | 0.17–0.31 | 1.26 | 2.74 | 0.7–2.1 | 1.21 | 0.63–1.35 | 0.5 | 0.13–0.58 |
-| oystercatcher | African oystercatcher | length | 0.488 | 0.348 | 0.42–0.5 | 0.76 | 1.53 | 0.58–0.8 | 1.39 | 1.56–2.17 | 0.28 | 0.11–0.22 |
+| oystercatcher | African oystercatcher | length | 0.621 | 0.443 | 0.42–0.5 | 0.96 | 2.03 | 0.58–0.8 | 1.77 | 1.56–2.17 | 0.37 | 0.11–0.22 |
 
 ### Interaction matrix (seed 1847)
 
@@ -100,14 +82,14 @@ Known findings that did not show in this run (fixed, or outside what was run): Q
 | cat | surf | true | pose spray sound ripple wake wet |  |  |
 | cat | deep water | true | pose spray wake wet ripple |  |  |
 | cat | wet sand | true | print sound ripple |  |  |
-| seals | shallows | false | — | ripple spray sound |  |
-| seals | surf | true | pose wet sound spray ripple wake |  | events here: splash; spray bursts 4; rings 6; wake frames 70 |
-| seals | deep water | true | pose wet sound spray ripple wake |  | events here: splash; spray bursts 6; rings 10; wake frames 2770 |
-| penguins | wet sand | true | pose ripple | print sound | events here: honk; spray bursts 0; rings 1; wake frames 0 |
-| penguins | shallows | true | pose ripple | spray sound | events here: honk; spray bursts 0; rings 27; wake frames 0 |
-| penguins | surf | true | pose wet sound spray ripple wake |  | events here: splash; spray bursts 10; rings 43; wake frames 3000 |
-| penguins | deep water | true | pose wet sound spray ripple wake |  | events here: splash; spray bursts 7; rings 13; wake frames 515 |
-| whale | deep water | true | pose spray sound wake ripple |  | 29 s at the surface; events blow, fluke; spray bursts 21; rings 0; wake frames 1240 |
+| seals | shallows | true | pose | ripple spray sound | events here: none; spray bursts 0; rings 0; wake frames 0 |
+| seals | surf | true | pose wet sound spray ripple wake |  | events here: splash; spray bursts 4; rings 6; wake frames 1087 |
+| seals | deep water | true | pose wet sound spray ripple wake |  | events here: splash; spray bursts 3; rings 6; wake frames 1596 |
+| penguins | wet sand | true | pose ripple wake | print sound | events here: honk; spray bursts 0; rings 3; wake frames 2 |
+| penguins | shallows | true | pose ripple | spray sound | events here: honk; spray bursts 0; rings 38; wake frames 0 |
+| penguins | surf | true | pose wet sound spray ripple wake |  | events here: splash, honk; spray bursts 20; rings 111; wake frames 2954 |
+| penguins | deep water | true | pose wet sound spray ripple wake |  | events here: splash; spray bursts 29; rings 58; wake frames 1157 |
+| whale | deep water | true | pose spray sound wake ripple |  | 29 s at the surface; events blow, fluke; spray bursts 21; rings 0; wake frames 935 |
 | boat | wet sand | true | sound pose | print | launch slides on the logs (boat-launch.js); no keel groove or wet trail in the sand |
 | boat | shallows | true | wake ripple sound pose |  | boat.js: wake.boat() each frame afloat; wake.ring on launch (boat.js:245) |
 | boat | surf | true | wake sound pose | spray | boat-dynamics.js rides the drawn swell; wake.boat() trail; no bow spray |
@@ -390,119 +372,119 @@ Known findings that did not show in this run (fixed, or outside what was run): Q
 
 ### Movers
 
-| seed | class | hz | travelled | maxSpeed | speedCap | maxStep | teleports | accelP99 | accelMax | yawMax | headingSnaps | yawFlipsPerMin | scalePops | longestFloat | worstFloat | draft | onTopShare | worstOnTop | overlapShare | closestPair | worstBuried | buriedShare |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| 1847 | gull-flock | 60 | 28453.6 | 6.1 | 28 | 0.102 | 0 | 1.4 | 1.5 | 15 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
-| 1847 | cormorant-flock | 60 | 409697.5 | 19.04 | 30.8 | 0.317 | 0 | 1.5 | 24.5 | 4 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
-| 1847 | dolphin | 60 | 0 | 0 | 15.4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
-| 1847 | butterfly | 60 | 2378.5 | 2.26 | 7 | 0.038 | 0 | 1.1 | 3.4 | 10787 | 51 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
-| 1847 | crab | 60 | 181.7 | 1.72 | 5.6 | 0.029 | 0 | 0.2 | 97.9 | 2062 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 3.92 | 0.181 |
-| 1847 | standing-gull | 60 | 204.5 | 64.06 | 22.4 | 1.068 | 0 | 3.7 | 3843.8 | 9443 | 61 | 0 | 0 | 0.02 | 0.2 |  | 0 | 0 | 0.009 | 0.09 | 0.84 | 0.001 |
-| 1847 | penguin | 60 | 629.6 | 13.57 | 8.4 | 0.226 | 0 | 11 | 797.8 | 382 | 0 | 22.7 | 0 | 0 | 0 |  | 0.39 | 0.35 | 0.004 | 0.06 | 1.11 | 0 |
-| 1847 | seal | 60 | 287.7 | 7.67 | 11.2 | 0.128 | 0 | 14.2 | 428.7 | 229 | 0 | 0 | 0 | 0.67 | 0.7 | 0.41 | 0.09 | 1.74 | 0.016 | 0.03 | 0.89 | 0.001 |
-| 1847 | whale | 60 | 149 | 2.22 | 6 | 0.037 | 0 | 1.7 | 80.8 | 0 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
-| 1847 | tortoise | 60 | 9.8 | 0.12 | 0.3 | 0.002 | 0 | 0 | 6.5 | 34 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
-| 1847 | oystercatcher | 60 | 279.6 | 7.46 | 22.4 | 0.124 | 0 | 12.2 | 92.7 | 286 | 0 | 0.1 | 0 | 0 | 0 |  | 0 | 0 | 0.015 | 0.01 | 3.34 | 0.199 |
-| 1847 | gull-flock | 30 | 28461.4 | 6.15 | 28 | 0.205 | 0 | 1.4 | 1.4 | 15 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
-| 1847 | cormorant-flock | 30 | 408059.6 | 19.01 | 30.8 | 0.634 | 0 | 1.4 | 12.4 | 4 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
-| 1847 | dolphin | 30 | 0 | 0 | 15.4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
-| 1847 | butterfly | 30 | 2372.9 | 1.1 | 7 | 0.037 | 0 | 1.1 | 1.5 | 5377 | 54 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
-| 1847 | crab | 30 | 177.8 | 0.27 | 5.6 | 0.009 | 0 | 7.5 | 8.1 | 1031 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 4 | 0.163 |
-| 1847 | standing-gull | 30 | 216.9 | 32.51 | 22.4 | 1.084 | 0 | 8.2 | 975.2 | 5387 | 3 | 0 | 0 | 0.17 | 0.24 |  | 0 | 0 | 0 | 1 | 0.58 | 0.001 |
-| 1847 | penguin | 30 | 772.5 | 7.1 | 8.4 | 0.237 | 0 | 18 | 204.2 | 386 | 0 | 11.7 | 0 | 0 | 0 |  | 0.39 | 0.35 | 0 | 0.22 | 0 | 0 |
-| 1847 | seal | 30 | 297.2 | 6.32 | 11.2 | 0.211 | 0 | 12.9 | 103.9 | 229 | 0 | 0 | 0 | 0.5 | 0.27 | 0.42 | 0.06 | 1.55 | 0.005 | 0.1 | 0 | 0 |
-| 1847 | whale | 30 | 146.4 | 2.24 | 6 | 0.075 | 0 | 1.7 | 40.9 | 0 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
-| 1847 | tortoise | 30 | 12.5 | 0.11 | 0.3 | 0.004 | 0 | 0 | 3.2 | 34 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
-| 1847 | oystercatcher | 30 | 151.1 | 0.92 | 22.4 | 0.031 | 0 | 6.9 | 8 | 286 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 2.47 | 0.322 |
-| 1847 | gull-flock | 120 | 28480.2 | 6.17 | 28 | 0.051 | 0 | 1.4 | 1.8 | 15 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
-| 1847 | cormorant-flock | 120 | 409591.2 | 19.04 | 30.8 | 0.159 | 0 | 1.8 | 48.6 | 4 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
-| 1847 | dolphin | 120 | 0 | 0 | 15.4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
-| 1847 | butterfly | 120 | 2442.9 | 27.45 | 7 | 0.229 | 0 | 1.1 | 3604.9 | 21154 | 105 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
-| 1847 | crab | 120 | 176.9 | 0.26 | 5.6 | 0.002 | 0 | 0.2 | 31 | 4119 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 3.38 | 0.16 |
-| 1847 | standing-gull | 120 | 140.8 | 127.84 | 22.4 | 1.065 | 0 | 1.3 | 15341.2 | 16236 | 42 | 0 | 0 | 0.03 | 0.23 |  | 0 | 0 | 0 | 0.85 | 1.08 | 0.002 |
-| 1847 | penguin | 120 | 472.9 | 26.97 | 8.4 | 0.225 | 0 | 34.6 | 3169.4 | 417 | 0 | 69.6 | 0 | 0 | 0 |  | 0.43 | 0.39 | 0 | 0.14 | 0 | 0 |
-| 1847 | seal | 120 | 369.5 | 6.79 | 11.2 | 0.057 | 0 | 13.2 | 1038.2 | 229 | 0 | 0 | 0 | 0.52 | 0.32 | 0.43 | 0.08 | 1.83 | 0.009 | 0.05 | 2.09 | 0.001 |
-| 1847 | whale | 120 | 90.8 | 4.58 | 6 | 0.038 | 0 | 5.3 | 316.7 | 1 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
-| 1847 | tortoise | 120 | 9.7 | 0.11 | 0.3 | 0.001 | 0 | 0.1 | 13 | 34 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
-| 1847 | oystercatcher | 120 | 346.6 | 41.79 | 22.4 | 0.348 | 0 | 19.2 | 5004.6 | 286 | 0 | 0 | 0 | 0.05 | 0.25 |  | 0 | 0 | 0 | 1 | 2.48 | 0.038 |
-| 1 | gull-flock | 60 | 28057.7 | 7 | 28 | 0.117 | 0 | 1.6 | 1.7 | 15 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
-| 1 | cormorant-flock | 60 | 396180.1 | 19.3 | 30.8 | 0.322 | 0 | 1.4 | 1.6 | 4 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
-| 1 | dolphin | 60 | 0 | 0 | 15.4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
-| 1 | butterfly | 60 | 2490.2 | 26.11 | 7 | 0.435 | 0 | 1.2 | 1721.5 | 10665 | 54 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
-| 1 | crab | 60 | 175.5 | 0.26 | 5.6 | 0.004 | 0 | 0 | 15.3 | 2062 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 2.64 | 0.327 |
-| 1 | standing-gull | 60 | 190.3 | 66.16 | 22.4 | 1.103 | 0 | 1.7 | 3969.3 | 9215 | 56 | 0 | 0 | 0.02 | 0.17 |  | 0 | 0 | 0.003 | 0.14 | 0 | 0 |
-| 1 | penguin | 60 | 637.7 | 22.57 | 8.4 | 0.376 | 0 | 24.5 | 2475.9 | 553 | 0 | 29.3 | 0 | 0 | 0 |  | 0.28 | 0.35 | 0 | 0.3 | 0 | 0 |
-| 1 | seal | 60 | 465.7 | 4.79 | 11.2 | 0.08 | 0 | 15.1 | 222.6 | 229 | 0 | 0.1 | 0 | 0 | 0 | 0.37 | 0.03 | 0.24 | 0.006 | 0.09 | 0 | 0 |
-| 1 | whale | 60 | 129.4 | 2.23 | 6 | 0.037 | 0 | 1.7 | 80.8 | 0 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
-| 1 | tortoise | 60 | 11.1 | 0.06 | 0.3 | 0.001 | 0 | 0 | 0.2 | 34 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
-| 1 | oystercatcher | 60 | 259.9 | 7.47 | 22.4 | 0.125 | 0 | 12.6 | 104.6 | 286 | 0 | 0.5 | 0 | 0 | 0 |  | 0 | 0 | 0.006 | 0.01 | 2.64 | 0.145 |
-| 42 | gull-flock | 60 | 30123.7 | 6.5 | 28 | 0.108 | 0 | 1.6 | 1.6 | 15 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
-| 42 | cormorant-flock | 60 | 434151.2 | 19.47 | 30.8 | 0.324 | 0 | 1.7 | 10 | 4 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
-| 42 | dolphin | 60 | 0 | 0 | 15.4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
-| 42 | butterfly | 60 | 2383.9 | 2.64 | 7 | 0.044 | 0 | 1.1 | 4.4 | 10562 | 48 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
-| 42 | crab | 60 | 179.4 | 1.67 | 5.6 | 0.028 | 0 | 0.1 | 110.1 | 2056 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0.79 | 0.017 |
-| 42 | standing-gull | 60 | 143.7 | 66.04 | 22.4 | 1.101 | 0 | 3.4 | 3962.3 | 10242 | 50 | 0 | 0 | 0.02 | 0.17 |  | 0 | 0 | 0.002 | 0.03 | 0 | 0 |
-| 42 | penguin | 60 | 245.5 | 37.5 | 8.4 | 1.514 | 5 | 17.4 | 4308.5 | 599 | 0 | 60.2 | 0 | 0.22 | 1.1 |  | 0.38 | 1.49 | 0.001 | 0.09 | 1.32 | 0.072 |
-| 42 | seal | 60 | 355 | 7.03 | 11.2 | 0.117 | 0 | 10.3 | 170.7 | 229 | 0 | 0 | 0 | 0.43 | 0.75 | 0.41 | 0.06 | 2.18 | 0 | 0.26 | 1.26 | 0.001 |
-| 42 | whale | 60 | 95 | 4.65 | 6 | 0.077 | 0 | 5.2 | 158.3 | 1 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
-| 42 | tortoise | 60 | 12.7 | 0.06 | 0.3 | 0.001 | 0 | 0.1 | 0.2 | 34 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
-| 42 | oystercatcher | 60 | 288.3 | 7.49 | 22.4 | 0.125 | 0 | 12.3 | 91.2 | 286 | 0 | 0 | 0 | 0.07 | 0.25 |  | 0 | 0 | 0.002 | 0.04 | 0.85 | 0.023 |
-| 128 | gull-flock | 60 | 27179.3 | 8.06 | 28 | 0.134 | 0 | 2 | 2.1 | 15 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
-| 128 | cormorant-flock | 60 | 400460.7 | 17.24 | 30.8 | 0.287 | 0 | 1.4 | 36 | 3 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
-| 128 | dolphin | 60 | 0 | 0 | 15.4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
-| 128 | butterfly | 60 | 2397.5 | 2.16 | 7 | 0.036 | 0 | 1.1 | 3 | 10562 | 49 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
-| 128 | crab | 60 | 188.4 | 1.75 | 5.6 | 0.029 | 0 | 0.2 | 96.8 | 2060 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0.53 | 0.112 |
-| 128 | standing-gull | 60 | 245.3 | 67.3 | 22.4 | 1.122 | 0 | 3.9 | 4038.2 | 9337 | 50 | 0 | 0 | 0.02 | 0.18 |  | 0 | 0 | 0.032 | 0.01 | 0 | 0 |
-| 128 | penguin | 60 | 449.6 | 25.97 | 8.4 | 0.433 | 0 | 15.3 | 1552.7 | 402 | 0 | 11.4 | 0 | 0.07 | 0.15 |  | 0.44 | 0.4 | 0.001 | 0.07 | 0.33 | 0 |
-| 128 | seal | 60 | 356.5 | 6.39 | 11.2 | 0.107 | 0 | 10.4 | 240.3 | 229 | 0 | 0 | 0 | 0.3 | 0.25 | 0.41 | 0.05 | 1.15 | 0.045 | 0.03 | 1.13 | 0.001 |
-| 128 | whale | 60 | 96.6 | 4.58 | 6 | 0.076 | 0 | 5.2 | 158.4 | 0 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
-| 128 | tortoise | 60 | 12.5 | 0.15 | 0.3 | 0.002 | 0 | 0 | 6.4 | 34 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
-| 128 | oystercatcher | 60 | 316.5 | 7.58 | 22.4 | 0.126 | 0 | 12.4 | 104.1 | 286 | 0 | 0 | 0 | 0.05 | 0.23 |  | 0 | 0 | 0.001 | 0.03 | 0.18 | 0.008 |
-| 755 | gull-flock | 60 | 31632.9 | 6.8 | 28 | 0.113 | 0 | 1.6 | 1.7 | 15 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
-| 755 | cormorant-flock | 60 | 415101 | 18.26 | 30.8 | 0.304 | 0 | 1.5 | 1.8 | 4 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
-| 755 | dolphin | 60 | 0 | 0 | 15.4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
-| 755 | butterfly | 60 | 2487.8 | 24.13 | 7 | 0.402 | 0 | 1.2 | 1603.3 | 10717 | 54 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
-| 755 | crab | 60 | 184.6 | 0.26 | 5.6 | 0.004 | 0 | 0.1 | 15.4 | 2058 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 2.55 | 0.101 |
-| 755 | standing-gull | 60 | 228 | 65.96 | 22.4 | 1.099 | 0 | 3.8 | 3957.8 | 10461 | 54 | 0 | 0 | 0.02 | 0.18 |  | 0 | 0 | 0.018 | 0.07 | 1.12 | 0.032 |
-| 755 | penguin | 60 | 695.1 | 28.68 | 8.4 | 0.778 | 2 | 79.4 | 1726.5 | 557 | 0 | 65.4 | 0 | 0.17 | 0.14 | 0.03 | 0.29 | 0.52 | 0.004 | 0.05 | 1.19 | 0 |
-| 755 | seal | 60 | 359.8 | 6.87 | 11.2 | 0.114 | 0 | 10.6 | 189.2 | 229 | 0 | 0 | 0 | 0.45 | 0.68 | 0.39 | 0.05 | 1.42 | 0.01 | 0.01 | 0 | 0 |
-| 755 | whale | 60 | 125.8 | 4.64 | 6 | 0.077 | 0 | 4.8 | 158.5 | 1 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
-| 755 | tortoise | 60 | 11 | 0.06 | 0.3 | 0.001 | 0 | 0 | 0.2 | 34 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
-| 755 | oystercatcher | 60 | 243 | 7.46 | 22.4 | 0.124 | 0 | 12.7 | 104.7 | 286 | 0 | 0 | 0 | 0.03 | 0.24 |  | 0 | 0 | 0.003 | 0.13 | 0.42 | 0.077 |
-| 889 | gull-flock | 60 | 31737.1 | 7.76 | 28 | 0.129 | 0 | 1.8 | 1.9 | 15 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
-| 889 | cormorant-flock | 60 | 415970.7 | 18.83 | 30.8 | 0.314 | 0 | 1.3 | 34.2 | 3 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
-| 889 | dolphin | 60 | 0 | 0 | 15.4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
-| 889 | butterfly | 60 | 2401.3 | 2.16 | 7 | 0.036 | 0 | 1.1 | 4 | 10621 | 52 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
-| 889 | crab | 60 | 182.9 | 0.26 | 5.6 | 0.004 | 0 | 0.1 | 15.3 | 2061 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 2.4 | 0.139 |
-| 889 | standing-gull | 60 | 191.3 | 64.85 | 22.4 | 1.081 | 0 | 1.9 | 3891 | 9774 | 52 | 0 | 0 | 0.17 | 0.25 |  | 0 | 0 | 0.002 | 0.13 | 0.53 | 0 |
-| 889 | penguin | 60 | 760.7 | 13.69 | 8.4 | 0.228 | 0 | 10.7 | 1489.7 | 257 | 0 | 0 | 0 | 0 | 0 |  | 0.27 | 0.36 | 0.002 | 0.03 | 0 | 0 |
-| 889 | seal | 60 | 379.9 | 3.79 | 11.2 | 0.063 | 0 | 10.2 | 170.9 | 229 | 0 | 0 | 0 | 0.03 | 0.14 | 0.41 | 0.04 | 0.24 | 0.003 | 0.03 | 0 | 0 |
-| 889 | whale | 60 | 122.1 | 4.59 | 6 | 0.077 | 0 | 4.8 | 158.4 | 1 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
-| 889 | tortoise | 60 | 14.8 | 0.11 | 0.3 | 0.002 | 0 | 0 | 6.5 | 34 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
-| 889 | oystercatcher | 60 | 247.4 | 0.93 | 22.4 | 0.016 | 0 | 11.9 | 14.3 | 286 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0.002 | 0.09 | 2.52 | 0.029 |
-| 2026 | gull-flock | 60 | 30296.5 | 7.3 | 28 | 0.122 | 0 | 1.8 | 1.9 | 15 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
-| 2026 | cormorant-flock | 60 | 390870.1 | 16.96 | 30.8 | 0.283 | 0 | 1.3 | 29.7 | 4 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
-| 2026 | dolphin | 60 | 0 | 0 | 15.4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
-| 2026 | butterfly | 60 | 2375.6 | 1.84 | 7 | 0.031 | 0 | 1.1 | 2.5 | 10562 | 48 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
-| 2026 | crab | 60 | 180.2 | 1.77 | 5.6 | 0.03 | 0 | 0.1 | 96.5 | 2062 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0.53 | 0.02 |
-| 2026 | standing-gull | 60 | 180.3 | 64.62 | 22.4 | 1.077 | 0 | 1.8 | 3877.2 | 10767 | 46 | 0 | 0 | 0.02 | 0.18 |  | 0 | 0 | 0.002 | 0.03 | 0 | 0 |
-| 2026 | penguin | 60 | 926.2 | 13.8 | 8.4 | 0.23 | 0 | 71.2 | 799 | 419 | 0 | 43.8 | 0 | 0 | 0 | 0.04 | 0.45 | 0.36 | 0.004 | 0.09 | 0 | 0 |
-| 2026 | seal | 60 | 473.4 | 9.91 | 11.2 | 0.165 | 0 | 13.2 | 461.8 | 229 | 0 | 0 | 0 | 0.03 | 0.34 | 0.39 | 0.04 | 0.49 | 0.055 | 0.03 | 0 | 0 |
-| 2026 | whale | 60 | 107.7 | 2.22 | 6 | 0.037 | 0 | 1.7 | 80.8 | 1 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
-| 2026 | tortoise | 60 | 14.9 | 0.07 | 0.3 | 0.001 | 0 | 0 | 0.2 | 34 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
-| 2026 | oystercatcher | 60 | 293 | 7.46 | 22.4 | 0.124 | 0 | 12.2 | 110.6 | 286 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0.001 | 0.08 | 0.66 | 0.045 |
+| seed | class | hz | travelled | maxSpeed | speedCap | maxStep | teleports | jolts | maxJolt | accelP99 | accelMax | yawMax | headingSnaps | yawFlipsPerMin | scalePops | longestFloat | worstFloat | draft | onTopShare | worstOnTop | overlapShare | closestPair | worstBuried | buriedShare |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1847 | gull-flock | 60 | 28453.6 | 6.1 | 28 | 0.102 | 0 | 0 | 0 | 1.4 | 1.5 | 15 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
+| 1847 | cormorant-flock | 60 | 409697.5 | 19.04 | 30.8 | 0.317 | 0 | 0 | 0 | 1.5 | 24.5 | 4 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
+| 1847 | dolphin | 60 | 0 | 0 | 15.4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
+| 1847 | butterfly | 60 | 2547.5 | 3 | 7 | 0.05 | 0 | 0 | 0 | 5 | 8.8 | 344 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
+| 1847 | crab | 60 | 185.3 | 0.65 | 5.6 | 0.011 | 0 | 0 | 0 | 1 | 39 | 229 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
+| 1847 | standing-gull | 60 | 261.4 | 6.17 | 22.4 | 0.103 | 0 | 0 | 0 | 4.1 | 142.7 | 286 | 0 | 0 | 0 | 0.5 | 0.24 |  | 0 | 0 | 0.003 | 0.1 | 0 | 0 |
+| 1847 | penguin | 60 | 699.7 | 3.75 | 8.4 | 0.062 | 0 | 1 | 4.6 | 14.1 | 278.7 | 518 | 0 | 0 | 0 | 0.18 | 0.31 |  | 0.14 | 0.44 | 0.002 | 0.15 | 0.43 | 0 |
+| 1847 | seal | 60 | 388.8 | 4.3 | 11.2 | 0.072 | 0 | 0 | 0 | 21.5 | 208.4 | 229 | 0 | 0 | 0 | 0 | 0 | 0.74 | 0.09 | 1.22 | 0.006 | 0.08 | 0 | 0 |
+| 1847 | whale | 60 | 146.1 | 2.23 | 6 | 0.037 | 0 | 0 | 0 | 1.7 | 80.8 | 0 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
+| 1847 | tortoise | 60 | 12.6 | 0.06 | 0.3 | 0.001 | 0 | 0 | 0 | 0 | 0.2 | 34 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
+| 1847 | oystercatcher | 60 | 220.5 | 7.87 | 22.4 | 0.131 | 0 | 0 | 0 | 10.9 | 189.1 | 286 | 0 | 0.1 | 0 | 0.12 | 0.24 |  | 0 | 0 | 0 | 0.36 | 0 | 0 |
+| 1847 | gull-flock | 30 | 28461.4 | 6.15 | 28 | 0.205 | 0 | 0 | 0 | 1.4 | 1.4 | 15 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
+| 1847 | cormorant-flock | 30 | 408059.6 | 19.01 | 30.8 | 0.634 | 0 | 0 | 0 | 1.4 | 12.4 | 4 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
+| 1847 | dolphin | 30 | 0 | 0 | 15.4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
+| 1847 | butterfly | 30 | 2532.3 | 1.24 | 7 | 0.041 | 0 | 0 | 0 | 5 | 5.1 | 132 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
+| 1847 | crab | 30 | 193.3 | 1.65 | 5.6 | 0.055 | 0 | 0 | 0 | 7.5 | 48.9 | 229 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
+| 1847 | standing-gull | 30 | 291 | 6.29 | 22.4 | 0.21 | 0 | 0 | 0 | 4.1 | 72.8 | 286 | 0 | 0 | 0 | 0.47 | 0.24 |  | 0 | 0 | 0 | 1 | 0 | 0 |
+| 1847 | penguin | 30 | 771.4 | 3.55 | 8.4 | 0.118 | 0 | 0 | 0 | 13.9 | 115.2 | 527 | 0 | 0 | 0 | 0.17 | 0.3 |  | 0.14 | 0.38 | 0 | 0.15 | 0.62 | 0.039 |
+| 1847 | seal | 30 | 427.2 | 4.21 | 11.2 | 0.14 | 0 | 1 | 5 | 14.9 | 149.7 | 229 | 0 | 0.5 | 0 | 0.03 | 0.13 | 0.74 | 0.07 | 1.39 | 0.007 | 0.08 | 0 | 0 |
+| 1847 | whale | 30 | 122.9 | 2.19 | 6 | 0.073 | 0 | 0 | 0 | 1.6 | 40.8 | 0 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
+| 1847 | tortoise | 30 | 13.7 | 0.06 | 0.3 | 0.002 | 0 | 0 | 0 | 0 | 0.2 | 34 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
+| 1847 | oystercatcher | 30 | 282.5 | 7.87 | 22.4 | 0.262 | 0 | 0 | 0 | 14 | 60.4 | 458 | 0 | 0 | 0 | 0.07 | 0.25 |  | 0 | 0 | 0 | 0.33 | 0 | 0 |
+| 1847 | gull-flock | 120 | 28480.2 | 6.17 | 28 | 0.051 | 0 | 0 | 0 | 1.4 | 1.8 | 15 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
+| 1847 | cormorant-flock | 120 | 409591.2 | 19.04 | 30.8 | 0.159 | 0 | 0 | 0 | 1.8 | 48.6 | 4 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
+| 1847 | dolphin | 120 | 0 | 0 | 15.4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
+| 1847 | butterfly | 120 | 2563.7 | 3.55 | 7 | 0.03 | 0 | 0 | 0 | 5.1 | 250.8 | 516 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
+| 1847 | crab | 120 | 184.7 | 1.48 | 5.6 | 0.012 | 0 | 0 | 0 | 0.2 | 177.5 | 229 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
+| 1847 | standing-gull | 120 | 155.4 | 6.58 | 22.4 | 0.055 | 0 | 0 | 0 | 4 | 435.7 | 286 | 0 | 0 | 0 | 0.25 | 0.25 |  | 0 | 0 | 0 | 1 | 0 | 0 |
+| 1847 | penguin | 120 | 730.7 | 3.6 | 8.4 | 0.03 | 0 | 0 | 0 | 14.6 | 399 | 458 | 0 | 0 | 0 | 0.04 | 0.18 |  | 0.15 | 0.36 | 0 | 0.15 | 0.55 | 0.009 |
+| 1847 | seal | 120 | 356.5 | 4.37 | 11.2 | 0.036 | 0 | 0 | 0 | 19.5 | 549.8 | 229 | 0 | 0.4 | 0 | 0.24 | 0.74 | 0.72 | 0.08 | 1.39 | 0.008 | 0.03 | 0 | 0 |
+| 1847 | whale | 120 | 99 | 4.64 | 6 | 0.039 | 0 | 0 | 0 | 5.8 | 316.9 | 1 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
+| 1847 | tortoise | 120 | 14 | 0.06 | 0.3 | 0.001 | 0 | 0 | 0 | 0 | 0.3 | 34 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
+| 1847 | oystercatcher | 120 | 289.2 | 7.69 | 22.4 | 0.064 | 0 | 2 | 6.1 | 14.4 | 727 | 458 | 0 | 0 | 0 | 0.15 | 0.25 |  | 0 | 0 | 0 | 0.49 | 0 | 0 |
+| 1 | gull-flock | 60 | 28057.7 | 7 | 28 | 0.117 | 0 | 0 | 0 | 1.6 | 1.7 | 15 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
+| 1 | cormorant-flock | 60 | 396180.1 | 19.3 | 30.8 | 0.322 | 0 | 0 | 0 | 1.4 | 1.6 | 4 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
+| 1 | dolphin | 60 | 0 | 0 | 15.4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
+| 1 | butterfly | 60 | 2567.8 | 2.77 | 7 | 0.046 | 0 | 0 | 0 | 5 | 24 | 516 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
+| 1 | crab | 60 | 192.7 | 1.45 | 5.6 | 0.024 | 0 | 0 | 0 | 0.3 | 76.3 | 229 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
+| 1 | standing-gull | 60 | 150.6 | 6.2 | 22.4 | 0.103 | 0 | 0 | 0 | 4 | 138.7 | 286 | 0 | 0 | 0 | 0.05 | 0.22 |  | 0 | 0 | 0.017 | 0.06 | 0 | 0 |
+| 1 | penguin | 60 | 764 | 3.59 | 8.4 | 0.06 | 0 | 0 | 0 | 15 | 193.1 | 562 | 0 | 0 | 0 | 0 | 0 |  | 0.07 | 0.31 | 0.001 | 0.18 | 0.37 | 0.003 |
+| 1 | seal | 60 | 370 | 6.11 | 11.2 | 0.102 | 0 | 0 | 0 | 15.5 | 220.6 | 229 | 0 | 0 | 0 | 0 | 0 | 0.76 | 0.07 | 1.17 | 0.013 | 0.02 | 0.89 | 0.008 |
+| 1 | whale | 60 | 129.4 | 2.23 | 6 | 0.037 | 0 | 0 | 0 | 1.7 | 80.8 | 0 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
+| 1 | tortoise | 60 | 10.7 | 0.06 | 0.3 | 0.001 | 0 | 0 | 0 | 0 | 0.2 | 34 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
+| 1 | oystercatcher | 60 | 188.2 | 7.42 | 22.4 | 0.124 | 0 | 0 | 0 | 10.5 | 208.4 | 458 | 0 | 0 | 0 | 0.22 | 0.25 |  | 0 | 0 | 0 | 0.24 | 0 | 0 |
+| 42 | gull-flock | 60 | 30123.7 | 6.5 | 28 | 0.108 | 0 | 0 | 0 | 1.6 | 1.6 | 15 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
+| 42 | cormorant-flock | 60 | 434151.2 | 19.47 | 30.8 | 0.324 | 0 | 0 | 0 | 1.7 | 10 | 4 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
+| 42 | dolphin | 60 | 0 | 0 | 15.4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
+| 42 | butterfly | 60 | 2564.7 | 2.29 | 7 | 0.038 | 0 | 0 | 0 | 5 | 9.1 | 344 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
+| 42 | crab | 60 | 185.2 | 0.25 | 5.6 | 0.004 | 0 | 0 | 0 | 0.1 | 15.3 | 229 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
+| 42 | standing-gull | 60 | 210.6 | 6.17 | 22.4 | 0.103 | 0 | 0 | 0 | 4 | 139.6 | 286 | 0 | 0 | 0 | 0.28 | 0.25 |  | 0 | 0 | 0 | 0.6 | 0 | 0 |
+| 42 | penguin | 60 | 343.3 | 3.53 | 8.4 | 0.059 | 0 | 0 | 0 | 15.7 | 152.4 | 458 | 0 | 0 | 0 | 0.17 | 0.29 |  | 0.08 | 0.32 | 0 | 0.51 | 1.17 | 0.027 |
+| 42 | seal | 60 | 399.6 | 7.03 | 11.2 | 0.117 | 0 | 0 | 0 | 12.2 | 213.9 | 229 | 0 | 0 | 0 | 0.37 | 0.55 | 0.73 | 0.09 | 2.17 | 0 | 0.28 | 0 | 0 |
+| 42 | whale | 60 | 95 | 4.65 | 6 | 0.077 | 0 | 0 | 0 | 5.2 | 158.3 | 1 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
+| 42 | tortoise | 60 | 11.7 | 0.11 | 0.3 | 0.002 | 0 | 0 | 0 | 0.1 | 6.5 | 34 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
+| 42 | oystercatcher | 60 | 297.3 | 7.7 | 22.4 | 0.128 | 0 | 0 | 0 | 10.1 | 140.8 | 286 | 0 | 0 | 0 | 0.05 | 0.23 |  | 0 | 0 | 0 | 0.3 | 0 | 0 |
+| 128 | gull-flock | 60 | 27179.3 | 8.06 | 28 | 0.134 | 0 | 0 | 0 | 2 | 2.1 | 15 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
+| 128 | cormorant-flock | 60 | 400460.7 | 17.24 | 30.8 | 0.287 | 0 | 0 | 0 | 1.4 | 36 | 3 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
+| 128 | dolphin | 60 | 0 | 0 | 15.4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
+| 128 | butterfly | 60 | 2610.2 | 3.46 | 7 | 0.058 | 0 | 0 | 0 | 5 | 71.2 | 516 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
+| 128 | crab | 60 | 182.7 | 1.61 | 5.6 | 0.027 | 0 | 0 | 0 | 0.2 | 96.7 | 516 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0.07 | 0 |
+| 128 | standing-gull | 60 | 217.3 | 6.18 | 22.4 | 0.103 | 0 | 0 | 0 | 4 | 138.4 | 286 | 0 | 0 | 0 | 0.05 | 0.22 |  | 0 | 0 | 0.018 | 0.09 | 0 | 0 |
+| 128 | penguin | 60 | 480.8 | 3.56 | 8.4 | 0.059 | 0 | 0 | 0 | 12 | 182 | 460 | 0 | 0 | 0 | 0.12 | 0.28 |  | 0.16 | 0.39 | 0 | 0.47 | 0.49 | 0.001 |
+| 128 | seal | 60 | 330.5 | 6.39 | 11.2 | 0.107 | 0 | 0 | 0 | 10.8 | 208.3 | 229 | 0 | 0 | 0 | 0.27 | 0.25 | 0.74 | 0.05 | 1.31 | 0.007 | 0.07 | 0 | 0 |
+| 128 | whale | 60 | 96.6 | 4.58 | 6 | 0.076 | 0 | 0 | 0 | 5.2 | 158.4 | 0 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
+| 128 | tortoise | 60 | 12.5 | 0.15 | 0.3 | 0.002 | 0 | 0 | 0 | 0 | 6.4 | 34 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
+| 128 | oystercatcher | 60 | 231.1 | 7.49 | 22.4 | 0.125 | 0 | 0 | 0 | 10 | 208.5 | 286 | 0 | 0 | 0 | 0.15 | 0.24 |  | 0 | 0 | 0 | 0.34 | 0 | 0 |
+| 755 | gull-flock | 60 | 31632.9 | 6.8 | 28 | 0.113 | 0 | 0 | 0 | 1.6 | 1.7 | 15 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
+| 755 | cormorant-flock | 60 | 415101 | 18.26 | 30.8 | 0.304 | 0 | 0 | 0 | 1.5 | 1.8 | 4 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
+| 755 | dolphin | 60 | 0 | 0 | 15.4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
+| 755 | butterfly | 60 | 2590.9 | 2.85 | 7 | 0.047 | 0 | 0 | 0 | 5 | 39.2 | 516 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
+| 755 | crab | 60 | 185.1 | 1.61 | 5.6 | 0.027 | 0 | 0 | 0 | 0.2 | 96.2 | 313 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0.07 | 0 |
+| 755 | standing-gull | 60 | 251.6 | 6.95 | 22.4 | 0.116 | 0 | 0 | 0 | 4.1 | 142 | 286 | 0 | 0 | 0 | 0.52 | 0.25 |  | 0 | 0 | 0 | 0.19 | 0 | 0 |
+| 755 | penguin | 60 | 721.9 | 3.73 | 8.4 | 0.062 | 0 | 1 | 4.1 | 15 | 245 | 484 | 0 | 0.1 | 0 | 0 | 0 |  | 0.09 | 0.34 | 0.001 | 0.11 | 1.8 | 0.067 |
+| 755 | seal | 60 | 379.9 | 4.52 | 11.2 | 0.075 | 0 | 0 | 0 | 14.2 | 209.3 | 229 | 0 | 0.3 | 0 | 0.12 | 0.28 | 0.74 | 0.07 | 1.49 | 0.012 | 0.02 | 0 | 0 |
+| 755 | whale | 60 | 125.8 | 4.64 | 6 | 0.077 | 0 | 0 | 0 | 4.8 | 158.5 | 1 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
+| 755 | tortoise | 60 | 10.9 | 0.06 | 0.3 | 0.001 | 0 | 0 | 0 | 0 | 0.2 | 34 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
+| 755 | oystercatcher | 60 | 235.2 | 7.7 | 22.4 | 0.128 | 0 | 0 | 0 | 10.5 | 104 | 458 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 0.42 | 0 | 0 |
+| 889 | gull-flock | 60 | 31737.1 | 7.76 | 28 | 0.129 | 0 | 0 | 0 | 1.8 | 1.9 | 15 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
+| 889 | cormorant-flock | 60 | 415970.7 | 18.83 | 30.8 | 0.314 | 0 | 0 | 0 | 1.3 | 34.2 | 3 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
+| 889 | dolphin | 60 | 0 | 0 | 15.4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
+| 889 | butterfly | 60 | 2583.6 | 1.82 | 7 | 0.03 | 0 | 0 | 0 | 5 | 28.1 | 344 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
+| 889 | crab | 60 | 183 | 0.26 | 5.6 | 0.004 | 0 | 0 | 0 | 0.1 | 15.5 | 229 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
+| 889 | standing-gull | 60 | 216.2 | 6.18 | 22.4 | 0.103 | 0 | 0 | 0 | 4 | 143.7 | 286 | 0 | 0 | 0 | 0.52 | 0.25 |  | 0 | 0 | 0 | 0.28 | 0 | 0 |
+| 889 | penguin | 60 | 641 | 3.56 | 8.4 | 0.059 | 0 | 0 | 0 | 10.8 | 152.7 | 458 | 0 | 0 | 0 | 0 | 0 |  | 0.08 | 0.35 | 0 | 0.31 | 0.49 | 0 |
+| 889 | seal | 60 | 363.4 | 4.3 | 11.2 | 0.072 | 0 | 0 | 0 | 10.8 | 211.1 | 229 | 0 | 0 | 0 | 0.03 | 0.14 | 0.75 | 0.07 | 0.32 | 0 | 0.22 | 0 | 0 |
+| 889 | whale | 60 | 122.1 | 4.59 | 6 | 0.077 | 0 | 0 | 0 | 4.8 | 158.4 | 1 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
+| 889 | tortoise | 60 | 15.5 | 0.07 | 0.3 | 0.001 | 0 | 0 | 0 | 0 | 0.2 | 34 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
+| 889 | oystercatcher | 60 | 243.7 | 7.87 | 22.4 | 0.131 | 0 | 0 | 0 | 10.4 | 183.9 | 458 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 0.37 | 0 | 0 |
+| 2026 | gull-flock | 60 | 30296.5 | 7.3 | 28 | 0.122 | 0 | 0 | 0 | 1.8 | 1.9 | 15 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
+| 2026 | cormorant-flock | 60 | 390870.1 | 16.96 | 30.8 | 0.283 | 0 | 0 | 0 | 1.3 | 29.7 | 4 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
+| 2026 | dolphin | 60 | 0 | 0 | 15.4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
+| 2026 | butterfly | 60 | 2557.1 | 1.88 | 7 | 0.031 | 0 | 0 | 0 | 5 | 8.2 | 344 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 0.63 | 0 | 0 |
+| 2026 | crab | 60 | 180.2 | 1.62 | 5.6 | 0.027 | 0 | 0 | 0 | 0.2 | 96.3 | 516 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 0.39 | 0.07 | 0 |
+| 2026 | standing-gull | 60 | 112.2 | 6.17 | 22.4 | 0.103 | 0 | 0 | 0 | 4 | 140.2 | 286 | 0 | 0 | 0 | 0.48 | 0.25 |  | 0 | 0 | 0.002 | 0.16 | 0 | 0 |
+| 2026 | penguin | 60 | 521.6 | 3.56 | 8.4 | 0.059 | 0 | 0 | 0 | 19.8 | 220.6 | 481 | 0 | 0 | 0 | 0.18 | 0.32 |  | 0.13 | 0.36 | 0 | 0.33 | 1.62 | 0.021 |
+| 2026 | seal | 60 | 290.2 | 7.05 | 11.2 | 0.118 | 0 | 0 | 0 | 14.3 | 222.6 | 229 | 0 | 0 | 0 | 0.4 | 0.58 | 0.76 | 0.04 | 1.46 | 0.004 | 0.17 | 1.69 | 0.001 |
+| 2026 | whale | 60 | 107.7 | 2.22 | 6 | 0.037 | 0 | 0 | 0 | 1.7 | 80.8 | 1 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
+| 2026 | tortoise | 60 | 10.2 | 0.13 | 0.3 | 0.002 | 0 | 0 | 0 | 0 | 6.5 | 34 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
+| 2026 | oystercatcher | 60 | 301.2 | 7.7 | 22.4 | 0.128 | 0 | 0 | 0 | 13 | 197.7 | 315 | 0 | 0 | 0 | 0.12 | 0.24 |  | 0 | 0 | 0.206 | 0.04 | 0 | 0 |
 
 ### The wisp
 
 | seed | hz | frames | modes | maxSpeed | maxStep | teleports | accelP99 | accelMax | jolts | reversalsPerMovingSecond | underGround | inTrunk |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| 1847 | 60 | 5459 | greet lead answer circle | 12.02 | 0.2 | 0 | 77.1 | 192.2 | 48 | 0.81 | 0 | 0 |
-| 1847 | 30 | 2729 | greet lead answer circle | 12.05 | 0.402 | 0 | 71.3 | 130.6 | 6 | 0.82 | 0 | 0 |
+| 1847 | 60 | 5459 | greet lead answer circle | 11.99 | 0.2 | 0 | 76.6 | 192.2 | 47 | 0.78 | 0 | 0 |
+| 1847 | 30 | 2729 | greet lead answer circle | 12.03 | 0.401 | 0 | 71.3 | 130.7 | 6 | 0.82 | 0 | 0 |
 | 1847 | 120 | 10919 | greet lead answer circle | 11.97 | 0.1 | 0 | 123.9 | 376 | 180 | 1.4 | 0 | 0 |
 | 1 | 60 | 5459 | greet lead answer | 12.09 | 0.202 | 0 | 83.2 | 249.8 | 42 | 1.08 | 0 | 0 |
-| 42 | 60 | 5459 | greet lead answer circle | 12.81 | 0.213 | 0 | 66.8 | 764.6 | 21 | 0.59 | 0 | 0 |
-| 128 | 60 | 5459 | greet lead answer circle | 12.26 | 0.204 | 0 | 65 | 148.8 | 20 | 0.73 | 0 | 0 |
-| 755 | 60 | 5459 | greet lead answer circle fetch | 12.49 | 0.208 | 0 | 50.4 | 127.1 | 9 | 0.31 | 0 | 0 |
+| 42 | 60 | 5459 | greet lead answer circle | 12.81 | 0.213 | 0 | 66.6 | 764.6 | 21 | 0.59 | 0 | 0 |
+| 128 | 60 | 5459 | greet lead answer circle | 12.24 | 0.204 | 0 | 69.6 | 167.9 | 29 | 0.75 | 0 | 0 |
+| 755 | 60 | 5459 | greet lead answer circle fetch | 12.46 | 0.208 | 0 | 49.6 | 127.1 | 9 | 0.18 | 0 | 0 |
 | 889 | 60 | 5459 | greet lead answer circle | 10.44 | 0.174 | 0 | 53.5 | 286.4 | 11 | 0.37 | 0 | 0 |
 | 2026 | 60 | 5459 | greet lead answer circle | 8.42 | 0.14 | 0 | 65.1 | 224.6 | 25 | 0.44 | 0 | 0 |
 
@@ -510,42 +492,42 @@ Known findings that did not show in this run (fixed, or outside what was run): Q
 
 | seed | class | hz | travelled | glideShare | stride | strideOverBody |
 |---|---|---|---|---|---|---|
-| 1847 | penguin | 60 | 158.6 | 0.026 | 0.161 | 0.26 |
-| 1847 | seal | 60 | 21.4 | 0.023 | 0.839 | 0.33 |
-| 1847 | tortoise | 60 | 9.8 | 0.001 | 0.114 | 0.27 |
-| 1847 | oystercatcher | 60 | 203.3 | 0.002 | 0.251 | 0.56 |
-| 1847 | penguin | 30 | 197.6 | 0.036 | 0.15 | 0.24 |
-| 1847 | seal | 30 | 23.9 | 0.016 | 0.839 | 0.33 |
-| 1847 | tortoise | 30 | 12.2 | 0 | 0.114 | 0.27 |
-| 1847 | oystercatcher | 30 | 151.3 | 0.001 | 0.251 | 0.56 |
-| 1847 | penguin | 120 | 136.8 | 0.031 | 0.153 | 0.24 |
-| 1847 | seal | 120 | 22.2 | 0.016 | 0.808 | 0.32 |
-| 1847 | tortoise | 120 | 9.5 | 0.001 | 0.114 | 0.27 |
-| 1847 | oystercatcher | 120 | 211.2 | 0.002 | 0.251 | 0.56 |
-| 1 | penguin | 60 | 149 | 0.034 | 0.108 | 0.17 |
-| 1 | seal | 60 | 42.4 | 0.024 | 0.772 | 0.27 |
-| 1 | tortoise | 60 | 10.9 | 0 | 0.114 | 0.27 |
-| 1 | oystercatcher | 60 | 179.5 | 0.001 | 0.251 | 0.56 |
-| 42 | penguin | 60 | 114.7 | 0.029 | 0.155 | 0.23 |
-| 42 | seal | 60 | 13.9 | 0.015 | 0.725 | 0.29 |
-| 42 | tortoise | 60 | 12.6 | 0.001 | 0.114 | 0.27 |
-| 42 | oystercatcher | 60 | 213.1 | 0.001 | 0.251 | 0.56 |
-| 128 | penguin | 60 | 114.6 | 0.025 | 0.158 | 0.23 |
-| 128 | seal | 60 | 13.4 | 0.024 | 0.73 | 0.31 |
+| 1847 | penguin | 60 | 188.7 | 0.069 | 0.174 | 0.25 |
+| 1847 | seal | 60 | 24 | 0.025 | 0.784 | 0.33 |
+| 1847 | tortoise | 60 | 12.3 | 0.001 | 0.114 | 0.27 |
+| 1847 | oystercatcher | 60 | 133.1 | 0.002 | 0.318 | 0.71 |
+| 1847 | penguin | 30 | 169 | 0.067 | 0.166 | 0.24 |
+| 1847 | seal | 30 | 27.8 | 0.039 | 0.827 | 0.35 |
+| 1847 | tortoise | 30 | 13.7 | 0 | 0.114 | 0.27 |
+| 1847 | oystercatcher | 30 | 146.8 | 0.001 | 0.318 | 0.71 |
+| 1847 | penguin | 120 | 177.7 | 0.063 | 0.174 | 0.25 |
+| 1847 | seal | 120 | 30.7 | 0.033 | 0.79 | 0.34 |
+| 1847 | tortoise | 120 | 13.7 | 0 | 0.114 | 0.27 |
+| 1847 | oystercatcher | 120 | 126.8 | 0.008 | 0.318 | 0.71 |
+| 1 | penguin | 60 | 202.2 | 0.038 | 0.168 | 0.26 |
+| 1 | seal | 60 | 17.9 | 0.017 | 0.718 | 0.29 |
+| 1 | tortoise | 60 | 10.7 | 0 | 0.114 | 0.27 |
+| 1 | oystercatcher | 60 | 115.3 | 0.005 | 0.318 | 0.71 |
+| 42 | penguin | 60 | 141.2 | 0.024 | 0.121 | 0.18 |
+| 42 | seal | 60 | 13.9 | 0.025 | 0.787 | 0.31 |
+| 42 | tortoise | 60 | 11.2 | 0.001 | 0.114 | 0.27 |
+| 42 | oystercatcher | 60 | 241.7 | 0.004 | 0.315 | 0.7 |
+| 128 | penguin | 60 | 140.8 | 0.013 | 0.169 | 0.24 |
+| 128 | seal | 60 | 15.2 | 0.02 | 0.791 | 0.34 |
 | 128 | tortoise | 60 | 11.6 | 0.001 | 0.114 | 0.27 |
-| 128 | oystercatcher | 60 | 233.1 | 0.001 | 0.251 | 0.56 |
-| 755 | penguin | 60 | 185.9 | 0.036 | 0.114 | 0.19 |
-| 755 | seal | 60 | 18.6 | 0.032 | 0.784 | 0.3 |
-| 755 | tortoise | 60 | 10.8 | 0.001 | 0.114 | 0.27 |
-| 755 | oystercatcher | 60 | 180.4 | 0.001 | 0.251 | 0.56 |
-| 889 | penguin | 60 | 203.5 | 0.035 | 0.167 | 0.26 |
-| 889 | seal | 60 | 25.8 | 0.007 | 0.777 | 0.29 |
-| 889 | tortoise | 60 | 14.6 | 0.001 | 0.114 | 0.27 |
-| 889 | oystercatcher | 60 | 246.2 | 0.001 | 0.251 | 0.56 |
-| 2026 | penguin | 60 | 295.5 | 0.077 | 0.141 | 0.23 |
-| 2026 | seal | 60 | 49.1 | 0.025 | 0.817 | 0.32 |
-| 2026 | tortoise | 60 | 14.5 | 0.001 | 0.114 | 0.27 |
-| 2026 | oystercatcher | 60 | 223.4 | 0.002 | 0.251 | 0.56 |
+| 128 | oystercatcher | 60 | 191.8 | 0.002 | 0.319 | 0.71 |
+| 755 | penguin | 60 | 211.1 | 0.022 | 0.167 | 0.27 |
+| 755 | seal | 60 | 23.7 | 0.018 | 0.787 | 0.3 |
+| 755 | tortoise | 60 | 10.9 | 0.001 | 0.114 | 0.27 |
+| 755 | oystercatcher | 60 | 166.7 | 0.004 | 0.317 | 0.71 |
+| 889 | penguin | 60 | 187.2 | 0.026 | 0.171 | 0.27 |
+| 889 | seal | 60 | 24.5 | 0.006 | 0.737 | 0.27 |
+| 889 | tortoise | 60 | 15.3 | 0 | 0.114 | 0.27 |
+| 889 | oystercatcher | 60 | 175 | 0.002 | 0.319 | 0.71 |
+| 2026 | penguin | 60 | 171.6 | 0.04 | 0.174 | 0.26 |
+| 2026 | seal | 60 | 12.2 | 0.034 | 0.765 | 0.3 |
+| 2026 | tortoise | 60 | 10.8 | 0.001 | 0.114 | 0.27 |
+| 2026 | oystercatcher | 60 | 180.4 | 0.006 | 0.316 | 0.71 |
 
 ### Camera traces
 
@@ -557,8 +539,8 @@ Known findings that did not show in this run (fixed, or outside what was run): Q
 | 1847 | strafe-turn | 60 | 5.8 | 6.2 | 6.2 | 24 | 26 | 191 | 192 | 0 | 0 | 0.1 | 2.37 | 3.2 | 0.4 | 0 | 0 |
 | 1847 | stop-start | 60 | 7.2 | 10.1 | 12.5 | 114 | 383 | 230 | 251 | 0 | 0 | 0.21 | 2.6 | 4.2 | 3 | 0 | 0 |
 | 1847 | hop | 60 | 9.5 | 10.3 | 10.3 | 119 | 134 | 100 | 103 | 0 | 0 | 0.17 | 6.2 | 1.7 | 0.4 | 0 | 0 |
-| 1847 | uphill-run | 60 | 5.2 | 6.8 | 7.3 | 62 | 91 | 133 | 162 | 0 | 0 | 0.12 | 12.45 | 2.7 | 1 | 0 | 0 |
-| 1847 | downhill-run | 60 | 4.6 | 12.9 | 19.8 | 118 | 180 | 221 | 484 | 0 | 0 | 0.33 | 0.42 | 8.1 | 0.6 | 0 | 0 |
+| 1847 | uphill-run | 60 | 6.7 | 13.5 | 16.2 | 206 | 367 | 236 | 348 | 0 | 0 | 0.27 | 15.95 | 5.8 | 26.9 | 0 | 0 |
+| 1847 | downhill-run | 60 | 4.5 | 11.7 | 19.9 | 112 | 172 | 210 | 486 | 0 | 0 | 0.33 | 0.42 | 8.1 | 0.5 | 0 | 0 |
 | 1847 | into-water | 60 | 2.3 | 3.3 | 3.6 | 17 | 89 | 107 | 115 | 0 | 0 | 0.06 | 2.1 | 1.9 | 0.3 | 0 | 0 |
 | 1847 | swim-turn | 60 | 1.7 | 1.9 | 2 | 7 | 7 | 60 | 60 | 0 | 0 | 0.03 | 9.42 | 1 | 0.1 | 0 | 0 |
 | 1847 | orbit-fast | 60 | 62.4 | 76.2 | 80.5 | 562 | 1404 | 1449 | 1524 | 0 | 0 | 1.34 | 3.43 | 25.4 | 0 | 0 | 0 |
@@ -575,16 +557,16 @@ Known findings that did not show in this run (fixed, or outside what was run): Q
 | 1847 | round-wreck | 60 | 1.3 | 8.4 | 12.8 | 32 | 42 | 80 | 89 | 0 | 0 | 0.21 | 0.03 | 1.5 | 0.3 | 0 | 0 |
 | 1847 | round-boat | 60 | 1.3 | 2.6 | 2.7 | 9 | 13 | 80 | 89 | 0 | 0 | 0.05 | 0.28 | 1.5 | 0.3 | 0 | 0 |
 | 1847 | round-pool | 60 | 5.4 | 9.2 | 10.7 | 83 | 288 | 440 | 536 | 0 | 0 | 0.18 | 10.47 | 8.9 | 1.6 | 0 | 0 |
-| 1847 | through-penguins | 60 | 11.9 | 18 | 20.4 | 311 | 546 | 615 | 810 | 0 | 0 | 0.34 | 3.9 | 13.5 | 34.7 | 0 | 0 |
-| 1847 | walk-beach | 30 | 5.5 | 17 | 21.6 | 72 | 87 | 179 | 186 | 0 | 0 | 0.72 | 0.07 | 6.2 | 10.4 | 0 | 0 |
-| 1847 | run-beach | 30 | 5.7 | 7.3 | 7.4 | 41 | 193 | 142 | 144 | 0 | 0 | 0.25 | 0.3 | 4.8 | 24.8 | 0 | 0 |
+| 1847 | through-penguins | 60 | 9.3 | 16 | 16.9 | 240 | 364 | 184 | 191 | 0 | 0 | 0.28 | 2.25 | 3.2 | 29.7 | 0 | 0 |
+| 1847 | walk-beach | 30 | 2.5 | 2.9 | 3 | 40 | 43 | 107 | 115 | 0 | 0 | 0.1 | 1.5 | 3.8 | 0.9 | 0 | 0 |
+| 1847 | run-beach | 30 | 5.4 | 7.1 | 7.2 | 41 | 197 | 142 | 144 | 0 | 0 | 0.24 | 1.6 | 4.8 | 24.7 | 0 | 0 |
 | 1847 | reverse | 30 | 4.1 | 5.2 | 5.3 | 22 | 33 | 138 | 140 | 0 | 0 | 0.18 | 2.87 | 4.7 | 1 | 0 | 0 |
 | 1847 | strafe-turn | 30 | 4.2 | 4.7 | 4.8 | 17 | 19 | 190 | 194 | 0 | 0 | 0.16 | 2.33 | 6.5 | 1.1 | 0 | 0 |
 | 1847 | stop-start | 30 | 6.3 | 6.6 | 7.6 | 103 | 181 | 206 | 236 | 0 | 0 | 0.25 | 4.43 | 7.9 | 14.5 | 0 | 0 |
 | 1847 | hop | 30 | 10 | 10.5 | 10.7 | 108 | 112 | 159 | 164 | 0 | 0 | 0.36 | 7.27 | 5.5 | 1.5 | 0 | 0 |
-| 1847 | uphill-run | 30 | 4.5 | 6.5 | 10.7 | 94 | 190 | 125 | 231 | 0 | 0 | 0.36 | 12.4 | 7.7 | 0.8 | 0 | 0 |
-| 1847 | downhill-run | 30 | 3.8 | 7.5 | 11.3 | 61 | 103 | 90 | 112 | 0 | 0 | 0.38 | 0.07 | 3.7 | 0 | 0 | 0 |
-| 1847 | into-water | 30 | 1.8 | 2.8 | 3 | 10 | 18 | 102 | 115 | 0 | 0 | 0.1 | 1.5 | 3.8 | 0.6 | 0 | 0 |
+| 1847 | uphill-run | 30 | 6.6 | 11.6 | 18.7 | 117 | 265 | 184 | 206 | 0 | 0 | 0.62 | 3.33 | 6.9 | 12.2 | 0 | 0 |
+| 1847 | downhill-run | 30 | 5.6 | 10.4 | 12 | 134 | 192 | 202 | 247 | 0 | 0 | 0.4 | 10.1 | 8.2 | 10.9 | 0 | 0 |
+| 1847 | into-water | 30 | 1.8 | 2.6 | 3 | 10 | 18 | 102 | 115 | 0 | 0 | 0.1 | 1.5 | 3.8 | 0.6 | 0 | 0 |
 | 1847 | swim-turn | 30 | 1.4 | 1.5 | 1.6 | 6 | 6 | 61 | 61 | 0 | 0 | 0.05 | 0.37 | 2 | 0.3 | 0 | 0 |
 | 1847 | orbit-fast | 30 | 49.6 | 59.7 | 62.8 | 665 | 738 | 1432 | 1522 | 0 | 0 | 2.09 | 3.43 | 50.7 | 0 | 0 | 0 |
 | 1847 | orbit-while-running | 30 | 9 | 13.1 | 14.7 | 133 | 160 | 284 | 301 | 0 | 0 | 0.49 | 5.1 | 10 | 27.5 | 0 | 0 |
@@ -600,9 +582,9 @@ Known findings that did not show in this run (fixed, or outside what was run): Q
 | 1847 | round-wreck | 30 | 1.1 | 7.8 | 11.4 | 30 | 39 | 84 | 90 | 0 | 0 | 0.38 | 0.07 | 3 | 0.6 | 0 | 0 |
 | 1847 | round-boat | 30 | 1 | 2.3 | 2.4 | 7 | 11 | 84 | 90 | 0 | 0 | 0.08 | 0.2 | 3 | 0.7 | 0 | 0 |
 | 1847 | round-pool | 30 | 4.5 | 8.5 | 11.3 | 101 | 124 | 428 | 568 | 0 | 0 | 0.38 | 10.37 | 18.9 | 5.8 | 0 | 0 |
-| 1847 | through-penguins | 30 | 9.7 | 15.1 | 16.2 | 226 | 249 | 474 | 538 | 0 | 0 | 0.54 | 5.23 | 17.9 | 29.2 | 0 | 0 |
-| 1847 | walk-beach | 120 | 4.9 | 15 | 19.3 | 147 | 587 | 181 | 186 | 0 | 0 | 0.16 | 0.02 | 1.5 | 0.6 | 0 | 0 |
-| 1847 | run-beach | 120 | 6.6 | 11.9 | 13.9 | 183 | 409 | 173 | 178 | 0 | 0 | 0.12 | 1.81 | 1.5 | 11.8 | 0 | 0 |
+| 1847 | through-penguins | 30 | 5.5 | 9 | 13.5 | 138 | 220 | 290 | 302 | 0 | 0 | 0.45 | 2.2 | 10.1 | 24.5 | 0 | 0 |
+| 1847 | walk-beach | 120 | 3 | 4.1 | 4.9 | 120 | 193 | 178 | 182 | 0 | 0 | 0.04 | 6.12 | 1.5 | 0.6 | 0 | 0 |
+| 1847 | run-beach | 120 | 6.5 | 11.9 | 14 | 183 | 409 | 173 | 178 | 0 | 0 | 0.12 | 1.81 | 1.5 | 11.8 | 0 | 0 |
 | 1847 | reverse | 120 | 3.2 | 4.3 | 4.4 | 19 | 22 | 136 | 137 | 0 | 0 | 0.04 | 2.94 | 1.1 | 0.3 | 0 | 0 |
 | 1847 | strafe-turn | 120 | 3 | 3.2 | 3.3 | 13 | 14 | 188 | 190 | 0 | 0 | 0.03 | 0.38 | 1.6 | 0.3 | 0 | 0 |
 | 1847 | stop-start | 120 | 6.4 | 7.8 | 9.9 | 81 | 236 | 78 | 92 | 0 | 0 | 0.08 | 4.6 | 0.8 | 9.7 | 0 | 0 |
@@ -625,7 +607,7 @@ Known findings that did not show in this run (fixed, or outside what was run): Q
 | 1847 | round-wreck | 120 | 0.9 | 8.9 | 13.5 | 34 | 43 | 81 | 88 | 0 | 0 | 0.11 | 0.02 | 0.7 | 0.2 | 0 | 0 |
 | 1847 | round-boat | 120 | 0.8 | 2 | 2.1 | 5 | 13 | 81 | 88 | 0 | 0 | 0.02 | 0.19 | 0.7 | 0.3 | 0 | 0 |
 | 1847 | round-pool | 120 | 4.3 | 6.7 | 7.5 | 37 | 84 | 480 | 651 | 0 | 0 | 0.06 | 10.54 | 5.4 | 1.2 | 0 | 0 |
-| 1847 | through-penguins | 120 | 10.6 | 16.5 | 20 | 292 | 496 | 974 | 1180 | 0 | 0 | 0.17 | 5.28 | 9.8 | 37.1 | 0 | 0 |
+| 1847 | through-penguins | 120 | 7.2 | 15 | 17.3 | 254 | 499 | 281 | 296 | 0 | 0 | 0.14 | 2.24 | 2.5 | 24 | 0 | 0 |
 | 1 | walk-beach | 60 | 3.1 | 3.5 | 4.1 | 16 | 25 | 107 | 110 | 0 | 0 | 0.07 | 0.03 | 1.8 | 0.4 | 0 | 0 |
 | 1 | run-beach | 60 | 4.9 | 7.3 | 7.5 | 31 | 47 | 28 | 30 | 0 | 0 | 0.12 | 0.33 | 0.5 | 0.2 | 0 | 0 |
 | 1 | reverse | 60 | 4.9 | 6.3 | 6.3 | 20 | 21 | 138 | 139 | 0 | 0 | 0.11 | 2.93 | 2.3 | 0.5 | 0 | 0 |
@@ -650,15 +632,15 @@ Known findings that did not show in this run (fixed, or outside what was run): Q
 | 1 | round-wreck | 60 | 1.7 | 11.5 | 17 | 39 | 52 | 80 | 89 | 0 | 0 | 0.28 | 0.03 | 1.5 | 0.3 | 0 | 0 |
 | 1 | round-boat | 60 | 6 | 9 | 11.3 | 52 | 206 | 399 | 477 | 0 | 0 | 0.19 | 0.03 | 8 | 0.7 | 0 | 0 |
 | 1 | round-pool | 60 | 5 | 10 | 15 | 87 | 151 | 183 | 202 | 0 | 0 | 0.25 | 0.03 | 3.4 | 16.5 | 0 | 0 |
-| 1 | through-penguins | 60 | 4.3 | 6.6 | 7.5 | 77 | 230 | 181 | 579 | 0 | 0 | 0.13 | 1.58 | 9.6 | 1.4 | 0 | 0 |
+| 1 | through-penguins | 60 | 6.8 | 13.8 | 16.8 | 265 | 404 | 335 | 579 | 0 | 0 | 0.28 | 4.72 | 9.6 | 23.6 | 0 | 0 |
 | 42 | walk-beach | 60 | 1 | 2.2 | 2.3 | 12 | 20 | 0 | 0 | 0 | 0 | 0.04 | 0.18 | 0 | 0 | 0 | 0 |
-| 42 | run-beach | 60 | 5.1 | 6.4 | 6.5 | 42 | 51 | 105 | 108 | 0 | 0 | 0.11 | 1.58 | 1.8 | 0.9 | 0 | 0 |
+| 42 | run-beach | 60 | 5.1 | 6.4 | 6.5 | 43 | 51 | 105 | 108 | 0 | 0 | 0.11 | 1.58 | 1.8 | 0.9 | 0 | 0 |
 | 42 | reverse | 60 | 4.9 | 6.3 | 6.3 | 20 | 21 | 138 | 139 | 0 | 0 | 0.11 | 2.93 | 2.3 | 0.5 | 0 | 0 |
 | 42 | strafe-turn | 60 | 5.8 | 6.2 | 6.2 | 24 | 26 | 191 | 192 | 0 | 0 | 0.1 | 2.37 | 3.2 | 0.4 | 0 | 0 |
 | 42 | stop-start | 60 | 6.2 | 6.5 | 6.6 | 39 | 43 | 40 | 70 | 0 | 0 | 0.11 | 2.32 | 1.2 | 0 | 0 | 0 |
 | 42 | hop | 60 | 10.1 | 10.3 | 10.4 | 133 | 134 | 115 | 115 | 0 | 0 | 0.17 | 2.2 | 1.9 | 0.3 | 0 | 0 |
-| 42 | uphill-run | 60 | 5.5 | 7.8 | 11 | 130 | 252 | 130 | 149 | 0 | 0 | 0.18 | 12.53 | 2.5 | 1.1 | 0 | 0 |
-| 42 | downhill-run | 60 | 5.2 | 8.1 | 10.5 | 130 | 288 | 126 | 152 | 0 | 0 | 0.17 | 1.5 | 2.5 | 1.1 | 0 | 0 |
+| 42 | uphill-run | 60 | 6.4 | 9 | 11.6 | 147 | 210 | 187 | 245 | 0 | 0 | 0.19 | 15.65 | 4.1 | 0.7 | 0 | 0 |
+| 42 | downhill-run | 60 | 5.5 | 8.1 | 10.5 | 130 | 288 | 126 | 152 | 0 | 0 | 0.17 | 1.5 | 2.5 | 1.1 | 0 | 0 |
 | 42 | into-water | 60 | 2.2 | 3.2 | 3.7 | 13 | 58 | 109 | 165 | 0 | 0 | 0.06 | 0.03 | 2.8 | 0.3 | 0 | 0 |
 | 42 | swim-turn | 60 | 1.8 | 2 | 2.1 | 7 | 7 | 60 | 60 | 0 | 0 | 0.04 | 0.4 | 1 | 0.1 | 0 | 0 |
 | 42 | orbit-fast | 60 | 62.4 | 76.2 | 80.5 | 626 | 1407 | 1449 | 1524 | 0 | 0 | 1.34 | 3.43 | 25.4 | 0 | 0 | 0 |
@@ -675,9 +657,9 @@ Known findings that did not show in this run (fixed, or outside what was run): Q
 | 42 | round-wreck | 60 | 3 | 12.3 | 18.5 | 45 | 59 | 84 | 89 | 0 | 0 | 0.31 | 0.03 | 1.5 | 0.3 | 0 | 0 |
 | 42 | round-boat | 60 | 1.3 | 3.1 | 3.2 | 8 | 9 | 80 | 89 | 0 | 0 | 0.05 | 0.03 | 1.5 | 0.3 | 0 | 0 |
 | 42 | round-pool | 60 | 1.4 | 8.6 | 12.6 | 28 | 39 | 80 | 89 | 0 | 0 | 0.21 | 0.03 | 1.5 | 0.3 | 0 | 0 |
-| 42 | through-penguins | 60 | 7.5 | 10 | 11.5 | 179 | 290 | 283 | 305 | 0 | 0 | 0.19 | 1.23 | 5.1 | 25.4 | 0 | 0 |
-| 128 | walk-beach | 60 | 1.3 | 2.5 | 2.6 | 7 | 8 | 1 | 1 | 0 | 0 | 0.04 | 0.17 | 0 | 0 | 0 | 0 |
-| 128 | run-beach | 60 | 5.1 | 6.4 | 6.5 | 44 | 51 | 105 | 108 | 0 | 0 | 0.11 | 1.58 | 1.8 | 0.9 | 0 | 0 |
+| 42 | through-penguins | 60 | 7.3 | 11 | 12.7 | 206 | 309 | 325 | 339 | 0 | 0 | 0.21 | 1.07 | 5.7 | 27.6 | 0 | 0 |
+| 128 | walk-beach | 60 | 1.3 | 2.5 | 2.6 | 7 | 8 | 0 | 0 | 0 | 0 | 0.04 | 0.17 | 0 | 0 | 0 | 0 |
+| 128 | run-beach | 60 | 5.1 | 6.4 | 6.5 | 43 | 51 | 105 | 108 | 0 | 0 | 0.11 | 1.58 | 1.8 | 0.9 | 0 | 0 |
 | 128 | reverse | 60 | 4.9 | 6.3 | 6.3 | 20 | 21 | 138 | 139 | 0 | 0 | 0.11 | 2.93 | 2.3 | 0.5 | 0 | 0 |
 | 128 | strafe-turn | 60 | 5.8 | 6.1 | 6.2 | 24 | 26 | 191 | 192 | 0 | 0 | 0.1 | 2.37 | 3.2 | 0.4 | 0 | 0 |
 | 128 | stop-start | 60 | 6.2 | 6.5 | 6.6 | 39 | 43 | 40 | 70 | 0 | 0 | 0.11 | 2.32 | 1.2 | 0 | 0 | 0 |
@@ -700,8 +682,8 @@ Known findings that did not show in this run (fixed, or outside what was run): Q
 | 128 | round-wreck | 60 | 2.5 | 19.7 | 29.5 | 72 | 93 | 80 | 89 | 0 | 0 | 0.49 | 0.03 | 1.5 | 0.3 | 0 | 0 |
 | 128 | round-boat | 60 | 2.2 | 2.7 | 3.5 | 20 | 42 | 83 | 89 | 0 | 0 | 0.06 | 2.42 | 1.5 | 0.3 | 0 | 0 |
 | 128 | round-pool | 60 | 5 | 8.3 | 13.9 | 98 | 240 | 344 | 345 | 0 | 0 | 0.23 | 11.4 | 5.7 | 6 | 0 | 0 |
-| 128 | through-penguins | 60 | 6.2 | 9.1 | 11.9 | 131 | 335 | 101 | 104 | 0 | 0 | 0.2 | 3.62 | 1.7 | 5.8 | 0 | 0 |
-| 755 | walk-beach | 60 | 5.8 | 22.3 | 28.1 | 79 | 91 | 0 | 0 | 0 | 0 | 0.47 | 0.03 | 0 | 0 | 0 | 0 |
+| 128 | through-penguins | 60 | 6.1 | 7.7 | 9.6 | 48 | 68 | 73 | 88 | 0 | 0 | 0.16 | 0.03 | 1.5 | 0 | 0 | 0 |
+| 755 | walk-beach | 60 | 5.9 | 22.4 | 28.2 | 80 | 91 | 0 | 0 | 0 | 0 | 0.47 | 0.03 | 0 | 0 | 0 | 0 |
 | 755 | run-beach | 60 | 5 | 6.5 | 15.1 | 164 | 496 | 47 | 255 | 0 | 0 | 0.25 | 2.43 | 4.2 | 0.3 | 0 | 0 |
 | 755 | reverse | 60 | 4.9 | 6.3 | 6.3 | 20 | 21 | 138 | 139 | 0 | 0 | 0.11 | 2.93 | 2.3 | 0.5 | 0 | 0 |
 | 755 | strafe-turn | 60 | 6 | 9.4 | 11.5 | 119 | 241 | 205 | 269 | 0 | 0 | 0.19 | 4.53 | 4.5 | 0.4 | 0 | 0 |
@@ -725,7 +707,7 @@ Known findings that did not show in this run (fixed, or outside what was run): Q
 | 755 | round-wreck | 60 | 2.4 | 18.4 | 27.7 | 68 | 88 | 80 | 89 | 0 | 0 | 0.46 | 0.03 | 1.5 | 0.3 | 0 | 0 |
 | 755 | round-boat | 60 | 1.3 | 5.1 | 7.1 | 13 | 21 | 80 | 89 | 0 | 0 | 0.12 | 0.03 | 1.5 | 0.3 | 0 | 0 |
 | 755 | round-pool | 60 | 2.6 | 4.1 | 4.7 | 67 | 101 | 96 | 101 | 0 | 0 | 0.08 | 6.63 | 1.7 | 10.2 | 0 | 0 |
-| 755 | through-penguins | 60 | 4.1 | 6.4 | 15.2 | 185 | 361 | 160 | 168 | 0 | 0 | 0.25 | 2.52 | 2.8 | 27.2 | 0 | 0 |
+| 755 | through-penguins | 60 | 7.5 | 13.5 | 19.9 | 277 | 393 | 305 | 345 | 0 | 0 | 0.33 | 3.7 | 5.8 | 36.5 | 0 | 0 |
 | 889 | walk-beach | 60 | 1 | 2.2 | 2.3 | 12 | 20 | 0 | 0 | 0 | 0 | 0.04 | 0.18 | 0 | 0 | 0 | 0 |
 | 889 | run-beach | 60 | 5.1 | 7.5 | 7.6 | 27 | 32 | 33 | 43 | 0 | 0 | 0.13 | 0.33 | 0.7 | 0.3 | 0 | 0 |
 | 889 | reverse | 60 | 4.9 | 6.3 | 6.3 | 20 | 21 | 138 | 139 | 0 | 0 | 0.11 | 2.93 | 2.3 | 0.5 | 0 | 0 |
@@ -757,8 +739,8 @@ Known findings that did not show in this run (fixed, or outside what was run): Q
 | 2026 | strafe-turn | 60 | 5.7 | 6.1 | 6.2 | 24 | 26 | 190 | 192 | 0 | 0 | 0.1 | 2.37 | 3.2 | 0.4 | 0 | 0 |
 | 2026 | stop-start | 60 | 7 | 12 | 14 | 145 | 295 | 142 | 155 | 0 | 0 | 0.23 | 4.95 | 2.6 | 14.6 | 0 | 0 |
 | 2026 | hop | 60 | 10.1 | 10.4 | 10.7 | 133 | 135 | 27 | 27 | 0 | 0 | 0.18 | 1.18 | 0.5 | 0.2 | 0 | 0 |
-| 2026 | uphill-run | 60 | 6.1 | 8.5 | 11.7 | 172 | 302 | 135 | 197 | 0 | 0 | 0.19 | 6.23 | 3.3 | 24.9 | 0 | 0 |
-| 2026 | downhill-run | 60 | 6.5 | 8.6 | 13.5 | 143 | 204 | 135 | 228 | 0 | 0 | 0.22 | 5.22 | 3.8 | 1.2 | 0 | 0 |
+| 2026 | uphill-run | 60 | 6.2 | 9.2 | 14.5 | 200 | 278 | 191 | 200 | 0 | 0 | 0.24 | 15.6 | 3.3 | 35.2 | 0 | 0 |
+| 2026 | downhill-run | 60 | 6.3 | 8.6 | 13.5 | 143 | 204 | 135 | 228 | 0 | 0 | 0.22 | 5.22 | 3.8 | 1.2 | 0 | 0 |
 | 2026 | into-water | 60 | 2.2 | 3.2 | 3.5 | 14 | 95 | 107 | 115 | 0 | 0 | 0.06 | 2.1 | 1.9 | 0.3 | 0 | 0 |
 | 2026 | swim-turn | 60 | 1.8 | 2 | 2.1 | 7 | 7 | 60 | 60 | 0 | 0 | 0.03 | 0.4 | 1 | 0.1 | 0 | 0 |
 | 2026 | orbit-fast | 60 | 62.4 | 76.2 | 80.5 | 636 | 1407 | 1449 | 1524 | 0 | 0 | 1.34 | 3.43 | 25.4 | 0 | 0 | 0 |
@@ -775,39 +757,39 @@ Known findings that did not show in this run (fixed, or outside what was run): Q
 | 2026 | round-wreck | 60 | 1.3 | 10.5 | 15.8 | 39 | 51 | 80 | 89 | 0 | 0 | 0.26 | 0.03 | 1.5 | 0.3 | 0 | 0 |
 | 2026 | round-boat | 60 | 6.1 | 9.8 | 12.1 | 75 | 279 | 452 | 720 | 0 | 0 | 0.2 | 7.5 | 12 | 0.9 | 0 | 0 |
 | 2026 | round-pool | 60 | 5.3 | 9.8 | 14.8 | 50 | 181 | 242 | 307 | 0 | 0 | 0.25 | 0.03 | 5.1 | 1.7 | 0 | 0 |
-| 2026 | through-penguins | 60 | 6.1 | 7.5 | 9.8 | 115 | 348 | 176 | 184 | 0 | 0 | 0.16 | 1.27 | 3.1 | 22 | 0 | 0 |
+| 2026 | through-penguins | 60 | 7.5 | 14.7 | 16.6 | 293 | 532 | 139 | 243 | 0 | 0 | 0.28 | 3.88 | 4.1 | 12.8 | 0 | 0 |
 
 ### Placement: animal homes against landmark zones (gap in metres, negative is inside)
 
 | seed | class | nearest | gap |
 |---|---|---|---|
-| 1847 | penguin | wreck | -11.7 |
-| 1847 | seal | boat | 4.6 |
-| 1847 | tortoise | home-lantern | -1.1 |
-| 1847 | oystercatcher | home-lantern | 13.1 |
+| 1847 | penguin | boat | 25.4 |
+| 1847 | seal | wreck | 1.6 |
+| 1847 | tortoise | home-lantern | 7.1 |
+| 1847 | oystercatcher | home-lantern | 6.5 |
 | 1 | penguin | home-lantern | 19.5 |
-| 1 | seal | pool | -6.5 |
-| 1 | tortoise | home-lantern | -1 |
+| 1 | seal | lighthouse | 10.3 |
+| 1 | tortoise | home-lantern | 3.8 |
 | 1 | oystercatcher | home-lantern | 8 |
 | 42 | penguin | wreck | 14.6 |
 | 42 | seal | beacon | 24.9 |
-| 42 | tortoise | home-lantern | -0.1 |
-| 42 | oystercatcher | home-lantern | 13 |
+| 42 | tortoise | home-lantern | 1.9 |
+| 42 | oystercatcher | home-lantern | 13.3 |
 | 128 | penguin | boat | 0.4 |
 | 128 | seal | beacon | 26.1 |
 | 128 | tortoise | home-lantern | 2.6 |
 | 128 | oystercatcher | home-lantern | 13 |
 | 755 | penguin | boat | -7.8 |
 | 755 | seal | pool | 14.4 |
-| 755 | tortoise | home-lantern | -0.3 |
+| 755 | tortoise | home-lantern | 5 |
 | 755 | oystercatcher | home-lantern | 8.1 |
 | 889 | penguin | boat | -6.6 |
 | 889 | seal | boat | 2.9 |
-| 889 | tortoise | home-lantern | 1.3 |
+| 889 | tortoise | home-lantern | 5.4 |
 | 889 | oystercatcher | home-lantern | 13 |
-| 2026 | penguin | wreck | -9.1 |
-| 2026 | seal | pool | -7.4 |
-| 2026 | tortoise | home-lantern | -0.4 |
+| 2026 | penguin | milkwood | 9.1 |
+| 2026 | seal | pool | 11.4 |
+| 2026 | tortoise | home-lantern | 3.3 |
 | 2026 | oystercatcher | home-lantern | 13.1 |
 
 ### Solidity fuzz

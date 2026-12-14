@@ -3,8 +3,9 @@ import { seededRandom } from "./random.js";
 import { groundHeight, islandPoint, shoreDistance, ISLAND } from "./terrain.js";
 import {
   sculpt, ellipsoid, capsule, animalMaterial, animalMesh, DEFORM_GLSL, placeInstance, formGeometry, herdBounds,
-  wrap, clamp, smooth, turnToward,
+  wrap, clamp, smooth, turnToward, WORLD_SCALE,
 } from "./animal-forms.js";
+import { createFooting } from "./footing.js";
 
 // Small lives along the shore and in the fynbos:
 // - an angulate tortoise (Chersina angulata) plodding between the flowers,
@@ -132,7 +133,9 @@ void animalDeform( inout vec3 p, inout vec3 n ) {
   }
 }`;
 
-export function createTortoise(group, { seed, flowers, light = false, blobs = null, home = null }) {
+// keepOff: [{ x, z, r }] places its range keeps clear of (the home lantern:
+// QA-19, it lived a metre inside the lantern's zone).
+export function createTortoise(group, { seed, flowers, light = false, blobs = null, home = null, keepOff = [] }) {
   const random = seededRandom(seed ^ 0x70270153);
   const events = [];
   const geometry = formGeometry("tortoise", { light }, tortoiseGeometry);
@@ -145,7 +148,7 @@ export function createTortoise(group, { seed, flowers, light = false, blobs = nu
   // beach (so it is met early, on the way up from the sand).
   const patch = (flowers ?? [])
     .map((f) => ({ f, inland: shoreDistance(f.x, f.z), d: home ? Math.hypot(f.x - home.x, f.z - home.z) : 0 }))
-    .filter((p) => p.inland > 7 && p.inland < 22)
+    .filter((p) => p.inland > 7 && p.inland < 22 && keepOff.every((k) => Math.hypot(p.f.x - k.x, p.f.z - k.z) > k.r))
     .sort((a, b) => a.d - b.d)
     .slice(0, 12)
     .map((p) => p.f);
@@ -268,8 +271,10 @@ export function createTortoise(group, { seed, flowers, light = false, blobs = nu
 
 export function oystercatcherGeometry({ light = false } = {}) {
   const prims = [
-    ellipsoid("body", [0, 0.2, -0.01], [0.062, 0.065, 0.14], { rot: [0.2, 0, 0], k: 0 }),
-    ellipsoid("neck", [0, 0.26, 0.09], [0.036, 0.045, 0.04], { k: 0.04 }),
+    // (Slim across: at its true length a fuller body displaced 3.1 litres
+    // for a 0.7 kg bird, census rule "bulk".)
+    ellipsoid("body", [0, 0.2, -0.01], [0.044, 0.05, 0.14], { rot: [0.2, 0, 0], k: 0 }),
+    ellipsoid("neck", [0, 0.26, 0.09], [0.031, 0.04, 0.04], { k: 0.04 }),
     ellipsoid("head", [0, 0.29, 0.12], [0.032, 0.032, 0.038], { k: 0.025 }),
     capsule("tail", [0, 0.2, -0.1], [0, 0.185, -0.2], 0.035, 0.012, { k: 0.02, squash: [1.4, 0.4] }),
   ];
@@ -282,7 +287,7 @@ export function oystercatcherGeometry({ light = false } = {}) {
     const pos = wing.attributes.position;
     for (let i = 0; i < pos.count; i++) {
       const t = (1 - pos.getZ(i)) * 0.5;
-      pos.setXYZ(i, s * (0.047 - 0.026 * t * t) + pos.getX(i) * (0.043 - t * 0.022),
+      pos.setXYZ(i, s * (0.047 - 0.026 * t * t) + pos.getX(i) * (0.032 - t * 0.016),
         0.227 + 0.017 * pos.getY(i) - 0.019 * t * t, 0.068 - t * 0.265);
     }
     wing.computeVertexNormals();
@@ -364,8 +369,18 @@ void animalDeform( inout vec3 p, inout vec3 n ) {
   if ( h > 0.01 ) turnAbout( p, n, vec3( 0.0, 0.25, 0.07 ), rotY( pose.y ) * rotX( -pose.x ), clamp( h, 0.0, 1.0 ) );
 }`;
 
-export function createOystercatchers(group, { seed, theta, light = false, blobs = null, avoid = () => false }) {
+// domes: forest.obstacles.domes, the ground the cat walks (footing.js); avoid:
+// places to keep off. They stand on that ground and step only where a bird
+// can (QA-07: they walked on groundHeight, which knows no boulders, and
+// checked `avoid` only when choosing where to go, so 9% of the time one
+// was inside a rock). Modelled at life size, drawn at WORLD_SCALE.
+export function createOystercatchers(group, { seed, theta, light = false, blobs = null, avoid = () => false, domes = null }) {
   const random = seededRandom(seed ^ 0x0e7ca7c4);
+  const footing = createFooting({ domes, avoid });
+  const { surface } = footing;
+  // Legs: ground covered per radian of the gait (its stride at this size).
+  const GAIT = 25 * 1.1 / WORLD_SCALE;
+  const LOOK = [0.8, 1.8, 3];
   const events = [];
   const count = 2;
   const geometry = formGeometry("oystercatcher", { light }, oystercatcherGeometry);
@@ -375,12 +390,13 @@ export function createOystercatchers(group, { seed, theta, light = false, blobs 
   // lod: a 260-triangle body beyond 16 m (760 near), plus the wings.
   const bounds = herdBounds(mesh, { coarse: formGeometry("oystercatcher", { light, coarse: 260 }, oystercatcherGeometry), far: 16 });
   const birds = Array.from({ length: count }, (_, i) => {
-    const p = islandPoint(theta + i * 0.008, 0.6);
+    let p = islandPoint(theta + i * 0.008, 0.6);
+    for (let k = 1; k < 30 && !footing.flat(p.x, p.z); k++) p = islandPoint(theta + i * 0.008 + (k % 2 ? 1 : -1) * k * 0.006, 0.6);
     return {
       i,
       x: p.x,
       z: p.z,
-      y: groundHeight(p.x, p.z),
+      y: surface(p.x, p.z),
       heading: random() * Math.PI * 2,
       state: "forage",
       timer: random() * 2,
@@ -455,14 +471,15 @@ export function createOystercatchers(group, { seed, theta, light = false, blobs 
           b.timer -= dt;
           if (b.timer < 0) {
             b.target = islandPoint(Math.atan2(b.z - ISLAND.z, b.x - ISLAND.x) + (random() - 0.5) * 0.03, 0.3 + random() * 1.4);
-            if (avoid(b.target.x, b.target.z)) b.target = null;
+            if (!footing.flat(b.target.x, b.target.z)) b.target = null;
             b.timer = 1.5 + random() * 3;
             b.probing = random() < 0.6 ? 1.2 + random() : 0;
           }
-          const wet = water ? water(b.x, b.z).level - groundHeight(b.x, b.z) : -1;
+          const wet = water ? water(b.x, b.z).level - surface(b.x, b.z) : -1;
           if (wet > 0.01) {
             // A wave: trot up the beach ahead of it.
-            b.target = islandPoint(Math.atan2(b.z - ISLAND.z, b.x - ISLAND.x), 1.8);
+            const up = islandPoint(Math.atan2(b.z - ISLAND.z, b.x - ISLAND.x), 1.8);
+            if (footing.flat(up.x, up.z)) b.target = up;
             b.probing = 0;
           }
           if (b.probing > 0) {
@@ -486,42 +503,75 @@ export function createOystercatchers(group, { seed, theta, light = false, blobs 
           const aim = Math.atan2(tx, tz);
           bank = -clamp(wrap(aim - b.heading), -0.55, 0.55) * smooth(0.5, 2, td);
           b.heading = turnToward(b.heading, aim, dt * 2.5);
-          speed = Math.min(7, 2 + b.flight * 4, td * 1.5 + 0.5);
-          const g = groundHeight(b.x, b.z);
-          // Flare and lower the feet over the last few metres. A fixed
-          // cruise-height floor used to snap birds down half a metre.
-          const cruise = Math.max(g, 0) + (2.1 + b.i * 0.15) * smooth(0.65, 9, td);
+          speed = Math.min(7, 2 + b.flight * 4, td * 1.5 + (td > 0.6 ? 0.5 : 0.1));
+          // Over what is under it and just ahead (boulders included).
+          const g = surface(b.x, b.z);
+          const fx = Math.sin(b.heading);
+          const fz = Math.cos(b.heading);
+          // (only short of the landing spot: what is beyond it does not matter)
+          let ahead = g;
+          for (const r of LOOK) if (r < td) ahead = Math.max(ahead, surface(b.x + fx * r, b.z + fz * r));
+          // Flare and lower the feet over the last few metres; it lands
+          // only once its feet are down (a fixed cruise-height floor, and
+          // then a landing at any height, snapped birds down).
+          const cruise = Math.max(g, ahead, 0) + (2.1 + b.i * 0.15) * smooth(0.65, 9, td);
           const climb = clamp((cruise - b.y) * 6, -3.2, 3.6);
           b.vy += clamp(climb - b.vy, -dt * 14, dt * 14);
           b.y = Math.max(g, b.y + dt * b.vy);
           b.fly += (smooth(0.15, 1.1, td) - b.fly) * Math.min(1, dt * 8);
           pitch = 0.1;
-          if (td < 0.3 && b.flight > 1) {
+          if (td < 0.3 && b.flight > 1 && b.y - g < 0.05) {
             b.state = "forage";
             b.timer = 1;
             b.target = null;
             b.y = g;
+            b.vy = 0;
           }
         } else {
           b.fly += (0 - b.fly) * Math.min(1, dt * 6);
         }
         b.speed += (speed - b.speed) * Math.min(1, dt * 6);
-        b.x += Math.sin(b.heading) * b.speed * dt;
-        b.z += Math.cos(b.heading) * b.speed * dt;
-        if (b.state !== "fly") b.y = groundHeight(b.x, b.z);
+        const nx = b.x + Math.sin(b.heading) * b.speed * dt;
+        const nz = b.z + Math.cos(b.heading) * b.speed * dt;
+        // (In the air it goes over a ledge only once it is above it.)
+        if (b.state === "fly" ? surface(nx, nz) <= b.y + 0.02 : footing.canStep(b.y, nx, nz, b.speed * dt)) {
+          b.x = nx;
+          b.z = nz;
+        } else if (b.state === "fly") {
+          // (Held under a ledge while it climbs: it slows, so it does not
+          // shoot off at full speed the moment it is clear.)
+          b.speed = Math.min(b.speed, 0.8);
+        } else {
+          // A stone in the way: stop and turn along it.
+          b.speed = 0;
+          b.target = null;
+          b.heading = turnToward(b.heading, b.heading + 1, dt * 3);
+        }
+        b.y = b.state === "fly" ? Math.max(b.y, surface(b.x, b.z)) : surface(b.x, b.z);
         b.bank += (bank - b.bank) * Math.min(1, dt * 6);
-        b.gait += dt * b.speed * 25;
+        b.gait += dt * b.speed * GAIT;
         b.gaitAmp += ((b.state !== "fly" && b.speed > 0.05 ? 1 : 0) - b.gaitAmp) * Math.min(1, dt * 8);
         b.pitch += (pitch - b.pitch) * Math.min(1, dt * 8);
         b.yaw += (yaw - b.yaw) * Math.min(1, dt * 6);
-        placeInstance(mesh, b.i, b.x, b.y + (b.state === "fly" ? 0 : Math.abs(Math.sin(b.gait)) * 0.005 * b.gaitAmp), b.z, b.heading, -0.1 * b.fly, b.bank, 1.1 * pairGrow);
+        placeInstance(mesh, b.i, b.x, b.y + (b.state === "fly" ? 0 : Math.abs(Math.sin(b.gait)) * 0.005 * b.gaitAmp), b.z, b.heading, -0.1 * b.fly, b.bank, WORLD_SCALE * pairGrow);
         bounds.add(b.x, b.y + (b.state === "fly" ? 0 : Math.abs(Math.sin(b.gait)) * 0.005 * b.gaitAmp), b.z, 0.8);
         attrs.pose.setXYZW(b.i, b.pitch, b.yaw, b.gait, b.gaitAmp);
         attrs.pose2.setXYZW(b.i, b.fly, b.flight * 22 + b.i * 1.7, 0, 0);
-        if (b.state !== "fly") blobs?.add(b.x, b.y, b.z, b.heading, 0.18, 0.12, 0.8);
+        if (b.state !== "fly") blobs?.add(b.x, b.y, b.z, b.heading, 0.23, 0.15, 0.8);
         if (dc < bestD && b.state !== "fly") {
           bestD = dc;
           best = b;
+        }
+      }
+      // The pair keep a bird's length apart on the ground, eased (blocked
+      // by the same stone they stood in one place).
+      const [p, q] = birds;
+      if (p.state !== "fly" && q.state !== "fly") {
+        const dx = p.x - q.x, dz = p.z - q.z, d = Math.hypot(dx, dz);
+        if (d < 0.45 && d > 1e-4) {
+          const k = ((0.45 - d) / 2 / d) * Math.min(1, dt * 6);
+          if (footing.canStep(p.y, p.x + dx * k, p.z + dz * k, d * k)) { p.x += dx * k; p.z += dz * k; p.y = surface(p.x, p.z); }
+          if (footing.canStep(q.y, q.x - dx * k, q.z - dz * k, d * k)) { q.x -= dx * k; q.z -= dz * k; q.y = surface(q.x, q.z); }
         }
       }
       bounds.end(eye);
@@ -547,7 +597,7 @@ export function createOystercatchers(group, { seed, theta, light = false, blobs 
   function landing(t, i) {
     for (let k = 0; k < 12; k++) {
       const p = islandPoint(t + i * 0.021 + k * 0.01, 0.8);
-      if (!avoid(p.x, p.z)) return p;
+      if (footing.flat(p.x, p.z)) return p;
     }
     return islandPoint(t, 0.8);
   }

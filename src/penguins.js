@@ -1,6 +1,8 @@
 import * as THREE from "three";
 import { seededRandom } from "./random.js";
 import { groundHeight, islandPoint, shoreDistance, ISLAND } from "./terrain.js";
+import { spring } from "./walker.js";
+import { groundOf } from "./footing.js";
 import {
   sculpt, ellipsoid, capsule, animalMaterial, animalMesh, DEFORM_GLSL, placeInstance, formGeometry, herdBounds,
   surfaceOf, domeHeight, wrap, clamp, smooth, turnToward, noise3, WORLD_SCALE, waterMark,
@@ -166,8 +168,10 @@ export function createPenguins(group, { seed, domes, cluster, light = false, blo
   const events = [];
   const count = light ? 9 : 14;
   // The outcrop's stones (and any nearby) are what they walk round.
-  const near = domes.filter((d) => Math.hypot(d.x - cluster.x, d.z - cluster.z) < 26);
-  const surface = surfaceOf(near);
+  // (Any tile reaching within 26 m: a crevice bridge over a whole group of
+  // stones has its centre far off; missed, penguins walked through it.)
+  const near = domes.filter((d) => Math.hypot(d.x - cluster.x, d.z - cluster.z) < 26 + d.r);
+  const surface = groundOf(near); // (footing.js: tiles by their true extent)
   // Moves a standing bird to (x, z) unless that is up on a rock.
   // lane: the boat's launch corridor while it is still ashore (boat-launch.js
   // `clearance`: metres outside it, negative inside); hull: the moving boat.
@@ -176,6 +180,8 @@ export function createPenguins(group, { seed, domes, cluster, light = false, blo
   const easeTo = (q, x, z) => {
     if (lane && lane.clearance(x, z) < 0.35) return;
     if (surface(x, z) - groundHeight(x, z) > 0.3) return;
+    // (nor up a step higher than its feet: it would be set on top of it)
+    if (Number.isFinite(q.y) && surface(x, z) > q.y + 0.06) return;
     q.x = x;
     q.z = z;
   };
@@ -183,6 +189,9 @@ export function createPenguins(group, { seed, domes, cluster, light = false, blo
   const steepAhead = (b, here, h) => {
     const ax = b.x + Math.sin(h) * 0.25, az = b.z + Math.cos(h) * 0.25;
     const ahead = surface(ax, az);
+    // Afloat, only a stone that would beach it is in the way (a submerged
+    // one well under it is not: swimmers dodged those, back and forth).
+    if (b.swim > 0.5) return ahead > b.y - 0.05 && ahead - groundHeight(ax, az) > 0.3;
     const up = ahead - here;
     return up > 0.35 || (up > 0.1 && ahead - groundHeight(ax, az) > 0.3);
   };
@@ -263,6 +272,12 @@ export function createPenguins(group, { seed, domes, cluster, light = false, blo
     swim: 0,
     wet: 0,
     porpoise: 0,
+    // qa: QA-05/QA-18. Afloat: its height against the waterline (x, m) and
+    // rate (v), on a spring toward riding low, ballistic through a
+    // porpoising arc (arc); entered from the height and speed it had.
+    sea: { x: 0, v: 0 },
+    arc: false,
+    afloat: false,
     pitch: 0,
     size: (0.92 + random() * 0.14) * 0.82 * WORLD_SCALE, // qa: 0.57 m model → 0.65 m: a 0.46 m standing bird at the island's scale (was 1.07: 0.85 m, 2.4 cat-shoulders tall and three cats' bulk)
     bold: random(),
@@ -536,7 +551,7 @@ export function createPenguins(group, { seed, domes, cluster, light = false, blo
         b.headYaw += (yaw - b.headYaw) * Math.min(1, dt * (b.threat > 0 ? 14 : 6));
         b.headPitch += (pitch - b.headPitch) * Math.min(1, dt * 5);
         b.flipperWant = flip;
-        b.flipper += (b.flipperWant - b.flipper) * Math.min(1, dt * 6);
+        b.flipper += (b.flipperWant - b.flipper) * Math.min(1, dt * 10);
         b.jitter = jitter;
         if (b.act !== "stretch" || walking) b.beat = b.swim * (b.porpoise > 0 ? 0.9 : 0.35);
 
@@ -547,7 +562,11 @@ export function createPenguins(group, { seed, domes, cluster, light = false, blo
           const tz = b.target.z - b.z;
           const td = Math.hypot(tx, tz);
           const desire = Math.atan2(tx, tz);
-          b.heading = turnToward(b.heading, desire, dt * (b.swim > 0.5 ? 2 : 3.2));
+          // (Not while going round a stone: it holds the way round for a
+          // moment, or it turns back into the stone and out again every
+          // frame, the heading tremor of QA-05.)
+          b.dodgeT = Math.max(0, (b.dodgeT ?? 0) - dt);
+          if (!(b.dodgeT > 0)) b.heading = turnToward(b.heading, desire, dt * (b.swim > 0.5 ? 2 : 3.2));
           want = b.pace * Math.max(0, Math.cos(wrap(desire - b.heading))) * Math.min(1, td / 0.25 + 0.3);
         }
         b.speed += (want - b.speed) * Math.min(1, dt * 4);
@@ -594,6 +613,7 @@ export function createPenguins(group, { seed, domes, cluster, light = false, blo
               const h = b.heading + s * k * 0.45;
               if (!steepAhead(b, here, h)) {
                 b.dodge = s;
+                b.dodgeT = 0.5;
                 b.heading = turnToward(b.heading, h, dt * 6);
                 nx = b.x + Math.sin(h) * b.speed * dt;
                 nz = b.z + Math.cos(h) * b.speed * dt;
@@ -607,7 +627,7 @@ export function createPenguins(group, { seed, domes, cluster, light = false, blo
             nz = b.z;
             b.heading += (b.dodge || 1) * dt * 3;
           }
-        } else if (b.speed > 0.01) b.dodge = 0;
+        } else if (b.speed > 0.01 && !(b.dodgeT > 0)) b.dodge = 0;
         // Walk or swim along the slipway edge, even while dodging a rock.
         if (lane) {
           const gap = lane.clearance(nx, nz);
@@ -626,11 +646,16 @@ export function createPenguins(group, { seed, domes, cluster, light = false, blo
         // And whatever the push (a neighbour, a dodge), never up onto a
         // rock more than a low stone's height above the sand.
         let top = nx === b.x && nz === b.z ? here : surface(nx, nz);
-        if (b.swim < 0.5) {
-          if (top > here + 0.002 && top - groundHeight(nx, nz) > 0.3) {
+        // (Swimming too: a penguin swam into a stone standing out of the
+        // sea and was set on its top, 1.5 m up in a frame: QA-05.)
+        {
+          if (top > here + 0.002 && top - groundHeight(nx, nz) > (b.swim < 0.5 ? 0.3 : 0.12) && (b.swim < 0.5 || top > b.y - 0.05)) {
             nx = b.x;
             nz = b.z;
             top = here;
+            // Held by the stone: turn along it rather than stand pressing.
+            b.heading += (b.dodge || 1) * dt * 2;
+            b.dodgeT = 0.5;
           }
         }
         // Only to sea when meaning to go.
@@ -644,6 +669,15 @@ export function createPenguins(group, { seed, domes, cluster, light = false, blo
         if (inland < -22) {
           nx = b.x;
           nz = b.z;
+        }
+        // Up onto a low stone: it hops first and steps over once its feet
+        // are up (it was moved onto the stone and set on its top, up to
+        // 0.2 m in a frame at a tile's edge: QA-05).
+        if (b.swim < 0.5 && (nx !== b.x || nz !== b.z) && top > b.y + 0.06) {
+          if (b.vy <= 0 && b.y <= here + 0.01) b.vy = Math.sqrt(2 * 9.8 * (top - b.y + 0.05));
+          nx = b.x;
+          nz = b.z;
+          top = here;
         }
         const stride = Math.hypot(nx - b.x, nz - b.z);
         if (nx === b.x && nz === b.z) top = here;
@@ -667,28 +701,57 @@ export function createPenguins(group, { seed, domes, cluster, light = false, blo
         let y;
         let pitchBody = b.swim * Math.PI * 0.47;
         if (b.swim > 0.5 && Number.isFinite(level)) {
-          // Afloat low, the back just awash; porpoising leaps clear in arcs.
-          y = level - 0.03;
-          if (b.porpoise > 0) {
-            b.porpoise -= dt / 1.1;
-            const s = 1 - Math.max(0, b.porpoise);
-            const arc = Math.sin(Math.PI * s);
-            y = level - 0.25 + arc * 0.55;
-            pitchBody = Math.PI * 0.5 - Math.cos(Math.PI * s) * 0.55;
+          // Afloat low, the back awash and the head up; porpoising leaps
+          // clear in ballistic arcs, launched from swimming depth. It goes
+          // on from the height and speed it came in with (it used to be set
+          // 0.22 m up at the waterline, and each arc started 0.22 m down).
+          // Lying along the water it rides with the back awash; still
+          // upright as it tips forward into a swim, it floats deep, the
+          // feet well down (not stood on the surface: QA-18).
+          const lie = clamp(Math.sin(b.pitch), 0, 1);
+          const draft = (0.05 + 0.4 * (1 - lie)) * b.size;
+          if (!b.afloat) {
+            b.afloat = true;
+            b.sea.x = b.y - level;
+            b.sea.v = b.vy;
+            b.arc = false;
           }
-          b.vy = 0;
+          if (b.porpoise > 0 && !b.arc && Math.abs(b.sea.x + draft) < 0.05 && b.sea.v > -0.3) {
+            b.arc = true;
+            b.sea.v = 2.7;
+          }
+          if (b.arc) {
+            b.sea.v -= 9.8 * dt;
+            b.sea.x += b.sea.v * dt;
+            pitchBody = Math.PI * 0.5 - clamp(b.sea.v * 0.22, -0.55, 0.55);
+            if (b.sea.v < 0 && b.sea.x < -draft) {
+              b.arc = false;
+              b.porpoise = 0;
+            }
+          } else spring(b.sea, -draft, 4, dt);
+          // Over a shelving bed it is lifted, over a few frames.
+          const bed = ground + 0.03 - level;
+          if (b.sea.x < bed) {
+            b.sea.x = Math.min(bed, b.sea.x + 1.2 * dt);
+            b.sea.v = Math.max(0, b.sea.v);
+          }
+          y = level + b.sea.x;
+          b.y = y;
+          b.vy = b.sea.v;
         } else {
+          b.afloat = false;
           // Hops up onto a low stone, drops off one.
           if (ground > b.y + 0.06 && b.vy <= 0) b.vy = Math.sqrt(2 * 9.8 * (ground - b.y + 0.05));
           b.vy -= 9.8 * dt;
           b.y += b.vy * dt;
           if (b.y <= ground) {
-            b.y = ground;
+            // (A small step up is climbed, not set: at 120 Hz a 6 cm step in
+            // one frame is a jolt.)
+            b.y = b.vy < 0 && b.y - b.vy * dt >= ground ? ground : Math.min(ground, b.y - b.vy * dt + 1.5 * dt);
             b.vy = 0;
           }
           y = b.y;
         }
-        if (b.swim > 0.5) b.y = ground;
         b.pitch += (pitchBody - b.pitch) * Math.min(1, dt * 5);
         // Waddle: the body rocks side to side over each foot.
         const roll = Math.sin(b.gait) * 0.13 * b.gaitAmp;
@@ -716,15 +779,16 @@ export function createPenguins(group, { seed, domes, cluster, light = false, blo
       // body's width are eased apart (not onto a rock).
       for (let i = 0; i < birds.length; i++) {
         const b = birds[i];
-        if (b.swim > 0.5) continue;
         for (let j = i + 1; j < birds.length; j++) {
           const o = birds[j];
-          if (o.swim > 0.5) continue;
+          // (Swimmers too, among themselves: a party afloat swam as one.)
+          if ((o.swim > 0.5) !== (b.swim > 0.5)) continue;
           const dx = b.x - o.x, dz = b.z - o.z;
           if (Math.abs(dx) >= 0.34 * WORLD_SCALE || Math.abs(dz) >= 0.34 * WORLD_SCALE) continue;
           const d = Math.sqrt(dx * dx + dz * dz);
           if (d >= 0.34 * WORLD_SCALE || d < 1e-5) continue;
-          const push = (0.34 * WORLD_SCALE - d) / 2 / d;
+          // (over a few frames: set apart at once, a bird jumped 0.17 m)
+          const push = ((0.34 * WORLD_SCALE - d) / 2 / d) * Math.min(1, dt * 6);
           easeTo(b, b.x + dx * push, b.z + dz * push);
           easeTo(o, o.x - dx * push, o.z - dz * push);
         }

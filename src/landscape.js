@@ -147,10 +147,10 @@ export function createLandscape(canvas, seed, { light = false, worldFactory = nu
   const landMagic = createLandMagic({ shared: land.userData.forestShared, lamps: places.lamps, practicals, beacon: places.beacon, light });
   const fauna = createFauna(land, seed);
   const cat = createCat(land, { light });
-  const critters = createCritters(land, seed, forest.obstacles.flowers, forest.rocks); // solid: one rock list
+  const critters = createCritters(land, seed, forest.obstacles.flowers, forest.obstacles); // solid: the ground the cat walks (footing.js)
   // wildlife: encounters round the shore (see wildlife.js).
   const boatPlace = places.layout.find((p) => p.id === "boat");
-  const wildlife = createWildlife(land, seed, { obstacles: forest.obstacles, light, boatPlace });
+  const wildlife = createWildlife(land, seed, { obstacles: forest.obstacles, light, boatPlace, lantern: homeSite });
   forest.obstacles.bodies = wildlife.bodies; // solid: the animals, solid to the cat and the camera
   const wildEye = { x: 0, y: 0, z: 0 };
   const wisp = createWisp(land, { light }); // wisp: drawn from magic.wisp (thread.js follows it)
