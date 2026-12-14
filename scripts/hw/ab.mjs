@@ -40,6 +40,7 @@ const SHORE = `__kit.shore = (t, inland) => {
   r -= inland;
   return { x: cx + Math.cos(t) * r, z: cz + Math.sin(t) * r, out: Math.atan2(Math.cos(t), Math.sin(t)), along: Math.atan2(-Math.sin(t), Math.cos(t)) };
 }`;
+ROUTES.custom = { pre: arg("pre", "true"), live: 1200, at: () => arg("at", "true") };
 const route = ROUTES[ROUTE];
 const browser = await launch({ cdp: CDP, profile: join(OUT, "profile") });
 try {
@@ -63,7 +64,7 @@ try {
     const pair = {};
     for (const t of r % 2 ? [tabs[1], tabs[0]] : tabs) {
       await t.tab.activate();
-      if (route.live) { await t.tab.evaluate(`__kit.resume(); ${route.at(r)}; true`); await sleep(700); await t.tab.evaluate(`await __kit.pause(); __kit.step(2); true`); }
+      if (route.live) { await t.tab.evaluate(`__kit.resume(); ${route.at(r)}; true`); await sleep(route.live > 2000 ? 700 : 900); await t.tab.evaluate(`await __kit.pause(); __kit.step(2); true`); }
       else await t.tab.evaluate(`${route.at(r)}; __kit.step(1); true`);
       const res = await t.tab.evaluate(`await (async () => {
         const s = skycope, L = s.landscape;

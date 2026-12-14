@@ -22,7 +22,17 @@ export async function launch({ cdp = 9471, profile, fresh = false, width = 1440,
     "--disable-background-timer-throttling", "--disable-renderer-backgrounding", "--disable-backgrounding-occluded-windows",
     "--enable-precise-memory-info", "--autoplay-policy=no-user-gesture-required", ...extra,
   ], { stdio: process.env.HW_LOG ? ["ignore", "ignore", openSync(process.env.HW_LOG, "a")] : "ignore" });
-  chrome.on("exit", (code, signal) => { if (process.env.HW_LOG) console.log(`chrome exited code ${code} signal ${signal}`); });
+  // Never outlive the caller: Chrome dies with this process, this process
+  // dies when its parent does (an orphaned driver once ran for hours), when
+  // Chrome goes away, and after HW_MAX_MS whatever happens.
+  const die = (why, code) => { console.error(`hw: ${why}`); try { process.kill(chrome.pid, "SIGKILL"); } catch {} process.exit(code); };
+  const parent = process.ppid;
+  setInterval(() => { if (process.ppid !== parent || process.ppid === 1) die("parent gone", 4); }, 1000).unref();
+  setTimeout(() => die(`time limit (${process.env.HW_MAX_MS ?? 420000} ms)`, 3), Number(process.env.HW_MAX_MS ?? 420000)).unref();
+  for (const signal of ["SIGTERM", "SIGINT", "SIGHUP"]) process.once(signal, () => die(signal, 130));
+  process.once("exit", () => { try { process.kill(chrome.pid, "SIGKILL"); } catch {} });
+  chrome.on("exit", (code, signal) => { if (!closing) die(`chrome exited (code ${code}, signal ${signal})`, 5); });
+  let closing = false;
   let version = null;
   for (let i = 0; i < 100 && !version; i++) {
     try { version = await (await fetch(`http://127.0.0.1:${cdp}/json/version`)).json(); } catch { await sleep(150); }
@@ -46,6 +56,7 @@ export async function launch({ cdp = 9471, profile, fresh = false, width = 1440,
   return {
     pid: chrome.pid, version: version.Browser, send, listeners,
     async close() {
+      closing = true;
       try { ws.close(); } catch {}
       try { process.kill(chrome.pid, "SIGTERM"); } catch {}
       for (let i = 0; i < 40; i++) {
@@ -225,6 +236,9 @@ export function pageKit() {
     resume() {
       if (!paused) return;
       paused = false; window.requestAnimationFrame = realRaf;
+      // The stepped frames ran on a clock ahead of real time: without this
+      // the app's pacer waits for real time to catch up before drawing.
+      s.pacer = {}; s.lastFrame = null;
       const q = queue; queue = []; for (const cb of q) realRaf(cb);
     },
     step(n = 1) {
@@ -250,6 +264,40 @@ export function pageKit() {
       await kit.sync();
       if (n !== k) throw new Error(`bench: ${n} of ${k} frames rendered`);
       return [(performance.now() - t0) / k, cpu];
+    },
+    // Classic only: parts of the mesh layer that can be switched off to see
+    // what each costs in the whole frame (materials by name, so the LOD
+    // packer's own visibility writes do not undo it; shadow passes skip
+    // invisible materials too).
+    parts() {
+      if (!classic) return {};
+      const groups = { ground: ["ground", "turf", "ground-detail", "near-ground"], trees: ["wood", "shoots"], understory: ["shrubs", "succulents", "flowers", "blades"], rocks: ["rock"] };
+      const named = new Set(Object.values(groups).flat());
+      const out = { ground: [], trees: [], understory: [], rocks: [], actors: [] };
+      const seen = new Set();
+      L.scene.traverse((o) => {
+        for (const m of [o.material].flat()) {
+          if (!m || seen.has(m)) continue;
+          seen.add(m);
+          const part = Object.keys(groups).find((k) => groups[k].includes(m.name));
+          if (part) out[part].push(m);
+          else if (!named.has(m.name) && (o.isMesh || o.isPoints)) out.actors.push(m);
+        }
+      });
+      return (kit.partMaterials = out);
+    },
+    hide(part, off) {
+      if (part === "msaa") {
+        L.setQuality({ ...s.settings, msaa: off ? 0 : s.settings.msaa });
+        L.resize(innerWidth, innerHeight, s.sizes.land);
+        return;
+      }
+      if (part === "landPixelsHalf") {
+        const [w, h] = s.sizes.land;
+        L.resize(innerWidth, innerHeight, off ? [Math.round(w * Math.SQRT1_2), Math.round(h * Math.SQRT1_2)] : [w, h]);
+        return;
+      }
+      for (const m of (kit.partMaterials ?? kit.parts())[part] ?? []) m.visible = !off;
     },
     // Free-running window: marks, then reads back what was recorded since.
     mark() {

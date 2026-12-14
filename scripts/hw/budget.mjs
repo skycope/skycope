@@ -29,6 +29,7 @@ const setup = {
   pulse: `__kit.weather("clear"); __kit.time(1290); (() => { const p = __kit.shore(${HOME}, 2); __kit.place(p.x, p.z, p.out, 0.25, 3.4); })(); __kit.keys([]); setTimeout(() => skycope.magic.wake("tideglow"), 1800); setTimeout(() => skycope.magic.wake("fireflies"), 4500)`,
   boat: `__kit.weather("clear"); __kit.time(750); (() => { const r = skycope.boat.ride; r.ride.state = "aboard"; r.ride.t = 0; r.ride.still = 0; })(); __kit.keys(["w"])`,
   storm: `__kit.weather("storm"); __kit.time(750); __kit.place(73, 49, 0.9, 0.22, 4.2); __kit.keys(["w", "shift"])`,
+  seaback: `__kit.weather("clear"); __kit.time(1050); (() => { const p = __kit.shore(-1.2, -20); __kit.place(p.x, p.z, p.out + Math.PI, 0.2, 3.4); })(); __kit.keys(["a"])`,
   swim: `__kit.weather("clear"); __kit.time(750); (() => { const p = __kit.shore(${HOME}, -7); __kit.place(p.x, p.z, p.along, 0.3, 3.4); })(); __kit.keys(["w"])`,
 };
 const SHORE = `__kit.shore = (t, inland) => {
@@ -59,11 +60,27 @@ try {
     await tab.evaluate(`await __kit.pause()`);
     await tab.evaluate(`__kit.step(6)`);
     const whole = [], cpu = [];
+    await tab.evaluate(`skycope.atmosphereTimings = []; if (skycope.landscape.native?.timings) skycope.landscape.native.timings.samples.length = 0; true`);
     for (let i = 0; i < 9; i++) { const [a, b] = await tab.evaluate(`await __kit.bench(8)`); whole.push(a); cpu.push(b); }
+    await sleep(100);
+    // Pass timers while the GPU is kept busy (frames back to back): closer
+    // to the work itself than the vsynced timers above.
+    const busy = await tab.evaluate(`await __kit.sync(), skycope.passReport().map((r) => r.pass + " " + r.p50Ms.toFixed(2)).join(" | ")`);
     let split = null;
     if (has("split")) {
       split = {};
       const parts = await tab.evaluate(`__kit.parts ? Object.keys(__kit.parts()) : []`);
+      if (parts.length) {
+        parts.push("msaa", "landPixelsHalf");
+        // One whole sun-shadow refresh (its slices), against frames without.
+        const delta = [];
+        for (let i = 0; i < 7; i++) {
+          const [off] = await tab.evaluate(`await __kit.bench(4)`);
+          const [on] = await tab.evaluate(`Object.assign(skycope.landscape.shadows, { pending: true, slice: 0, jump: false, again: false }), await __kit.bench(4)`);
+          delta.push((on - off) * 4);
+        }
+        split.shadowRefreshTotal = r2(median(delta));
+      }
       for (const part of parts) {
         const delta = [];
         for (let i = 0; i < 7; i++) {
@@ -92,7 +109,7 @@ try {
     if (row.mesh) console.log(`  GL mesh layer GPU p50 ${row.mesh.p50} p95 ${row.mesh.p95} (n ${row.mesh.n}; submit cpu ${row.mesh.submit})`);
     console.log(`  WebGPU passes ${Object.entries(pass).map(([k, p]) => `${k} ${p ? `${p.p50}/${p.p95} (n${p.n})` : "-"}`).join(" | ")} sum p50 ${sumP50}`);
     if (row.report?.length) console.log(`  passReport ${row.report.map((r) => `${r.group}.${r.pass} n${r.samples} ${r2(r.p50Ms)}/${r2(r.p95Ms)}/${r2(r.maxMs)}`).join(" | ")}${row.island ? ` busy ${row.island.busy} failed ${row.island.failed}` : ""}`);
-    console.log(`  unthrottled whole frame ${row.whole.p50} ms (min ${row.whole.min} max ${row.whole.max}), cpu ${row.wholeCpu} ms`);
+    console.log(`  unthrottled whole frame ${row.whole.p50} ms (min ${row.whole.min} max ${row.whole.max}), cpu ${row.wholeCpu} ms; pass p50 while busy: ${busy}`);
     if (split) console.log(`  split (whole-frame ms saved by hiding): ${JSON.stringify(split)}`);
     if (row.events.length) console.log(`  events ${[...new Set(row.events)].map((k) => `${k}×${row.events.filter((e) => e === k).length}`).join(" ")}`);
   }

@@ -23,5 +23,5 @@ if (ref !== "WORK") {
   if (range) execFileSync("sh", ["-c", `git diff ${range} -- src tests | patch -p1 -d "${src}"`], { cwd: ROOT, stdio: "inherit" });
 }
 rmSync(out, { recursive: true, force: true });
-execFileSync(process.execPath, [join(ROOT, "node_modules/vite/bin/vite.js"), "build", "--base", `/${name}/`, "--outDir", out, "--logLevel", "error"], { cwd: src, stdio: "inherit" });
+execFileSync(process.execPath, [join(ROOT, "node_modules/vite/bin/vite.js"), "build", "--base", `/${name}/`, "--outDir", out, "--logLevel", "error", ...(process.env.HW_NOMINIFY ? ["--minify", "false"] : [])], { cwd: src, stdio: "inherit" });
 console.log(`built ${ref} -> ${out}`);
