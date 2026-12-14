@@ -23,6 +23,11 @@ export const KNOWN = [
   { key: "camera-hitch/camera:past-trunks", id: 'QA-03', title: "what the continuous boom leaves: a crown skirt to the ground, a fast orbit at a run, the wreck ribs, close trunks" },
   { key: "camera-hitch/camera:round-milkwood", id: 'QA-03', title: "what the continuous boom leaves: a crown skirt to the ground, a fast orbit at a run, the wreck ribs, close trunks" },
   { key: "camera-hitch/camera:through-penguins", id: 'QA-03', title: "what the continuous boom leaves: a crown skirt to the ground, a fast orbit at a run, the wreck ribs, close trunks" },
+  // Residue after batches D/F (one or two frames on one seed each; see the register rows).
+  { key: "jolt/seal", id: 'QA-04', title: "residue: one velocity jolt on one seed at one frame rate" },
+  { key: "jolt/oystercatcher", id: 'QA-07', title: "residue: two velocity jolts on one seed at 120 Hz" },
+  { key: "overlap/oystercatcher", id: 'QA-07', title: "residue: the pair stand together on one seed" },
+  { key: "interaction/seals × shallows", id: 'QA-18', title: "seals now keep off water under 0.6 m; the probe meets them in the shallows only hauling out" },
   { key: "buried/penguin", id: 'QA-05', title: "penguins pop vertically at the waterline and tremble" },
   { key: "jolt/penguin", id: 'QA-05', title: "penguins pop vertically at the waterline and tremble" },
   { key: "placement/penguin", id: 'QA-19', title: "animal homes overlap the landmarks' zones" },

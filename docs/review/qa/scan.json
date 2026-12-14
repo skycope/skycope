@@ -10,85 +10,6 @@
  ],
  "findings": [
   {
-   "key": "floating/penguin",
-   "rule": "floating",
-   "class": "penguin",
-   "severity": 3,
-   "seeds": [
-    1847,
-    1,
-    42,
-    128,
-    755,
-    889,
-    2026
-   ],
-   "hz": [
-    60,
-    30,
-    120
-   ],
-   "message": "penguin afloat rides on top of the water: its underside is at or above the surface in 39% of its frames at sea (up to 0.35 m clear), so the whole body shows dry",
-   "at": [
-    -17.4,
-    0.2,
-    39.1
-   ],
-   "count": 11,
-   "seed": 1847
-  },
-  {
-   "key": "floating/seal",
-   "rule": "floating",
-   "class": "seal",
-   "severity": 3,
-   "seeds": [
-    1847,
-    1,
-    42,
-    128,
-    755,
-    889,
-    2026
-   ],
-   "hz": [
-    60,
-    30,
-    120
-   ],
-   "message": "seal swims with only 41% of its height under water: it lies on the sea as on a rock, body dry (a swimming seal shows its head and back)",
-   "count": 9,
-   "seed": 1847
-  },
-  {
-   "key": "heading-snap/standing-gull",
-   "rule": "heading-snap",
-   "class": "standing-gull",
-   "severity": 3,
-   "seeds": [
-    1847,
-    1,
-    42,
-    128,
-    755,
-    889,
-    2026
-   ],
-   "hz": [
-    60,
-    30,
-    120
-   ],
-   "message": "standing-gull turned more than 50° in a single frame 61× at 60 Hz (first: -57° at t=5.68s)",
-   "at": [
-    25.5,
-    0,
-    7.6
-   ],
-   "count": 9,
-   "seed": 1847
-  },
-  {
    "key": "jolt/wisp",
    "rule": "jolt",
    "class": "wisp",
@@ -107,7 +28,7 @@
     30,
     120
    ],
-   "message": "the wisp's velocity jolted (over 90 m/s², 0.6 m/s in a frame) 48× at 60 Hz (first: stop, mode lead→lead, t=6.3s, step 0.01 m)",
+   "message": "the wisp's velocity jolted (over 90 m/s², 0.6 m/s in a frame) 47× at 60 Hz (first: stop, mode lead→lead, t=6.3s, step 0.01 m)",
    "at": [
     -9.5,
     1.71,
@@ -165,27 +86,6 @@
    "seed": 1847
   },
   {
-   "key": "placement/penguin",
-   "rule": "placement",
-   "class": "penguin",
-   "severity": 3,
-   "seeds": [
-    1847,
-    755,
-    889,
-    2026
-   ],
-   "hz": [],
-   "message": "the penguins live inside the wreck's zone (their ground overlaps it by 11.7 m): animals stand among its parts and a chase ends in them",
-   "at": [
-    -5.109813992644943,
-    0,
-    36.15699361243085
-   ],
-   "count": 4,
-   "seed": 1847
-  },
-  {
    "key": "camera-hitch/camera:past-trunks",
    "rule": "camera-hitch",
    "class": "camera:past-trunks",
@@ -203,44 +103,23 @@
    "seed": 1847
   },
   {
-   "key": "placement/seal",
+   "key": "placement/penguin",
    "rule": "placement",
-   "class": "seal",
-   "severity": 3,
-   "seeds": [
-    1,
-    2026
-   ],
-   "hz": [],
-   "message": "the seals live inside the pool's zone (their ground overlaps it by 6.5 m): animals stand among its parts and a chase ends in them",
-   "at": [
-    128.07035588342316,
-    0,
-    100.49766036208275
-   ],
-   "count": 2,
-   "seed": 1
-  },
-  {
-   "key": "teleport/penguin",
-   "rule": "teleport",
    "class": "penguin",
    "severity": 3,
    "seeds": [
-    42,
-    755
+    755,
+    889
    ],
-   "hz": [
-    60
-   ],
-   "message": "penguin jumped 1.51 m in one frame 5× at 60 Hz (first: instance 6 at t=68.82s, -9.4,-0.12,28.6 → -9.4,1.4,28.6, 74 m from the eye)",
+   "hz": [],
+   "message": "the penguins live inside the boat's zone (their ground overlaps it by 7.8 m): animals stand among its parts and a chase ends in them",
    "at": [
-    -9.4,
-    1.4,
-    28.6
+    38.95997838980643,
+    0,
+    15.068643778021098
    ],
    "count": 2,
-   "seed": 42
+   "seed": 755
   },
   {
    "key": "camera-bound/camera:orbit-while-running",
@@ -390,34 +269,6 @@
    "seed": 1847
   },
   {
-   "key": "heading-snap/butterfly",
-   "rule": "heading-snap",
-   "class": "butterfly",
-   "severity": 2,
-   "seeds": [
-    1847,
-    1,
-    42,
-    128,
-    755,
-    889,
-    2026
-   ],
-   "hz": [
-    60,
-    30,
-    120
-   ],
-   "message": "butterfly turned more than 50° in a single frame 51× at 60 Hz (first: -180° at t=6.35s)",
-   "at": [
-    58.6,
-    0,
-    44.9
-   ],
-   "count": 9,
-   "seed": 1847
-  },
-  {
    "key": "interaction/penguins × wet sand",
    "rule": "interaction",
    "class": "penguins × wet sand",
@@ -434,169 +285,24 @@
    "hz": [],
    "message": "penguins in wet sand: nothing answers at all (no ripple, wake, spray, wetness or sound)",
    "count": 7,
-   "seed": 42
+   "seed": 755
   },
   {
-   "key": "scale/oystercatcher",
-   "rule": "scale",
-   "class": "oystercatcher",
+   "key": "interaction/seals × shallows",
+   "rule": "interaction",
+   "class": "seals × shallows",
    "severity": 2,
    "seeds": [
     1847,
     1,
     42,
     128,
-    755,
-    889,
-    2026
-   ],
-   "hz": [],
-   "message": "oystercatcher length is 0.35 m at life size (0.49 m drawn); a real African oystercatcher is 0.42–0.5 m",
-   "count": 7,
-   "seed": 1847
-  },
-  {
-   "key": "scale/standing-gull",
-   "rule": "scale",
-   "class": "standing-gull",
-   "severity": 2,
-   "seeds": [
-    1847,
-    1,
-    42,
-    128,
-    755,
-    889,
-    2026
-   ],
-   "hz": [],
-   "message": "standing-gull length is 0.46 m at life size (0.64 m drawn); a real kelp gull (standing) is 0.54–0.65 m",
-   "count": 7,
-   "seed": 1847
-  },
-  {
-   "key": "speed/penguin",
-   "rule": "speed",
-   "class": "penguin",
-   "severity": 2,
-   "seeds": [
-    1847,
-    1,
-    42,
-    128,
-    755,
-    889,
-    2026
-   ],
-   "hz": [
-    60,
-    120
-   ],
-   "message": "penguin reached 13.6 m/s at 60 Hz (instance 13 at t=114.13s, -16.8,-0.16,37.14 → -16.8,0.06,37.11 in one frame); a real one tops out near 6.0 m/s (8.4 drawn)",
-   "at": [
-    -16.8,
-    0.06,
-    37.11
-   ],
-   "count": 8,
-   "seed": 1847
-  },
-  {
-   "key": "speed/standing-gull",
-   "rule": "speed",
-   "class": "standing-gull",
-   "severity": 2,
-   "seeds": [
-    1847,
-    1,
-    42,
-    128,
-    755,
-    889,
-    2026
-   ],
-   "hz": [
-    60,
-    120
-   ],
-   "message": "standing-gull reached 64.1 m/s at 60 Hz (instance 3 at t=283.9s, -8.8,1.13,39.29 → -8.81,0.06,39.31 in one frame); a real one tops out near 16.0 m/s (22.4 drawn)",
-   "at": [
-    -8.81,
-    0.06,
-    39.31
-   ],
-   "count": 8,
-   "seed": 1847
-  },
-  {
-   "key": "buried/oystercatcher",
-   "rule": "buried",
-   "class": "oystercatcher",
-   "severity": 2,
-   "seeds": [
-    1847,
-    1,
-    42,
-    755,
-    889,
-    2026
-   ],
-   "hz": [
-    60,
-    30,
-    120
-   ],
-   "message": "oystercatcher was 3.34 m inside the ground or a rock (19.9% of frames): it walks through what the cat walks over",
-   "at": [
-    54.7,
-    0.13,
-    22.9
-   ],
-   "count": 8,
-   "seed": 1847
-  },
-  {
-   "key": "jitter/penguin",
-   "rule": "jitter",
-   "class": "penguin",
-   "severity": 2,
-   "seeds": [
-    1847,
-    1,
-    42,
-    128,
-    755,
-    2026
-   ],
-   "hz": [
-    60,
-    30,
-    120
-   ],
-   "message": "penguin heading trembles (reverses every frame at over 90°/s for 4+ frames) 22.7× a minute per animal at 60 Hz",
-   "count": 10,
-   "seed": 1847
-  },
-  {
-   "key": "placement/tortoise",
-   "rule": "placement",
-   "class": "tortoise",
-   "severity": 2,
-   "seeds": [
-    1847,
-    1,
-    42,
     755,
     2026
    ],
    "hz": [],
-   "message": "the tortoises live inside the home-lantern's zone (their ground overlaps it by 1.1 m): animals stand among its parts and a chase ends in them",
-   "at": [
-    11.317121907479544,
-    0,
-    15.997072303706373
-   ],
-   "count": 5,
+   "message": "seals in shallows: nothing answers at all (no ripple, wake, spray, wetness or sound)",
+   "count": 6,
    "seed": 1847
   },
   {
@@ -605,39 +311,44 @@
    "class": "penguin",
    "severity": 2,
    "seeds": [
-    42
+    1847,
+    42,
+    755,
+    2026
    ],
    "hz": [
+    30,
     60
    ],
-   "message": "penguin was 1.32 m inside the ground or a rock (7.2% of frames): it walks through what the cat walks over",
+   "message": "penguin was 0.62 m inside the ground or a rock (3.9% of frames): it walks through what the cat walks over",
    "at": [
-    -7.4,
-    -0.03,
-    28.2
+    45.6,
+    -0.3,
+    14.5
    ],
-   "count": 1,
-   "seed": 42
+   "count": 4,
+   "seed": 1847
   },
   {
-   "key": "buried/standing-gull",
-   "rule": "buried",
-   "class": "standing-gull",
+   "key": "jolt/penguin",
+   "rule": "jolt",
+   "class": "penguin",
    "severity": 2,
    "seeds": [
+    1847,
     755
    ],
    "hz": [
     60
    ],
-   "message": "standing-gull was 1.12 m inside the ground or a rock (3.2% of frames): it walks through what the cat walks over",
+   "message": "penguin changed velocity by over 4 m/s in a single frame 1× at 60 Hz (worst: 4.6 m/s, instance 11 at t=89.4s): its pose was set, not moved on",
    "at": [
-    37.8,
-    0.37,
-    15.5
+    49.3,
+    0.22,
+    20.6
    ],
-   "count": 1,
-   "seed": 755
+   "count": 2,
+   "seed": 1847
   },
   {
    "key": "camera-hitch/camera:orbit-while-running",
@@ -700,9 +411,49 @@
    "seed": 1
   },
   {
-   "key": "overlap/seal",
-   "rule": "overlap",
+   "key": "jolt/oystercatcher",
+   "rule": "jolt",
+   "class": "oystercatcher",
+   "severity": 2,
+   "seeds": [
+    1847
+   ],
+   "hz": [
+    120
+   ],
+   "message": "oystercatcher changed velocity by over 4 m/s in a single frame 2× at 120 Hz (worst: 6.1 m/s, instance 1 at t=849.43s): its pose was set, not moved on",
+   "at": [
+    -7.9,
+    0.06,
+    36.2
+   ],
+   "count": 1,
+   "seed": 1847
+  },
+  {
+   "key": "jolt/seal",
+   "rule": "jolt",
    "class": "seal",
+   "severity": 2,
+   "seeds": [
+    1847
+   ],
+   "hz": [
+    30
+   ],
+   "message": "seal changed velocity by over 4 m/s in a single frame 1× at 30 Hz (worst: 5 m/s, instance 4 at t=555.6s): its pose was set, not moved on",
+   "at": [
+    -17.5,
+    -0.41,
+    49.4
+   ],
+   "count": 1,
+   "seed": 1847
+  },
+  {
+   "key": "overlap/oystercatcher",
+   "rule": "overlap",
+   "class": "oystercatcher",
    "severity": 2,
    "seeds": [
     2026
@@ -710,7 +461,7 @@
    "hz": [
     60
    ],
-   "message": "two seals are within a fifth of a body length of each other, centre to centre, in 6% of frames (closest 0.03 body lengths): one inside another",
+   "message": "two oystercatchers are within a fifth of a body length of each other, centre to centre, in 21% of frames (closest 0.04 body lengths): one inside another",
    "count": 1,
    "seed": 2026
   },
@@ -793,26 +544,6 @@
    "seed": 1847
   },
   {
-   "key": "speed/oystercatcher",
-   "rule": "speed",
-   "class": "oystercatcher",
-   "severity": 2,
-   "seeds": [
-    1847
-   ],
-   "hz": [
-    120
-   ],
-   "message": "oystercatcher reached 41.8 m/s at 120 Hz (instance 0 at t=855.98s, -9.27,0.43,41.53 → -9.28,0.08,41.53 in one frame); a real one tops out near 16.0 m/s (22.4 drawn)",
-   "at": [
-    -9.28,
-    0.08,
-    41.53
-   ],
-   "count": 1,
-   "seed": 1847
-  },
-  {
    "key": "bulk/dolphin",
    "rule": "bulk",
    "class": "dolphin",
@@ -829,34 +560,6 @@
    "hz": [],
    "message": "dolphin body is 56.0 litres at life size; a real dusky / common dolphin weighs 70–150 kg: thin (0.89× the least it should displace)",
    "count": 7,
-   "seed": 1847
-  },
-  {
-   "key": "buried/crab",
-   "rule": "buried",
-   "class": "crab",
-   "severity": 1,
-   "seeds": [
-    1847,
-    1,
-    42,
-    128,
-    755,
-    889,
-    2026
-   ],
-   "hz": [
-    60,
-    30,
-    120
-   ],
-   "message": "crab was 3.92 m inside the ground or a rock (18.1% of frames): it walks through what the cat walks over",
-   "at": [
-    127,
-    0.52,
-    69.8
-   ],
-   "count": 9,
    "seed": 1847
   },
   {
@@ -961,44 +664,6 @@
    ],
    "hz": [],
    "message": "penguins in shallows: answers with pose, ripple but not spray, sound",
-   "count": 7,
-   "seed": 1847
-  },
-  {
-   "key": "scale/cormorant-flock",
-   "rule": "scale",
-   "class": "cormorant-flock",
-   "severity": 1,
-   "seeds": [
-    1847,
-    1,
-    42,
-    128,
-    755,
-    889,
-    2026
-   ],
-   "hz": [],
-   "message": "cormorant-flock span is 0.68 m at life size (0.95 m drawn); a real Cape cormorant (flying) is 0.95–1.1 m",
-   "count": 7,
-   "seed": 1847
-  },
-  {
-   "key": "scale/gull-flock",
-   "rule": "scale",
-   "class": "gull-flock",
-   "severity": 1,
-   "seeds": [
-    1847,
-    1,
-    42,
-    128,
-    755,
-    889,
-    2026
-   ],
-   "hz": [],
-   "message": "gull-flock span is 0.89 m at life size (1.25 m drawn); a real kelp gull (soaring) is 1.25–1.42 m",
    "count": 7,
    "seed": 1847
   },
@@ -1121,23 +786,6 @@
    "seed": 1847
   },
   {
-   "key": "interaction/cat × wet sand",
-   "rule": "interaction",
-   "class": "cat × wet sand",
-   "severity": 1,
-   "seeds": [
-    1,
-    42,
-    128,
-    755,
-    2026
-   ],
-   "hz": [],
-   "message": "cat never met wet sand in the probe (not measured)",
-   "count": 5,
-   "seed": 1
-  },
-  {
    "key": "buried/blades",
    "rule": "buried",
    "class": "blades",
@@ -1159,20 +807,20 @@
    "seed": 42
   },
   {
-   "key": "interaction/seals × shallows",
+   "key": "interaction/cat × wet sand",
    "rule": "interaction",
-   "class": "seals × shallows",
+   "class": "cat × wet sand",
    "severity": 1,
    "seeds": [
-    1847,
+    1,
     42,
     128,
     755
    ],
    "hz": [],
-   "message": "seals never met shallows in the probe (not measured)",
+   "message": "cat never met wet sand in the probe (not measured)",
    "count": 4,
-   "seed": 1847
+   "seed": 1
   },
   {
    "key": "buried/succulents",
@@ -1193,29 +841,6 @@
    ],
    "count": 3,
    "seed": 42
-  },
-  {
-   "key": "speed/butterfly",
-   "rule": "speed",
-   "class": "butterfly",
-   "severity": 1,
-   "seeds": [
-    1847,
-    1,
-    755
-   ],
-   "hz": [
-    120,
-    60
-   ],
-   "message": "butterfly reached 27.4 m/s at 120 Hz (instance 13 at t=678.9s, 3.56,7.82,15.66 → 3.75,7.82,15.78 in one frame); a real one tops out near 5.0 m/s (7.0 drawn)",
-   "at": [
-    3.75,
-    7.82,
-    15.78
-   ],
-   "count": 3,
-   "seed": 1847
   },
   {
    "key": "buried/turf",
@@ -1294,18 +919,18 @@
     "real": "kelp gull (soaring)",
     "measure": "span",
     "count": 1,
-    "built": 1.25,
-    "life": 0.893,
+    "built": 1.89,
+    "life": 1.35,
     "realRange": [
      1.25,
      1.42
     ],
-    "ratio": 0.67,
-    "litres": 0.13,
+    "ratio": 1.01,
+    "litres": 0.5,
     "realMass": null,
     "plump": null,
     "drawn": 1.4,
-    "vsCat": 3.57,
+    "vsCat": 5.4,
     "vsCatReal": [
      4.63,
      6.17
@@ -1317,18 +942,18 @@
     "real": "Cape cormorant (flying)",
     "measure": "span",
     "count": 1,
-    "built": 0.95,
-    "life": 0.679,
+    "built": 1.4,
+    "life": 1,
     "realRange": [
      0.95,
      1.1
     ],
-    "ratio": 0.66,
-    "litres": 0.18,
+    "ratio": 0.98,
+    "litres": 0.63,
     "realMass": null,
     "plump": null,
     "drawn": 1.4,
-    "vsCat": 2.71,
+    "vsCat": 4,
     "vsCatReal": [
      3.52,
      4.78
@@ -1402,18 +1027,18 @@
     "real": "cabbage white / painted lady",
     "measure": "span",
     "count": 1,
-    "built": 0.068,
-    "life": 0.049,
+    "built": 0.095,
+    "life": 0.068,
     "realRange": [
      0.045,
      0.07
     ],
-    "ratio": 0.84,
+    "ratio": 1.18,
     "litres": 0,
     "realMass": null,
     "plump": null,
     "drawn": 1.4,
-    "vsCat": 0.19,
+    "vsCat": 0.27,
     "vsCatReal": [
      0.17,
      0.3
@@ -1425,18 +1050,18 @@
     "real": "ghost crab (legs out)",
     "measure": "span",
     "count": 1,
-    "built": 0.088,
-    "life": 0.063,
+    "built": 0.123,
+    "life": 0.088,
     "realRange": [
      0.06,
      0.12
     ],
-    "ratio": 0.7,
-    "litres": 0.01,
+    "ratio": 0.98,
+    "litres": 0.02,
     "realMass": null,
     "plump": null,
     "drawn": 1.4,
-    "vsCat": 0.25,
+    "vsCat": 0.35,
     "vsCatReal": [
      0.22,
      0.52
@@ -1448,26 +1073,26 @@
     "real": "kelp gull (standing)",
     "measure": "length",
     "count": 1,
-    "built": 0.637,
-    "life": 0.455,
+    "built": 0.846,
+    "life": 0.604,
     "realRange": [
      0.54,
      0.65
     ],
-    "ratio": 0.76,
-    "litres": 2.28,
+    "ratio": 1.02,
+    "litres": 3.3,
     "realMass": [
      0.9,
      1.35
     ],
-    "plump": 2.03,
+    "plump": 2.94,
     "drawn": 1.4,
-    "vsCat": 1.82,
+    "vsCat": 2.42,
     "vsCatReal": [
      2,
      2.83
     ],
-    "massVsCat": 0.42,
+    "massVsCat": 0.6,
     "massVsCatReal": [
      0.16,
      0.38
@@ -1479,14 +1104,14 @@
     "real": "African penguin (standing)",
     "measure": "height",
     "count": 1,
-    "built": 0.664,
+    "built": 0.665,
     "life": 0.475,
     "realRange": [
      0.45,
      0.6
     ],
     "ratio": 0.9,
-    "litres": 5.42,
+    "litres": 5.44,
     "realMass": [
      2.2,
      3.7
@@ -1510,26 +1135,26 @@
     "real": "Cape fur seal",
     "measure": "length",
     "count": 1,
-    "built": 2.762,
-    "life": 1.973,
+    "built": 2.791,
+    "life": 1.994,
     "realRange": [
      1.2,
      2.3
     ],
-    "ratio": 1.13,
-    "litres": 177.89,
+    "ratio": 1.14,
+    "litres": 183.58,
     "realMass": [
      40,
      300
     ],
-    "plump": 1.05,
+    "plump": 1.08,
     "drawn": 1.4,
-    "vsCat": 7.89,
+    "vsCat": 7.97,
     "vsCatReal": [
      4.44,
      10
     ],
-    "massVsCat": 32.4,
+    "massVsCat": 33.44,
     "massVsCatReal": [
      7.27,
      83.33
@@ -1603,26 +1228,26 @@
     "real": "African oystercatcher",
     "measure": "length",
     "count": 1,
-    "built": 0.488,
-    "life": 0.348,
+    "built": 0.621,
+    "life": 0.443,
     "realRange": [
      0.42,
      0.5
     ],
-    "ratio": 0.76,
-    "litres": 1.53,
+    "ratio": 0.96,
+    "litres": 2.03,
     "realMass": [
      0.58,
      0.8
     ],
-    "plump": 2.22,
+    "plump": 2.95,
     "drawn": 1.4,
-    "vsCat": 1.39,
+    "vsCat": 1.77,
     "vsCatReal": [
      1.56,
      2.17
     ],
-    "massVsCat": 0.28,
+    "massVsCat": 0.37,
     "massVsCatReal": [
      0.11,
      0.22
@@ -1634,18 +1259,18 @@
     "real": "kelp gull (soaring)",
     "measure": "span",
     "count": 1,
-    "built": 1.25,
-    "life": 0.893,
+    "built": 1.89,
+    "life": 1.35,
     "realRange": [
      1.25,
      1.42
     ],
-    "ratio": 0.67,
-    "litres": 0.13,
+    "ratio": 1.01,
+    "litres": 0.5,
     "realMass": null,
     "plump": null,
     "drawn": 1.4,
-    "vsCat": 3.57,
+    "vsCat": 5.4,
     "vsCatReal": [
      4.63,
      6.17
@@ -1657,18 +1282,18 @@
     "real": "Cape cormorant (flying)",
     "measure": "span",
     "count": 1,
-    "built": 0.95,
-    "life": 0.679,
+    "built": 1.4,
+    "life": 1,
     "realRange": [
      0.95,
      1.1
     ],
-    "ratio": 0.66,
-    "litres": 0.18,
+    "ratio": 0.98,
+    "litres": 0.63,
     "realMass": null,
     "plump": null,
     "drawn": 1.4,
-    "vsCat": 2.71,
+    "vsCat": 4,
     "vsCatReal": [
      3.52,
      4.78
@@ -1742,18 +1367,18 @@
     "real": "cabbage white / painted lady",
     "measure": "span",
     "count": 1,
-    "built": 0.068,
-    "life": 0.049,
+    "built": 0.095,
+    "life": 0.068,
     "realRange": [
      0.045,
      0.07
     ],
-    "ratio": 0.84,
+    "ratio": 1.18,
     "litres": 0,
     "realMass": null,
     "plump": null,
     "drawn": 1.4,
-    "vsCat": 0.19,
+    "vsCat": 0.27,
     "vsCatReal": [
      0.17,
      0.3
@@ -1765,18 +1390,18 @@
     "real": "ghost crab (legs out)",
     "measure": "span",
     "count": 1,
-    "built": 0.088,
-    "life": 0.063,
+    "built": 0.123,
+    "life": 0.088,
     "realRange": [
      0.06,
      0.12
     ],
-    "ratio": 0.7,
-    "litres": 0.01,
+    "ratio": 0.98,
+    "litres": 0.02,
     "realMass": null,
     "plump": null,
     "drawn": 1.4,
-    "vsCat": 0.25,
+    "vsCat": 0.35,
     "vsCatReal": [
      0.22,
      0.52
@@ -1788,26 +1413,26 @@
     "real": "kelp gull (standing)",
     "measure": "length",
     "count": 1,
-    "built": 0.636,
-    "life": 0.454,
+    "built": 0.855,
+    "life": 0.611,
     "realRange": [
      0.54,
      0.65
     ],
-    "ratio": 0.76,
-    "litres": 2.27,
+    "ratio": 1.03,
+    "litres": 3.42,
     "realMass": [
      0.9,
      1.35
     ],
-    "plump": 2.02,
+    "plump": 3.04,
     "drawn": 1.4,
-    "vsCat": 1.82,
+    "vsCat": 2.44,
     "vsCatReal": [
      2,
      2.83
     ],
-    "massVsCat": 0.41,
+    "massVsCat": 0.62,
     "massVsCatReal": [
      0.16,
      0.38
@@ -1850,26 +1475,26 @@
     "real": "Cape fur seal",
     "measure": "length",
     "count": 1,
-    "built": 2.842,
-    "life": 2.03,
+    "built": 2.777,
+    "life": 1.983,
     "realRange": [
      1.2,
      2.3
     ],
-    "ratio": 1.16,
-    "litres": 193.81,
+    "ratio": 1.13,
+    "litres": 180.72,
     "realMass": [
      40,
      300
     ],
-    "plump": 1.14,
+    "plump": 1.06,
     "drawn": 1.4,
-    "vsCat": 8.12,
+    "vsCat": 7.93,
     "vsCatReal": [
      4.44,
      10
     ],
-    "massVsCat": 35.3,
+    "massVsCat": 32.92,
     "massVsCatReal": [
      7.27,
      83.33
@@ -1943,26 +1568,26 @@
     "real": "African oystercatcher",
     "measure": "length",
     "count": 1,
-    "built": 0.488,
-    "life": 0.348,
+    "built": 0.621,
+    "life": 0.443,
     "realRange": [
      0.42,
      0.5
     ],
-    "ratio": 0.76,
-    "litres": 1.53,
+    "ratio": 0.96,
+    "litres": 2.03,
     "realMass": [
      0.58,
      0.8
     ],
-    "plump": 2.22,
+    "plump": 2.95,
     "drawn": 1.4,
-    "vsCat": 1.39,
+    "vsCat": 1.77,
     "vsCatReal": [
      1.56,
      2.17
     ],
-    "massVsCat": 0.28,
+    "massVsCat": 0.37,
     "massVsCatReal": [
      0.11,
      0.22
@@ -1974,18 +1599,18 @@
     "real": "kelp gull (soaring)",
     "measure": "span",
     "count": 1,
-    "built": 1.25,
-    "life": 0.893,
+    "built": 1.89,
+    "life": 1.35,
     "realRange": [
      1.25,
      1.42
     ],
-    "ratio": 0.67,
-    "litres": 0.13,
+    "ratio": 1.01,
+    "litres": 0.5,
     "realMass": null,
     "plump": null,
     "drawn": 1.4,
-    "vsCat": 3.57,
+    "vsCat": 5.4,
     "vsCatReal": [
      4.63,
      6.17
@@ -1997,18 +1622,18 @@
     "real": "Cape cormorant (flying)",
     "measure": "span",
     "count": 1,
-    "built": 0.95,
-    "life": 0.679,
+    "built": 1.4,
+    "life": 1,
     "realRange": [
      0.95,
      1.1
     ],
-    "ratio": 0.66,
-    "litres": 0.18,
+    "ratio": 0.98,
+    "litres": 0.63,
     "realMass": null,
     "plump": null,
     "drawn": 1.4,
-    "vsCat": 2.71,
+    "vsCat": 4,
     "vsCatReal": [
      3.52,
      4.78
@@ -2082,18 +1707,18 @@
     "real": "cabbage white / painted lady",
     "measure": "span",
     "count": 1,
-    "built": 0.068,
-    "life": 0.049,
+    "built": 0.095,
+    "life": 0.068,
     "realRange": [
      0.045,
      0.07
     ],
-    "ratio": 0.84,
+    "ratio": 1.18,
     "litres": 0,
     "realMass": null,
     "plump": null,
     "drawn": 1.4,
-    "vsCat": 0.19,
+    "vsCat": 0.27,
     "vsCatReal": [
      0.17,
      0.3
@@ -2105,18 +1730,18 @@
     "real": "ghost crab (legs out)",
     "measure": "span",
     "count": 1,
-    "built": 0.088,
-    "life": 0.063,
+    "built": 0.123,
+    "life": 0.088,
     "realRange": [
      0.06,
      0.12
     ],
-    "ratio": 0.7,
-    "litres": 0.01,
+    "ratio": 0.98,
+    "litres": 0.02,
     "realMass": null,
     "plump": null,
     "drawn": 1.4,
-    "vsCat": 0.25,
+    "vsCat": 0.35,
     "vsCatReal": [
      0.22,
      0.52
@@ -2128,26 +1753,26 @@
     "real": "kelp gull (standing)",
     "measure": "length",
     "count": 1,
-    "built": 0.591,
-    "life": 0.422,
+    "built": 0.86,
+    "life": 0.614,
     "realRange": [
      0.54,
      0.65
     ],
-    "ratio": 0.71,
-    "litres": 1.82,
+    "ratio": 1.03,
+    "litres": 3.48,
     "realMass": [
      0.9,
      1.35
     ],
-    "plump": 1.62,
+    "plump": 3.09,
     "drawn": 1.4,
-    "vsCat": 1.69,
+    "vsCat": 2.46,
     "vsCatReal": [
      2,
      2.83
     ],
-    "massVsCat": 0.33,
+    "massVsCat": 0.63,
     "massVsCatReal": [
      0.16,
      0.38
@@ -2190,26 +1815,26 @@
     "real": "Cape fur seal",
     "measure": "length",
     "count": 1,
-    "built": 2.848,
-    "life": 2.034,
+    "built": 2.717,
+    "life": 1.94,
     "realRange": [
      1.2,
      2.3
     ],
-    "ratio": 1.16,
-    "litres": 194.93,
+    "ratio": 1.11,
+    "litres": 169.25,
     "realMass": [
      40,
      300
     ],
-    "plump": 1.15,
+    "plump": 1,
     "drawn": 1.4,
-    "vsCat": 8.14,
+    "vsCat": 7.76,
     "vsCatReal": [
      4.44,
      10
     ],
-    "massVsCat": 35.51,
+    "massVsCat": 30.83,
     "massVsCatReal": [
      7.27,
      83.33
@@ -2283,26 +1908,26 @@
     "real": "African oystercatcher",
     "measure": "length",
     "count": 1,
-    "built": 0.488,
-    "life": 0.348,
+    "built": 0.621,
+    "life": 0.443,
     "realRange": [
      0.42,
      0.5
     ],
-    "ratio": 0.76,
-    "litres": 1.53,
+    "ratio": 0.96,
+    "litres": 2.03,
     "realMass": [
      0.58,
      0.8
     ],
-    "plump": 2.22,
+    "plump": 2.95,
     "drawn": 1.4,
-    "vsCat": 1.39,
+    "vsCat": 1.77,
     "vsCatReal": [
      1.56,
      2.17
     ],
-    "massVsCat": 0.28,
+    "massVsCat": 0.37,
     "massVsCatReal": [
      0.11,
      0.22
@@ -2314,18 +1939,18 @@
     "real": "kelp gull (soaring)",
     "measure": "span",
     "count": 1,
-    "built": 1.25,
-    "life": 0.893,
+    "built": 1.89,
+    "life": 1.35,
     "realRange": [
      1.25,
      1.42
     ],
-    "ratio": 0.67,
-    "litres": 0.13,
+    "ratio": 1.01,
+    "litres": 0.5,
     "realMass": null,
     "plump": null,
     "drawn": 1.4,
-    "vsCat": 3.57,
+    "vsCat": 5.4,
     "vsCatReal": [
      4.63,
      6.17
@@ -2337,18 +1962,18 @@
     "real": "Cape cormorant (flying)",
     "measure": "span",
     "count": 1,
-    "built": 0.95,
-    "life": 0.679,
+    "built": 1.4,
+    "life": 1,
     "realRange": [
      0.95,
      1.1
     ],
-    "ratio": 0.66,
-    "litres": 0.18,
+    "ratio": 0.98,
+    "litres": 0.63,
     "realMass": null,
     "plump": null,
     "drawn": 1.4,
-    "vsCat": 2.71,
+    "vsCat": 4,
     "vsCatReal": [
      3.52,
      4.78
@@ -2422,18 +2047,18 @@
     "real": "cabbage white / painted lady",
     "measure": "span",
     "count": 1,
-    "built": 0.068,
-    "life": 0.049,
+    "built": 0.095,
+    "life": 0.068,
     "realRange": [
      0.045,
      0.07
     ],
-    "ratio": 0.84,
+    "ratio": 1.18,
     "litres": 0,
     "realMass": null,
     "plump": null,
     "drawn": 1.4,
-    "vsCat": 0.19,
+    "vsCat": 0.27,
     "vsCatReal": [
      0.17,
      0.3
@@ -2445,18 +2070,18 @@
     "real": "ghost crab (legs out)",
     "measure": "span",
     "count": 1,
-    "built": 0.088,
-    "life": 0.063,
+    "built": 0.123,
+    "life": 0.088,
     "realRange": [
      0.06,
      0.12
     ],
-    "ratio": 0.7,
-    "litres": 0.01,
+    "ratio": 0.98,
+    "litres": 0.02,
     "realMass": null,
     "plump": null,
     "drawn": 1.4,
-    "vsCat": 0.25,
+    "vsCat": 0.35,
     "vsCatReal": [
      0.22,
      0.52
@@ -2468,26 +2093,26 @@
     "real": "kelp gull (standing)",
     "measure": "length",
     "count": 1,
-    "built": 0.633,
-    "life": 0.452,
+    "built": 0.89,
+    "life": 0.636,
     "realRange": [
      0.54,
      0.65
     ],
-    "ratio": 0.76,
-    "litres": 2.24,
+    "ratio": 1.07,
+    "litres": 3.85,
     "realMass": [
      0.9,
      1.35
     ],
-    "plump": 1.99,
+    "plump": 3.43,
     "drawn": 1.4,
-    "vsCat": 1.81,
+    "vsCat": 2.54,
     "vsCatReal": [
      2,
      2.83
     ],
-    "massVsCat": 0.41,
+    "massVsCat": 0.7,
     "massVsCatReal": [
      0.16,
      0.38
@@ -2530,26 +2155,26 @@
     "real": "Cape fur seal",
     "measure": "length",
     "count": 1,
-    "built": 2.802,
-    "life": 2.002,
+    "built": 2.48,
+    "life": 1.772,
     "realRange": [
      1.2,
      2.3
     ],
-    "ratio": 1.14,
-    "litres": 185.74,
+    "ratio": 1.01,
+    "litres": 128.77,
     "realMass": [
      40,
      300
     ],
-    "plump": 1.09,
+    "plump": 0.76,
     "drawn": 1.4,
-    "vsCat": 8.01,
+    "vsCat": 7.09,
     "vsCatReal": [
      4.44,
      10
     ],
-    "massVsCat": 33.83,
+    "massVsCat": 23.46,
     "massVsCatReal": [
      7.27,
      83.33
@@ -2623,26 +2248,26 @@
     "real": "African oystercatcher",
     "measure": "length",
     "count": 1,
-    "built": 0.488,
-    "life": 0.348,
+    "built": 0.621,
+    "life": 0.443,
     "realRange": [
      0.42,
      0.5
     ],
-    "ratio": 0.76,
-    "litres": 1.53,
+    "ratio": 0.96,
+    "litres": 2.03,
     "realMass": [
      0.58,
      0.8
     ],
-    "plump": 2.22,
+    "plump": 2.95,
     "drawn": 1.4,
-    "vsCat": 1.39,
+    "vsCat": 1.77,
     "vsCatReal": [
      1.56,
      2.17
     ],
-    "massVsCat": 0.28,
+    "massVsCat": 0.37,
     "massVsCatReal": [
      0.11,
      0.22
@@ -2654,18 +2279,18 @@
     "real": "kelp gull (soaring)",
     "measure": "span",
     "count": 1,
-    "built": 1.25,
-    "life": 0.893,
+    "built": 1.89,
+    "life": 1.35,
     "realRange": [
      1.25,
      1.42
     ],
-    "ratio": 0.67,
-    "litres": 0.13,
+    "ratio": 1.01,
+    "litres": 0.5,
     "realMass": null,
     "plump": null,
     "drawn": 1.4,
-    "vsCat": 3.57,
+    "vsCat": 5.4,
     "vsCatReal": [
      4.63,
      6.17
@@ -2677,18 +2302,18 @@
     "real": "Cape cormorant (flying)",
     "measure": "span",
     "count": 1,
-    "built": 0.95,
-    "life": 0.679,
+    "built": 1.4,
+    "life": 1,
     "realRange": [
      0.95,
      1.1
     ],
-    "ratio": 0.66,
-    "litres": 0.18,
+    "ratio": 0.98,
+    "litres": 0.63,
     "realMass": null,
     "plump": null,
     "drawn": 1.4,
-    "vsCat": 2.71,
+    "vsCat": 4,
     "vsCatReal": [
      3.52,
      4.78
@@ -2762,18 +2387,18 @@
     "real": "cabbage white / painted lady",
     "measure": "span",
     "count": 1,
-    "built": 0.068,
-    "life": 0.049,
+    "built": 0.095,
+    "life": 0.068,
     "realRange": [
      0.045,
      0.07
     ],
-    "ratio": 0.84,
+    "ratio": 1.18,
     "litres": 0,
     "realMass": null,
     "plump": null,
     "drawn": 1.4,
-    "vsCat": 0.19,
+    "vsCat": 0.27,
     "vsCatReal": [
      0.17,
      0.3
@@ -2785,18 +2410,18 @@
     "real": "ghost crab (legs out)",
     "measure": "span",
     "count": 1,
-    "built": 0.088,
-    "life": 0.063,
+    "built": 0.123,
+    "life": 0.088,
     "realRange": [
      0.06,
      0.12
     ],
-    "ratio": 0.7,
-    "litres": 0.01,
+    "ratio": 0.98,
+    "litres": 0.02,
     "realMass": null,
     "plump": null,
     "drawn": 1.4,
-    "vsCat": 0.25,
+    "vsCat": 0.35,
     "vsCatReal": [
      0.22,
      0.52
@@ -2808,26 +2433,26 @@
     "real": "kelp gull (standing)",
     "measure": "length",
     "count": 1,
-    "built": 0.634,
-    "life": 0.453,
+    "built": 0.774,
+    "life": 0.553,
     "realRange": [
      0.54,
      0.65
     ],
-    "ratio": 0.76,
-    "litres": 2.25,
+    "ratio": 0.93,
+    "litres": 2.54,
     "realMass": [
      0.9,
      1.35
     ],
-    "plump": 2,
+    "plump": 2.25,
     "drawn": 1.4,
-    "vsCat": 1.81,
+    "vsCat": 2.21,
     "vsCatReal": [
      2,
      2.83
     ],
-    "massVsCat": 0.41,
+    "massVsCat": 0.46,
     "massVsCatReal": [
      0.16,
      0.38
@@ -2870,26 +2495,26 @@
     "real": "Cape fur seal",
     "measure": "length",
     "count": 1,
-    "built": 2.815,
-    "life": 2.011,
+    "built": 2.817,
+    "life": 2.012,
     "realRange": [
      1.2,
      2.3
     ],
     "ratio": 1.15,
-    "litres": 188.28,
+    "litres": 188.65,
     "realMass": [
      40,
      300
     ],
     "plump": 1.11,
     "drawn": 1.4,
-    "vsCat": 8.04,
+    "vsCat": 8.05,
     "vsCatReal": [
      4.44,
      10
     ],
-    "massVsCat": 34.3,
+    "massVsCat": 34.36,
     "massVsCatReal": [
      7.27,
      83.33
@@ -2963,26 +2588,26 @@
     "real": "African oystercatcher",
     "measure": "length",
     "count": 1,
-    "built": 0.488,
-    "life": 0.348,
+    "built": 0.621,
+    "life": 0.443,
     "realRange": [
      0.42,
      0.5
     ],
-    "ratio": 0.76,
-    "litres": 1.53,
+    "ratio": 0.96,
+    "litres": 2.03,
     "realMass": [
      0.58,
      0.8
     ],
-    "plump": 2.22,
+    "plump": 2.95,
     "drawn": 1.4,
-    "vsCat": 1.39,
+    "vsCat": 1.77,
     "vsCatReal": [
      1.56,
      2.17
     ],
-    "massVsCat": 0.28,
+    "massVsCat": 0.37,
     "massVsCatReal": [
      0.11,
      0.22
@@ -2994,18 +2619,18 @@
     "real": "kelp gull (soaring)",
     "measure": "span",
     "count": 1,
-    "built": 1.25,
-    "life": 0.893,
+    "built": 1.89,
+    "life": 1.35,
     "realRange": [
      1.25,
      1.42
     ],
-    "ratio": 0.67,
-    "litres": 0.13,
+    "ratio": 1.01,
+    "litres": 0.5,
     "realMass": null,
     "plump": null,
     "drawn": 1.4,
-    "vsCat": 3.57,
+    "vsCat": 5.4,
     "vsCatReal": [
      4.63,
      6.17
@@ -3017,18 +2642,18 @@
     "real": "Cape cormorant (flying)",
     "measure": "span",
     "count": 1,
-    "built": 0.95,
-    "life": 0.679,
+    "built": 1.4,
+    "life": 1,
     "realRange": [
      0.95,
      1.1
     ],
-    "ratio": 0.66,
-    "litres": 0.18,
+    "ratio": 0.98,
+    "litres": 0.63,
     "realMass": null,
     "plump": null,
     "drawn": 1.4,
-    "vsCat": 2.71,
+    "vsCat": 4,
     "vsCatReal": [
      3.52,
      4.78
@@ -3102,18 +2727,18 @@
     "real": "cabbage white / painted lady",
     "measure": "span",
     "count": 1,
-    "built": 0.068,
-    "life": 0.049,
+    "built": 0.095,
+    "life": 0.068,
     "realRange": [
      0.045,
      0.07
     ],
-    "ratio": 0.84,
+    "ratio": 1.18,
     "litres": 0,
     "realMass": null,
     "plump": null,
     "drawn": 1.4,
-    "vsCat": 0.19,
+    "vsCat": 0.27,
     "vsCatReal": [
      0.17,
      0.3
@@ -3125,18 +2750,18 @@
     "real": "ghost crab (legs out)",
     "measure": "span",
     "count": 1,
-    "built": 0.088,
-    "life": 0.063,
+    "built": 0.123,
+    "life": 0.088,
     "realRange": [
      0.06,
      0.12
     ],
-    "ratio": 0.7,
-    "litres": 0.01,
+    "ratio": 0.98,
+    "litres": 0.02,
     "realMass": null,
     "plump": null,
     "drawn": 1.4,
-    "vsCat": 0.25,
+    "vsCat": 0.35,
     "vsCatReal": [
      0.22,
      0.52
@@ -3148,26 +2773,26 @@
     "real": "kelp gull (standing)",
     "measure": "length",
     "count": 1,
-    "built": 0.606,
-    "life": 0.433,
+    "built": 0.868,
+    "life": 0.62,
     "realRange": [
      0.54,
      0.65
     ],
-    "ratio": 0.73,
-    "litres": 1.97,
+    "ratio": 1.04,
+    "litres": 3.58,
     "realMass": [
      0.9,
      1.35
     ],
-    "plump": 1.75,
+    "plump": 3.18,
     "drawn": 1.4,
-    "vsCat": 1.73,
+    "vsCat": 2.48,
     "vsCatReal": [
      2,
      2.83
     ],
-    "massVsCat": 0.36,
+    "massVsCat": 0.65,
     "massVsCatReal": [
      0.16,
      0.38
@@ -3303,26 +2928,26 @@
     "real": "African oystercatcher",
     "measure": "length",
     "count": 1,
-    "built": 0.488,
-    "life": 0.348,
+    "built": 0.621,
+    "life": 0.443,
     "realRange": [
      0.42,
      0.5
     ],
-    "ratio": 0.76,
-    "litres": 1.63,
+    "ratio": 0.96,
+    "litres": 2.03,
     "realMass": [
      0.58,
      0.8
     ],
-    "plump": 2.36,
+    "plump": 2.95,
     "drawn": 1.4,
-    "vsCat": 1.39,
+    "vsCat": 1.77,
     "vsCatReal": [
      1.56,
      2.17
     ],
-    "massVsCat": 0.3,
+    "massVsCat": 0.37,
     "massVsCatReal": [
      0.11,
      0.22
@@ -3334,18 +2959,18 @@
     "real": "kelp gull (soaring)",
     "measure": "span",
     "count": 1,
-    "built": 1.25,
-    "life": 0.893,
+    "built": 1.89,
+    "life": 1.35,
     "realRange": [
      1.25,
      1.42
     ],
-    "ratio": 0.67,
-    "litres": 0.13,
+    "ratio": 1.01,
+    "litres": 0.5,
     "realMass": null,
     "plump": null,
     "drawn": 1.4,
-    "vsCat": 3.57,
+    "vsCat": 5.4,
     "vsCatReal": [
      4.63,
      6.17
@@ -3357,18 +2982,18 @@
     "real": "Cape cormorant (flying)",
     "measure": "span",
     "count": 1,
-    "built": 0.95,
-    "life": 0.679,
+    "built": 1.4,
+    "life": 1,
     "realRange": [
      0.95,
      1.1
     ],
-    "ratio": 0.66,
-    "litres": 0.18,
+    "ratio": 0.98,
+    "litres": 0.63,
     "realMass": null,
     "plump": null,
     "drawn": 1.4,
-    "vsCat": 2.71,
+    "vsCat": 4,
     "vsCatReal": [
      3.52,
      4.78
@@ -3442,18 +3067,18 @@
     "real": "cabbage white / painted lady",
     "measure": "span",
     "count": 1,
-    "built": 0.068,
-    "life": 0.049,
+    "built": 0.095,
+    "life": 0.068,
     "realRange": [
      0.045,
      0.07
     ],
-    "ratio": 0.84,
+    "ratio": 1.18,
     "litres": 0,
     "realMass": null,
     "plump": null,
     "drawn": 1.4,
-    "vsCat": 0.19,
+    "vsCat": 0.27,
     "vsCatReal": [
      0.17,
      0.3
@@ -3465,18 +3090,18 @@
     "real": "ghost crab (legs out)",
     "measure": "span",
     "count": 1,
-    "built": 0.088,
-    "life": 0.063,
+    "built": 0.123,
+    "life": 0.088,
     "realRange": [
      0.06,
      0.12
     ],
-    "ratio": 0.7,
-    "litres": 0.01,
+    "ratio": 0.98,
+    "litres": 0.02,
     "realMass": null,
     "plump": null,
     "drawn": 1.4,
-    "vsCat": 0.25,
+    "vsCat": 0.35,
     "vsCatReal": [
      0.22,
      0.52
@@ -3488,26 +3113,26 @@
     "real": "kelp gull (standing)",
     "measure": "length",
     "count": 1,
-    "built": 0.637,
-    "life": 0.455,
+    "built": 0.86,
+    "life": 0.614,
     "realRange": [
      0.54,
      0.65
     ],
-    "ratio": 0.76,
-    "litres": 2.28,
+    "ratio": 1.03,
+    "litres": 3.48,
     "realMass": [
      0.9,
      1.35
     ],
-    "plump": 2.03,
+    "plump": 3.09,
     "drawn": 1.4,
-    "vsCat": 1.82,
+    "vsCat": 2.46,
     "vsCatReal": [
      2,
      2.83
     ],
-    "massVsCat": 0.42,
+    "massVsCat": 0.63,
     "massVsCatReal": [
      0.16,
      0.38
@@ -3519,26 +3144,26 @@
     "real": "African penguin (standing)",
     "measure": "height",
     "count": 1,
-    "built": 0.648,
-    "life": 0.463,
+    "built": 0.664,
+    "life": 0.475,
     "realRange": [
      0.45,
      0.6
     ],
-    "ratio": 0.88,
-    "litres": 5.05,
+    "ratio": 0.9,
+    "litres": 5.42,
     "realMass": [
      2.2,
      3.7
     ],
-    "plump": 1.71,
+    "plump": 1.84,
     "drawn": 1.4,
-    "vsCat": 1.85,
+    "vsCat": 1.9,
     "vsCatReal": [
      1.67,
      2.61
     ],
-    "massVsCat": 0.92,
+    "massVsCat": 0.99,
     "massVsCatReal": [
      0.4,
      1.03
@@ -3550,26 +3175,26 @@
     "real": "Cape fur seal",
     "measure": "length",
     "count": 1,
-    "built": 2.624,
-    "life": 1.874,
+    "built": 2.668,
+    "life": 1.905,
     "realRange": [
      1.2,
      2.3
     ],
-    "ratio": 1.07,
-    "litres": 152.49,
+    "ratio": 1.09,
+    "litres": 160.23,
     "realMass": [
      40,
      300
     ],
-    "plump": 0.9,
+    "plump": 0.94,
     "drawn": 1.4,
-    "vsCat": 7.5,
+    "vsCat": 7.62,
     "vsCatReal": [
      4.44,
      10
     ],
-    "massVsCat": 27.78,
+    "massVsCat": 29.19,
     "massVsCatReal": [
      7.27,
      83.33
@@ -3643,26 +3268,26 @@
     "real": "African oystercatcher",
     "measure": "length",
     "count": 1,
-    "built": 0.488,
-    "life": 0.348,
+    "built": 0.621,
+    "life": 0.443,
     "realRange": [
      0.42,
      0.5
     ],
-    "ratio": 0.76,
-    "litres": 1.53,
+    "ratio": 0.96,
+    "litres": 2.03,
     "realMass": [
      0.58,
      0.8
     ],
-    "plump": 2.22,
+    "plump": 2.95,
     "drawn": 1.4,
-    "vsCat": 1.39,
+    "vsCat": 1.77,
     "vsCatReal": [
      1.56,
      2.17
     ],
-    "massVsCat": 0.28,
+    "massVsCat": 0.37,
     "massVsCatReal": [
      0.11,
      0.22
@@ -3719,10 +3344,10 @@
     "seed": 1847,
     "actor": "seals",
     "medium": "shallows",
-    "reached": false,
-    "responds": "—",
+    "reached": true,
+    "responds": "pose",
     "missing": "ripple spray sound",
-    "notes": ""
+    "notes": "events here: none; spray bursts 0; rings 0; wake frames 0"
    },
    {
     "seed": 1847,
@@ -3731,7 +3356,7 @@
     "reached": true,
     "responds": "pose wet sound spray ripple wake",
     "missing": "",
-    "notes": "events here: splash; spray bursts 4; rings 6; wake frames 70"
+    "notes": "events here: splash; spray bursts 4; rings 6; wake frames 1087"
    },
    {
     "seed": 1847,
@@ -3740,16 +3365,16 @@
     "reached": true,
     "responds": "pose wet sound spray ripple wake",
     "missing": "",
-    "notes": "events here: splash; spray bursts 6; rings 10; wake frames 2770"
+    "notes": "events here: splash; spray bursts 3; rings 6; wake frames 1596"
    },
    {
     "seed": 1847,
     "actor": "penguins",
     "medium": "wet sand",
     "reached": true,
-    "responds": "pose ripple",
+    "responds": "pose ripple wake",
     "missing": "print sound",
-    "notes": "events here: honk; spray bursts 0; rings 1; wake frames 0"
+    "notes": "events here: honk; spray bursts 0; rings 3; wake frames 2"
    },
    {
     "seed": 1847,
@@ -3758,7 +3383,7 @@
     "reached": true,
     "responds": "pose ripple",
     "missing": "spray sound",
-    "notes": "events here: honk; spray bursts 0; rings 27; wake frames 0"
+    "notes": "events here: honk; spray bursts 0; rings 38; wake frames 0"
    },
    {
     "seed": 1847,
@@ -3767,7 +3392,7 @@
     "reached": true,
     "responds": "pose wet sound spray ripple wake",
     "missing": "",
-    "notes": "events here: splash; spray bursts 10; rings 43; wake frames 3000"
+    "notes": "events here: splash, honk; spray bursts 20; rings 111; wake frames 2954"
    },
    {
     "seed": 1847,
@@ -3776,7 +3401,7 @@
     "reached": true,
     "responds": "pose wet sound spray ripple wake",
     "missing": "",
-    "notes": "events here: splash; spray bursts 7; rings 13; wake frames 515"
+    "notes": "events here: splash; spray bursts 29; rings 58; wake frames 1157"
    },
    {
     "seed": 1847,
@@ -3785,7 +3410,7 @@
     "reached": true,
     "responds": "pose spray sound wake ripple",
     "missing": "",
-    "notes": "29 s at the surface; events blow, fluke; spray bursts 21; rings 0; wake frames 1240"
+    "notes": "29 s at the surface; events blow, fluke; spray bursts 21; rings 0; wake frames 935"
    },
    {
     "seed": 1847,
@@ -3830,7 +3455,7 @@
     "reached": true,
     "responds": "sound ripple pose spray wet",
     "missing": "",
-    "notes": "7 paw steps, 7 in water; the drawn water stands 0.29 m over the floor's middle (leg 0.28 m); declared still body pool, level 0.75; walker.water() there 0.75"
+    "notes": "15 paw steps, 9 in water; the drawn water stands 0.29 m over the floor's middle (leg 0.28 m); declared still body pool, level 0.75; walker.water() there 0.75"
    },
    {
     "seed": 1,
@@ -3855,7 +3480,7 @@
     "actor": "cat",
     "medium": "deep water",
     "reached": true,
-    "responds": "pose spray wake wet ripple",
+    "responds": "pose spray wake wet sound ripple",
     "missing": "",
     "notes": ""
    },
@@ -3872,10 +3497,10 @@
     "seed": 1,
     "actor": "seals",
     "medium": "shallows",
-    "reached": true,
-    "responds": "pose sound spray ripple",
-    "missing": "",
-    "notes": "events here: splash; spray bursts 1; rings 1; wake frames 0"
+    "reached": false,
+    "responds": "—",
+    "missing": "ripple spray sound",
+    "notes": ""
    },
    {
     "seed": 1,
@@ -3884,7 +3509,7 @@
     "reached": true,
     "responds": "pose wet sound spray ripple wake",
     "missing": "",
-    "notes": "events here: splash; spray bursts 5; rings 6; wake frames 654"
+    "notes": "events here: splash; spray bursts 4; rings 4; wake frames 1005"
    },
    {
     "seed": 1,
@@ -3893,7 +3518,7 @@
     "reached": true,
     "responds": "pose wet sound spray ripple wake",
     "missing": "",
-    "notes": "events here: splash; spray bursts 3; rings 6; wake frames 2542"
+    "notes": "events here: splash; spray bursts 1; rings 2; wake frames 1850"
    },
    {
     "seed": 1,
@@ -3911,7 +3536,7 @@
     "reached": true,
     "responds": "pose ripple",
     "missing": "spray sound",
-    "notes": "events here: honk; spray bursts 0; rings 59; wake frames 0"
+    "notes": "events here: honk; spray bursts 0; rings 67; wake frames 0"
    },
    {
     "seed": 1,
@@ -3920,7 +3545,7 @@
     "reached": true,
     "responds": "pose wet sound spray ripple wake",
     "missing": "",
-    "notes": "events here: splash; spray bursts 15; rings 84; wake frames 2627"
+    "notes": "events here: splash; spray bursts 23; rings 107; wake frames 2824"
    },
    {
     "seed": 1,
@@ -3929,7 +3554,7 @@
     "reached": true,
     "responds": "pose wet sound spray ripple wake",
     "missing": "",
-    "notes": "events here: splash; spray bursts 15; rings 30; wake frames 454"
+    "notes": "events here: splash; spray bursts 21; rings 43; wake frames 353"
    },
    {
     "seed": 1,
@@ -4037,25 +3662,25 @@
     "reached": true,
     "responds": "pose wet sound spray ripple wake",
     "missing": "",
-    "notes": "events here: splash; spray bursts 4; rings 4; wake frames 560"
+    "notes": "events here: splash; spray bursts 5; rings 5; wake frames 705"
    },
    {
     "seed": 42,
     "actor": "seals",
     "medium": "deep water",
     "reached": true,
-    "responds": "pose wet wake ripple",
+    "responds": "pose wet sound spray ripple wake",
     "missing": "",
-    "notes": "events here: none; spray bursts 0; rings 0; wake frames 2587"
+    "notes": "events here: splash; spray bursts 5; rings 11; wake frames 2317"
    },
    {
     "seed": 42,
     "actor": "penguins",
     "medium": "wet sand",
     "reached": true,
-    "responds": "pose",
+    "responds": "pose ripple wake",
     "missing": "print sound",
-    "notes": "events here: none; spray bursts 0; rings 0; wake frames 0"
+    "notes": "events here: none; spray bursts 0; rings 3; wake frames 2"
    },
    {
     "seed": 42,
@@ -4064,7 +3689,7 @@
     "reached": true,
     "responds": "pose ripple",
     "missing": "spray sound",
-    "notes": "events here: none; spray bursts 0; rings 17; wake frames 0"
+    "notes": "events here: none; spray bursts 0; rings 38; wake frames 0"
    },
    {
     "seed": 42,
@@ -4073,7 +3698,7 @@
     "reached": true,
     "responds": "pose wet sound spray ripple wake",
     "missing": "",
-    "notes": "events here: splash; spray bursts 13; rings 54; wake frames 1905"
+    "notes": "events here: splash; spray bursts 11; rings 41; wake frames 1877"
    },
    {
     "seed": 42,
@@ -4082,7 +3707,7 @@
     "reached": true,
     "responds": "pose wet sound spray ripple wake",
     "missing": "",
-    "notes": "events here: splash; spray bursts 4; rings 9; wake frames 649"
+    "notes": "events here: splash; spray bursts 14; rings 28; wake frames 1320"
    },
    {
     "seed": 42,
@@ -4190,7 +3815,7 @@
     "reached": true,
     "responds": "pose wet sound spray ripple wake",
     "missing": "",
-    "notes": "events here: splash; spray bursts 4; rings 7; wake frames 356"
+    "notes": "events here: splash; spray bursts 4; rings 4; wake frames 304"
    },
    {
     "seed": 128,
@@ -4199,16 +3824,16 @@
     "reached": true,
     "responds": "pose wet sound spray ripple wake",
     "missing": "",
-    "notes": "events here: splash; spray bursts 7; rings 11; wake frames 2886"
+    "notes": "events here: splash; spray bursts 6; rings 11; wake frames 2462"
    },
    {
     "seed": 128,
     "actor": "penguins",
     "medium": "wet sand",
     "reached": true,
-    "responds": "pose",
+    "responds": "pose ripple",
     "missing": "print sound",
-    "notes": "events here: none; spray bursts 0; rings 0; wake frames 0"
+    "notes": "events here: bray; spray bursts 0; rings 1; wake frames 0"
    },
    {
     "seed": 128,
@@ -4217,7 +3842,7 @@
     "reached": true,
     "responds": "pose ripple",
     "missing": "spray sound",
-    "notes": "events here: bray, honk; spray bursts 0; rings 19; wake frames 0"
+    "notes": "events here: honk, bray; spray bursts 0; rings 67; wake frames 0"
    },
    {
     "seed": 128,
@@ -4226,7 +3851,7 @@
     "reached": true,
     "responds": "pose wet sound spray ripple wake",
     "missing": "",
-    "notes": "events here: splash; spray bursts 3; rings 25; wake frames 811"
+    "notes": "events here: splash; spray bursts 11; rings 103; wake frames 1298"
    },
    {
     "seed": 128,
@@ -4235,7 +3860,7 @@
     "reached": true,
     "responds": "pose wet sound spray ripple wake",
     "missing": "",
-    "notes": "events here: splash; spray bursts 8; rings 15; wake frames 972"
+    "notes": "events here: splash; spray bursts 16; rings 31; wake frames 1677"
    },
    {
     "seed": 128,
@@ -4244,7 +3869,7 @@
     "reached": true,
     "responds": "pose spray sound wake ripple",
     "missing": "",
-    "notes": "29 s at the surface; events blow, fluke; spray bursts 21; rings 0; wake frames 471"
+    "notes": "29 s at the surface; events blow, fluke; spray bursts 21; rings 0; wake frames 516"
    },
    {
     "seed": 128,
@@ -4343,7 +3968,7 @@
     "reached": true,
     "responds": "pose wet sound spray ripple wake",
     "missing": "",
-    "notes": "events here: splash; spray bursts 4; rings 4; wake frames 519"
+    "notes": "events here: splash; spray bursts 6; rings 9; wake frames 1251"
    },
    {
     "seed": 755,
@@ -4352,7 +3977,7 @@
     "reached": true,
     "responds": "pose wet sound spray ripple wake",
     "missing": "",
-    "notes": "events here: splash; spray bursts 8; rings 16; wake frames 2673"
+    "notes": "events here: splash; spray bursts 6; rings 12; wake frames 1612"
    },
    {
     "seed": 755,
@@ -4370,7 +3995,7 @@
     "reached": true,
     "responds": "pose ripple",
     "missing": "spray sound",
-    "notes": "events here: none; spray bursts 0; rings 44; wake frames 0"
+    "notes": "events here: bray; spray bursts 0; rings 49; wake frames 0"
    },
    {
     "seed": 755,
@@ -4379,7 +4004,7 @@
     "reached": true,
     "responds": "pose wet sound spray ripple wake",
     "missing": "",
-    "notes": "events here: splash; spray bursts 11; rings 72; wake frames 2029"
+    "notes": "events here: splash; spray bursts 16; rings 100; wake frames 2146"
    },
    {
     "seed": 755,
@@ -4388,7 +4013,7 @@
     "reached": true,
     "responds": "pose wet sound spray ripple wake",
     "missing": "",
-    "notes": "events here: splash; spray bursts 7; rings 13; wake frames 1309"
+    "notes": "events here: splash; spray bursts 25; rings 48; wake frames 1171"
    },
    {
     "seed": 755,
@@ -4487,7 +4112,7 @@
     "reached": true,
     "responds": "pose sound spray ripple wake",
     "missing": "",
-    "notes": "events here: bark, splash; spray bursts 1; rings 1; wake frames 73"
+    "notes": "events here: bark, splash; spray bursts 1; rings 2; wake frames 74"
    },
    {
     "seed": 889,
@@ -4496,7 +4121,7 @@
     "reached": true,
     "responds": "pose wet wake ripple",
     "missing": "spray sound",
-    "notes": "events here: none; spray bursts 0; rings 0; wake frames 1209"
+    "notes": "events here: none; spray bursts 0; rings 0; wake frames 1745"
    },
    {
     "seed": 889,
@@ -4505,7 +4130,7 @@
     "reached": true,
     "responds": "pose wet sound spray ripple wake",
     "missing": "",
-    "notes": "events here: splash; spray bursts 6; rings 12; wake frames 2234"
+    "notes": "events here: splash; spray bursts 9; rings 18; wake frames 1315"
    },
    {
     "seed": 889,
@@ -4523,7 +4148,7 @@
     "reached": true,
     "responds": "pose ripple",
     "missing": "spray sound",
-    "notes": "events here: none; spray bursts 0; rings 26; wake frames 0"
+    "notes": "events here: bray; spray bursts 0; rings 29; wake frames 0"
    },
    {
     "seed": 889,
@@ -4532,7 +4157,7 @@
     "reached": true,
     "responds": "pose wet sound spray ripple wake",
     "missing": "",
-    "notes": "events here: splash; spray bursts 12; rings 60; wake frames 719"
+    "notes": "events here: splash; spray bursts 22; rings 96; wake frames 1119"
    },
    {
     "seed": 889,
@@ -4541,7 +4166,7 @@
     "reached": true,
     "responds": "pose wet sound spray ripple wake",
     "missing": "",
-    "notes": "events here: splash; spray bursts 10; rings 19; wake frames 563"
+    "notes": "events here: splash; spray bursts 17; rings 32; wake frames 1463"
    },
    {
     "seed": 889,
@@ -4595,14 +4220,14 @@
     "reached": true,
     "responds": "sound ripple pose spray wet",
     "missing": "",
-    "notes": "13 paw steps, 8 in water; the drawn water stands 0.29 m over the floor's middle (leg 0.28 m); declared still body pool, level 0.77; walker.water() there 0.77"
+    "notes": "15 paw steps, 9 in water; the drawn water stands 0.29 m over the floor's middle (leg 0.28 m); declared still body pool, level 0.77; walker.water() there 0.77"
    },
    {
     "seed": 2026,
     "actor": "cat",
     "medium": "shallows",
     "reached": true,
-    "responds": "ripple pose spray sound",
+    "responds": "pose spray sound ripple",
     "missing": "",
     "notes": ""
    },
@@ -4620,7 +4245,7 @@
     "actor": "cat",
     "medium": "deep water",
     "reached": true,
-    "responds": "pose spray wake sound ripple wet",
+    "responds": "pose spray wake ripple sound wet",
     "missing": "",
     "notes": ""
    },
@@ -4629,18 +4254,18 @@
     "actor": "cat",
     "medium": "wet sand",
     "reached": true,
-    "responds": "sound ripple",
-    "missing": "print",
+    "responds": "print sound ripple",
+    "missing": "",
     "notes": ""
    },
    {
     "seed": 2026,
     "actor": "seals",
     "medium": "shallows",
-    "reached": true,
-    "responds": "pose sound spray ripple",
-    "missing": "",
-    "notes": "events here: bark, splash; spray bursts 1; rings 1; wake frames 0"
+    "reached": false,
+    "responds": "—",
+    "missing": "ripple spray sound",
+    "notes": ""
    },
    {
     "seed": 2026,
@@ -4649,7 +4274,7 @@
     "reached": true,
     "responds": "pose wet sound spray ripple wake",
     "missing": "",
-    "notes": "events here: splash; spray bursts 4; rings 5; wake frames 645"
+    "notes": "events here: splash; spray bursts 1; rings 2; wake frames 430"
    },
    {
     "seed": 2026,
@@ -4658,16 +4283,16 @@
     "reached": true,
     "responds": "pose wet sound spray ripple wake",
     "missing": "",
-    "notes": "events here: splash; spray bursts 2; rings 3; wake frames 2545"
+    "notes": "events here: splash, blow; spray bursts 5; rings 6; wake frames 2557"
    },
    {
     "seed": 2026,
     "actor": "penguins",
     "medium": "wet sand",
     "reached": true,
-    "responds": "pose",
+    "responds": "pose ripple",
     "missing": "print sound",
-    "notes": "events here: none; spray bursts 0; rings 0; wake frames 0"
+    "notes": "events here: none; spray bursts 0; rings 7; wake frames 0"
    },
    {
     "seed": 2026,
@@ -4676,7 +4301,7 @@
     "reached": true,
     "responds": "pose ripple",
     "missing": "spray sound",
-    "notes": "events here: bray, honk; spray bursts 0; rings 79; wake frames 0"
+    "notes": "events here: honk; spray bursts 0; rings 33; wake frames 0"
    },
    {
     "seed": 2026,
@@ -4685,7 +4310,7 @@
     "reached": true,
     "responds": "pose wet sound spray ripple wake",
     "missing": "",
-    "notes": "events here: splash; spray bursts 11; rings 112; wake frames 1351"
+    "notes": "events here: splash; spray bursts 4; rings 39; wake frames 1191"
    },
    {
     "seed": 2026,
@@ -4694,7 +4319,7 @@
     "reached": true,
     "responds": "pose wet sound spray ripple wake",
     "missing": "",
-    "notes": "events here: splash; spray bursts 22; rings 41; wake frames 1247"
+    "notes": "events here: splash; spray bursts 9; rings 16; wake frames 1238"
    },
    {
     "seed": 2026,
@@ -7428,133 +7053,133 @@
     "seed": 1847,
     "class": "penguin",
     "hz": 60,
-    "travelled": 158.6,
-    "glideShare": 0.026,
-    "stride": 0.161,
+    "travelled": 188.7,
+    "glideShare": 0.069,
+    "stride": 0.174,
+    "strideOverBody": 0.25
+   },
+   {
+    "seed": 1847,
+    "class": "seal",
+    "hz": 60,
+    "travelled": 24,
+    "glideShare": 0.025,
+    "stride": 0.784,
+    "strideOverBody": 0.33
+   },
+   {
+    "seed": 1847,
+    "class": "tortoise",
+    "hz": 60,
+    "travelled": 12.3,
+    "glideShare": 0.001,
+    "stride": 0.114,
+    "strideOverBody": 0.27
+   },
+   {
+    "seed": 1847,
+    "class": "oystercatcher",
+    "hz": 60,
+    "travelled": 133.1,
+    "glideShare": 0.002,
+    "stride": 0.318,
+    "strideOverBody": 0.71
+   },
+   {
+    "seed": 1847,
+    "class": "penguin",
+    "hz": 30,
+    "travelled": 169,
+    "glideShare": 0.067,
+    "stride": 0.166,
+    "strideOverBody": 0.24
+   },
+   {
+    "seed": 1847,
+    "class": "seal",
+    "hz": 30,
+    "travelled": 27.8,
+    "glideShare": 0.039,
+    "stride": 0.827,
+    "strideOverBody": 0.35
+   },
+   {
+    "seed": 1847,
+    "class": "tortoise",
+    "hz": 30,
+    "travelled": 13.7,
+    "glideShare": 0,
+    "stride": 0.114,
+    "strideOverBody": 0.27
+   },
+   {
+    "seed": 1847,
+    "class": "oystercatcher",
+    "hz": 30,
+    "travelled": 146.8,
+    "glideShare": 0.001,
+    "stride": 0.318,
+    "strideOverBody": 0.71
+   },
+   {
+    "seed": 1847,
+    "class": "penguin",
+    "hz": 120,
+    "travelled": 177.7,
+    "glideShare": 0.063,
+    "stride": 0.174,
+    "strideOverBody": 0.25
+   },
+   {
+    "seed": 1847,
+    "class": "seal",
+    "hz": 120,
+    "travelled": 30.7,
+    "glideShare": 0.033,
+    "stride": 0.79,
+    "strideOverBody": 0.34
+   },
+   {
+    "seed": 1847,
+    "class": "tortoise",
+    "hz": 120,
+    "travelled": 13.7,
+    "glideShare": 0,
+    "stride": 0.114,
+    "strideOverBody": 0.27
+   },
+   {
+    "seed": 1847,
+    "class": "oystercatcher",
+    "hz": 120,
+    "travelled": 126.8,
+    "glideShare": 0.008,
+    "stride": 0.318,
+    "strideOverBody": 0.71
+   },
+   {
+    "seed": 1,
+    "class": "penguin",
+    "hz": 60,
+    "travelled": 202.2,
+    "glideShare": 0.038,
+    "stride": 0.168,
     "strideOverBody": 0.26
    },
    {
-    "seed": 1847,
-    "class": "seal",
-    "hz": 60,
-    "travelled": 21.4,
-    "glideShare": 0.023,
-    "stride": 0.839,
-    "strideOverBody": 0.33
-   },
-   {
-    "seed": 1847,
-    "class": "tortoise",
-    "hz": 60,
-    "travelled": 9.8,
-    "glideShare": 0.001,
-    "stride": 0.114,
-    "strideOverBody": 0.27
-   },
-   {
-    "seed": 1847,
-    "class": "oystercatcher",
-    "hz": 60,
-    "travelled": 203.3,
-    "glideShare": 0.002,
-    "stride": 0.251,
-    "strideOverBody": 0.56
-   },
-   {
-    "seed": 1847,
-    "class": "penguin",
-    "hz": 30,
-    "travelled": 197.6,
-    "glideShare": 0.036,
-    "stride": 0.15,
-    "strideOverBody": 0.24
-   },
-   {
-    "seed": 1847,
-    "class": "seal",
-    "hz": 30,
-    "travelled": 23.9,
-    "glideShare": 0.016,
-    "stride": 0.839,
-    "strideOverBody": 0.33
-   },
-   {
-    "seed": 1847,
-    "class": "tortoise",
-    "hz": 30,
-    "travelled": 12.2,
-    "glideShare": 0,
-    "stride": 0.114,
-    "strideOverBody": 0.27
-   },
-   {
-    "seed": 1847,
-    "class": "oystercatcher",
-    "hz": 30,
-    "travelled": 151.3,
-    "glideShare": 0.001,
-    "stride": 0.251,
-    "strideOverBody": 0.56
-   },
-   {
-    "seed": 1847,
-    "class": "penguin",
-    "hz": 120,
-    "travelled": 136.8,
-    "glideShare": 0.031,
-    "stride": 0.153,
-    "strideOverBody": 0.24
-   },
-   {
-    "seed": 1847,
-    "class": "seal",
-    "hz": 120,
-    "travelled": 22.2,
-    "glideShare": 0.016,
-    "stride": 0.808,
-    "strideOverBody": 0.32
-   },
-   {
-    "seed": 1847,
-    "class": "tortoise",
-    "hz": 120,
-    "travelled": 9.5,
-    "glideShare": 0.001,
-    "stride": 0.114,
-    "strideOverBody": 0.27
-   },
-   {
-    "seed": 1847,
-    "class": "oystercatcher",
-    "hz": 120,
-    "travelled": 211.2,
-    "glideShare": 0.002,
-    "stride": 0.251,
-    "strideOverBody": 0.56
-   },
-   {
-    "seed": 1,
-    "class": "penguin",
-    "hz": 60,
-    "travelled": 149,
-    "glideShare": 0.034,
-    "stride": 0.108,
-    "strideOverBody": 0.17
-   },
-   {
     "seed": 1,
     "class": "seal",
     "hz": 60,
-    "travelled": 42.4,
-    "glideShare": 0.024,
-    "stride": 0.772,
-    "strideOverBody": 0.27
+    "travelled": 17.9,
+    "glideShare": 0.017,
+    "stride": 0.718,
+    "strideOverBody": 0.29
    },
    {
     "seed": 1,
     "class": "tortoise",
     "hz": 60,
-    "travelled": 10.9,
+    "travelled": 10.7,
     "glideShare": 0,
     "stride": 0.114,
     "strideOverBody": 0.27
@@ -7563,34 +7188,34 @@
     "seed": 1,
     "class": "oystercatcher",
     "hz": 60,
-    "travelled": 179.5,
-    "glideShare": 0.001,
-    "stride": 0.251,
-    "strideOverBody": 0.56
+    "travelled": 115.3,
+    "glideShare": 0.005,
+    "stride": 0.318,
+    "strideOverBody": 0.71
    },
    {
     "seed": 42,
     "class": "penguin",
     "hz": 60,
-    "travelled": 114.7,
-    "glideShare": 0.029,
-    "stride": 0.155,
-    "strideOverBody": 0.23
+    "travelled": 141.2,
+    "glideShare": 0.024,
+    "stride": 0.121,
+    "strideOverBody": 0.18
    },
    {
     "seed": 42,
     "class": "seal",
     "hz": 60,
     "travelled": 13.9,
-    "glideShare": 0.015,
-    "stride": 0.725,
-    "strideOverBody": 0.29
+    "glideShare": 0.025,
+    "stride": 0.787,
+    "strideOverBody": 0.31
    },
    {
     "seed": 42,
     "class": "tortoise",
     "hz": 60,
-    "travelled": 12.6,
+    "travelled": 11.2,
     "glideShare": 0.001,
     "stride": 0.114,
     "strideOverBody": 0.27
@@ -7599,28 +7224,28 @@
     "seed": 42,
     "class": "oystercatcher",
     "hz": 60,
-    "travelled": 213.1,
-    "glideShare": 0.001,
-    "stride": 0.251,
-    "strideOverBody": 0.56
+    "travelled": 241.7,
+    "glideShare": 0.004,
+    "stride": 0.315,
+    "strideOverBody": 0.7
    },
    {
     "seed": 128,
     "class": "penguin",
     "hz": 60,
-    "travelled": 114.6,
-    "glideShare": 0.025,
-    "stride": 0.158,
-    "strideOverBody": 0.23
+    "travelled": 140.8,
+    "glideShare": 0.013,
+    "stride": 0.169,
+    "strideOverBody": 0.24
    },
    {
     "seed": 128,
     "class": "seal",
     "hz": 60,
-    "travelled": 13.4,
-    "glideShare": 0.024,
-    "stride": 0.73,
-    "strideOverBody": 0.31
+    "travelled": 15.2,
+    "glideShare": 0.02,
+    "stride": 0.791,
+    "strideOverBody": 0.34
    },
    {
     "seed": 128,
@@ -7635,31 +7260,103 @@
     "seed": 128,
     "class": "oystercatcher",
     "hz": 60,
-    "travelled": 233.1,
-    "glideShare": 0.001,
-    "stride": 0.251,
-    "strideOverBody": 0.56
+    "travelled": 191.8,
+    "glideShare": 0.002,
+    "stride": 0.319,
+    "strideOverBody": 0.71
    },
    {
     "seed": 755,
     "class": "penguin",
     "hz": 60,
-    "travelled": 185.9,
-    "glideShare": 0.036,
-    "stride": 0.114,
-    "strideOverBody": 0.19
+    "travelled": 211.1,
+    "glideShare": 0.022,
+    "stride": 0.167,
+    "strideOverBody": 0.27
    },
    {
     "seed": 755,
     "class": "seal",
     "hz": 60,
-    "travelled": 18.6,
-    "glideShare": 0.032,
-    "stride": 0.784,
+    "travelled": 23.7,
+    "glideShare": 0.018,
+    "stride": 0.787,
     "strideOverBody": 0.3
    },
    {
     "seed": 755,
+    "class": "tortoise",
+    "hz": 60,
+    "travelled": 10.9,
+    "glideShare": 0.001,
+    "stride": 0.114,
+    "strideOverBody": 0.27
+   },
+   {
+    "seed": 755,
+    "class": "oystercatcher",
+    "hz": 60,
+    "travelled": 166.7,
+    "glideShare": 0.004,
+    "stride": 0.317,
+    "strideOverBody": 0.71
+   },
+   {
+    "seed": 889,
+    "class": "penguin",
+    "hz": 60,
+    "travelled": 187.2,
+    "glideShare": 0.026,
+    "stride": 0.171,
+    "strideOverBody": 0.27
+   },
+   {
+    "seed": 889,
+    "class": "seal",
+    "hz": 60,
+    "travelled": 24.5,
+    "glideShare": 0.006,
+    "stride": 0.737,
+    "strideOverBody": 0.27
+   },
+   {
+    "seed": 889,
+    "class": "tortoise",
+    "hz": 60,
+    "travelled": 15.3,
+    "glideShare": 0,
+    "stride": 0.114,
+    "strideOverBody": 0.27
+   },
+   {
+    "seed": 889,
+    "class": "oystercatcher",
+    "hz": 60,
+    "travelled": 175,
+    "glideShare": 0.002,
+    "stride": 0.319,
+    "strideOverBody": 0.71
+   },
+   {
+    "seed": 2026,
+    "class": "penguin",
+    "hz": 60,
+    "travelled": 171.6,
+    "glideShare": 0.04,
+    "stride": 0.174,
+    "strideOverBody": 0.26
+   },
+   {
+    "seed": 2026,
+    "class": "seal",
+    "hz": 60,
+    "travelled": 12.2,
+    "glideShare": 0.034,
+    "stride": 0.765,
+    "strideOverBody": 0.3
+   },
+   {
+    "seed": 2026,
     "class": "tortoise",
     "hz": 60,
     "travelled": 10.8,
@@ -7668,85 +7365,13 @@
     "strideOverBody": 0.27
    },
    {
-    "seed": 755,
+    "seed": 2026,
     "class": "oystercatcher",
     "hz": 60,
     "travelled": 180.4,
-    "glideShare": 0.001,
-    "stride": 0.251,
-    "strideOverBody": 0.56
-   },
-   {
-    "seed": 889,
-    "class": "penguin",
-    "hz": 60,
-    "travelled": 203.5,
-    "glideShare": 0.035,
-    "stride": 0.167,
-    "strideOverBody": 0.26
-   },
-   {
-    "seed": 889,
-    "class": "seal",
-    "hz": 60,
-    "travelled": 25.8,
-    "glideShare": 0.007,
-    "stride": 0.777,
-    "strideOverBody": 0.29
-   },
-   {
-    "seed": 889,
-    "class": "tortoise",
-    "hz": 60,
-    "travelled": 14.6,
-    "glideShare": 0.001,
-    "stride": 0.114,
-    "strideOverBody": 0.27
-   },
-   {
-    "seed": 889,
-    "class": "oystercatcher",
-    "hz": 60,
-    "travelled": 246.2,
-    "glideShare": 0.001,
-    "stride": 0.251,
-    "strideOverBody": 0.56
-   },
-   {
-    "seed": 2026,
-    "class": "penguin",
-    "hz": 60,
-    "travelled": 295.5,
-    "glideShare": 0.077,
-    "stride": 0.141,
-    "strideOverBody": 0.23
-   },
-   {
-    "seed": 2026,
-    "class": "seal",
-    "hz": 60,
-    "travelled": 49.1,
-    "glideShare": 0.025,
-    "stride": 0.817,
-    "strideOverBody": 0.32
-   },
-   {
-    "seed": 2026,
-    "class": "tortoise",
-    "hz": 60,
-    "travelled": 14.5,
-    "glideShare": 0.001,
-    "stride": 0.114,
-    "strideOverBody": 0.27
-   },
-   {
-    "seed": 2026,
-    "class": "oystercatcher",
-    "hz": 60,
-    "travelled": 223.4,
-    "glideShare": 0.002,
-    "stride": 0.251,
-    "strideOverBody": 0.56
+    "glideShare": 0.006,
+    "stride": 0.316,
+    "strideOverBody": 0.71
    }
   ],
   "wisp": [
@@ -7756,13 +7381,13 @@
     "hz": 60,
     "frames": 5459,
     "modes": "greet lead answer circle",
-    "maxSpeed": 12.02,
+    "maxSpeed": 11.99,
     "maxStep": 0.2,
     "teleports": 0,
-    "accelP99": 77.1,
+    "accelP99": 76.6,
     "accelMax": 192.2,
-    "jolts": 48,
-    "reversalsPerMovingSecond": 0.81,
+    "jolts": 47,
+    "reversalsPerMovingSecond": 0.78,
     "underGround": 0,
     "worstUnder": 0,
     "inTrunk": 0
@@ -7773,11 +7398,11 @@
     "hz": 30,
     "frames": 2729,
     "modes": "greet lead answer circle",
-    "maxSpeed": 12.05,
-    "maxStep": 0.402,
+    "maxSpeed": 12.03,
+    "maxStep": 0.401,
     "teleports": 0,
     "accelP99": 71.3,
-    "accelMax": 130.6,
+    "accelMax": 130.7,
     "jolts": 6,
     "reversalsPerMovingSecond": 0.82,
     "underGround": 0,
@@ -7827,7 +7452,7 @@
     "maxSpeed": 12.81,
     "maxStep": 0.213,
     "teleports": 0,
-    "accelP99": 66.8,
+    "accelP99": 66.6,
     "accelMax": 764.6,
     "jolts": 21,
     "reversalsPerMovingSecond": 0.59,
@@ -7841,13 +7466,13 @@
     "hz": 60,
     "frames": 5459,
     "modes": "greet lead answer circle",
-    "maxSpeed": 12.26,
+    "maxSpeed": 12.24,
     "maxStep": 0.204,
     "teleports": 0,
-    "accelP99": 65,
-    "accelMax": 148.8,
-    "jolts": 20,
-    "reversalsPerMovingSecond": 0.73,
+    "accelP99": 69.6,
+    "accelMax": 167.9,
+    "jolts": 29,
+    "reversalsPerMovingSecond": 0.75,
     "underGround": 0,
     "worstUnder": 0,
     "inTrunk": 0
@@ -7858,13 +7483,13 @@
     "hz": 60,
     "frames": 5459,
     "modes": "greet lead answer circle fetch",
-    "maxSpeed": 12.49,
+    "maxSpeed": 12.46,
     "maxStep": 0.208,
     "teleports": 0,
-    "accelP99": 50.4,
+    "accelP99": 49.6,
     "accelMax": 127.1,
     "jolts": 9,
-    "reversalsPerMovingSecond": 0.31,
+    "reversalsPerMovingSecond": 0.18,
     "underGround": 0,
     "worstUnder": 0,
     "inTrunk": 0
