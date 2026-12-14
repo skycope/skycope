@@ -180,7 +180,7 @@ try {
       const st = await status();
       if (st.state === "launching" && launchedAt === null) launchedAt = t;
       if (!released && launchedAt !== null && (t - launchedAt >= hold || st.afloat)) { released = true; await key("w", false); }
-      if (launchedAt === null && t > 14 && !released) { released = true; await key("w", false); }
+      if (launchedAt === null && t > 24 && !released) { released = true; await key("w", false); }
     });
     meta.launchedAt = launchedAt;
   } else {
