@@ -1,8 +1,8 @@
 import * as THREE from "three";
 import { groundHeight, shoreDistance, islandPoint, ISLAND, HOME_START, HOME_THETA } from "./terrain.js";
 import { cylinder } from "./blockers.js";
-import { part, merge, sweep, place, srgb, staticMesh, prop } from "./place-kit.js";
-import { haloMesh } from "./place-shore.js";
+import { part, merge, sweep, srgb, staticMesh, prop } from "./place-kit.js";
+import { haloMesh, hurricaneLantern } from "./place-shore.js";
 import { lampCatch } from "./waking.js";
 
 // The home lantern (story-and-wow.md shot 1): a storm lantern hung from a
@@ -78,26 +78,22 @@ export function buildHomeLantern(site, { light = false } = {}) {
   // The arm, toward the sea side, and the lantern hung from it.
   const out = Math.atan2(ISLAND.x - site.x, ISLAND.z - site.z) + Math.PI;
   const ax = Math.sin(out) * 0.3, az = Math.cos(out) * 0.3;
+  const ARM = 0.024;
+  const armStart = top.clone().add(new THREE.Vector3(0, -0.09, 0));
   const arm = new THREE.Vector3(top.x + ax, top.y - 0.05, top.z + az);
-  wood.push(part(sweep([top.clone().add(new THREE.Vector3(0, -0.09, 0)), arm], [0.03, 0.024], 4), { colour: DRIFTWOOD }));
-  const lamp = new THREE.Vector3(arm.x, g + HOME_LANTERN.lamp, arm.z);
-  // The tin: a vented cap, the font below, four guard wires, the bail.
-  tin.push(part(new THREE.CylinderGeometry(0.035, 0.1, 0.08, 8), { matrix: place(lamp.x, lamp.y + 0.15, lamp.z), colour: TIN }));
-  tin.push(part(new THREE.CylinderGeometry(0.105, 0.1, 0.06, 8), { matrix: place(lamp.x, lamp.y - 0.13, lamp.z), colour: TIN }));
-  for (let k = 0; k < 4; k++) {
-    const a = (k / 4) * Math.PI * 2 + 0.4;
-    tin.push(part(new THREE.CylinderGeometry(0.005, 0.005, 0.27, 3, 1, true), { matrix: place(lamp.x + Math.cos(a) * 0.108, lamp.y, lamp.z + Math.sin(a) * 0.108), colour: TIN }));
-  }
-  tin.push(part(new THREE.TorusGeometry(0.06, 0.006, 3, 8), { matrix: place(lamp.x, lamp.y + 0.24, lamp.z, { pitch: Math.PI / 2 }), colour: TIN }));
-  // The chain from the arm to the bail.
-  tin.push(part(new THREE.CylinderGeometry(0.004, 0.004, arm.y - lamp.y - 0.26, 3, 1, true), { matrix: place(lamp.x, (arm.y + lamp.y + 0.26) / 2, lamp.z), colour: TIN }));
+  wood.push(part(sweep([armStart, arm], [0.03, ARM], 4), { colour: DRIFTWOOD }));
+  // The tin (a vented cap, the font below, four guard wires, the bail and
+  // its chain): the boat's hurricane lantern, hung from the arm's underside
+  // a little in from its end, its globe HOME_LANTERN.lamp above the sand.
+  const hook = arm.clone().lerp(armStart, 0.1);
+  hook.y -= ARM;
+  const { centre: lamp, globe: glass } = hurricaneLantern(tin, hook, { hang: hook.y - (g + HOME_LANTERN.lamp), segments: 8, colour: TIN });
   const frame = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 });
   // The globe: salt-hazed glass, cold; lit, the flame behind it warms it
   // from inside (emissive), a small live thing by day and a lamp by night.
   const globeMaterial = new THREE.MeshStandardMaterial({ color: GLASS, roughness: 0.25, metalness: 0, emissive: new THREE.Color(...HOME_LANTERN.colour), emissiveIntensity: 0 });
-  const globe = new THREE.Mesh(new THREE.SphereGeometry(0.095, 10, 7), globeMaterial);
-  globe.position.copy(lamp);
-  globe.scale.set(1, 1.25, 1);
+  const globe = new THREE.Mesh(glass.geometry, globeMaterial);
+  glass.matrix.decompose(globe.position, globe.quaternion, globe.scale);
   globe.castShadow = false;
   globe.matrixAutoUpdate = false;
   globe.updateMatrix();

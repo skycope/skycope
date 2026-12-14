@@ -118,6 +118,7 @@ export function createLandscape(canvas, seed, { light = false, worldFactory = nu
     addLandFieldDomes(forest.landField, forest.obstacles.domes, { shrubs });
   }
   forest.obstacles.blockers = places.blockers; // solid: camera and body solids (blockers.js)
+  forest.obstacles.waters = places.obstacles.waters; // still water: the pool (walker.js waterAt, wake.js still)
   // story: the home lantern on the beach, the first light (place-home.js).
   const homeSite = homeLanternSite(forest.obstacles);
   const home = buildHomeLantern(homeSite, { light });
@@ -554,7 +555,7 @@ export function createLandscape(canvas, seed, { light = false, worldFactory = nu
       interest = critters.update(dt, time, pose, night);
       // wildlife: update, and the nearer of a critter and an animal holds the cat's eye.
       wildEye.x = flight.x; wildEye.y = flight.y; wildEye.z = flight.z;
-      const wild = wildlife.update({ dt, time, night, wind, pose, water, eye: wildEye, slipway: boat?.ride && !boat.ride.afloat ? boat.ride.launcher : null, hull: boat?.ride?.hull ?? null });
+      const wild = wildlife.update({ dt, time, night, wind, pose, water, wake, eye: wildEye, slipway: boat?.ride && !boat.ride.afloat ? boat.ride.launcher : null, hull: boat?.ride?.hull ?? null });
       if (wild && (!interest || wild.d < Math.hypot(interest.x - pose.x, interest.z - pose.z))) interest = wild;
       // Motes glow only in daylight, dimmed by cloud like the direct sun.
       moteLight.copy(sun.color).multiplyScalar(sun.intensity * THREE.MathUtils.smoothstep(sunWorld.y, 0.0, 0.1) * (1 - night));
