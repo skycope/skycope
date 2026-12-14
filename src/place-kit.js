@@ -538,11 +538,15 @@ export function createMaterials(shared) {
 
   // Still pool water: a dark, clear film that mirrors the sky at a glancing
   // angle (Fresnel alpha) and shows the floor straight down; a breath of
-  // wind wrinkles it.
+  // wind wrinkles it, and whatever disturbs it sends rings across it (the
+  // still bodies' ripples, stillWater below: coast x, z, birth, strength on
+  // the wake's clock). Nothing else moves it: no swell reaches a pool.
+  const ripples = { rings: { value: new Float32Array(STILL_RINGS * 4) }, count: { value: 0 }, clock: { value: 0 } };
   const water = new THREE.MeshStandardMaterial({ color: srgb("#0e2624"), roughness: 0.05, metalness: 0, transparent: true, depthWrite: false });
   patchMaterial(water, shared);
   extend(water, "water", {
-    fragment: (s) => s.replace(
+    uniforms: { stillRings: ripples.rings, stillCount: ripples.count, stillClock: ripples.clock },
+    fragment: (s) => s.replace("void main() {", `uniform vec4 stillRings[ ${STILL_RINGS} ];\nuniform int stillCount;\nuniform float stillClock;\nvoid main() {`).replace(
       "#include <normal_fragment_maps>",
       `#include <normal_fragment_maps>
       {
@@ -551,6 +555,24 @@ export function createMaterials(shared) {
         float h = sin( dot( q, vec2( 7.1, 3.3 ) ) + t * 2.1 ) * 0.5 + sin( dot( q, vec2( -4.3, 8.7 ) ) + t * 1.7 ) * 0.5
           + sin( dot( q, vec2( 13.0, -9.0 ) ) - t * 3.3 ) * 0.25;
         h *= 0.0012;
+        // Rings on still water: capillary-gravity packets (~4 cm) leaving
+        // at 0.23 m/s, thinning as they spread and fading over seconds,
+        // filtered out where they are finer than a pixel.
+        float rpx = max( fwidth( q.x ), fwidth( q.y ) );
+        for ( int i = 0; i < ${STILL_RINGS}; i ++ ) {
+          if ( i >= stillCount ) break;
+          vec4 ring = stillRings[ i ];
+          float age = stillClock - ring.z;
+          if ( age < 0.0 || age > ${STILL_LIFE.toFixed(1)} ) continue;
+          float front = 0.03 + 0.23 * age;
+          float width = 0.025 + 0.05 * age;
+          float r = length( q - ring.xy );
+          float y = ( r - front ) / width;
+          if ( abs( y ) > 3.0 ) continue;
+          float k = 150.0 / ( 1.0 + age * 0.8 );
+          float keep = exp( -0.65 * ( k * rpx ) * ( k * rpx ) );
+          h += ring.w * 0.0016 * exp( -y * y ) * cos( k * ( r - front ) ) * exp( -age / 1.4 ) * sqrt( 0.05 / ( 0.05 + front ) ) * keep;
+        }
         vec3 dpx = dFdx( -vViewPosition );
         vec3 dpy = dFdy( -vViewPosition );
         vec3 r1 = cross( dpy, normal );
@@ -569,7 +591,87 @@ export function createMaterials(shared) {
     ),
   });
 
-  return { limewash, rubble, iron, timber, rust, bark, soil, glow, foliage, lichen, net, water, lights };
+  return { limewash, rubble, iron, timber, rust, bark, soil, glow, foliage, lichen, net, water, lights, ripples };
+}
+
+// ---- Still water --------------------------------------------------------------
+//
+// A body of still water a place holds (the rock pool): one description that
+// the walker's water query answers just as it answers the sea (walker.js
+// waterAt: the higher of the sea and any still body over the point), so
+// wading, the swimming posture, the wet coat, footstep sounds and spray
+// follow; and that the wake (wake.js `still`) routes every ring, trail
+// point and paw inside it to, so its own surface ripples and the sea sees
+// none of it. It never moves by itself: no swell, no flow, no tide.
+//   stillWater({ id, x, z, level, outline, ripples }) → {
+//     kind: "still", id, x, z, r, level,
+//     contains(x, z), at(x, z) → { level, flowX, flowZ, breaking, still },
+//     ring(x, z, time, strength), tick(time), clear(), rings }
+// outline: radius (metres) from (x, z) at each angle (atan2(dz, dx)), the
+// water's edge; ripples: the water material's uniforms (createMaterials).
+export const STILL_RINGS = 12;
+export const STILL_LIFE = 4;
+export function stillWater({ id, x, z, level, outline, ripples = null, samples = 64 }) {
+  if (![x, z, level].every(Number.isFinite) || typeof outline !== "function") throw new Error("stillWater: x, z, level and outline are required");
+  const edge = Float32Array.from({ length: samples }, (_, i) => outline((i / samples) * Math.PI * 2));
+  const r = Math.max(...edge);
+  const radiusAt = (a) => {
+    const f = ((a / (Math.PI * 2)) % 1 + 1) % 1 * samples;
+    const i = Math.floor(f), t = f - i;
+    return edge[i % samples] * (1 - t) + edge[(i + 1) % samples] * t;
+  };
+  const rings = [];
+  const out = { level, flowX: 0, flowZ: 0, breaking: 0, still: null };
+  let clock = 0;
+  const upload = () => {
+    if (!ripples) return;
+    const data = ripples.rings.value;
+    data.fill(0);
+    rings.forEach((g, i) => data.set(g, i * 4));
+    ripples.count.value = rings.length;
+  };
+  const body = {
+    kind: "still",
+    id,
+    x,
+    z,
+    r,
+    level,
+    rings,
+    contains(px, pz) {
+      const dx = px - x, dz = pz - z;
+      const d2 = dx * dx + dz * dz;
+      if (d2 > r * r) return false;
+      return Math.sqrt(d2) < radiusAt(Math.atan2(dz, dx));
+    },
+    // The water over (px, pz): always the same level, never any flow.
+    at() {
+      out.level = level;
+      out.flowX = out.flowZ = out.breaking = 0;
+      out.still = body;
+      return out;
+    },
+    ring(px, pz, time, strength) {
+      if (![px, pz, time, strength].every(Number.isFinite) || strength <= 0) return;
+      rings.unshift([px, pz, time, Math.min(strength, 2)]);
+      if (rings.length > STILL_RINGS) rings.pop();
+      upload();
+    },
+    tick(time) {
+      if (!Number.isFinite(time)) return;
+      clock = time;
+      if (ripples) ripples.clock.value = time;
+      const before = rings.length;
+      while (rings.length && clock - rings[rings.length - 1][2] > STILL_LIFE) rings.pop();
+      if (rings.length !== before) upload();
+    },
+    clear() {
+      rings.length = 0;
+      upload();
+    },
+  };
+  out.still = body;
+  return body;
 }
 
 // Additive glows: unlit, depth-tested, no depth writes, no fog (lights carry
@@ -679,8 +781,10 @@ export { _m as scratchMatrix, _n as scratchNormalMatrix };
 //   lod: { near, far = null, farDistance = 45, cullDistance = 0 }
 //       near/far: Object3Ds in the place's frame (coast x, z relative to
 //       its centre; y absolute). cullDistance > 0 drops it entirely there.
-//   surfaces: { trunks = [], tiles = [], solids = [] }
+//   surfaces: { trunks = [], tiles = [], solids = [], waters = [] }
 //       trunks: { x, z, r } posts the cat walks round (walker.js);
+//       waters: still bodies (stillWater) the place's water mesh draws:
+//       the walker wades in them and the wake ripples them;
 //       tiles: height tiles it stands on, hops onto, jumps over (heightTile);
 //       solids: blockers.js primitives the camera keeps out of (and the
 //       cat's body, unless `body: false`).
@@ -712,9 +816,10 @@ export function prop({ lod, surfaces = {}, covers = [], lights = [], affordances
     if (!["on-top", "inside", "sit-near", "meow-near", "perch"].includes(a.kind)) throw new Error(`prop: affordance kind ${a.kind}`);
     if (![a.x, a.y, a.z, a.r].every(Number.isFinite)) throw new Error(`prop: affordance ${a.id} not finite`);
   }
+  for (const w of surfaces.waters ?? []) if (w?.kind !== "still" || typeof w.contains !== "function") throw new Error("prop: surfaces.waters takes stillWater bodies");
   return {
     lod: { far: null, farDistance: 45, cullDistance: 0, ...lod },
-    surfaces: { trunks: [], tiles: [], solids: [], ...surfaces },
+    surfaces: { trunks: [], tiles: [], solids: [], waters: [], ...surfaces },
     covers,
     lights,
     affordances,

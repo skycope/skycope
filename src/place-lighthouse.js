@@ -151,7 +151,10 @@ export function buildLighthouse(p, materials, { light = false } = {}) {
     }
   both("rust", (n) => part(new THREE.TorusGeometry(1.27, 0.05, 4, n ? 32 : 12), { matrix: place(0, yG + 0.02, 0, { pitch: Math.PI / 2 }), colour: IRON }));
   const yC = yG + glazing;
-  const dome = [[1.5, yC - 0.02], [1.5, yC + 0.06], [1.32, yC + 0.3], [1.0, yC + 0.62], [0.55, yC + 0.86], [0.2, yC + 0.96], [0.0, yC + 0.98]];
+  // The dome closes over the glazing on a soffit, so the astragals end in
+  // its underside (it was a rim 0.2 m outside them, and the whole roof read
+  // as a separate piece hovering over the lantern).
+  const dome = [[1.2, yC - 0.02], [1.5, yC - 0.02], [1.5, yC + 0.06], [1.32, yC + 0.3], [1.0, yC + 0.62], [0.55, yC + 0.86], [0.2, yC + 0.96], [0.0, yC + 0.98]];
   both("limewash", (n) => part(lathe(dome, n ? 24 : 10), { colour: RED }));
   both("limewash", (n) => part(new THREE.SphereGeometry(0.24, n ? 12 : 6, n ? 8 : 4), { matrix: place(0, yC + 1.18, 0), colour: RED }));
   near.rust.push(part(new THREE.CylinderGeometry(0.1, 0.12, 0.2, 8), { matrix: place(0, yC + 0.99, 0), colour: IRON }));

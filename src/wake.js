@@ -12,13 +12,46 @@
 //   53 the hull: x, z, heading, its waterline's height
 //   54 speed through the water, sideways speed, chop (0…1), heave rate
 //   55… its path, newest first: x, z, birth time, strength
+//   other bodies in the water (seals, penguins, the whale: any mover that
+//   claims a source with `source(key, o)`, usually through animal-forms.js
+//   `waterMark`), their own texels behind their own gate so a seal far
+//   from the cat does not widen the cat's circle:
+//   64 the gate: a circle round every source and ring below (x, z, r; 0 =
+//      none), how many sources are packed
+//   65… per source (MOVER_STRIDE texels):
+//      +0 the body: x, z, heading, mark (0 gone … 1 cutting the surface)
+//      +1 speed, half length and half breadth of its waterline, trail count
+//      +2 its own circle: x, z, r, and how far the oldest point is to
+//         being dropped (0…1, so a full trail's tail fades, never pops)
+//      +3… its trail, newest first: x, z, birth time, strength
+//   …  their rings (entries, surfacings, footfalls in the wash):
+//      x, z, birth time, size (metres: the body's, which sets the rings'
+//      wavelength, speed and life, so a whale's are not a penguin's)
+// Still water (a tide pool, place-kit.js stillWater) is not the sea: any
+// ring, trail or paw that falls inside a registered still body goes to that
+// body's own ripples (`still(bodies)`), and nothing of it reaches the sea's
+// texels.
 // Coast metres, on the sea's clock (main.js state.time).
-export const WAKE = { width: 64, trail: 28, paws: 4, rings: 16, boatTrail: 9 };
+export const WAKE = { width: 128, trail: 28, paws: 4, rings: 16, boatTrail: 9, sources: 4, sourceTrail: 6, sourceRings: 8 };
 const PAWS = 3 + WAKE.trail;
 const RINGS = PAWS + WAKE.paws;
 const FLOW = RINGS + WAKE.rings;
 const BOAT = FLOW + 1;
 const BOAT_TRAIL = BOAT + 3;
+const MOVERS = 64;
+export const MOVER_STRIDE = 3 + WAKE.sourceTrail;
+const MOVER_RINGS = MOVERS + 1 + WAKE.sources * MOVER_STRIDE;
+if (BOAT_TRAIL + WAKE.boatTrail > MOVERS || MOVER_RINGS + WAKE.sourceRings > WAKE.width) throw new Error("wake: texel layout overflows");
+// The worst a water pixel can pay in trail segments (the shader's loops):
+// the cat's trail, the boat's path and every source's trail at once.
+export const WAKE_SEGMENTS = { before: WAKE.trail + WAKE.boatTrail, sources: WAKE.sources * WAKE.sourceTrail };
+// Another body's ripples, from its size r (metres): wavenumber (a cat's
+// 15 cm rings at 0.1 m, a whale's 2.5 m swell of rings at 1.7 m), group
+// speed (capillary-gravity: never under 0.3 m/s) and how long they last.
+export const sourceRipple = (r) => {
+  const k = Math.min(50, Math.max(2.2, 4.2 / Math.max(r, 0.02)));
+  return { k, speed: Math.max(0.3, 0.5 * Math.sqrt(9.81 / k)), life: Math.min(9, 3 * Math.sqrt(Math.max(r, 0.1) / 0.1)) };
+};
 // The boat drops a point of its path every this many metres or seconds;
 // its wake lives as long.
 const BOAT_STEP = 1.6;
@@ -41,11 +74,26 @@ export function createWake() {
   // once it is out of the water).
   const boat = { on: false, x: 0, z: 0, heading: 0, level: 0, speed: 0, sway: 0, chop: 0, heave: 0 };
   const boatTrail = [];
+  // Other bodies: a fixed pool of sources, each keeping its key while its
+  // owner claims it each frame and its trail while that fades.
+  const sources = Array.from({ length: WAKE.sources }, () => ({ key: null, seen: -1, x: 0, z: 0, heading: 0, mark: 0, speed: 0, half: 0, radius: 0, strength: 0, priority: 0, life: 0, spacing: 0.5, progress: 0, trail: [] }));
+  const sourceRings = [];
+  const sourceBound = new Float64Array(3);
+  const slotBound = new Float64Array(3);
+  // Still bodies (place-kit.js stillWater): where water stands apart from
+  // the sea. The cat's own trail into one, and where it last dropped a ring.
+  let stills = [];
+  const stillTrail = { x: 0, z: 0, at: -1 };
   let now = 0;
   let idle = false;
+  const stillAt = (x, z) => {
+    for (const s of stills) if (s.contains(x, z)) return s;
+    return null;
+  };
 
   return {
     body,
+    sources,
     // Where each paw stands and how deep in the water (x, z, depth).
     paws,
     get now() {
@@ -55,13 +103,23 @@ export function createWake() {
       if (!Number.isFinite(time)) return;
       // A preview/reset clock must not expose future events to sqrt/decay.
       if (time < now) {
-        trail.length = rings.length = boatTrail.length = 0;
+        trail.length = rings.length = boatTrail.length = sourceRings.length = 0;
+        for (const s of sources) { s.key = null; s.seen = -1; s.trail.length = 0; s.mark = 0; }
+        for (const s of stills) s.clear();
+        stillTrail.at = -1;
         boat.on = false;
         body.immersion = body.speed = body.strength = 0;
         paws.forEach((p) => { p[2] = 0; });
       }
       now = time;
+      for (const s of stills) s.tick(time);
     },
+    // The still bodies to route into (walker.js passes obstacles.waters).
+    still(bodies) {
+      stills = Array.isArray(bodies) ? bodies.filter((b) => b && typeof b.contains === "function" && typeof b.ring === "function") : [];
+    },
+    // The still body over (x, z), or null.
+    stillAt,
     // The body each frame (walker.js). A trail point is dropped every
     // quarter metre, or every stroke-length of time while treading water.
     move(x, z, heading, immersion, speed, strength, radius) {
@@ -71,6 +129,18 @@ export function createWake() {
       strength = Math.max(0, Math.min(2, strength));
       radius = Math.max(0.008, Math.min(1, radius));
       Object.assign(body, { x, z, heading, immersion, speed, strength, radius });
+      // In still water the body's path is rings on that water (a V of them
+      // behind a moving body), and the sea sees nothing.
+      const pool = stillAt(x, z);
+      if (pool) {
+        body.immersion = body.strength = 0;
+        if (strength < 0.03 || speed < 0.05) return;
+        if (stillTrail.at < 0 || Math.hypot(x - stillTrail.x, z - stillTrail.z) > 0.3 || now - stillTrail.at > 0.6) {
+          pool.ring(x, z, now, Math.min(1.2, strength * (0.5 + 0.5 * Math.min(1, speed / 0.8))));
+          stillTrail.x = x; stillTrail.z = z; stillTrail.at = now;
+        }
+        return;
+      }
       if (strength < 0.03) return;
       // boat: from the transom.
       if (body.trailBack) {
@@ -106,24 +176,92 @@ export function createWake() {
     },
     paw(i, x, z, depth) {
       if (!Number.isInteger(i) || i < 0 || i >= WAKE.paws || ![x, z, depth].every(Number.isFinite)) return;
-      depth = Math.max(0, depth);
+      // A leg in still water stirs that water, not the sea's texels.
+      depth = stillAt(x, z) ? 0 : Math.max(0, depth);
       const p = paws[i];
       p[0] = x;
       p[1] = z;
       p[2] = depth;
     },
-    ring(x, z, strength) {
-      if (![x, z, strength].every(Number.isFinite) || strength <= 0) return;
+    // A splash or a footfall. `size` (metres) is the body's that made it:
+    // 0 for the cat's own (its rings, in its texels); larger for another
+    // body, whose rings go to the sources' pool, sized to it. In still
+    // water either goes to that water.
+    ring(x, z, strength, size = 0) {
+      if (![x, z, strength, size].every(Number.isFinite) || strength <= 0) return;
+      const pool = stillAt(x, z);
+      if (pool) return pool.ring(x, z, now, Math.min(strength, 2) * (size > 0 ? Math.min(2, Math.sqrt(size / 0.1)) : 1));
+      if (size > 0) {
+        sourceRings.unshift([x, z, now, Math.min(6, Math.max(0.04, size * Math.min(strength, 2)))]);
+        if (sourceRings.length > WAKE.sourceRings) sourceRings.pop();
+        return;
+      }
       rings.unshift([x, z, now, Math.min(strength, 2)]);
       if (rings.length > WAKE.rings) rings.pop();
+    },
+    // Another body in the water this frame (animal-forms.js waterMark):
+    // o = { x, z, heading, mark (0…1, how much it cuts the surface), speed
+    // (m/s through the water), half, radius (its waterline's half length
+    // and half breadth), strength (0…2), priority (who keeps a source when
+    // more claim than there are) }. Returns whether it holds a source.
+    source(key, o) {
+      if (key == null || !o || ![o.x, o.z, o.heading, o.mark, o.speed, o.half, o.radius, o.strength, o.priority].every(Number.isFinite)) return false;
+      if (stillAt(o.x, o.z)) return false;
+      let slot = sources.find((s) => s.key === key);
+      if (!slot) {
+        // A free source (nobody's, its trail gone), else the weakest one,
+        // if this body is much more worth seeing. A holder keeps its worth
+        // for a moment between claims, so the order bodies are updated in
+        // never decides who holds a source.
+        slot = sources.find((s) => s.key === null || (s.seen !== now && !s.trail.length));
+        if (!slot) {
+          const worth = (s) => (now - s.seen < 0.25 ? s.priority : 0);
+          let weakest = null;
+          for (const s of sources) if (!weakest || worth(s) < worth(weakest)) weakest = s;
+          if (worth(weakest) * 1.3 >= o.priority) return false;
+          slot = weakest;
+        }
+        slot.key = key;
+        slot.trail.length = 0;
+        slot.progress = 0;
+      }
+      const radius = Math.min(2.5, Math.max(0.03, o.radius));
+      Object.assign(slot, {
+        seen: now, x: o.x, z: o.z, heading: o.heading, mark: Math.max(0, Math.min(1, o.mark)), speed: Math.max(0, o.speed),
+        half: Math.min(8, Math.max(0, o.half)), radius, strength: Math.max(0, Math.min(2, o.strength)), priority: o.priority,
+        // Wider bodies drop their points further apart and keep them longer.
+        spacing: Math.max(0.5, radius * 1.5), life: Math.min(14, 4 + radius * 4),
+      });
+      if (slot.strength < 0.03 || slot.mark < 0.02) return true;
+      const last = slot.trail[0];
+      const gone = last ? Math.max(Math.hypot(o.x - last[0], o.z - last[1]) / slot.spacing, (now - last[2]) / 1.2) : 1;
+      slot.progress = Math.min(1, gone);
+      if (gone >= 1) {
+        slot.trail.unshift([o.x, o.z, now, slot.strength * slot.mark]);
+        if (slot.trail.length > WAKE.sourceTrail) slot.trail.pop();
+        slot.progress = 0;
+      }
+      return true;
     },
     // The texels, or null when nothing has changed since an empty upload.
     pack() {
       while (trail.length && now - trail[trail.length - 1][2] > TRAIL_LIFE) trail.pop();
       while (rings.length && now - rings[rings.length - 1][2] > RING_LIFE) rings.pop();
       while (boatTrail.length && now - boatTrail[boatTrail.length - 1][2] > BOAT_LIFE) boatTrail.pop();
+      while (sourceRings.length && now - sourceRings[sourceRings.length - 1][2] > sourceRipple(sourceRings[sourceRings.length - 1][3]).life) sourceRings.pop();
+      let moving = sourceRings.length > 0;
+      for (const s of sources) {
+        while (s.trail.length && now - s.trail[s.trail.length - 1][2] > s.life) s.trail.pop();
+        // Not claimed this frame: the body has left the water (or the
+        // view); its trail fades out, then the source is free.
+        if (s.seen !== now) {
+          s.mark = 0;
+          if (!s.trail.length) s.key = null;
+        }
+        if (s.key !== null) moving = true;
+      }
       const wading = paws.some((p) => p[2] > 0.005);
-      const active = body.immersion > 0.01 || wading || trail.length || rings.length || boat.on || boatTrail.length;
+      const active = body.immersion > 0.01 || wading || trail.length || rings.length || boat.on || boatTrail.length || moving;
       if (!active) {
         if (idle) return null;
         idle = true;
@@ -186,6 +324,36 @@ export function createWake() {
       data[11] = rings.length;
       trail.forEach((t, i) => data.set(t, (3 + i) * 4));
       rings.forEach((r, i) => data.set(r, (RINGS + i) * 4));
+      // Other bodies, packed densely behind their own gate.
+      sourceBound[2] = -1;
+      let packed = 0;
+      for (const s of sources) {
+        if (s.key === null || (!s.trail.length && s.mark < 0.02)) continue;
+        const base = (MOVERS + 1 + packed * MOVER_STRIDE) * 4;
+        const { speed: c, life } = sourceRipple(s.radius);
+        slotBound[2] = -1;
+        if (s.mark > 0.02) encloseSource(slotBound, s.x, s.z, s.half + s.radius * 2 + 0.6 + Math.min(s.speed, 3) * 0.3);
+        for (const t of s.trail) {
+          const age = Math.max(0, now - t[2]);
+          const foam = 3 * (s.radius * (1 + age * 0.4) + 0.03);
+          const ripple = age < life ? s.radius + c * age + 3 * (s.radius * 0.6 + 0.06 * age) : 0;
+          encloseSource(slotBound, t[0], t[1], Math.max(foam, ripple));
+        }
+        if (slotBound[2] <= 0) continue;
+        data.set([s.x, s.z, s.heading, s.mark], base);
+        data.set([s.speed, s.half, s.radius, s.trail.length], base + 4);
+        data.set([slotBound[0], slotBound[1], slotBound[2], s.trail.length >= WAKE.sourceTrail ? s.progress : 0], base + 8);
+        s.trail.forEach((t, i) => data.set(t, base + 12 + i * 4));
+        encloseSource(sourceBound, slotBound[0], slotBound[1], slotBound[2]);
+        packed++;
+      }
+      sourceRings.forEach((r, i) => {
+        const { speed: c } = sourceRipple(r[3]);
+        const age = Math.max(0, now - r[2]);
+        encloseSource(sourceBound, r[0], r[1], Math.max(c * age + r[3] + 3 * (r[3] * 0.5 + 0.08 * age), 3 * r[3] * (1 + Math.sqrt(age))));
+        data.set(r, (MOVER_RINGS + i) * 4);
+      });
+      if (sourceBound[2] > 0) data.set([sourceBound[0], sourceBound[1], sourceBound[2], packed + sourceRings.length * 16], MOVERS * 4);
       return data;
     },
   };

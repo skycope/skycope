@@ -943,6 +943,9 @@ function colonizeCrown(options) {
   const tipRadius = new Float32Array(nx.length);
   tipRadius[0] = baseRadius;
   for (let j=1;j<seeds.length;j++) tipRadius[j]=snag ? baseRadius : baseRadius*1.7*(0.51-(j-1)*0.066)*0.53;
+  const direction = new THREE.Vector3();
+  const side = new THREE.Vector3();
+  const lean = new THREE.Vector3();
   for (let n = seeds.length; n < nx.length; n++) {
     const p = parent[n];
     start.set(nx[p], ny[p], nz[p]);
@@ -951,30 +954,51 @@ function colonizeCrown(options) {
     const radius = Math.min(radiusFor(tips[n]),tipRadius[p]);
     const endRadius = hasChild[n] ? Math.min(radius,radiusFor(thickestChild[n])) : radius * 0.45;
     tipRadius[n]=endRadius;
-    branch(wood, start, end, radius, bark, endRadius);
-    if (tips[n] === 0) wood[wood.length - 1].materialClass = "dead";
-    if (snag || tips[n] === 0 || tips[n] > 2.7) continue;
+    const leafy = !(snag || tips[n] === 0 || tips[n] > 2.7);
+    direction.copy(end).sub(start);
+    const length = direction.length();
+    direction.divideScalar(length || 1);
     // Terminal and near-terminal shoots carry leaf clusters in a golden-angle
-    // spiral, sized to the plant's own crown. Each cluster is darkened by its
-    // depth into the canopy — ambient occlusion baked at placement, since the
-    // generator knows where the crown surface is.
-    const direction = end.clone().sub(start).normalize();
-    const phase = random() * Math.PI * 2;
+    // spiral along the outer part of their twig, sized to the plant's own
+    // crown. A leafless tip's twig ends at its node; a leafy one runs on past
+    // it, as far as its outermost shoot (where the crown's edge is), so every
+    // cluster grows from wood that is drawn: no cluster is placed at an ideal
+    // point off the twig (they hung up to 46 cm clear of any branch).
     const count = (detail ? 3 : 2) + (hasChild[n] ? 0 : detail ? 3 : 2);
+    // Where shoot j's petiole sits, in metres along the twig from its node:
+    // spread from a little inside the node to past it on a terminal twig.
+    const offset = (j) => (j / count - 0.3) * step * 1.3;
+    let reach = 0;
+    if (leafy && !hasChild[n]) {
+      reach = offset(count - 1);
+      // (A drooping tip stops short of the soil.)
+      if (direction.y < 0) reach = Math.min(reach, Math.max(0, (end.y - terrainHeight(end.x, end.z) - 0.06) / -direction.y));
+    }
+    const tip = end.clone().addScaledVector(direction, reach);
+    branch(wood, start, tip, radius, bark, endRadius);
+    if (tips[n] === 0) wood[wood.length - 1].materialClass = "dead";
+    if (!leafy) continue;
+    // Each cluster is darkened by its depth into the canopy — ambient
+    // occlusion baked at placement, since the generator knows where the
+    // crown surface is.
+    const phase = random() * Math.PI * 2;
     // Shoots of many small leaves (10–20 cm), not a few giant ones.
     const leafScale =
       (traits.leaf[0] + traits.leaf[1]) *
       Math.min(1.1, 0.35 + crownR * 0.28) *
       0.85;
+    const drawn = length + reach;
     for (let j = 0; j < count; j++) {
-      const along = end
-        .clone()
-        .addScaledVector(direction, (j / count - 0.3) * step * 1.3)
-        .addScaledVector(
-          new THREE.Vector3(random() - 0.5, random() - 0.5, random() - 0.5),
-          step * 0.55,
-        );
-      along.y = Math.max(along.y, terrainHeight(along.x, along.z) + 0.06);
+      // The point on the twig's axis (a terminal's spread as it was; a
+      // forking twig's drawn back from the fork, where its children take
+      // over), then out to its bark on the side the shoot faces.
+      const at = hasChild[n] ? (offset(j) - offset(count - 1)) * 0.6 : Math.min(offset(j), reach);
+      const s = THREE.MathUtils.clamp(length + at, drawn * 0.25, drawn);
+      const girth = radius + (endRadius - radius) * (s / (drawn || 1));
+      const along = start.clone().addScaledVector(direction, s);
+      // Each shoot leans its own way off the spiral (this was a scatter of
+      // its position, which set it off the wood).
+      lean.set(random() - 0.5, random() - 0.5, random() - 0.5).multiplyScalar(0.7);
       const roll = phase + j * GOLDEN_ANGLE;
       const outward = new THREE.Vector3(
         Math.cos(roll) * 0.8,
@@ -982,7 +1006,10 @@ function colonizeCrown(options) {
         Math.sin(roll) * 0.8,
       )
         .add(direction)
+        .add(lean)
         .normalize();
+      side.copy(outward).addScaledVector(direction, -outward.dot(direction));
+      if (side.lengthSq() > 1e-6) along.addScaledVector(side.normalize(), girth * 0.6);
       const depth = Math.min(
         1,
         Math.hypot(

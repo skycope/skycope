@@ -11,15 +11,9 @@
 export const keyOf = (f) => `${f.rule}/${f.class}`;
 
 export const KNOWN = [
-  { key: "interaction/cat × tide pool", id: 'QA-01', title: "the tide pool is a painted mesh: the cat gets no water response in it" },
-  { key: "interaction/penguins × deep water", id: 'QA-02', title: "seals, penguins and the whale leave no mark on the water" },
-  { key: "interaction/penguins × shallows", id: 'QA-02', title: "seals, penguins and the whale leave no mark on the water" },
-  { key: "interaction/penguins × surf", id: 'QA-02', title: "seals, penguins and the whale leave no mark on the water" },
-  { key: "interaction/penguins × wet sand", id: 'QA-02', title: "seals, penguins and the whale leave no mark on the water" },
-  { key: "interaction/seals × deep water", id: 'QA-02', title: "seals, penguins and the whale leave no mark on the water" },
-  { key: "interaction/seals × shallows", id: 'QA-02', title: "seals, penguins and the whale leave no mark on the water" },
-  { key: "interaction/seals × surf", id: 'QA-02', title: "seals, penguins and the whale leave no mark on the water" },
-  { key: "interaction/whale × deep water", id: 'QA-02', title: "seals, penguins and the whale leave no mark on the water" },
+  // Wet sand needs a webbed-foot print, which the print system (built for
+  // the cat's paw) has not got.
+  { key: "interaction/penguins × wet sand", id: 'QA-02', title: "penguins leave no prints on wet sand (no webbed-foot print stamp)" },
   { key: "camera-bound/camera:orbit-while-running", id: 'QA-03', title: "what the continuous boom leaves: a crown skirt to the ground, a fast orbit at a run, the wreck ribs, close trunks" },
   { key: "camera-bound/camera:past-trunks", id: 'QA-03', title: "what the continuous boom leaves: a crown skirt to the ground, a fast orbit at a run, the wreck ribs, close trunks" },
   { key: "camera-bound/camera:round-milkwood", id: 'QA-03', title: "what the continuous boom leaves: a crown skirt to the ground, a fast orbit at a run, the wreck ribs, close trunks" },
@@ -46,9 +40,12 @@ export const KNOWN = [
   { key: "scale/standing-gull", id: 'QA-07', title: "shore birds and critters: snap turns, landing snaps, walking through boulders, drawn at life size" },
   { key: "speed/oystercatcher", id: 'QA-07', title: "shore birds and critters: snap turns, landing snaps, walking through boulders, drawn at life size" },
   { key: "speed/standing-gull", id: 'QA-07', title: "shore birds and critters: snap turns, landing snaps, walking through boulders, drawn at life size" },
-  { key: "grounding/shoots", id: 'QA-08', title: "leaf clumps hang clear of any branch" },
-  { key: "parts/milkwood", id: 'QA-08', title: "leaf clumps hang clear of any branch" },
-  { key: "parts/boat", id: 'QA-09', title: "the beached boat's lantern is in separate floating pieces" },
+  { key: "overlap/seal", id: 'QA-18', title: "swimming seals and penguins ride on top of the sea, dry, in one bunch" },
+  { key: "placement/penguin", id: 'QA-19', title: "animal homes overlap the landmarks' zones" },
+  { key: "placement/seal", id: 'QA-19', title: "animal homes overlap the landmarks' zones" },
+  { key: "placement/tortoise", id: 'QA-19', title: "animal homes overlap the landmarks' zones" },
+  { key: "anchoring/wood", id: 'QA-24', title: "wood levels of detail are not nested: twigs and shoots hang from limbs a level leaves out though they are a pixel or more wide" },
+  { key: "anchoring/shoots", id: 'QA-24', title: "wood levels of detail are not nested: twigs and shoots hang from limbs a level leaves out though they are a pixel or more wide" },
   { key: "pop-in/fronds", id: 'QA-10', title: "plants and rocks fill in at sizes the eye resolves" },
   { key: "pop-in/ground-detail", id: 'QA-10', title: "plants and rocks fill in at sizes the eye resolves" },
   { key: "pop-in/reeds", id: 'QA-10', title: "plants and rocks fill in at sizes the eye resolves" },
@@ -59,10 +56,8 @@ export const KNOWN = [
   { key: "pop-in/turf", id: 'QA-10', title: "plants and rocks fill in at sizes the eye resolves" },
   { key: "pop-in/wood", id: 'QA-10', title: "plants and rocks fill in at sizes the eye resolves" },
   { key: "jolt/wisp", id: 'QA-16', title: "the wisp darts at accelerations no drifting light has, and more so at higher frame rates" },
-  { key: "placement/penguin", id: 'QA-19', title: "an animal colony placed inside a landmark" },
-  { key: "placement/seal", id: 'QA-19', title: "an animal colony placed inside a landmark" },
-  { key: "placement/tortoise", id: 'QA-19', title: "an animal colony placed inside a landmark" },
   { key: "seam/bark-along", id: 'QA-22', title: "bark breaks at every trunk segment ring" },
   { key: "seam/bark-round", id: 'QA-22', title: "bark breaks at every trunk segment ring" },
-  { key: "overlap/seal", id: 'QA-18', title: "swimming seals hold one pose and travel as one bunch, one inside another" },
+  // The sweep's new rules (draft, overlap, placement, seam) found these on
+  // the merged tree; their register rows existed without lines here.
 ];

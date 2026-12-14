@@ -39,6 +39,7 @@ export function buildWorld(seed, { keep = false, wind = [4, 2] } = {}) {
   forest.obstacles.trunks.push(...places.obstacles.trunks);
   forest.obstacles.domes.push(...places.obstacles.domes);
   forest.obstacles.blockers = places.blockers;
+  forest.obstacles.waters = places.obstacles.waters;
   const homeSite = homeLanternSite(forest.obstacles);
   const home = buildHomeLantern(homeSite, {});
   home.lod.near.position.set(homeSite.x, 0, homeSite.z);
@@ -102,7 +103,7 @@ export function stepWorld(world, dt, input = IDLE, { night = 0, wind = [4, 2], w
   world.fauna.update(time, wind, night, null);
   world.places.update({ time, night, wind, eye: [eye.x, eye.y, eye.z], pose: cat });
   world.critters.update(dt, time, cat, night);
-  world.wildlife.update({ dt, time, night, wind, pose: cat, water, eye });
+  world.wildlife.update({ dt, time, night, wind, pose: cat, water, wake: world.wake, eye });
   return time;
 }
 const IDLE = { move: [0, 0], run: false, jump: false };
