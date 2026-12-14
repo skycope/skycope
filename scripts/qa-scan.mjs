@@ -109,7 +109,7 @@ print('Anchoring at every level of detail: what is drawn from each distance (a l
 print('Seams: bark and radius across trunk segment joins', all.tables.seams, ['seed', 'segments', 'joins', 'ledges', 'slips', 'turns', 'slipShare', 'turnShare', 'worstLedge', 'worstSlip', 'worstRound']);
 print('Grounding: rocks', all.tables.rocks, ['seed', 'class', 'count', 'floating', 'worstGap', 'buried']);
 print('Parts: detached pieces and hanging bases', all.tables.parts, ['seed', 'asset', 'pieces', 'detached', 'largest', 'baseColumns', 'hanging', 'hangShare', 'worstHang']);
-print(`Pop-in: lod transitions (seed ${seeds[0]}; 1080 px view)`, all.tables['pop-in'], ['class', 'level', 'start', 'grow', 'dropped', 'ends', 'pixels', 'pixelsBig', 'fadeMetres', 'fadeSeconds']);
+print(`Pop-in: lod transitions (seed ${seeds[0]}; 1080 px view)`, all.tables['pop-in'], ['class', 'level', 'px', 'start', 'grow', 'dropped', 'ends', 'repaid', 'droppedPx', 'fadeMetres', 'fadeSeconds', 'swaps']);
 print('Movers', all.tables.movers, ['seed', 'class', 'hz', 'travelled', 'maxSpeed', 'speedCap', 'maxStep', 'teleports', 'jolts', 'maxJolt', 'accelP99', 'accelMax', 'yawMax', 'headingSnaps', 'yawFlipsPerMin', 'scalePops', 'longestFloat', 'worstFloat', 'draft', 'onTopShare', 'worstOnTop', 'overlapShare', 'closestPair', 'worstBuried', 'buriedShare']);
 print('The wisp', all.tables.wisp, ['seed', 'hz', 'frames', 'modes', 'maxSpeed', 'maxStep', 'teleports', 'accelP99', 'accelMax', 'jerkP99', 'jerkMax', 'jolts', 'reversalsPerMovingSecond', 'underGround', 'inTrunk', 'inSolid', 'minCat', 'minLens']);
 print('Gait: travel against stride', all.tables.gait, ['seed', 'class', 'hz', 'travelled', 'glideShare', 'stride', 'strideOverBody']);
