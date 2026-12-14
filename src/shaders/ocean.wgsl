@@ -277,7 +277,12 @@ fn ocean(
   // mirrors higher, bluer sky than the horizon above it, and shows more of
   // its own colour: the sea reads darker than the sky it meets.
   let elevation = max(-ray.y, 0.005);
-  let slope_share = (0.003 + 0.00512 * max(length(settings.wind), 2.0)) * 0.5;
+  // Only the slopes the pixel does not resolve: the resolved ones already
+  // tilt `normal`. Taking the whole Cox–Munk variance here counted the
+  // near ripples twice and pushed every mirror image toward the eye, into
+  // water too steeply seen to show it (the wooded hill mirrored nowhere).
+  // Far off, where the footprint swallows the spectrum, this is the same.
+  let slope_share = min(sea.variance, 0.003 + 0.00512 * max(length(settings.wind), 2.0)) * 0.5;
   let facing = min(slope_share / elevation, sqrt(slope_share) * 0.8) * grazing;
   let toward = -ray.xz / max(length(ray.xz), 0.0001);
   let seen_normal = normalize(normal + vec3f(toward.x, 0.0, toward.y) * facing);
@@ -369,26 +374,32 @@ fn ocean(
   if (cover < 0.98) {
     // Spread over the slopes a pixel of sea holds: facets a standard
     // deviation apart mirror directions twice that far apart.
-    let island_blur = 0.006 + sqrt(max(sea.variance, 0.0)) * 1.2;
-    let islands = archipelago_radiance(p, reflected, island_table, island_blur, light,
+    let islands = archipelago_radiance(p, reflected, island_table, mirror_lobe(sea.variance, settings.resolution.y), light,
       direct * sun_up, settings.skylight, reflection);
     reflection = mix(reflection, islands.rgb, islands.a);
   }
   // The island in the water: dunes, the beach and the tree line mirrored
   // near the shore, traced through its height field. Rough water blurs the
   // edge by the slope spread of the reflected lobe.
-  // Skipped where it cannot show: seen steeply the sea reflects under 4% and
-  // the column's own colour hides it; far offshore the island is a sliver
+  // Skipped where it cannot show: seen steeply the sea reflects under 3% and
+  // the column's own colour hides it; beyond 100 m offshore the island is a sliver
   // on the horizon the sky reflection already carries. (Rays heading out to
   // sea are traced too: skipping them drew a hard seam across the water.)
-  // The island rises above the horizon: the plain mirror ray finds it.
-  let mirror = reflect(ray, normal);
-  if (settings.mirror_land > 0.5 && mirror.y > 0.0 && mirror.y < 0.6 && fresnel > 0.035 && cover < 0.98 && metrics.x < 70.0) {
-    let land = land_reflection(p, mirror, sqrt(max(sea.variance, 0.0)), light, direct * sun_up, settings.skylight, land_field, filtering);
+  // The same mirror lobe as the sky, the far islands and the rocks above:
+  // the visible-facet ray, whose spread is the unresolved slope. A ray the
+  // resolved swell tips under the horizon meets the next crest's face,
+  // which is hidden from the eye: take the lowest visible elevation
+  // instead. The plain mirror ray this used before was dropped wherever
+  // it pointed under or near the horizon (skipped at ≤ 0, faded to 0.04),
+  // which is the band of water at the shore where the image must hang
+  // from the waterline: calm water beside the wooded hill showed sky.
+  let mirror = normalize(vec3f(reflected.x, max(reflected.y, 0.002), reflected.z));
+  let lobe = mirror_lobe(sea.variance, settings.resolution.y);
+  if (settings.mirror_land > 0.5 && mirror.y < 0.6 && fresnel > 0.025 && cover < 0.98 && metrics.x < 100.0) {
+    let land = land_reflection(p, mirror, lobe, light, direct * sun_up, settings.skylight, land_field, filtering);
     if (land.a > 0.0) {
-      let visibility = smoothstep(0.0, 0.04, mirror.y) * (1.0 - smoothstep(0.48, 0.6, mirror.y))
-        * (1.0 - smoothstep(50.0, 70.0, metrics.x));
-      reflection = mix(reflection, land.rgb, land.a * visibility * smoothstep(0.035, 0.06, fresnel));
+      let visibility = (1.0 - smoothstep(0.48, 0.6, mirror.y)) * (1.0 - smoothstep(75.0, 100.0, metrics.x));
+      reflection = mix(reflection, land.rgb, land.a * visibility * smoothstep(0.025, 0.045, fresnel));
     }
   }
   // The rocks themselves in the water, traced: the sky pass knows nothing of
@@ -634,6 +645,16 @@ fn ocean(
   return mix(color, sky, 1.0 - exp(-distance * 0.00008));
 }
 
+// The spread of reflected-ray elevations over one pixel of sea, in
+// radians (one standard deviation): each unresolved facet tilts the mirror
+// by twice its along-view slope (σ²/2 of the slope variance), and the
+// pixel's own angle is the floor. Shared by every traced mirror image (the
+// island, the far islands) so their edges blur alike.
+fn mirror_lobe(variance: f32, rows: f32) -> f32 {
+  let pixel_angle = 1.0 / (max(rows, 1.0) * 0.9);
+  return sqrt(max(variance, 0.0) * 2.0 + pixel_angle * pixel_angle + 0.000036);
+}
+
 // The island as reflected rays meet it (src/land-field.js): a 256² field of
 // the land's top (terrain or foliage) over a 200 m square: (height, tint
 // from sand to leaf, albedo luminance, distance to the nearest land).
@@ -698,22 +719,36 @@ fn land_reflection(p: vec3f, dir: vec3f, sigma: f32, light: vec3f, sun: vec3f, s
       // heading away from the island leaps further each step and is out.
       let clear = textureLoad(land, vec2i(cuv * LAND_TEXELS), 0).a - 0.6;
       previous = t;
+      last_gap = q.y - coarse;
       t += max(max(min(exits.x, exits.y), 0.0) + 0.05, clear / flat_len);
       continue;
     }
     let s = land_sample(q.xz, land, filtering);
     let gap = q.y - s.r;
     if (gap < 0.0) {
-      // Secant between the last two steps: no extra reads.
-      t = mix(previous, t, clamp(last_gap / max(last_gap - gap, 1e-4), 0.0, 1.0));
+      // Secant between the last two steps, then once more inside the
+      // bracket: a 6 m step's crossing put the image's foot (and colour)
+      // metres off. After a coarse leap the last gap is the clearance over
+      // that cell's top (it was left at an older step's, or zero, which put
+      // the crossing back at the leap's start, over the water, where the
+      // hit is thrown away).
+      let mid = mix(previous, t, clamp(last_gap / max(last_gap - gap, 1e-4), 0.0, 1.0));
+      let m = p + dir * mid;
+      let mid_gap = m.y - land_sample(m.xz, land, filtering).r;
+      t = select(mix(mid, t, clamp(mid_gap / max(mid_gap - gap, 1e-4), 0.0, 1.0)),
+        mix(previous, mid, clamp(last_gap / max(last_gap - mid_gap, 1e-4), 0.0, 1.0)), mid_gap < 0.0);
       hit = true;
       break;
     }
     last_gap = gap;
-    // How close the ray passes, in units of the lobe's footprint.
-    near = min(near, gap / (0.12 + t * sigma * 0.8));
+    // How close the ray passes over land, in units of the lobe's footprint.
+    if (s.r > -0.5) { near = min(near, gap / (0.12 + t * sigma)); }
     previous = t;
-    t += clamp(max(gap * 0.8, t * 0.08), 0.4, 6.0);
+    // Over water the texel's distance to land bounds the step: nothing
+    // nearer can stop the ray. Sea texels sit at −1 m, so under a coarse
+    // cell that holds a strip of beach a ray leaving the shallows otherwise
+    // creeps 0.4–0.8 m a step.
+    t += max(clamp(max(gap * 0.8, t * 0.08), 0.4, 6.0), (s.a - 0.6) / flat_len);
   }
   var cover = 0.0;
   if (hit) {
