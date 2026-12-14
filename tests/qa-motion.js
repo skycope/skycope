@@ -508,12 +508,12 @@ export function interactionMatrix(world, { hz = 30 } = {}) {
   // cuts the water and its trail is being laid.
   const rings = [], sprays = [], claims = [];
   const ring0 = wake.ring.bind(wake);
-  wake.ring = (x, z, s, size = 0) => { rings.push({ x, z, size }); return ring0(x, z, s, size); };
+  wake.ring = (x, z, s, size = 0) => { rings.push({ x, z, size, m: size > 0 ? mediumAt(world, x, z) : null }); return ring0(x, z, s, size); };
   const source0 = wake.source.bind(wake);
-  wake.source = (key, o) => { const held = source0(key, o); if (held && o.mark > 0.02 && o.strength > 0.03) claims.push({ x: o.x, z: o.z }); return held; };
+  wake.source = (key, o) => { const held = source0(key, o); if (held && o.mark > 0.02 && o.strength > 0.03) claims.push({ x: o.x, z: o.z, m: mediumAt(world, o.x, o.z) }); return held; };
   const spray = world.wildlife.spray;
   const emit0 = spray.emit.bind(spray);
-  spray.emit = (o) => { sprays.push({ x: o.x, z: o.z }); return emit0(o); };
+  spray.emit = (o) => { sprays.push({ x: o.x, z: o.z, m: mediumAt(world, o.x, o.z) }); return emit0(o); };
   const light = { night: 0, direct: 1, sun: new THREE.Vector3(0.3, 0.8, 0.3), sunX: 0.3, sunZ: 0.3, eye: new THREE.Vector3(), pixelScale: 900, wind: [4, 2], rain: 0, aboard: false, lamp: null };
   const cat = walker.cat;
 
@@ -577,7 +577,7 @@ export function interactionMatrix(world, { hz = 30 } = {}) {
     const spots = [];
     for (let f = 0; f < seconds * hz; f++) {
       stepWorld(world, dt, { move: [0, f < 5 * hz ? 1 : 0], run: true, jump: f % hz === 3 && f < 5 * hz });
-      for (const e of world.wildlife.events) if (e.source === actor) events.push({ type: e.type, x: e.x, z: e.z });
+      for (const e of world.wildlife.events) if (e.source === actor) events.push({ type: e.type, x: e.x, z: e.z, m: mediumAt(world, e.x, e.z) });
       for (const a of list) {
         const m = mediumAt(world, a.x, a.z);
         if (m === 'dry') continue;
@@ -596,7 +596,8 @@ export function interactionMatrix(world, { hz = 30 } = {}) {
     const near = (list2, a, r) => list2.some((p) => Math.hypot(p.x - a.x, p.z - a.z) < r);
     for (const m of seen) {
       const c = cell(actor, m);
-      const here = (p) => mediumAt(world, p.x, p.z) === m;
+      // The medium where and when it happened (the surf moves).
+      const here = (p) => (p.m ?? mediumAt(world, p.x, p.z)) === m;
       const ev = events.filter(here);
       if (ev.some((e) => e.type === 'splash' || e.type === 'blow')) c.channels.add('sound');
       const mine = (p) => here(p) && spots.some((q) => Math.hypot(q.x - p.x, q.z - p.z) < 4);
