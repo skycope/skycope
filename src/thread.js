@@ -57,7 +57,7 @@ export function createThread({ state, signal, reduced, capture, preview, light =
     signal,
     // The real clock's time of each find; none while the world shows a
     // previewed hour (they would disagree with it).
-    time: (at) => (state.debugMinutes === null ? capeTime(new Date(at)) : ""),
+    time: (at) => (state.debugMinutes === null ? capeTime(new Date(at + (state.clockOffset ?? 0))) : ""),
     lit: () => journey.lit,
     onBeginAgain: () => journey.beginAgain(),
   });
@@ -69,7 +69,7 @@ export function createThread({ state, signal, reduced, capture, preview, light =
     live: () => lapse?.live(),
     nowMinutes: () => nowMinutes(),
     liveMinutes: () => {
-      const now = new Date();
+      const now = clockNow();
       return capeMinutes(now) + now.getSeconds() / 60;
     },
   };
@@ -279,9 +279,15 @@ export function createThread({ state, signal, reduced, capture, preview, light =
     },
   };
 
+  // The clock the world runs on: the real one, or this visit's arrival
+  // hour (main.js clockOffset, arrival.js).
+  function clockNow() {
+    return new Date(Date.now() + (state.clockOffset ?? 0));
+  }
+
   function nowMinutes() {
     if (state.debugMinutes !== null) return state.debugMinutes;
-    const now = new Date();
+    const now = clockNow();
     return capeMinutes(now) + now.getSeconds() / 60;
   }
 

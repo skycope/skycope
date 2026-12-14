@@ -1069,10 +1069,148 @@
     return false;
   }
 }
+        function drawArrival(o) {
+  var DECK = {
+    dawn: { side: "morning", altitude: [-3.5, 0.5], weathers: ["clear", "cloudy", "overcast"] },
+    morning: { side: "morning", altitude: [14, 26], weathers: ["clear", "cloudy", "overcast", "rain"] },
+    noon: { side: "noon", spread: 50, weathers: ["clear", "cloudy", "overcast", "rain"] },
+    golden: { side: "evening", altitude: [3, 9], weathers: ["clear", "cloudy", "overcast"] },
+    dusk: { side: "evening", altitude: [-5, -1.5], weathers: ["clear", "cloudy", "overcast"] },
+    night: { side: "night", weathers: ["clear", "cloudy"] },
+  };
+  var ODDS = { clear: 3, cloudy: 3, overcast: 2, rain: 1.5 };
+  var EXPLICIT = ["seed", "minutes", "weather", "review", "at"];
+  var params = new URLSearchParams(o.search || "");
+  var raw = params.get("seed");
+  var parsed = Number(raw);
+  // As random.js sceneSeed: a URL seed, else a fresh one.
+  var seed = /^\d+$/.test(raw || "") && parsed > 0 && parsed <= 0xffffffff ? parsed : (o.fresh >>> 0) || 1;
+  var last = o.last && typeof o.last === "object" ? o.last : null;
+  var visits = (last && last.n > 0 ? Math.floor(last.n) : 0) + 1;
+  var explicit = EXPLICIT.some(function (k) { return params.has(k); });
+  if (explicit) {
+    // The deck is off; the last deck arrival is still the one to avoid.
+    return {
+      deck: false, seed: seed, hour: null, weather: null, minutes: null, at: o.now, offset: 0,
+      record: { hour: last ? last.hour || null : null, weather: last ? last.weather || null : null, seed: seed, n: visits, t: o.now },
+    };
+  }
+
+  // xorshift32, as random.js seededRandom, on the seed stirred once.
+  var state = (seed ^ 0x9e3779b9) >>> 0 || 1;
+  var rand = function () {
+    state ^= state << 13;
+    state ^= state >>> 17;
+    state ^= state << 5;
+    return (state >>> 0) / 4294967296;
+  };
+  rand();
+
+  // Which (hour, weather) pairs may be dealt.
+  var pairs = [];
+  var first = !o.returning;
+  for (var h in DECK)
+    for (var w = 0; w < DECK[h].weathers.length; w++) {
+      var weather = DECK[h].weathers[w];
+      if (first ? (h === "morning" || h === "noon") && weather === "clear" : h !== (last && last.hour) && weather !== (last && last.weather))
+        pairs.push([h, weather, ODDS[weather]]);
+    }
+  var total = pairs.reduce(function (s, p) { return s + p[2]; }, 0);
+  var pick = rand() * total;
+  var chosen = pairs[pairs.length - 1];
+  for (var i = 0; i < pairs.length; i++) {
+    pick -= pairs[i][2];
+    if (pick < 0) {
+      chosen = pairs[i];
+      break;
+    }
+  }
+  var hour = chosen[0];
+  var slot = DECK[hour];
+  var jitter = rand();
+
+  // Cape Town's sun on that day (NOAA's short formulae, as
+  // scripts/veil-palette.mjs), solved for the minute it stands at a height.
+  var DAY = 864e5;
+  // Cape Town is UTC+2 all year: the midnight that starts today there.
+  var day = Math.floor((o.now + 72e5) / DAY) * DAY - 72e5;
+  var r = Math.PI / 180;
+  var lat = -33.9249 * r;
+  var sunOn = function (start) {
+    var noonUtc = new Date(start + 13 * 36e5);
+    var g = ((2 * Math.PI) / 365) * ((noonUtc - Date.UTC(noonUtc.getUTCFullYear(), 0, 1)) / DAY);
+    var dec = 0.006918 - 0.399912 * Math.cos(g) + 0.070257 * Math.sin(g) - 0.006758 * Math.cos(2 * g) + 0.000907 * Math.sin(2 * g) - 0.002697 * Math.cos(3 * g) + 0.00148 * Math.sin(3 * g);
+    var eq = 229.18 * (0.000075 + 0.001868 * Math.cos(g) - 0.032077 * Math.sin(g) - 0.014615 * Math.cos(2 * g) - 0.040849 * Math.sin(2 * g));
+    // Solar noon in Cape Town minutes; the sun's height then; and the
+    // minutes either side of noon at which it stands at `altitude`.
+    var noon = 720 - eq - 4 * 18.4241 + 120;
+    return {
+      noon: noon,
+      top: 90 - Math.abs(lat - dec) / r,
+      from: function (altitude) {
+        var x = (Math.sin(altitude * r) - Math.sin(lat) * Math.sin(dec)) / (Math.cos(lat) * Math.cos(dec));
+        return x >= 1 ? 0 : x <= -1 ? 720 : (4 * Math.acos(x)) / r;
+      },
+    };
+  };
+  var minutes;
+  var sun = sunOn(day);
+  if (hour === "night") {
+    // A moonlit night: an hour or so after the sky is fully dark, on the
+    // nearest evening (within a fortnight) whose moon is waxing gibbous
+    // and near the meridian then.
+    minutes = Math.round(sun.noon + sun.from(-18)) + 20 + Math.round(jitter * 50);
+    // The moon's age (days since new) from a mean month; it crosses the
+    // meridian about 49 minutes later each day after new, from about 12:50.
+    var MONTH = 29.530588853;
+    var age = ((((day + minutes * 6e4 - Date.UTC(2000, 0, 6, 18, 14)) / DAY) % MONTH) + MONTH) % MONTH;
+    var want = Math.max(8.5, Math.min(13.5, (minutes - 770) / 48.8));
+    var shift = Math.round(want - age);
+    if (shift > 14) shift -= Math.round(MONTH);
+    if (shift < -15) shift += Math.round(MONTH);
+    day += shift * DAY;
+  } else if (slot.side === "noon") minutes = Math.round(sun.noon + (jitter * 2 - 1) * slot.spread);
+  else {
+    var target = Math.min(slot.altitude[0] + jitter * (slot.altitude[1] - slot.altitude[0]), sun.top - 4);
+    var away = sun.from(target);
+    minutes = Math.round(slot.side === "morning" ? sun.noon - away : sun.noon + away);
+  }
+  var at = day + minutes * 6e4;
+  return {
+    deck: true, seed: seed, hour: hour, weather: chosen[1], minutes: minutes, at: at, offset: at - o.now,
+    record: { hour: hour, weather: chosen[1], seed: seed, n: visits, t: o.now },
+  };
+}
+        function arrivalFrom(search, storage, now, fresh) {
+  var last = null;
+  var returning = false;
+  try {
+    last = JSON.parse(storage.getItem("skycope.arrival") || "null");
+    returning = Boolean(last || storage.getItem("skycope.invited") || storage.getItem("skycope.lessons"));
+  } catch (e) {
+    last = null;
+  }
+  var arrival = drawArrival({ search: search, now: now, fresh: fresh, last: last, returning: returning });
+  try {
+    storage.setItem("skycope.arrival", JSON.stringify(arrival.record));
+  } catch (e) {
+    // This visit only.
+  }
+  return arrival;
+}
+        var arrival = null;
+        var now = new Date().getTime();
         try {
-          var sun = capeSun(new Date());
+          var store = null;
+          try { store = localStorage; } catch (e) {}
+          arrival = arrivalFrom(location.search, store, now, crypto.getRandomValues(new Uint32Array(1))[0]);
+          window.__skycopeArrival = arrival;
+        } catch (e) {}
+        try {
+          var sun = capeSun(new Date(now + (arrival ? arrival.offset : 0)));
           var grey = false;
-          try { grey = greyDay(location.search, localStorage); } catch (e) {}
+          if (arrival && arrival.deck) grey = arrival.weather === "overcast" || arrival.weather === "rain";
+          else try { grey = greyDay(location.search, localStorage); } catch (e) {}
           var rows = P[(grey ? "grey" : "clear") + (sun.morning ? "Morning" : "Evening")];
           var f = sun.altitude <= 12 ? (sun.altitude + 18) / 1.5 : 20 + (sun.altitude - 12) / 6;
           f = Math.max(0, Math.min(rows.length - 1.001, f));
@@ -1104,8 +1242,9 @@
       <p class="quiet">loading</p>
     </div>
     <script>
-      // The hour in Cape Town (UTC+2 all year) on the first paint.
-      document.querySelector(".cape-time").textContent = " \u00b7 " + new Date(Date.now() + 72e5).toISOString().slice(11, 16);
+      // The hour in Cape Town (UTC+2 all year) on the first paint: this
+      // visit's arrival hour (src/arrival.js), or the real one.
+      document.querySelector(".cape-time").textContent = " \u00b7 " + new Date(Date.now() + 72e5 + ((window.__skycopeArrival || {}).offset || 0)).toISOString().slice(11, 16);
     </script>
     <div class="focus" aria-hidden="true"></div>
 
