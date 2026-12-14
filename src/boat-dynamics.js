@@ -185,6 +185,8 @@ export function createBoatDynamics({ sea, bed, solids = null } = {}) {
       // Never onto the land itself, whatever its height.
       const inland = shoreDistance(px, pz);
       if (inland > -0.4) depth = Math.max(depth, 0.05 + (inland + 0.4) * 0.5);
+      // Nor broadside up a flat beach: its middle keeps a hull's breadth off.
+      else if (i === 9 && inland > -1.7) depth = Math.max(depth, 0.05 + (inland + 1.7) * 0.5);
       let isRock = depth > 0 && rocky(px, pz, b);
       let nx = 0, nz = 0;
       if (depth > 0) {
@@ -195,7 +197,9 @@ export function createBoatDynamics({ sea, bed, solids = null } = {}) {
       // Landmarks in the water (a wreck's ribs, a jetty): their solids.
       if (solids && i < 9 && solids.touches(px, keelY + 0.5, pz, 0.32)) {
         const hit = solids.hit;
-        const d = 0.2;
+        // How far inside its reach (deeper the nearer): the contact rule
+        // compares depths, so a constant here would let the hull through.
+        const d = 0.32 - hit.d;
         if (d > depth) {
           depth = d;
           nx = hit.nx;
@@ -377,31 +381,34 @@ export function createBoatDynamics({ sea, bed, solids = null } = {}) {
       }
     }
     const keelY = mid - BOAT.draft + 0.02 * load;
-    // How far the keel is in where it already lies: the water falling away
-    // in a trough sets it down on the sand where it is. Only motion that
-    // drives it further in is pushed back (otherwise each trough at a
-    // shallow mooring shoved it seaward, out past its painter).
+    // Contact never moves the hull by itself. A candidate pose that is no
+    // deeper in the bed or a solid than where the hull already lies is
+    // taken (the water falling away in a trough sets the keel down where
+    // it is; backing off a rock is always allowed). One that goes further
+    // in loses the velocity into the obstacle and slides along it, or stays
+    // put. (It used to be pushed out along the normal, up to 0.3 m four
+    // times in one substep: over a sunken boulder in a swell the boat
+    // jumped a hull's width sideways every second or so.)
+    // (Open water needs one hull sweep: the old pose is probed only when
+    // the new one touches. A keel barely in may settle 2 mm further a
+    // substep, so it slides over an uneven bottom; one already 6 cm in
+    // goes no deeper, or it would creep up the beach.)
     let depth = probe(nx, nz, nh, keelY);
+    const was = depth > 0.005 ? probe(s.x, s.z, s.heading, keelY, resting) : 0;
+    const limit = was + (was < 0.06 ? 0.002 : 0);
     let groundedNow = 0;
     let bowNow = false;
-    // Open water needs one hull sweep. Compare with the old pose only
-    // on sand, and keep the actual depth even if we accept a grounding.
-    let poseDepth = depth;
-    if (depth > 0.005 && !contact.rock && depth <= probe(s.x, s.z, s.heading, keelY, resting) + 0.002) {
-      groundedNow = 1;
-      bowNow = contact.bow;
-      depth = 0;
-    }
-    for (let k = 0; k < 4 && depth > 0.005; k++) {
+    let rockDepth = 0;
+    if (depth > 0.005 && depth <= limit) {
+      if (contact.rock) rockDepth = depth;
+      else {
+        groundedNow = 1;
+        bowNow = contact.bow;
+      }
+    } else if (depth > 0.005) {
       const cnx = contact.nx, cnz = contact.nz;
       const rock = contact.rock;
-      bowNow = bowNow || contact.bow;
-      // The slope of the bed lifts a keel on sand; it is pushed back along
-      // the bed's normal by how far it went in (a beach is shallow, so a
-      // little depth is a long way up it).
-      const push = rock ? Math.min(0.3, depth * 2 + 0.01) : Math.min(0.2, depth * 3 + 0.005);
-      nx += cnx * push;
-      nz += cnz * push;
+      bowNow = contact.bow;
       // Resolve the velocity of the point that struck, not just the
       // centre. A glancing blow pivots the hull around the obstacle.
       const arm = rock ? contact.lever : 0;
@@ -421,33 +428,39 @@ export function createBoatDynamics({ sea, bed, solids = null } = {}) {
         if (!rock && impact > 0.25 && s.grounded < 0.2) events.push({ type: "ground", gain: Math.min(1, impact / 1.4) });
       }
       if (!rock) groundedNow = 1;
-      poseDepth = depth = probe(nx, nz, nh, keelY);
-    }
-    if (depth > 0.02) {
-      // Could not get clear: stay where it last was (turning back too).
-      nx = s.x;
-      nz = s.z;
-      nh = s.heading;
-      poseDepth = probe(nx, nz, nh, keelY);
-      if (poseDepth > 0.02) {
-        nx = good.x;
-        nz = good.z;
-        nh = good.heading;
+      // Along the obstacle with this step's turn, then without it; else
+      // turning where it lies; else where it was.
+      const mx = nx - s.x, mz = nz - s.z;
+      const into = Math.min(0, mx * cnx + mz * cnz);
+      const tx2 = nx - cnx * into, tz2 = nz - cnz * into;
+      if (into < 0 && probe(tx2, tz2, nh, keelY) <= limit) {
+        nx = tx2;
+        nz = tz2;
+      } else if (into < 0 && probe(tx2, tz2, s.heading, keelY) <= limit) {
+        nx = tx2;
+        nz = tz2;
+        nh = s.heading;
+        s.r *= 0.3;
+      } else if (probe(s.x, s.z, nh, keelY) <= limit) {
+        nx = s.x;
+        nz = s.z;
+      } else {
+        nx = s.x;
+        nz = s.z;
+        nh = s.heading;
+        s.r *= 0.3;
       }
-      s.vx *= 0.3;
-      s.vz *= 0.3;
-      s.r *= 0.3;
+      depth = probe(nx, nz, nh, keelY);
+      if (contact.rock) rockDepth = depth;
     }
     s.grounded += (groundedNow - s.grounded) * Math.min(1, dt * (groundedNow ? 8 : 2));
     s.bowGrounded = bowNow && groundedNow > 0;
     s.x = nx;
     s.z = nz;
     s.heading = nh;
-    if (poseDepth <= 0.02) {
-      good.x = nx;
-      good.z = nz;
-      good.heading = nh;
-    }
+    good.x = nx;
+    good.z = nz;
+    good.heading = nh;
 
     // Heave, pitch and roll on the swell: the plane through the nine
     // heights by least squares (the grid is symmetric, so its mean, and
@@ -469,7 +482,8 @@ export function createBoatDynamics({ sea, bed, solids = null } = {}) {
       rough += Math.abs(g[i] - (mean + along * gu * WATER_GRID.u - across * gv * WATER_GRID.v));
     }
     // Aground in a trough, it rests on the sand rather than sinking into it.
-    const targetY = Math.max(mean, bed(s.x, s.z) + BOAT.draft - 0.03);
+    // (And lying on a rock the swell dropped it onto, it is held up by it.)
+    const targetY = Math.max(mean + Math.min(0.5, rockDepth), bed(s.x, s.z) + BOAT.draft - 0.03);
     const fx2 = Math.sin(s.heading), fz2 = Math.cos(s.heading);
     // The plane of the sea under the hull, in world slope terms (`across`
     // rises to port).
