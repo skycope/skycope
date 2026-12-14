@@ -594,7 +594,7 @@ export const WORLD_SCALE = 1.4; // the island is drawn 1.4x life (the cat is CAT
 // and the per-fragment paint, which works in the rest pose, are untouched).
 // The penguin's sculpt displaced 17 litres at life size for a 2–4 kg bird
 // (tests/qa-census.js scaleTable, rule "bulk"): slimmed to a real one's build.
-export const GIRTH = { [faunaKinds.penguin]: 0.78 };
+export const GIRTH = { [faunaKinds.penguin]: 0.74 };
 // One placement helper for every module (no allocation per call).
 const _position = new THREE.Vector3();
 const _quaternion = new THREE.Quaternion();
