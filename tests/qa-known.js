@@ -44,8 +44,6 @@ export const KNOWN = [
   { key: "placement/penguin", id: 'QA-19', title: "animal homes overlap the landmarks' zones" },
   { key: "placement/seal", id: 'QA-19', title: "animal homes overlap the landmarks' zones" },
   { key: "placement/tortoise", id: 'QA-19', title: "animal homes overlap the landmarks' zones" },
-  { key: "anchoring/wood", id: 'QA-24', title: "wood levels of detail are not nested: twigs and shoots hang from limbs a level leaves out though they are a pixel or more wide" },
-  { key: "anchoring/shoots", id: 'QA-24', title: "wood levels of detail are not nested: twigs and shoots hang from limbs a level leaves out though they are a pixel or more wide" },
   { key: "pop-in/fronds", id: 'QA-10', title: "plants and rocks fill in at sizes the eye resolves" },
   { key: "pop-in/litter-roots", id: 'QA-10', title: "plants and rocks fill in at sizes the eye resolves" },
   { key: "pop-in/litter-twigs", id: 'QA-10', title: "plants and rocks fill in at sizes the eye resolves" },

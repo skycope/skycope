@@ -1,6 +1,6 @@
 # QA scan
 
-Seeds 1847, 1, 42, 128, 755, 889, 2026. 65 distinct findings (17 severity 3, 25 severity 2), 0 not in the known list. Regenerate: `node scripts/qa-scan.mjs`.
+Seeds 1847, 1, 42, 128, 755, 889, 2026. 69 distinct findings (21 severity 3, 20 severity 2), 0 not in the known list. Regenerate: `node scripts/qa-scan.mjs`.
 
 ## Findings, worst first
 
@@ -20,11 +20,13 @@ Seeds 1847, 1, 42, 128, 755, 889, 2026. 65 distinct findings (17 severity 3, 25 
 | 3 | placement/seal | 2/7 | QA-19 | the seals live inside the pool's zone (their ground overlaps it by 6.5 m): animals stand among its parts and a chase ends in them (seed 1 at 128.1, 0.0, 100.5) |
 | 3 | teleport/penguin | 2/7 @60Hz | QA-05 | penguin jumped 1.51 m in one frame 5× at 60 Hz (first: instance 6 at t=68.82s, -9.4,-0.12,28.6 → -9.4,1.4,28.6, 74 m from the eye) (seed 42 at -9.4, 1.4, 28.6) |
 | 3 | camera-hitch/camera:orbit-while-running | 1/7 @60Hz | QA-03 | orbit-while-running @60 Hz: the lens jolted (over 54 m/s²) 7× (worst 6.82 m/s in one frame at t=2.18s, when the cat itself stepped 0.054 m) |
-| 3 | pop-in/ground-detail | 1/7 | QA-10 | ground-detail: 100% of instances end at 30 m, where one is 25 px across (the largest 40 px): they fill in over 3 m (0.55 s at a run) as the cat approaches, on a screen-door dissolve |
-| 3 | pop-in/shoots | 1/7 | QA-10 | shoots: 17% of instances are dropped at 16 m, where one is 32 px across (the largest 59 px): they fill in over 1.6 m (0.29 s at a run) as the cat approaches, on a screen-door dissolve |
-| 3 | pop-in/wood | 1/7 | QA-10 | wood: 26% of instances are dropped at 16 m, where one is 36 px across (the largest 107 px): they fill in over 1.6 m (0.29 s at a run) as the cat approaches, on a screen-door dissolve |
-| 2 | anchoring/shoots | 7/7 | QA-24 | from 16 m, 20952 of 77608 drawn leaf shoots grow from no drawn wood that reaches the ground (worst far from any) (seed 1847 at 62.1, 14.7, 96.9) |
-| 2 | anchoring/wood | 7/7 | QA-24 | from 16 m, 2420 of 44387 drawn wood pieces hang from wood the level leaves out though it would be 1.5 px wide (thickest loose 2.4 cm across) (seed 1847 at 76.0, 12.1, 96.0) |
+| 3 | pop-in/fronds | 1/7 | QA-10 | fronds: 37% of instances are dropped below 26.5 px (from 50 m for the median one), the largest of them 26.5 px across, over the 2 px the rule allows |
+| 3 | pop-in/litter-roots | 1/7 | QA-10 | litter-roots: 100% of instances end below 38.6 px (from 38 m for the median one), the largest of them 46.8 px across, over the 2 px the rule allows |
+| 3 | pop-in/litter-twigs | 1/7 | QA-10 | litter-twigs: 100% of instances end below 34.9 px (from 30 m for the median one), the largest of them 35.8 px across, over the 2 px the rule allows |
+| 3 | pop-in/reeds | 1/7 | QA-10 | reeds: 100% of instances end below 26.5 px (from 90 m for the median one), the largest of them 27.7 px across, over the 2 px the rule allows |
+| 3 | pop-in/shoots | 1/7 | QA-10 | shoots: 17% of instances are thinned (the rest grow to cover) below 58.6 px (from 16 m for the median one), the largest of them 80.3 px across, over the 5 px the rule allows |
+| 3 | pop-in/shrubs | 1/7 | QA-10 | shrubs: 100% of instances end below 39.2 px (from 75 m for the median one), the largest of them 49.1 px across, over the 2 px the rule allows |
+| 3 | pop-in/turf | 1/7 | QA-10 | turf: 75% of instances are dropped below 55.6 px (from 42 m for the median one), the largest of them 69.6 px across, over the 2 px the rule allows |
 | 2 | heading-snap/butterfly | 7/7 @30,60,120Hz | QA-07 | butterfly turned more than 50° in a single frame 51× at 60 Hz (first: -180° at t=6.35s) (seed 1847 at 58.6, 0.0, 44.9) |
 | 2 | interaction/penguins × wet sand | 7/7 | QA-02 | penguins in wet sand: nothing answers at all (no ripple, wake, spray, wetness or sound) |
 | 2 | scale/oystercatcher | 7/7 | QA-07 | oystercatcher length is 0.35 m at life size (0.49 m drawn); a real African oystercatcher is 0.42–0.5 m |
@@ -41,12 +43,9 @@ Seeds 1847, 1, 42, 128, 755, 889, 2026. 65 distinct findings (17 severity 3, 25 
 | 2 | camera-hitch/camera:round-beacon | 1/7 @120Hz | QA-03 | round-beacon @120 Hz: the view's turn rate jolted (over 1680°/s²) 1× (worst 19°/s in one frame at t=0.29s) |
 | 2 | camera-hitch/camera:round-pool | 1/7 @120Hz | QA-03 | round-pool @120 Hz: the lens jolted (over 54 m/s²) 2× (worst 5.35 m/s in one frame at t=10.74s, when the cat itself stepped 0.008 m) |
 | 2 | overlap/seal | 1/7 @60Hz | QA-18 | two seals are within a fifth of a body length of each other, centre to centre, in 6% of frames (closest 0.03 body lengths): one inside another |
-| 2 | pop-in/fronds | 1/7 | QA-10 | fronds: 37% of instances are dropped at 50 m, where one is 26 px across (the largest 82 px): they fill in over 4 m (0.74 s at a run) as the cat approaches, on a screen-door dissolve |
-| 2 | pop-in/reeds | 1/7 | QA-10 | reeds: 100% of instances end at 90 m, where one is 15 px across (the largest 28 px): they fill in over 4 m (0.74 s at a run) as the cat approaches, on a screen-door dissolve |
-| 2 | pop-in/rock | 1/7 | QA-10 | rock: 80% of instances are dropped at 55 m, where one is 33 px across (the largest 156 px): they fill in over 4 m (0.74 s at a run) as the cat approaches, on a screen-door dissolve |
-| 2 | pop-in/shrubs | 1/7 | QA-10 | shrubs: 100% of instances end at 75 m, where one is 20 px across (the largest 40 px): they fill in over 4 m (0.74 s at a run) as the cat approaches, on a screen-door dissolve |
-| 2 | pop-in/succulents | 1/7 | QA-10 | succulents: 27% of instances are dropped at 75 m, where one is 13 px across (the largest 22 px): they fill in over 4 m (0.74 s at a run) as the cat approaches, on a screen-door dissolve |
-| 2 | pop-in/turf | 1/7 | QA-10 | turf: 75% of instances are dropped at 42 m, where one is 35 px across (the largest 57 px): they fill in over 4 m (0.74 s at a run) as the cat approaches, on a screen-door dissolve |
+| 2 | pop-in/needles | 1/7 | QA-10 | needles: 53% of instances are dropped below 7.4 px (from 60 m for the median one), the largest of them 8.0 px across, over the 2 px the rule allows |
+| 2 | pop-in/spike | 1/7 | QA-10 | spike: 100% of instances end below 9.1 px (from 95 m for the median one), the largest of them 9.4 px across, over the 2 px the rule allows |
+| 2 | pop-in/succulents | 1/7 | QA-10 | succulents: 27% of instances are dropped below 22 px (from 75 m for the median one), the largest of them 9.5 px across, over the 2 px the rule allows |
 | 2 | speed/oystercatcher | 1/7 @120Hz | QA-07 | oystercatcher reached 41.8 m/s at 120 Hz (instance 0 at t=855.98s, -9.27,0.43,41.53 → -9.28,0.08,41.53 in one frame); a real one tops out near 16.0 m/s (22.4 drawn) (seed 1847 at -9.3, 0.1, 41.5) |
 | 1 | bulk/dolphin | 7/7 |  | dolphin body is 56.0 litres at life size; a real dusky / common dolphin weighs 70–150 kg: thin (0.89× the least it should displace) |
 | 1 | buried/crab | 7/7 @30,60,120Hz |  | crab was 3.92 m inside the ground or a rock (18.1% of frames): it walks through what the cat walks over (seed 1847 at 127.0, 0.5, 69.8) |
@@ -70,9 +69,14 @@ Seeds 1847, 1, 42, 128, 755, 889, 2026. 65 distinct findings (17 severity 3, 25 
 | 1 | buried/turf | 2/7 |  | 2 of 12607 turf instances lie wholly under a walkable surface (deepest 1.02 m): swallowed by a rock or a landmark's tile (seed 1847 at 17.9, 0.0, 74.2) |
 | 1 | buried/shrubs | 1/7 |  | 1 of 6555 shrubs instances lie wholly under a walkable surface (deepest 0.04 m): swallowed by a rock or a landmark's tile (seed 128 at 76.1, 0.0, 115.0) |
 | 1 | interaction/seals × surf | 1/7 |  | seals in surf: answers with pose, wet, wake, ripple but not spray, sound |
+| 1 | pop-in/blades | 1/7 |  | blades: 90% of instances are dropped below 4.2 px (from 27 m for the median one), the largest of them 4.2 px across, over the 2 px the rule allows |
+| 1 | pop-in/daisy | 1/7 |  | daisy: 50% of instances are thinned (the rest grow to cover) below 6.6 px (from 22 m for the median one), the largest of them 6.7 px across, over the 5 px the rule allows |
+| 1 | pop-in/litter-stones | 1/7 |  | litter-stones: 100% of instances end below 4.8 px (from 30 m for the median one), the largest of them 6.1 px across, over the 2 px the rule allows |
+| 1 | pop-in/pincushion | 1/7 |  | pincushion: 100% of instances end below 4.7 px (from 85 m for the median one), the largest of them 4.9 px across, over the 2 px the rule allows |
+| 1 | pop-in/protea | 1/7 |  | protea: 100% of instances end below 4.7 px (from 86 m for the median one), the largest of them 5.1 px across, over the 2 px the rule allows |
 | 1 | under-gap/milkwood | 1/7 |  | milkwood: 18% of its base outline (9 of 51 columns) hangs above the terrain, worst 0.43 m (a candidate: an overhang reads the same; look at the sheet) (seed 889 at 56.4, 0.0, 96.0) |
 
-Known findings that did not show in this run (fixed, or outside what was run): QA-04 buried/seal; QA-04 speed/seal; QA-04 teleport/seal
+Known findings that did not show in this run (fixed, or outside what was run): QA-04 buried/seal; QA-04 speed/seal; QA-04 teleport/seal; QA-24 anchoring/wood; QA-24 anchoring/shoots
 
 ### Scale (seed 1847; the island is drawn 1.4× life)
 
@@ -200,68 +204,166 @@ Known findings that did not show in this run (fixed, or outside what was run): Q
 | seed | distance | woodDrawn | woodLoose | thickestLoose | shootsDrawn | shootsLoose | worstGap |
 |---|---|---|---|---|---|---|---|
 | 1847 | 0 | 50116 | 0 | 0 | 93075 | 0 | 0 |
-| 1847 | 8 | 50116 | 0 | 0 | 93075 | 0 | 0 |
-| 1847 | 16 | 44387 | 2420 | 0.012 | 77608 | 20952 | no wood |
-| 1847 | 18 | 37077 | 2014 | 0.012 | 77608 | 20952 | no wood |
-| 1847 | 29 | 37077 | 1086 | 0.012 | 77608 | 12153 | 1.47 |
-| 1847 | 36 | 30099 | 0 | 0 | 77608 | 0 | 0 |
-| 1847 | 48 | 30099 | 0 | 0 | 39663 | 0 | 0 |
-| 1847 | 90 | 4939 | 0 | 0 | 39663 | 15370 | no wood |
-| 1847 | 100 | 4939 | 0 | 0 | 26662 | 6855 | no wood |
+| 1847 | 2 | 50057 | 0 | 0 | 93075 | 0 | 0 |
+| 1847 | 2.5 | 49939 | 0 | 0 | 93075 | 0 | 0 |
+| 1847 | 3.1 | 49539 | 0 | 0 | 93075 | 0 | 0 |
+| 1847 | 3.9 | 48913 | 0 | 0 | 93075 | 0 | 0 |
+| 1847 | 4.9 | 48037 | 0 | 0 | 93075 | 0 | 0 |
+| 1847 | 6.1 | 47375 | 0 | 0 | 93075 | 0 | 0 |
+| 1847 | 7.6 | 46881 | 0 | 0 | 93075 | 0 | 0 |
+| 1847 | 9.5 | 43714 | 0 | 0 | 93075 | 0 | 0 |
+| 1847 | 11.9 | 42735 | 0 | 0 | 93075 | 0 | 0 |
+| 1847 | 14.9 | 41719 | 0 | 0 | 93075 | 0 | 0 |
+| 1847 | 18.6 | 37869 | 0 | 0 | 77608 | 0 | 0 |
+| 1847 | 23.3 | 35844 | 0 | 0 | 77608 | 0 | 0 |
+| 1847 | 29.1 | 33025 | 0 | 0 | 77608 | 0 | 0 |
+| 1847 | 36.4 | 29638 | 0 | 0 | 77608 | 0 | 0 |
+| 1847 | 45.5 | 24913 | 0 | 0 | 77608 | 0 | 0 |
+| 1847 | 56.8 | 20004 | 0 | 0 | 39663 | 0 | 0 |
+| 1847 | 71.1 | 14626 | 0 | 0 | 39663 | 0 | 0 |
+| 1847 | 88.8 | 10595 | 0 | 0 | 39663 | 0 | 0 |
+| 1847 | 111 | 7306 | 0 | 0 | 26662 | 0 | 0 |
+| 1847 | 138.8 | 4782 | 0 | 0 | 26662 | 0 | 0 |
+| 1847 | 173.5 | 3169 | 0 | 0 | 26662 | 0 | 0 |
+| 1847 | 216.8 | 1983 | 0 | 0 | 26662 | 0 | 0 |
 | 1 | 0 | 42017 | 0 | 0 | 78760 | 0 | 0 |
-| 1 | 8 | 42017 | 0 | 0 | 78760 | 0 | 0 |
-| 1 | 16 | 35752 | 2591 | 0.012 | 66281 | 23110 | no wood |
-| 1 | 18 | 29126 | 2234 | 0.012 | 66281 | 23110 | no wood |
-| 1 | 29 | 29126 | 1143 | 0.012 | 66281 | 13419 | 1.8 |
-| 1 | 36 | 20815 | 0 | 0 | 66281 | 0 | 0 |
-| 1 | 48 | 20815 | 0 | 0 | 33077 | 0 | 0 |
-| 1 | 90 | 2808 | 1 | 0.07 | 33077 | 10698 | no wood |
-| 1 | 100 | 2808 | 1 | 0.07 | 22060 | 4520 | no wood |
+| 1 | 2 | 41913 | 0 | 0 | 78760 | 0 | 0 |
+| 1 | 2.5 | 41671 | 0 | 0 | 78760 | 0 | 0 |
+| 1 | 3.1 | 41321 | 0 | 0 | 78760 | 0 | 0 |
+| 1 | 3.9 | 40583 | 0 | 0 | 78760 | 0 | 0 |
+| 1 | 4.9 | 39939 | 0 | 0 | 78760 | 0 | 0 |
+| 1 | 6.1 | 39494 | 0 | 0 | 78760 | 0 | 0 |
+| 1 | 7.6 | 39093 | 0 | 0 | 78760 | 0 | 0 |
+| 1 | 9.5 | 35743 | 0 | 0 | 78760 | 0 | 0 |
+| 1 | 11.9 | 35324 | 0 | 0 | 78760 | 0 | 0 |
+| 1 | 14.9 | 34144 | 0 | 0 | 78760 | 0 | 0 |
+| 1 | 18.6 | 29690 | 0 | 0 | 66281 | 0 | 0 |
+| 1 | 23.3 | 27105 | 0 | 0 | 66281 | 0 | 0 |
+| 1 | 29.1 | 24059 | 0 | 0 | 66281 | 0 | 0 |
+| 1 | 36.4 | 20369 | 0 | 0 | 66281 | 0 | 0 |
+| 1 | 45.5 | 16103 | 0 | 0 | 33077 | 0 | 0 |
+| 1 | 56.8 | 11917 | 0 | 0 | 33077 | 0 | 0 |
+| 1 | 71.1 | 8489 | 0 | 0 | 33077 | 0 | 0 |
+| 1 | 88.8 | 6035 | 0 | 0 | 33077 | 0 | 0 |
+| 1 | 111 | 3994 | 0 | 0 | 22060 | 0 | 0 |
+| 1 | 138.8 | 2732 | 0 | 0 | 22060 | 0 | 0 |
+| 1 | 173.5 | 1761 | 0 | 0 | 22060 | 0 | 0 |
+| 1 | 216.8 | 1051 | 0 | 0 | 22060 | 0 | 0 |
 | 42 | 0 | 41889 | 0 | 0 | 77921 | 0 | 0 |
-| 42 | 8 | 41889 | 0 | 0 | 77921 | 0 | 0 |
-| 42 | 16 | 38346 | 2029 | 0.012 | 65237 | 15377 | no wood |
-| 42 | 18 | 32146 | 1734 | 0.012 | 65237 | 15377 | no wood |
-| 42 | 29 | 32146 | 913 | 0.012 | 65237 | 8738 | no wood |
-| 42 | 36 | 25764 | 0 | 0 | 65237 | 0 | 0 |
-| 42 | 48 | 25764 | 0 | 0 | 32617 | 0 | 0 |
-| 42 | 90 | 4945 | 2 | 0.073 | 32617 | 14161 | no wood |
-| 42 | 100 | 4945 | 2 | 0.073 | 22664 | 7320 | no wood |
+| 42 | 2 | 41864 | 0 | 0 | 77921 | 0 | 0 |
+| 42 | 2.5 | 41753 | 0 | 0 | 77921 | 0 | 0 |
+| 42 | 3.1 | 41550 | 0 | 0 | 77921 | 0 | 0 |
+| 42 | 3.9 | 41254 | 0 | 0 | 77921 | 0 | 0 |
+| 42 | 4.9 | 40783 | 0 | 0 | 77921 | 0 | 0 |
+| 42 | 6.1 | 40266 | 0 | 0 | 77921 | 0 | 0 |
+| 42 | 7.6 | 39660 | 0 | 0 | 77921 | 0 | 0 |
+| 42 | 9.5 | 36030 | 0 | 0 | 77921 | 0 | 0 |
+| 42 | 11.9 | 35641 | 0 | 0 | 77921 | 0 | 0 |
+| 42 | 14.9 | 34909 | 0 | 0 | 77921 | 0 | 0 |
+| 42 | 18.6 | 30718 | 0 | 0 | 65237 | 0 | 0 |
+| 42 | 23.3 | 29327 | 0 | 0 | 65237 | 0 | 0 |
+| 42 | 29.1 | 27523 | 0 | 0 | 65237 | 0 | 0 |
+| 42 | 36.4 | 25180 | 0 | 0 | 65237 | 0 | 0 |
+| 42 | 45.5 | 21974 | 0 | 0 | 65237 | 0 | 0 |
+| 42 | 56.8 | 18085 | 0 | 0 | 32617 | 0 | 0 |
+| 42 | 71.1 | 13556 | 0 | 0 | 32617 | 0 | 0 |
+| 42 | 88.8 | 9794 | 0 | 0 | 32617 | 0 | 0 |
+| 42 | 111 | 6897 | 0 | 0 | 22664 | 0 | 0 |
+| 42 | 138.8 | 4827 | 0 | 0 | 22664 | 0 | 0 |
+| 42 | 173.5 | 3322 | 0 | 0 | 22664 | 0 | 0 |
+| 42 | 216.8 | 2108 | 0 | 0 | 22664 | 0 | 0 |
 | 128 | 0 | 49246 | 0 | 0 | 88067 | 0 | 0 |
-| 128 | 8 | 49246 | 0 | 0 | 88067 | 0 | 0 |
-| 128 | 16 | 42049 | 2980 | 0.012 | 74128 | 25067 | no wood |
-| 128 | 18 | 33936 | 2513 | 0.012 | 74128 | 25067 | no wood |
-| 128 | 29 | 33936 | 1271 | 0.012 | 74128 | 13771 | 0.9 |
-| 128 | 36 | 25386 | 0 | 0 | 74128 | 0 | 0 |
-| 128 | 48 | 25386 | 0 | 0 | 37462 | 0 | 0 |
-| 128 | 90 | 4174 | 5 | 0.074 | 37462 | 11969 | no wood |
-| 128 | 100 | 4174 | 5 | 0.074 | 24746 | 5390 | no wood |
+| 128 | 2 | 48977 | 0 | 0 | 88067 | 0 | 0 |
+| 128 | 2.5 | 48390 | 0 | 0 | 88067 | 0 | 0 |
+| 128 | 3.1 | 47883 | 0 | 0 | 88067 | 0 | 0 |
+| 128 | 3.9 | 47137 | 0 | 0 | 88067 | 0 | 0 |
+| 128 | 4.9 | 46640 | 0 | 0 | 88067 | 0 | 0 |
+| 128 | 6.1 | 45999 | 0 | 0 | 88067 | 0 | 0 |
+| 128 | 7.6 | 45470 | 0 | 0 | 88067 | 0 | 0 |
+| 128 | 9.5 | 41728 | 0 | 0 | 88067 | 0 | 0 |
+| 128 | 11.9 | 41084 | 0 | 0 | 88067 | 0 | 0 |
+| 128 | 14.9 | 40236 | 0 | 0 | 74128 | 0 | 0 |
+| 128 | 18.6 | 34886 | 0 | 0 | 74128 | 0 | 0 |
+| 128 | 23.3 | 32640 | 0 | 0 | 74128 | 0 | 0 |
+| 128 | 29.1 | 28726 | 0 | 0 | 74128 | 0 | 0 |
+| 128 | 36.4 | 24710 | 0 | 0 | 74128 | 0 | 0 |
+| 128 | 45.5 | 20359 | 0 | 0 | 37462 | 0 | 0 |
+| 128 | 56.8 | 15983 | 0 | 0 | 37462 | 0 | 0 |
+| 128 | 71.1 | 11568 | 0 | 0 | 37462 | 0 | 0 |
+| 128 | 88.8 | 8611 | 0 | 0 | 24746 | 0 | 0 |
+| 128 | 111 | 6156 | 0 | 0 | 24746 | 0 | 0 |
+| 128 | 138.8 | 4036 | 0 | 0 | 24746 | 0 | 0 |
+| 128 | 173.5 | 2736 | 0 | 0 | 24746 | 0 | 0 |
+| 128 | 216.8 | 1815 | 0 | 0 | 24746 | 0 | 0 |
 | 755 | 0 | 29762 | 0 | 0 | 50020 | 0 | 0 |
-| 755 | 8 | 29762 | 0 | 0 | 50020 | 0 | 0 |
-| 755 | 16 | 26722 | 1923 | 0.012 | 42744 | 13562 | no wood |
-| 755 | 18 | 21321 | 1627 | 0.012 | 42744 | 13562 | no wood |
-| 755 | 29 | 21321 | 640 | 0.012 | 42744 | 6444 | 1.09 |
-| 755 | 36 | 16053 | 0 | 0 | 42744 | 0 | 0 |
-| 755 | 48 | 16053 | 0 | 0 | 21367 | 0 | 0 |
-| 755 | 90 | 3664 | 0 | 0 | 21367 | 7020 | no wood |
-| 755 | 100 | 3664 | 0 | 0 | 14273 | 3265 | no wood |
+| 755 | 2 | 29718 | 0 | 0 | 50020 | 0 | 0 |
+| 755 | 2.5 | 29668 | 0 | 0 | 50020 | 0 | 0 |
+| 755 | 3.1 | 29563 | 0 | 0 | 50020 | 0 | 0 |
+| 755 | 3.9 | 29361 | 0 | 0 | 50020 | 0 | 0 |
+| 755 | 4.9 | 29027 | 0 | 0 | 50020 | 0 | 0 |
+| 755 | 6.1 | 28552 | 0 | 0 | 50020 | 0 | 0 |
+| 755 | 7.6 | 27828 | 0 | 0 | 50020 | 0 | 0 |
+| 755 | 9.5 | 24736 | 0 | 0 | 50020 | 0 | 0 |
+| 755 | 11.9 | 24325 | 0 | 0 | 50020 | 0 | 0 |
+| 755 | 14.9 | 23655 | 0 | 0 | 50020 | 0 | 0 |
+| 755 | 18.6 | 20190 | 0 | 0 | 42744 | 0 | 0 |
+| 755 | 23.3 | 19093 | 0 | 0 | 42744 | 0 | 0 |
+| 755 | 29.1 | 17449 | 0 | 0 | 42744 | 0 | 0 |
+| 755 | 36.4 | 15632 | 0 | 0 | 42744 | 0 | 0 |
+| 755 | 45.5 | 13277 | 0 | 0 | 42744 | 0 | 0 |
+| 755 | 56.8 | 11042 | 0 | 0 | 21367 | 0 | 0 |
+| 755 | 71.1 | 8651 | 0 | 0 | 21367 | 0 | 0 |
+| 755 | 88.8 | 6383 | 0 | 0 | 21367 | 0 | 0 |
+| 755 | 111 | 4804 | 0 | 0 | 14273 | 0 | 0 |
+| 755 | 138.8 | 3587 | 0 | 0 | 14273 | 0 | 0 |
+| 755 | 173.5 | 2588 | 0 | 0 | 14273 | 0 | 0 |
+| 755 | 216.8 | 1718 | 0 | 0 | 14273 | 0 | 0 |
 | 889 | 0 | 30792 | 0 | 0 | 53589 | 0 | 0 |
-| 889 | 8 | 30792 | 0 | 0 | 53589 | 0 | 0 |
-| 889 | 16 | 28020 | 1838 | 0.012 | 46520 | 13101 | 1.91 |
-| 889 | 18 | 22314 | 1629 | 0.012 | 46520 | 13101 | 1.91 |
-| 889 | 29 | 22314 | 823 | 0.012 | 46520 | 7152 | 0.75 |
-| 889 | 36 | 16743 | 0 | 0 | 46520 | 0 | 0 |
-| 889 | 48 | 16743 | 0 | 0 | 23213 | 0 | 0 |
-| 889 | 90 | 3955 | 0 | 0 | 23213 | 8876 | no wood |
-| 889 | 100 | 3955 | 0 | 0 | 16078 | 4603 | no wood |
+| 889 | 2 | 30792 | 0 | 0 | 53589 | 0 | 0 |
+| 889 | 2.5 | 30759 | 0 | 0 | 53589 | 0 | 0 |
+| 889 | 3.1 | 30682 | 0 | 0 | 53589 | 0 | 0 |
+| 889 | 3.9 | 30488 | 0 | 0 | 53589 | 0 | 0 |
+| 889 | 4.9 | 30090 | 0 | 0 | 53589 | 0 | 0 |
+| 889 | 6.1 | 29516 | 0 | 0 | 53589 | 0 | 0 |
+| 889 | 7.6 | 28760 | 0 | 0 | 53589 | 0 | 0 |
+| 889 | 9.5 | 25418 | 0 | 0 | 53589 | 0 | 0 |
+| 889 | 11.9 | 25072 | 0 | 0 | 53589 | 0 | 0 |
+| 889 | 14.9 | 24367 | 0 | 0 | 46520 | 0 | 0 |
+| 889 | 18.6 | 20770 | 0 | 0 | 46520 | 0 | 0 |
+| 889 | 23.3 | 19520 | 0 | 0 | 46520 | 0 | 0 |
+| 889 | 29.1 | 18019 | 0 | 0 | 46520 | 0 | 0 |
+| 889 | 36.4 | 16546 | 0 | 0 | 46520 | 0 | 0 |
+| 889 | 45.5 | 14477 | 0 | 0 | 23213 | 0 | 0 |
+| 889 | 56.8 | 12487 | 0 | 0 | 23213 | 0 | 0 |
+| 889 | 71.1 | 9810 | 0 | 0 | 23213 | 0 | 0 |
+| 889 | 88.8 | 7672 | 0 | 0 | 23213 | 0 | 0 |
+| 889 | 111 | 5685 | 0 | 0 | 16078 | 0 | 0 |
+| 889 | 138.8 | 3807 | 0 | 0 | 16078 | 0 | 0 |
+| 889 | 173.5 | 2615 | 0 | 0 | 16078 | 0 | 0 |
+| 889 | 216.8 | 1719 | 0 | 0 | 16078 | 0 | 0 |
 | 2026 | 0 | 31954 | 0 | 0 | 55685 | 0 | 0 |
-| 2026 | 8 | 31954 | 0 | 0 | 55685 | 0 | 0 |
-| 2026 | 16 | 28526 | 2335 | 0.012 | 48474 | 15920 | no wood |
-| 2026 | 18 | 22019 | 1888 | 0.012 | 48474 | 15920 | no wood |
-| 2026 | 29 | 22019 | 1047 | 0.012 | 48474 | 9533 | 1.16 |
-| 2026 | 36 | 15471 | 0 | 0 | 48474 | 0 | 0 |
-| 2026 | 48 | 15471 | 0 | 0 | 23847 | 0 | 0 |
-| 2026 | 90 | 3690 | 2 | 0.075 | 23847 | 7837 | no wood |
-| 2026 | 100 | 3690 | 2 | 0.075 | 15879 | 4133 | no wood |
+| 2026 | 2 | 31862 | 0 | 0 | 55685 | 0 | 0 |
+| 2026 | 2.5 | 31826 | 0 | 0 | 55685 | 0 | 0 |
+| 2026 | 3.1 | 31580 | 0 | 0 | 55685 | 0 | 0 |
+| 2026 | 3.9 | 30963 | 0 | 0 | 55685 | 0 | 0 |
+| 2026 | 4.9 | 30424 | 0 | 0 | 55685 | 0 | 0 |
+| 2026 | 6.1 | 29645 | 0 | 0 | 55685 | 0 | 0 |
+| 2026 | 7.6 | 29178 | 0 | 0 | 55685 | 0 | 0 |
+| 2026 | 9.5 | 26317 | 0 | 0 | 55685 | 0 | 0 |
+| 2026 | 11.9 | 25413 | 0 | 0 | 55685 | 0 | 0 |
+| 2026 | 14.9 | 24255 | 0 | 0 | 55685 | 0 | 0 |
+| 2026 | 18.6 | 20485 | 0 | 0 | 48474 | 0 | 0 |
+| 2026 | 23.3 | 18910 | 0 | 0 | 48474 | 0 | 0 |
+| 2026 | 29.1 | 17259 | 0 | 0 | 48474 | 0 | 0 |
+| 2026 | 36.4 | 15084 | 0 | 0 | 48474 | 0 | 0 |
+| 2026 | 45.5 | 12960 | 0 | 0 | 48474 | 0 | 0 |
+| 2026 | 56.8 | 10946 | 0 | 0 | 23847 | 0 | 0 |
+| 2026 | 71.1 | 8830 | 0 | 0 | 23847 | 0 | 0 |
+| 2026 | 88.8 | 7050 | 0 | 0 | 23847 | 0 | 0 |
+| 2026 | 111 | 5342 | 0 | 0 | 15879 | 0 | 0 |
+| 2026 | 138.8 | 3549 | 0 | 0 | 15879 | 0 | 0 |
+| 2026 | 173.5 | 2377 | 0 | 0 | 15879 | 0 | 0 |
+| 2026 | 216.8 | 1595 | 0 | 0 | 15879 | 0 | 0 |
 
 ### Seams: bark and radius across trunk segment joins
 
@@ -350,43 +452,78 @@ Known findings that did not show in this run (fixed, or outside what was run): Q
 
 ### Pop-in: lod transitions (seed 1847; 1080 px view)
 
-| class | level | start | grow | dropped | ends | pixels | pixelsBig | fadeMetres | fadeSeconds |
-|---|---|---|---|---|---|---|---|---|---|
-| rock | 1 | 10 | 1 | 0 | false | 179.9 | 855.6 | 1 | 0.18 |
-| rock | 2 | 26 | 1 | 0 | false | 69.2 | 329.1 | 2.6 | 0.48 |
-| rock | 3 | 55 | 1 | 0.8 | false | 32.7 | 155.6 | 4 | 0.74 |
-| ground-detail | 1 | 30 | 1 | 1 | true | 25 | 40 | 3 | 0.55 |
-| wood | 1 | 16 | 1 | 0.26 | false | 35.7 | 107.2 | 1.6 | 0.29 |
-| wood | 2 | 90 | 1 | 0.87 | false | 6.4 | 19.1 | 4 | 0.74 |
-| shoots | 1 | 8 | 1.12 | 0 | false | 64.2 | 117.7 | 1 | 0.18 |
-| shoots | 2 | 16 | 1.2 | 0.17 | false | 32.1 | 58.9 | 1.6 | 0.29 |
-| shoots | 3 | 29 | 1.35 | 0 | false | 17.7 | 32.5 | 2.9 | 0.53 |
-| shoots | 4 | 48 | 1.9091883092036785 | 0.49 | false | 10.7 | 19.6 | 4 | 0.74 |
-| shoots | 5 | 100 | 3.2908965343808667 | 0.33 | false | 5.1 | 9.4 | 4 | 0.74 |
-| blades | 1 | 28 | 1 | 0.9 | false | 4.1 | 61.3 | 2.8 | 0.51 |
-| blades | 2 | 60 | 1 | 0.29 | false | 1.9 | 28.6 | 4 | 0.74 |
-| blades | 3 | 95 | 1 | 0.81 | false | 1.2 | 18.1 | 4 | 0.74 |
-| turf | 1 | 9 | 1 | 0 | false | 164.2 | 266.4 | 1 | 0.18 |
-| turf | 2 | 22 | 1.15 | 0 | false | 67.2 | 109 | 2.2 | 0.4 |
-| turf | 3 | 42 | 1.3 | 0.75 | false | 35.2 | 57.1 | 4 | 0.74 |
-| turf | 4 | 75 | 1 | 1 | true | 19.7 | 32 | 4 | 0.74 |
-| reeds | 1 | 18 | 1 | 0 | false | 76.6 | 138.1 | 1.8 | 0.33 |
-| reeds | 2 | 90 | 1 | 1 | true | 15.3 | 27.6 | 4 | 0.74 |
-| fronds | 1 | 13 | 1 | 0 | false | 99.2 | 316.6 | 1.3 | 0.24 |
-| fronds | 2 | 50 | 1 | 0.37 | false | 25.8 | 82.3 | 4 | 0.74 |
-| fronds | 3 | 95 | 1 | 0.88 | false | 13.6 | 43.3 | 4 | 0.74 |
-| needles | 1 | 14.5 | 1.15 | 0 | false | 20.3 | 30.7 | 1.5 | 0.27 |
-| needles | 2 | 27 | 1.3 | 0 | false | 10.9 | 16.5 | 2.7 | 0.5 |
-| needles | 3 | 60 | 1.5 | 0.53 | false | 4.9 | 7.4 | 4 | 0.74 |
-| shrubs | 1 | 4.8 | 1 | 0 | false | 316.6 | 629.6 | 1 | 0.18 |
-| shrubs | 2 | 10 | 1 | 0 | false | 152 | 302.2 | 1 | 0.18 |
-| shrubs | 3 | 21 | 1 | 0 | false | 72.4 | 143.9 | 2.1 | 0.39 |
-| shrubs | 4 | 45 | 1 | 0.05 | false | 33.8 | 67.2 | 4 | 0.74 |
-| shrubs | 5 | 75 | 1 | 1 | true | 20.3 | 40.3 | 4 | 0.74 |
-| succulents | 1 | 18 | 1 | 0 | false | 54.4 | 90.2 | 1.8 | 0.33 |
-| succulents | 2 | 75 | 1 | 0.27 | false | 13 | 21.7 | 4 | 0.74 |
-| flowers | 1 | 22 | 1.4142135623730951 | 0.47 | false | 1.4 | 10.3 | 2.2 | 0.4 |
-| flowers | 2 | 45 | 1 | 1 | true | 0.7 | 5 | 4 | 0.74 |
+| class | level | px | start | grow | dropped | ends | repaid | droppedPx | fadeMetres | fadeSeconds | swaps |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| boulders | 1 | 800 | 9.5 | 1 | 0 | false | true | 0 | 1.2 | 0.22 | true |
+| boulders | 2 | 310 | 24.6 | 1 | 0 | false | true | 0 | 3.1 | 0.57 | true |
+| boulders | 3 | 150 | 50.9 | 1 | 0 | false | true | 0 | 6.4 | 1.17 | true |
+| stones | 1 | 135 | 13 | 1 | 0 | false | true | 0 | 1.6 | 0.3 | true |
+| stones | 2 | 55 | 32 | 1 | 0 | false | true | 0 | 4 | 0.73 | true |
+| boulders | 1 | 800 | 8 | 1 | 0 | false | true | 0 | 1 | 0.18 | true |
+| boulders | 2 | 310 | 20.6 | 1 | 0 | false | true | 0 | 2.6 | 0.47 | true |
+| boulders | 3 | 150 | 42.5 | 1 | 0 | false | true | 0 | 5.3 | 0.98 | true |
+| stones | 1 | 135 | 17.2 | 1 | 0 | false | true | 0 | 2.1 | 0.4 | true |
+| stones | 2 | 55 | 42.2 | 1 | 0 | false | true | 0 | 5.3 | 0.97 | true |
+| boulders | 1 | 800 | 10.7 | 1 | 0 | false | true | 0 | 1.3 | 0.25 | true |
+| boulders | 2 | 310 | 27.7 | 1 | 0 | false | true | 0 | 3.5 | 0.64 | true |
+| boulders | 3 | 150 | 57.2 | 1 | 0 | false | true | 0 | 7.1 | 1.31 | true |
+| stones | 1 | 135 | 18.3 | 1 | 0 | false | true | 0 | 2.3 | 0.42 | true |
+| stones | 2 | 55 | 44.9 | 1 | 0 | false | true | 0 | 5.6 | 1.03 | true |
+| boulders | 1 | 800 | 10.8 | 1 | 0 | false | true | 0 | 1.3 | 0.25 | true |
+| boulders | 2 | 310 | 27.8 | 1 | 0 | false | true | 0 | 3.5 | 0.64 | true |
+| boulders | 3 | 150 | 57.5 | 1 | 0 | false | true | 0 | 7.2 | 1.32 | true |
+| stones | 1 | 135 | 20.3 | 1 | 0 | false | true | 0 | 2.5 | 0.47 | true |
+| stones | 2 | 55 | 49.9 | 1 | 0 | false | true | 0 | 6.2 | 1.15 | true |
+| boulders | 1 | 800 | 11.9 | 1 | 0 | false | true | 0 | 1.5 | 0.27 | true |
+| boulders | 2 | 310 | 30.6 | 1 | 0 | false | true | 0 | 3.8 | 0.7 | true |
+| boulders | 3 | 150 | 63.2 | 1 | 0 | false | true | 0 | 7.9 | 1.45 | true |
+| stones | 1 | 135 | 21.1 | 1 | 0 | false | true | 0 | 2.6 | 0.49 | true |
+| stones | 2 | 55 | 51.9 | 1 | 0 | false | true | 0 | 6.5 | 1.19 | true |
+| litter-twigs | 1 | 34.9 | 30 | 1 | 1 | true | false | 35.8 | 3.8 | 0.69 | false |
+| litter-roots | 1 | 38.6 | 38 | 1 | 1 | true | false | 46.8 | 4.7 | 0.87 | false |
+| litter-stones | 1 | 4.8 | 30 | 1 | 1 | true | false | 6.1 | 3.8 | 0.69 | false |
+| wood | 1 | 20 | 3.1 | 1 | 0 | false | true | 0 | 1 | 0.18 | true |
+| wood | 2 | 6 | 10.2 | 1 | 0 | false | true | 0 | 1.3 | 0.23 | true |
+| wood | 3 | 1 | 61.2 | 1 | 1 | true | false | 1 | 7.7 | 1.41 | true |
+| twigs | 1 | 6 | 1.9 | 1 | 0 | false | true | 0 | 1 | 0.18 | true |
+| twigs | 2 | 1 | 11.2 | 1 | 1 | true | false | 1 | 1.4 | 0.26 | true |
+| shoots | 1 | 117 | 8 | 1.12 | 0 | false | true | 0 | 1 | 0.18 | true |
+| shoots | 2 | 58.6 | 16 | 1.2 | 0.17 | false | true | 80.3 | 2 | 0.37 | true |
+| shoots | 3 | 32.3 | 29.1 | 1.35 | 0 | false | true | 0 | 3.6 | 0.67 | true |
+| shoots | 4 | 19.5 | 48.2 | 1.91 | 0.49 | false | true | 23.3 | 6 | 1.11 | true |
+| shoots | 5 | 9.4 | 100 | 3.29 | 0.33 | false | true | 11.4 | 12.5 | 2.3 | true |
+| blades | 1 | 4.2 | 26.6 | 1 | 0.9 | false | false | 4.2 | 3.3 | 0.61 | true |
+| blades | 2 | 1.9 | 58.8 | 1 | 0.29 | false | false | 1.9 | 7.4 | 1.35 | true |
+| blades | 3 | 1.2 | 93.1 | 1 | 0.81 | false | false | 1.2 | 11.6 | 2.14 | true |
+| turf | 1 | 259 | 9 | 1 | 0 | false | true | 0 | 1.1 | 0.21 | true |
+| turf | 2 | 106 | 22 | 1.15 | 0 | false | true | 0 | 2.8 | 0.51 | true |
+| turf | 3 | 55.6 | 42 | 1.3 | 0.75 | false | false | 69.6 | 5.2 | 0.96 | true |
+| turf | 4 | 31.1 | 75 | 1 | 1 | true | false | 43.5 | 9.4 | 1.72 | true |
+| reeds | 1 | 132 | 18.1 | 1 | 0 | false | true | 0 | 2.3 | 0.41 | true |
+| reeds | 2 | 26.5 | 89.9 | 1 | 1 | true | false | 27.7 | 11.2 | 2.07 | true |
+| fronds | 1 | 102 | 13 | 1 | 0 | false | true | 0 | 1.6 | 0.3 | true |
+| fronds | 2 | 26.5 | 49.9 | 1 | 0.37 | false | false | 26.5 | 6.2 | 1.15 | true |
+| fronds | 3 | 14 | 94.5 | 1 | 0.88 | false | false | 14 | 11.8 | 2.17 | true |
+| needles | 1 | 30.7 | 14.5 | 1.15 | 0 | false | true | 0 | 1.8 | 0.33 | true |
+| needles | 2 | 16.5 | 27 | 1.3 | 0 | false | true | 0 | 3.4 | 0.62 | true |
+| needles | 3 | 7.4 | 60.2 | 1.5 | 0.53 | false | false | 8 | 7.5 | 1.38 | true |
+| shrubs | 1 | 613 | 4.8 | 1 | 0 | false | true | 0 | 1 | 0.18 | true |
+| shrubs | 2 | 294 | 10 | 1 | 0 | false | true | 0 | 1.3 | 0.23 | true |
+| shrubs | 3 | 140 | 21 | 1 | 0 | false | true | 0 | 2.6 | 0.48 | true |
+| shrubs | 4 | 65.4 | 45 | 1 | 0.05 | false | true | 26.7 | 5.6 | 1.03 | true |
+| shrubs | 5 | 39.2 | 75.1 | 1 | 1 | true | false | 49.1 | 9.4 | 1.73 | true |
+| succulents | 1 | 91.6 | 18 | 1 | 0 | false | true | 0 | 2.3 | 0.41 | true |
+| succulents | 2 | 22 | 75 | 1 | 0.27 | false | false | 9.5 | 9.4 | 1.72 | true |
+| daisy | 1 | 6.6 | 22 | 1.41 | 0.5 | false | true | 6.7 | 2.8 | 0.51 | false |
+| daisy | 2 | 3.2 | 45.4 | 1 | 1 | true | false | 3.3 | 5.7 | 1.04 | false |
+| protea | 1 | 20.2 | 20 | 1 | 0 | false | true | 0 | 2.5 | 0.46 | true |
+| protea | 2 | 4.7 | 85.9 | 1 | 1 | true | false | 5.1 | 10.7 | 1.97 | true |
+| pincushion | 1 | 19.9 | 20 | 1 | 0 | false | true | 0 | 2.5 | 0.46 | true |
+| pincushion | 2 | 4.7 | 84.6 | 1 | 1 | true | false | 4.9 | 10.6 | 1.94 | true |
+| spike | 1 | 19.3 | 45 | 1 | 0 | false | true | 0 | 5.6 | 1.03 | true |
+| spike | 2 | 9.1 | 95.5 | 1 | 1 | true | false | 9.4 | 11.9 | 2.19 | true |
+| bell | 1 | 1.6 | 22.4 | 1.41 | 0.5 | false | true | 1.7 | 2.8 | 0.52 | false |
+| bell | 2 | 0.8 | 44.9 | 1 | 1 | true | false | 0.8 | 5.6 | 1.03 | false |
 
 ### Movers
 

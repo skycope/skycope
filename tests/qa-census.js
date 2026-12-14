@@ -14,7 +14,7 @@ import * as THREE from 'three';
 import { groundHeight, terrainHeight, shoreDistance } from '../src/terrain.js';
 import { WORLD_SCALE } from '../src/animal-forms.js';
 import { CAT_SCALE, STAND_HEIGHT } from '../src/cat-rig.js';
-import { fadeWidth, levelStart } from '../src/instance-lod.js';
+import { fadeWidth, levelStart, levelAt as lodLevelAt, projectedPixels } from '../src/instance-lod.js';
 import { drawables, pieces, floating, underGap, materialKey } from './qa-parts.js';
 import { rockHang, rockBuried } from './grounding.js';
 
@@ -443,15 +443,16 @@ function rootWood(graph, include = null) {
 // tolerance beyond the rounding of a float32 instance matrix.
 export const PETIOLE = 0.005;
 
-// The level an lod chunk draws for an instance `d` metres from the eye
-// (LOD bias 1), and whether instance i is drawn there.
-const levelAt = (chunk, d) => { let l = 0; for (let k = 1; k < chunk.levels.length; k++) if (chunk.levels[k].start <= d) l = k; return l; };
-const drawnAt = (chunk, i, d) => ((chunk.kept[i] >> levelAt(chunk, d)) & 1) === 1;
+// Whether instance i of an lod chunk is drawn `d` metres from the eye (the
+// reference screen, LOD bias 1): the level its own size puts it in there
+// (instance-lod.js) keeps it.
+const drawnAt = (chunk, i, d) => ((chunk.kept[i] >> lodLevelAt(d, chunk.levels, 1, chunk.sizes[i])) & 1) === 1;
 // How wide a piece of wood of radius r is on the 1080 px screen at d.
-const pixelsAcross = (r, d) => (d > 0 ? (2 * r / d) * VIEW.height * VIEW.focal : Infinity);
+const pixelsAcross = (r, d) => (d > 0 ? projectedPixels(r, d) : Infinity);
 
-// rule: anchoring, at every level of detail. At each distance where a
-// level of wood or of leafy shoots begins, take what is drawn there: every
+// rule: anchoring, at every level of detail. At distances from 2 m to the
+// far plane (levels begin by each piece's size on screen, so at every
+// distance some piece changes level), take what is drawn there: every
 // drawn piece of wood must chain to the ground through drawn wood, and
 // every drawn shoot's petiole must lie in drawn wood that does. Wood a
 // level leaves out but that would be under `pixel` wide there counts as
@@ -464,7 +465,7 @@ export function lodAnchoring(world, { pixel = 1, tolerance = 0.12 } = {}) {
   const graph = woodGraph(segs, world.surface, tolerance);
   const shoots = chunkClasses(world).get('shoots');
   const starts = new Set([0]);
-  for (const c of [chunkClasses(world).get('wood'), shoots]) for (const chunk of c?.chunks ?? []) for (const level of chunk.levels) starts.add(level.start);
+  for (let d = 2; d < 240; d *= 1.25) starts.add(+d.toFixed(1));
   const rows = [], findings = [];
   const worst = { wood: null, shoots: null };
   for (const d of [...starts].sort((a, b) => a - b)) {
@@ -602,7 +603,6 @@ export function popIn(world) {
   const worst = new Map();
   for (const { label, chunks } of sets.values()) {
     const levels = chunks[0].levels;
-    const own = levels.sizing === 'own';
     const sizes = [];
     for (const chunk of chunks) for (let i = 0; i < chunk.count; i++) sizes.push(chunk.sizes[i]);
     sizes.sort((a, b) => a - b);
@@ -614,7 +614,7 @@ export function popIn(world) {
         const before = chunk.kept[i] & (1 << (l - 1)), after = chunk.kept[i] & (1 << l);
         if (before) kept0++;
         if (after) kept1++;
-        if (before && !after) seen.push(own ? levels[l].px : levels[l].px * chunk.radii[i] / chunk.sizes[i]);
+        if (before && !after) seen.push(levels[l].px * (chunk.measures?.[i] ?? chunk.sizes[i]) / chunk.sizes[i]);
       }
       seen.sort((a, b) => a - b);
       const dropped = kept0 ? 1 - kept1 / kept0 : 0;
