@@ -10,6 +10,57 @@
  ],
  "findings": [
   {
+   "key": "floating/penguin",
+   "rule": "floating",
+   "class": "penguin",
+   "severity": 3,
+   "seeds": [
+    1847,
+    1,
+    42,
+    128,
+    755,
+    889,
+    2026
+   ],
+   "hz": [
+    60,
+    30,
+    120
+   ],
+   "message": "penguin afloat rides on top of the water: its underside is at or above the surface in 39% of its frames at sea (up to 0.35 m clear), so the whole body shows dry",
+   "at": [
+    -17.4,
+    0.2,
+    39.1
+   ],
+   "count": 11,
+   "seed": 1847
+  },
+  {
+   "key": "floating/seal",
+   "rule": "floating",
+   "class": "seal",
+   "severity": 3,
+   "seeds": [
+    1847,
+    1,
+    42,
+    128,
+    755,
+    889,
+    2026
+   ],
+   "hz": [
+    60,
+    30,
+    120
+   ],
+   "message": "seal swims with only 35% of its height under water: it lies on the sea as on a rock, body dry (a swimming seal shows its head and back)",
+   "count": 9,
+   "seed": 1847
+  },
+  {
    "key": "grounding/shoots",
    "rule": "grounding",
    "class": "shoots",
@@ -99,7 +150,7 @@
     30,
     120
    ],
-   "message": "the wisp's velocity jolted (over 90 m/s², 0.6 m/s in a frame) 47× at 60 Hz (first: stop, mode lead→lead, t=6.3s, step 0.01 m)",
+   "message": "the wisp's velocity jolted (over 90 m/s², 0.6 m/s in a frame) 48× at 60 Hz (first: stop, mode lead→lead, t=6.3s, step 0.01 m)",
    "at": [
     -9.5,
     1.71,
@@ -133,6 +184,54 @@
    "seed": 1847
   },
   {
+   "key": "seam/bark-along",
+   "rule": "seam",
+   "class": "bark-along",
+   "severity": 3,
+   "seeds": [
+    1847,
+    1,
+    42,
+    128,
+    755,
+    889,
+    2026
+   ],
+   "hz": [],
+   "message": "the bark pattern slips along the trunk at 1599 of 1608 segment joins (99%), by up to 74.0 m of pattern: each segment measures \"along\" on its own axis from the world origin, so any bend restarts the bark",
+   "at": [
+    90.57111766189337,
+    15.974894434213638,
+    79.90038664638996
+   ],
+   "count": 7,
+   "seed": 1847
+  },
+  {
+   "key": "seam/bark-round",
+   "rule": "seam",
+   "class": "bark-round",
+   "severity": 3,
+   "seeds": [
+    1847,
+    1,
+    42,
+    128,
+    755,
+    889,
+    2026
+   ],
+   "hz": [],
+   "message": "the bark pattern jumps round the trunk at 1198 of 1608 joins (75%), by up to 45.7 cm: each segment scales its circle by its own base radius and its own roll, and the taper is left out",
+   "at": [
+    90.57111766189337,
+    15.974894434213638,
+    79.90038664638996
+   ],
+   "count": 7,
+   "seed": 1847
+  },
+  {
    "key": "teleport/seal",
    "rule": "teleport",
    "class": "seal",
@@ -150,11 +249,11 @@
     60,
     120
    ],
-   "message": "seal jumped 1 m in one frame 4× at 60 Hz (first: instance 2 at t=95.23s, 139.6,-0.15,85.5 → 138.7,-0.01,85.9, 131 m from the eye)",
+   "message": "seal jumped 1 m in one frame 4× at 60 Hz (first: instance 0 at t=88.4s, 78.7,-0.14,21.1 → 78.5,-0.13,22.1, 33 m from the eye)",
    "at": [
-    138.7,
-    -0.01,
-    85.9
+    78.5,
+    -0.13,
+    22.1
    ],
    "count": 8,
    "seed": 1847
@@ -219,6 +318,85 @@
    "seed": 1
   },
   {
+   "key": "placement/penguin",
+   "rule": "placement",
+   "class": "penguin",
+   "severity": 3,
+   "seeds": [
+    1847,
+    755,
+    889,
+    2026
+   ],
+   "hz": [],
+   "message": "the penguins live inside the wreck's zone (their ground overlaps it by 11.7 m): animals stand among its parts and a chase ends in them",
+   "at": [
+    -5.109813992644943,
+    0,
+    36.15699361243085
+   ],
+   "count": 4,
+   "seed": 1847
+  },
+  {
+   "key": "camera-hitch/camera:through-penguins",
+   "rule": "camera-hitch",
+   "class": "camera:through-penguins",
+   "severity": 3,
+   "seeds": [
+    1847,
+    889
+   ],
+   "hz": [
+    60,
+    30,
+    120
+   ],
+   "message": "through-penguins @120 Hz: the lens jolted (over 54 m/s²) 36× (worst 112.63 m/s in one frame at t=5.17s, when the cat itself stepped 0.005 m)",
+   "count": 6,
+   "seed": 1847
+  },
+  {
+   "key": "placement/seal",
+   "rule": "placement",
+   "class": "seal",
+   "severity": 3,
+   "seeds": [
+    1,
+    2026
+   ],
+   "hz": [],
+   "message": "the seals live inside the pool's zone (their ground overlaps it by 6.5 m): animals stand among its parts and a chase ends in them",
+   "at": [
+    128.07035588342316,
+    0,
+    100.49766036208275
+   ],
+   "count": 2,
+   "seed": 1
+  },
+  {
+   "key": "teleport/penguin",
+   "rule": "teleport",
+   "class": "penguin",
+   "severity": 3,
+   "seeds": [
+    42,
+    755
+   ],
+   "hz": [
+    60
+   ],
+   "message": "penguin jumped 1.51 m in one frame 5× at 60 Hz (first: instance 6 at t=68.82s, -9.4,-0.12,28.6 → -9.4,1.4,28.6, 74 m from the eye)",
+   "at": [
+    -9.4,
+    1.4,
+    28.6
+   ],
+   "count": 2,
+   "seed": 42
+  },
+  {
    "key": "camera-hitch/camera:orbit-while-running",
    "rule": "camera-hitch",
    "class": "camera:orbit-while-running",
@@ -232,23 +410,6 @@
    "message": "orbit-while-running @60 Hz: the lens jolted (over 54 m/s²) 7× (worst 6.82 m/s in one frame at t=2.18s, when the cat itself stepped 0.054 m)",
    "count": 2,
    "seed": 755
-  },
-  {
-   "key": "camera-hitch/camera:through-penguins",
-   "rule": "camera-hitch",
-   "class": "camera:through-penguins",
-   "severity": 3,
-   "seeds": [
-    1847
-   ],
-   "hz": [
-    60,
-    30,
-    120
-   ],
-   "message": "through-penguins @120 Hz: the lens jolted (over 54 m/s²) 36× (worst 112.63 m/s in one frame at t=5.17s, when the cat itself stepped 0.005 m)",
-   "count": 5,
-   "seed": 1847
   },
   {
    "key": "pop-in/ground-detail",
@@ -288,26 +449,6 @@
    "message": "wood: 26% of instances are dropped at 16 m, where one is 33 px across (the largest 108 px): they fill in over 1.6 m (0.29 s at a run) as the cat approaches, on a screen-door dissolve",
    "count": 1,
    "seed": 1847
-  },
-  {
-   "key": "teleport/penguin",
-   "rule": "teleport",
-   "class": "penguin",
-   "severity": 3,
-   "seeds": [
-    42
-   ],
-   "hz": [
-    60
-   ],
-   "message": "penguin jumped 1.51 m in one frame 5× at 60 Hz (first: instance 6 at t=68.82s, -9.4,-0.12,28.6 → -9.4,1.4,28.6, 74 m from the eye)",
-   "at": [
-    -9.4,
-    1.4,
-    28.6
-   ],
-   "count": 1,
-   "seed": 42
   },
   {
    "key": "heading-snap/butterfly",
@@ -428,7 +569,7 @@
     2026
    ],
    "hz": [],
-   "message": "seals in deep water: answers with pose, wet, sound but not wake (it leaves no mark on the water itself)",
+   "message": "seals in deep water: answers with pose, wet, sound, spray but not wake (it leaves no mark on the water itself)",
    "count": 7,
    "seed": 1847
   },
@@ -449,7 +590,7 @@
    "hz": [],
    "message": "seals in shallows: nothing answers at all (no ripple, wake, spray, wetness or sound)",
    "count": 7,
-   "seed": 1847
+   "seed": 889
   },
   {
    "key": "interaction/seals × surf",
@@ -466,7 +607,7 @@
     2026
    ],
    "hz": [],
-   "message": "seals in surf: answers with pose, wet, sound, spray but not wake (it leaves no mark on the water itself)",
+   "message": "seals in surf: answers with pose, wet but not wake, spray, sound (it leaves no mark on the water itself)",
    "count": 7,
    "seed": 1847
   },
@@ -487,29 +628,6 @@
    "hz": [],
    "message": "whale in deep water: answers with spray, sound, pose but not ripple (it leaves no mark on the water itself)",
    "count": 7,
-   "seed": 1847
-  },
-  {
-   "key": "jitter/penguin",
-   "rule": "jitter",
-   "class": "penguin",
-   "severity": 2,
-   "seeds": [
-    1847,
-    1,
-    42,
-    128,
-    755,
-    889,
-    2026
-   ],
-   "hz": [
-    60,
-    30,
-    120
-   ],
-   "message": "penguin heading trembles (reverses every frame at over 90°/s for 4+ frames) 27.5× a minute per animal at 60 Hz",
-   "count": 10,
    "seed": 1847
   },
   {
@@ -575,6 +693,33 @@
    "seed": 1847
   },
   {
+   "key": "speed/penguin",
+   "rule": "speed",
+   "class": "penguin",
+   "severity": 2,
+   "seeds": [
+    1847,
+    1,
+    42,
+    128,
+    755,
+    889,
+    2026
+   ],
+   "hz": [
+    60,
+    120
+   ],
+   "message": "penguin reached 13.6 m/s at 60 Hz (instance 13 at t=114.13s, -16.8,-0.16,37.14 → -16.8,0.06,37.11 in one frame); a real one tops out near 6.0 m/s (8.4 drawn)",
+   "at": [
+    -16.8,
+    0.06,
+    37.11
+   ],
+   "count": 8,
+   "seed": 1847
+  },
+  {
    "key": "speed/seal",
    "rule": "speed",
    "class": "seal",
@@ -593,11 +738,11 @@
     30,
     120
    ],
-   "message": "seal reached 40.8 m/s at 60 Hz (instance 4 at t=207.95s, 141.53,0.21,78.74 → 141.55,-0.47,78.71 in one frame); a real one tops out near 8.0 m/s (11.2 drawn)",
+   "message": "seal reached 40.6 m/s at 60 Hz (instance 4 at t=235.55s, 75.81,0.27,25.87 → 75.83,-0.41,25.9 in one frame); a real one tops out near 8.0 m/s (11.2 drawn)",
    "at": [
-    141.55,
-    -0.47,
-    78.71
+    75.83,
+    -0.41,
+    25.9
    ],
    "count": 9,
    "seed": 1847
@@ -630,9 +775,9 @@
    "seed": 1847
   },
   {
-   "key": "speed/penguin",
-   "rule": "speed",
-   "class": "penguin",
+   "key": "buried/oystercatcher",
+   "rule": "buried",
+   "class": "oystercatcher",
    "severity": 2,
    "seeds": [
     1847,
@@ -644,26 +789,28 @@
    ],
    "hz": [
     60,
+    30,
     120
    ],
-   "message": "penguin reached 13.4 m/s at 60 Hz (instance 9 at t=254.28s, -14.99,-0.44,30.85 → -15,-0.22,30.86 in one frame); a real one tops out near 6.0 m/s (8.4 drawn)",
+   "message": "oystercatcher was 3.34 m inside the ground or a rock (20.3% of frames): it walks through what the cat walks over",
    "at": [
-    -15,
-    -0.22,
-    30.86
+    54.7,
+    0.13,
+    22.9
    ],
-   "count": 7,
+   "count": 8,
    "seed": 1847
   },
   {
-   "key": "buried/oystercatcher",
-   "rule": "buried",
-   "class": "oystercatcher",
+   "key": "jitter/penguin",
+   "rule": "jitter",
+   "class": "penguin",
    "severity": 2,
    "seeds": [
     1847,
     1,
     42,
+    128,
     755,
     2026
    ],
@@ -672,13 +819,8 @@
     30,
     120
    ],
-   "message": "oystercatcher was 3.05 m inside the ground or a rock (8.6% of frames): it walks through what the cat walks over",
-   "at": [
-    3.6,
-    0.13,
-    13
-   ],
-   "count": 7,
+   "message": "penguin heading trembles (reverses every frame at over 90°/s for 4+ frames) 22.7× a minute per animal at 60 Hz",
+   "count": 10,
    "seed": 1847
   },
   {
@@ -687,21 +829,47 @@
    "class": "seal",
    "severity": 2,
    "seeds": [
+    1847,
     1,
     42,
+    128,
     2026
    ],
    "hz": [
-    60
+    60,
+    30,
+    120
    ],
-   "message": "seal was 2.06 m inside the ground or a rock (2.0% of frames): it walks through what the cat walks over",
+   "message": "seal was 4.42 m inside the ground or a rock (10.1% of frames): it walks through what the cat walks over",
    "at": [
-    136.8,
-    -0.38,
-    95.1
+    77.2,
+    -0.57,
+    25.1
    ],
-   "count": 3,
-   "seed": 1
+   "count": 7,
+   "seed": 1847
+  },
+  {
+   "key": "placement/tortoise",
+   "rule": "placement",
+   "class": "tortoise",
+   "severity": 2,
+   "seeds": [
+    1847,
+    1,
+    42,
+    755,
+    2026
+   ],
+   "hz": [],
+   "message": "the tortoises live inside the home-lantern's zone (their ground overlaps it by 1.1 m): animals stand among its parts and a chase ends in them",
+   "at": [
+    11.317121907479544,
+    0,
+    15.997072303706373
+   ],
+   "count": 5,
+   "seed": 1847
   },
   {
    "key": "buried/penguin",
@@ -714,11 +882,11 @@
    "hz": [
     60
    ],
-   "message": "penguin was 1.47 m inside the ground or a rock (7.2% of frames): it walks through what the cat walks over",
+   "message": "penguin was 1.32 m inside the ground or a rock (7.2% of frames): it walks through what the cat walks over",
    "at": [
-    -9.1,
-    -0.08,
-    28.6
+    -7.4,
+    -0.03,
+    28.2
    ],
    "count": 1,
    "seed": 42
@@ -729,19 +897,19 @@
    "class": "standing-gull",
    "severity": 2,
    "seeds": [
-    1847
+    755
    ],
    "hz": [
-    120
+    60
    ],
-   "message": "standing-gull was 2.03 m inside the ground or a rock (1.7% of frames): it walks through what the cat walks over",
+   "message": "standing-gull was 1.12 m inside the ground or a rock (3.2% of frames): it walks through what the cat walks over",
    "at": [
-    -5.3,
-    0.24,
-    35.7
+    37.8,
+    0.37,
+    15.5
    ],
    "count": 1,
-   "seed": 1847
+   "seed": 755
   },
   {
    "key": "camera-hitch/camera:downhill-run",
@@ -802,26 +970,6 @@
    "message": "round-pool @120 Hz: the lens jolted (over 54 m/s²) 2× (worst 5.35 m/s in one frame at t=10.74s, when the cat itself stepped 0.008 m)",
    "count": 2,
    "seed": 1847
-  },
-  {
-   "key": "heading-snap/seal",
-   "rule": "heading-snap",
-   "class": "seal",
-   "severity": 2,
-   "seeds": [
-    889
-   ],
-   "hz": [
-    60
-   ],
-   "message": "seal turned more than 50° in a single frame 1× at 60 Hz (first: 63° at t=68.53s)",
-   "at": [
-    -12.6,
-    0,
-    65.4
-   ],
-   "count": 1,
-   "seed": 889
   },
   {
    "key": "pop-in/fronds",
@@ -902,6 +1050,26 @@
    "seed": 1847
   },
   {
+   "key": "speed/oystercatcher",
+   "rule": "speed",
+   "class": "oystercatcher",
+   "severity": 2,
+   "seeds": [
+    1847
+   ],
+   "hz": [
+    120
+   ],
+   "message": "oystercatcher reached 41.8 m/s at 120 Hz (instance 0 at t=855.98s, -9.27,0.43,41.53 → -9.28,0.08,41.53 in one frame); a real one tops out near 16.0 m/s (22.4 drawn)",
+   "at": [
+    -9.28,
+    0.08,
+    41.53
+   ],
+   "count": 1,
+   "seed": 1847
+  },
+  {
    "key": "bulk/dolphin",
    "rule": "bulk",
    "class": "dolphin",
@@ -939,7 +1107,7 @@
     30,
     120
    ],
-   "message": "crab was 3.92 m inside the ground or a rock (19.8% of frames): it walks through what the cat walks over",
+   "message": "crab was 3.92 m inside the ground or a rock (18.1% of frames): it walks through what the cat walks over",
    "at": [
     127,
     0.52,
@@ -1233,6 +1401,21 @@
    "seed": 42
   },
   {
+   "key": "interaction/cat × wet sand",
+   "rule": "interaction",
+   "class": "cat × wet sand",
+   "severity": 1,
+   "seeds": [
+    42,
+    128,
+    889
+   ],
+   "hz": [],
+   "message": "cat never met wet sand in the probe (not measured)",
+   "count": 3,
+   "seed": 42
+  },
+  {
    "key": "speed/butterfly",
    "rule": "speed",
    "class": "butterfly",
@@ -1246,11 +1429,11 @@
     120,
     60
    ],
-   "message": "butterfly reached 26.7 m/s at 120 Hz (instance 9 at t=757.39s, 64.45,9.23,35.06 → 64.23,9.23,35.06 in one frame); a real one tops out near 5.0 m/s (7.0 drawn)",
+   "message": "butterfly reached 27.4 m/s at 120 Hz (instance 13 at t=678.9s, 3.56,7.82,15.66 → 3.75,7.82,15.78 in one frame); a real one tops out near 5.0 m/s (7.0 drawn)",
    "at": [
-    64.23,
-    9.23,
-    35.06
+    3.75,
+    7.82,
+    15.78
    ],
    "count": 3,
    "seed": 1847
@@ -1273,34 +1456,6 @@
    ],
    "count": 2,
    "seed": 1847
-  },
-  {
-   "key": "interaction/cat × shallows",
-   "rule": "interaction",
-   "class": "cat × shallows",
-   "severity": 1,
-   "seeds": [
-    755,
-    889
-   ],
-   "hz": [],
-   "message": "cat never met shallows in the probe (not measured)",
-   "count": 2,
-   "seed": 755
-  },
-  {
-   "key": "interaction/cat × wet sand",
-   "rule": "interaction",
-   "class": "cat × wet sand",
-   "severity": 1,
-   "seeds": [
-    42,
-    128
-   ],
-   "hz": [],
-   "message": "cat never met wet sand in the probe (not measured)",
-   "count": 2,
-   "seed": 42
   },
   {
    "key": "buried/shrubs",
@@ -1514,26 +1669,26 @@
     "real": "African penguin (standing)",
     "measure": "height",
     "count": 1,
-    "built": 0.729,
-    "life": 0.521,
+    "built": 0.664,
+    "life": 0.475,
     "realRange": [
      0.45,
      0.6
     ],
-    "ratio": 0.99,
-    "litres": 7.95,
+    "ratio": 0.9,
+    "litres": 5.42,
     "realMass": [
      2.2,
      3.7
     ],
-    "plump": 2.7,
+    "plump": 1.84,
     "drawn": 1.4,
-    "vsCat": 2.08,
+    "vsCat": 1.9,
     "vsCatReal": [
      1.67,
      2.61
     ],
-    "massVsCat": 1.45,
+    "massVsCat": 0.99,
     "massVsCatReal": [
      0.4,
      1.03
@@ -1545,26 +1700,26 @@
     "real": "Cape fur seal",
     "measure": "length",
     "count": 1,
-    "built": 2.653,
-    "life": 1.895,
+    "built": 2.762,
+    "life": 1.973,
     "realRange": [
      1.2,
      2.3
     ],
-    "ratio": 1.08,
-    "litres": 157.62,
+    "ratio": 1.13,
+    "litres": 177.89,
     "realMass": [
      40,
      300
     ],
-    "plump": 0.93,
+    "plump": 1.05,
     "drawn": 1.4,
-    "vsCat": 7.58,
+    "vsCat": 7.89,
     "vsCatReal": [
      4.44,
      10
     ],
-    "massVsCat": 28.71,
+    "massVsCat": 32.4,
     "massVsCatReal": [
      7.27,
      83.33
@@ -1854,26 +2009,26 @@
     "real": "African penguin (standing)",
     "measure": "height",
     "count": 1,
-    "built": 0.756,
-    "life": 0.54,
+    "built": 0.689,
+    "life": 0.492,
     "realRange": [
      0.45,
      0.6
     ],
-    "ratio": 1.03,
-    "litres": 8.76,
+    "ratio": 0.94,
+    "litres": 5.96,
     "realMass": [
      2.2,
      3.7
     ],
-    "plump": 2.97,
+    "plump": 2.02,
     "drawn": 1.4,
-    "vsCat": 2.16,
+    "vsCat": 1.97,
     "vsCatReal": [
      1.67,
      2.61
     ],
-    "massVsCat": 1.6,
+    "massVsCat": 1.09,
     "massVsCatReal": [
      0.4,
      1.03
@@ -2194,26 +2349,26 @@
     "real": "African penguin (standing)",
     "measure": "height",
     "count": 1,
-    "built": 0.725,
-    "life": 0.518,
+    "built": 0.66,
+    "life": 0.472,
     "realRange": [
      0.45,
      0.6
     ],
-    "ratio": 0.99,
-    "litres": 7.83,
+    "ratio": 0.9,
+    "litres": 5.33,
     "realMass": [
      2.2,
      3.7
     ],
-    "plump": 2.66,
+    "plump": 1.81,
     "drawn": 1.4,
-    "vsCat": 2.07,
+    "vsCat": 1.89,
     "vsCatReal": [
      1.67,
      2.61
     ],
-    "massVsCat": 1.43,
+    "massVsCat": 0.97,
     "massVsCatReal": [
      0.4,
      1.03
@@ -2534,26 +2689,26 @@
     "real": "African penguin (standing)",
     "measure": "height",
     "count": 1,
-    "built": 0.73,
-    "life": 0.522,
+    "built": 0.663,
+    "life": 0.473,
     "realRange": [
      0.45,
      0.6
     ],
-    "ratio": 0.99,
-    "litres": 7.99,
+    "ratio": 0.9,
+    "litres": 5.38,
     "realMass": [
      2.2,
      3.7
     ],
-    "plump": 2.71,
+    "plump": 1.83,
     "drawn": 1.4,
-    "vsCat": 2.09,
+    "vsCat": 1.89,
     "vsCatReal": [
      1.67,
      2.61
     ],
-    "massVsCat": 1.46,
+    "massVsCat": 0.98,
     "massVsCatReal": [
      0.4,
      1.03
@@ -2874,26 +3029,26 @@
     "real": "African penguin (standing)",
     "measure": "height",
     "count": 1,
-    "built": 0.73,
-    "life": 0.521,
+    "built": 0.675,
+    "life": 0.482,
     "realRange": [
      0.45,
      0.6
     ],
-    "ratio": 0.99,
-    "litres": 7.97,
+    "ratio": 0.92,
+    "litres": 5.61,
     "realMass": [
      2.2,
      3.7
     ],
-    "plump": 2.7,
+    "plump": 1.9,
     "drawn": 1.4,
-    "vsCat": 2.09,
+    "vsCat": 1.93,
     "vsCatReal": [
      1.67,
      2.61
     ],
-    "massVsCat": 1.45,
+    "massVsCat": 1.02,
     "massVsCatReal": [
      0.4,
      1.03
@@ -3214,26 +3369,26 @@
     "real": "African penguin (standing)",
     "measure": "height",
     "count": 1,
-    "built": 0.73,
-    "life": 0.521,
+    "built": 0.667,
+    "life": 0.476,
     "realRange": [
      0.45,
      0.6
     ],
-    "ratio": 0.99,
-    "litres": 7.99,
+    "ratio": 0.91,
+    "litres": 5.48,
     "realMass": [
      2.2,
      3.7
     ],
-    "plump": 2.71,
+    "plump": 1.86,
     "drawn": 1.4,
-    "vsCat": 2.09,
+    "vsCat": 1.91,
     "vsCatReal": [
      1.67,
      2.61
     ],
-    "massVsCat": 1.46,
+    "massVsCat": 1,
     "massVsCatReal": [
      0.4,
      1.03
@@ -3245,26 +3400,26 @@
     "real": "Cape fur seal",
     "measure": "length",
     "count": 1,
-    "built": 2.793,
-    "life": 1.995,
+    "built": 2.775,
+    "life": 1.982,
     "realRange": [
      1.2,
      2.3
     ],
-    "ratio": 1.14,
-    "litres": 183.94,
+    "ratio": 1.13,
+    "litres": 193.19,
     "realMass": [
      40,
      300
     ],
-    "plump": 1.08,
+    "plump": 1.14,
     "drawn": 1.4,
-    "vsCat": 7.98,
+    "vsCat": 7.93,
     "vsCatReal": [
      4.44,
      10
     ],
-    "massVsCat": 33.5,
+    "massVsCat": 35.19,
     "massVsCatReal": [
      7.27,
      83.33
@@ -3345,19 +3500,19 @@
      0.5
     ],
     "ratio": 0.76,
-    "litres": 1.53,
+    "litres": 1.63,
     "realMass": [
      0.58,
      0.8
     ],
-    "plump": 2.22,
+    "plump": 2.36,
     "drawn": 1.4,
     "vsCat": 1.39,
     "vsCatReal": [
      1.56,
      2.17
     ],
-    "massVsCat": 0.28,
+    "massVsCat": 0.3,
     "massVsCatReal": [
      0.11,
      0.22
@@ -3554,26 +3709,26 @@
     "real": "African penguin (standing)",
     "measure": "height",
     "count": 1,
-    "built": 0.712,
-    "life": 0.509,
+    "built": 0.648,
+    "life": 0.463,
     "realRange": [
      0.45,
      0.6
     ],
-    "ratio": 0.97,
-    "litres": 7.41,
+    "ratio": 0.88,
+    "litres": 5.05,
     "realMass": [
      2.2,
      3.7
     ],
-    "plump": 2.51,
+    "plump": 1.71,
     "drawn": 1.4,
-    "vsCat": 2.03,
+    "vsCat": 1.85,
     "vsCatReal": [
      1.67,
      2.61
     ],
-    "massVsCat": 1.35,
+    "massVsCat": 0.92,
     "massVsCatReal": [
      0.4,
      1.03
@@ -3754,8 +3909,8 @@
     "seed": 1847,
     "actor": "seals",
     "medium": "shallows",
-    "reached": true,
-    "responds": "pose",
+    "reached": false,
+    "responds": "—",
     "missing": "ripple spray sound",
     "notes": ""
    },
@@ -3764,18 +3919,18 @@
     "actor": "seals",
     "medium": "surf",
     "reached": true,
-    "responds": "pose wet sound spray",
-    "missing": "wake",
-    "notes": "events here: splash; spray bursts 4; rings 0"
+    "responds": "pose wet",
+    "missing": "wake spray sound",
+    "notes": "events here: none; spray bursts 0; rings 0"
    },
    {
     "seed": 1847,
     "actor": "seals",
     "medium": "deep water",
     "reached": true,
-    "responds": "pose wet sound",
+    "responds": "pose wet sound spray",
     "missing": "wake",
-    "notes": "events here: splash, blow; spray bursts 0; rings 0"
+    "notes": "events here: splash; spray bursts 4; rings 0"
    },
    {
     "seed": 1847,
@@ -4178,7 +4333,7 @@
     "actor": "cat",
     "medium": "shallows",
     "reached": true,
-    "responds": "pose spray sound ripple",
+    "responds": "sound ripple pose spray",
     "missing": "",
     "notes": ""
    },
@@ -4223,9 +4378,9 @@
     "actor": "seals",
     "medium": "surf",
     "reached": true,
-    "responds": "pose wet",
-    "missing": "wake spray sound",
-    "notes": "events here: none; spray bursts 0; rings 0"
+    "responds": "pose wet sound",
+    "missing": "wake spray",
+    "notes": "events here: splash; spray bursts 0; rings 0"
    },
    {
     "seed": 128,
@@ -4324,15 +4479,15 @@
     "reached": true,
     "responds": "—",
     "missing": "ripple wet pose sound",
-    "notes": "13 paw steps, 0 counted as in water; the pool's drawn water stands 0.29 m over its floor (the cat's leg is 0.28 m) but walker.water() there is the sea's level 0.13, under the floor at 0.54: the pool is a painted mesh (place-shore.js buildPool), unknown to the walker, the wake and the coat"
+    "notes": "13 paw steps, 0 counted as in water; the pool's drawn water stands 0.29 m over its floor (the cat's leg is 0.28 m) but walker.water() there is dry: the pool is a painted mesh (place-shore.js buildPool), unknown to the walker, the wake and the coat"
    },
    {
     "seed": 755,
     "actor": "cat",
     "medium": "shallows",
-    "reached": false,
-    "responds": "—",
-    "missing": "ripple spray sound",
+    "reached": true,
+    "responds": "ripple sound pose spray",
+    "missing": "",
     "notes": ""
    },
    {
@@ -4340,7 +4495,7 @@
     "actor": "cat",
     "medium": "surf",
     "reached": true,
-    "responds": "sound ripple pose spray wake wet",
+    "responds": "pose spray sound ripple wake wet",
     "missing": "",
     "notes": ""
    },
@@ -4358,7 +4513,7 @@
     "actor": "cat",
     "medium": "wet sand",
     "reached": true,
-    "responds": "print sound ripple",
+    "responds": "print sound",
     "missing": "",
     "notes": ""
    },
@@ -4378,16 +4533,16 @@
     "reached": true,
     "responds": "pose wet sound spray",
     "missing": "wake",
-    "notes": "events here: splash; spray bursts 2; rings 0"
+    "notes": "events here: splash; spray bursts 4; rings 0"
    },
    {
     "seed": 755,
     "actor": "seals",
     "medium": "deep water",
     "reached": true,
-    "responds": "pose wet sound spray",
+    "responds": "pose wet sound",
     "missing": "wake",
-    "notes": "events here: splash; spray bursts 2; rings 0"
+    "notes": "events here: splash; spray bursts 0; rings 0"
    },
    {
     "seed": 755,
@@ -4483,9 +4638,9 @@
     "seed": 889,
     "actor": "cat",
     "medium": "shallows",
-    "reached": false,
-    "responds": "—",
-    "missing": "ripple spray sound",
+    "reached": true,
+    "responds": "pose spray sound ripple",
+    "missing": "",
     "notes": ""
    },
    {
@@ -4493,7 +4648,7 @@
     "actor": "cat",
     "medium": "surf",
     "reached": true,
-    "responds": "ripple sound pose spray wake wet",
+    "responds": "pose spray sound ripple wake wet",
     "missing": "",
     "notes": ""
    },
@@ -4510,9 +4665,9 @@
     "seed": 889,
     "actor": "cat",
     "medium": "wet sand",
-    "reached": true,
-    "responds": "print sound ripple",
-    "missing": "",
+    "reached": false,
+    "responds": "—",
+    "missing": "print sound",
     "notes": ""
    },
    {
@@ -4520,9 +4675,9 @@
     "actor": "seals",
     "medium": "shallows",
     "reached": true,
-    "responds": "pose wet",
+    "responds": "pose",
     "missing": "ripple spray sound",
-    "notes": "events here: bark; spray bursts 0; rings 0"
+    "notes": ""
    },
    {
     "seed": 889,
@@ -6852,19 +7007,19 @@
     "seed": 1847,
     "class": "penguin",
     "hz": 60,
-    "travelled": 139.1,
-    "glideShare": 0.025,
-    "stride": 0.171,
-    "strideOverBody": 0.25
+    "travelled": 158.6,
+    "glideShare": 0.026,
+    "stride": 0.161,
+    "strideOverBody": 0.26
    },
    {
     "seed": 1847,
     "class": "seal",
     "hz": 60,
-    "travelled": 17.8,
-    "glideShare": 0.01,
-    "stride": 0.954,
-    "strideOverBody": 0.36
+    "travelled": 24.1,
+    "glideShare": 0.008,
+    "stride": 0.941,
+    "strideOverBody": 0.37
    },
    {
     "seed": 1847,
@@ -6879,8 +7034,8 @@
     "seed": 1847,
     "class": "oystercatcher",
     "hz": 60,
-    "travelled": 187.9,
-    "glideShare": 0.001,
+    "travelled": 203.3,
+    "glideShare": 0.002,
     "stride": 0.251,
     "strideOverBody": 0.56
    },
@@ -6888,24 +7043,60 @@
     "seed": 1847,
     "class": "penguin",
     "hz": 30,
-    "travelled": 181.4,
-    "glideShare": 0.022,
-    "stride": 0.17,
-    "strideOverBody": 0.25
+    "travelled": 197.6,
+    "glideShare": 0.036,
+    "stride": 0.15,
+    "strideOverBody": 0.24
    },
    {
     "seed": 1847,
     "class": "seal",
     "hz": 30,
-    "travelled": 20.5,
+    "travelled": 25.6,
     "glideShare": 0,
-    "stride": 0.953,
-    "strideOverBody": 0.36
+    "stride": 0.943,
+    "strideOverBody": 0.37
    },
    {
     "seed": 1847,
     "class": "tortoise",
     "hz": 30,
+    "travelled": 12.2,
+    "glideShare": 0,
+    "stride": 0.114,
+    "strideOverBody": 0.27
+   },
+   {
+    "seed": 1847,
+    "class": "oystercatcher",
+    "hz": 30,
+    "travelled": 151.3,
+    "glideShare": 0.001,
+    "stride": 0.251,
+    "strideOverBody": 0.56
+   },
+   {
+    "seed": 1847,
+    "class": "penguin",
+    "hz": 120,
+    "travelled": 136.8,
+    "glideShare": 0.031,
+    "stride": 0.153,
+    "strideOverBody": 0.24
+   },
+   {
+    "seed": 1847,
+    "class": "seal",
+    "hz": 120,
+    "travelled": 25.6,
+    "glideShare": 0.007,
+    "stride": 0.939,
+    "strideOverBody": 0.37
+   },
+   {
+    "seed": 1847,
+    "class": "tortoise",
+    "hz": 120,
     "travelled": 9.5,
     "glideShare": 0.001,
     "stride": 0.114,
@@ -6914,45 +7105,9 @@
    {
     "seed": 1847,
     "class": "oystercatcher",
-    "hz": 30,
-    "travelled": 126,
-    "glideShare": 0.001,
-    "stride": 0.251,
-    "strideOverBody": 0.56
-   },
-   {
-    "seed": 1847,
-    "class": "penguin",
     "hz": 120,
-    "travelled": 122.1,
-    "glideShare": 0.016,
-    "stride": 0.172,
-    "strideOverBody": 0.25
-   },
-   {
-    "seed": 1847,
-    "class": "seal",
-    "hz": 120,
-    "travelled": 20.5,
-    "glideShare": 0.009,
-    "stride": 0.948,
-    "strideOverBody": 0.36
-   },
-   {
-    "seed": 1847,
-    "class": "tortoise",
-    "hz": 120,
-    "travelled": 10.2,
-    "glideShare": 0,
-    "stride": 0.114,
-    "strideOverBody": 0.27
-   },
-   {
-    "seed": 1847,
-    "class": "oystercatcher",
-    "hz": 120,
-    "travelled": 134.5,
-    "glideShare": 0.003,
+    "travelled": 211.2,
+    "glideShare": 0.002,
     "stride": 0.251,
     "strideOverBody": 0.56
    },
@@ -6962,7 +7117,7 @@
     "hz": 60,
     "travelled": 149,
     "glideShare": 0.034,
-    "stride": 0.117,
+    "stride": 0.108,
     "strideOverBody": 0.17
    },
    {
@@ -6998,8 +7153,8 @@
     "hz": 60,
     "travelled": 114.7,
     "glideShare": 0.029,
-    "stride": 0.166,
-    "strideOverBody": 0.22
+    "stride": 0.155,
+    "strideOverBody": 0.23
    },
    {
     "seed": 42,
@@ -7032,10 +7187,10 @@
     "seed": 128,
     "class": "penguin",
     "hz": 60,
-    "travelled": 57.9,
-    "glideShare": 0.053,
-    "stride": 0.153,
-    "strideOverBody": 0.22
+    "travelled": 114.6,
+    "glideShare": 0.025,
+    "stride": 0.158,
+    "strideOverBody": 0.23
    },
    {
     "seed": 128,
@@ -7068,26 +7223,26 @@
     "seed": 755,
     "class": "penguin",
     "hz": 60,
-    "travelled": 209.9,
-    "glideShare": 0.018,
-    "stride": 0.12,
-    "strideOverBody": 0.17
+    "travelled": 185.9,
+    "glideShare": 0.036,
+    "stride": 0.114,
+    "strideOverBody": 0.19
    },
    {
     "seed": 755,
     "class": "seal",
     "hz": 60,
-    "travelled": 19.7,
-    "glideShare": 0.009,
-    "stride": 0.949,
-    "strideOverBody": 0.4
+    "travelled": 18.8,
+    "glideShare": 0.01,
+    "stride": 0.951,
+    "strideOverBody": 0.37
    },
    {
     "seed": 755,
     "class": "tortoise",
     "hz": 60,
-    "travelled": 13.5,
-    "glideShare": 0,
+    "travelled": 10.8,
+    "glideShare": 0.001,
     "stride": 0.114,
     "strideOverBody": 0.27
    },
@@ -7095,8 +7250,8 @@
     "seed": 755,
     "class": "oystercatcher",
     "hz": 60,
-    "travelled": 195.2,
-    "glideShare": 0.002,
+    "travelled": 180.4,
+    "glideShare": 0.001,
     "stride": 0.251,
     "strideOverBody": 0.56
    },
@@ -7104,25 +7259,25 @@
     "seed": 889,
     "class": "penguin",
     "hz": 60,
-    "travelled": 173.1,
-    "glideShare": 0.021,
-    "stride": 0.163,
-    "strideOverBody": 0.23
+    "travelled": 211.2,
+    "glideShare": 0.02,
+    "stride": 0.168,
+    "strideOverBody": 0.26
    },
    {
     "seed": 889,
     "class": "seal",
     "hz": 60,
-    "travelled": 19.3,
-    "glideShare": 0.033,
-    "stride": 0.951,
-    "strideOverBody": 0.37
+    "travelled": 29.7,
+    "glideShare": 0.008,
+    "stride": 0.941,
+    "strideOverBody": 0.35
    },
    {
     "seed": 889,
     "class": "tortoise",
     "hz": 60,
-    "travelled": 14.4,
+    "travelled": 14.6,
     "glideShare": 0.001,
     "stride": 0.114,
     "strideOverBody": 0.27
@@ -7131,8 +7286,8 @@
     "seed": 889,
     "class": "oystercatcher",
     "hz": 60,
-    "travelled": 243.8,
-    "glideShare": 0.002,
+    "travelled": 246.2,
+    "glideShare": 0.001,
     "stride": 0.251,
     "strideOverBody": 0.56
    },
@@ -7142,8 +7297,8 @@
     "hz": 60,
     "travelled": 295.5,
     "glideShare": 0.077,
-    "stride": 0.151,
-    "strideOverBody": 0.22
+    "stride": 0.141,
+    "strideOverBody": 0.23
    },
    {
     "seed": 2026,
@@ -7180,13 +7335,13 @@
     "hz": 60,
     "frames": 5459,
     "modes": "greet lead answer circle",
-    "maxSpeed": 11.99,
+    "maxSpeed": 12.02,
     "maxStep": 0.2,
     "teleports": 0,
-    "accelP99": 76.6,
+    "accelP99": 77.1,
     "accelMax": 192.2,
-    "jolts": 47,
-    "reversalsPerMovingSecond": 0.78,
+    "jolts": 48,
+    "reversalsPerMovingSecond": 0.81,
     "underGround": 0,
     "worstUnder": 0,
     "inTrunk": 0
@@ -7251,10 +7406,10 @@
     "maxSpeed": 12.81,
     "maxStep": 0.213,
     "teleports": 0,
-    "accelP99": 65.2,
+    "accelP99": 66.8,
     "accelMax": 764.6,
     "jolts": 21,
-    "reversalsPerMovingSecond": 0.61,
+    "reversalsPerMovingSecond": 0.59,
     "underGround": 0,
     "worstUnder": 0,
     "inTrunk": 0
@@ -7265,13 +7420,13 @@
     "hz": 60,
     "frames": 5459,
     "modes": "greet lead answer circle",
-    "maxSpeed": 12.3,
-    "maxStep": 0.205,
+    "maxSpeed": 12.26,
+    "maxStep": 0.204,
     "teleports": 0,
-    "accelP99": 66.1,
-    "accelMax": 172.4,
-    "jolts": 24,
-    "reversalsPerMovingSecond": 0.57,
+    "accelP99": 65,
+    "accelMax": 148.8,
+    "jolts": 20,
+    "reversalsPerMovingSecond": 0.73,
     "underGround": 0,
     "worstUnder": 0,
     "inTrunk": 0
