@@ -63,22 +63,37 @@ export fn archipelago_hit(origin: vec3f, ray: vec3f, islands: texture_2d<f32>, m
   return best;
 }
 
+// The normal distribution function, to a few thousandths (logistic fit).
+fn normal_cdf(x: f32) -> f32 {
+  return 1.0 / (1.0 + exp(-1.702 * x));
+}
+
+// `blur`: the mirror lobe's spread in elevation, radians (ocean.wgsl,
+// mirror_lobe).
 export fn archipelago_radiance(origin: vec3f, ray: vec3f, islands: texture_2d<f32>, blur: f32,
     light: vec3f, direct: vec3f, sky: vec3f, horizon: vec3f) -> vec4f {
-  // Search the skyline widened by the blur, then soften across it.
-  let lifted = normalize(vec3f(ray.x, ray.y - blur * length(ray.xz), ray.z));
-  let hit = archipelago_hit(origin, lifted, islands, 1e9);
+  // The lobe's visible part starts at the horizon: a facet that would
+  // mirror a ray under it faces the next crest and is hidden. So the mean
+  // elevation is never below zero.
+  let flat_len = length(ray.xz);
+  let rise = max(ray.y / max(flat_len, 1e-4), 0.0);
+  // Search the skyline under the lobe's lower reach, then weigh it.
+  let lowered = normalize(vec3f(ray.x, (rise - 2.5 * blur) * flat_len, ray.z));
+  let hit = archipelago_hit(origin, lowered, islands, 1e9);
   if (hit.cover <= 0.0) { return vec4f(0.0); }
-  let clearance = hit.normal.x - blur;
-  // How much of the mirror lobe (the ray's elevation ± blur, none of it
-  // below the horizon) still meets the skyline. A low island far off fills
-  // little of a rough sea's wide lobe: its image is a faint, tall smear. A
-  // sharp edge here drew it as a dark slab lying along the horizon.
-  let rise = ray.y / max(length(ray.xz), 1e-4);
-  let low = max(rise - blur, 0.0);
-  let filled = clamp((rise + clearance - low) / max(rise + blur - low, 1e-4), 0.0, 1.0);
-  let cover = filled * filled * (3.0 - 2.0 * filled) * hit.cover;
-  if (cover <= 0.0) { return vec4f(0.0); }
+  // The share of the visible lobe (Gaussian in elevation about `rise`,
+  // cut at the horizon) that meets the skyline at hit.normal.y. A low
+  // island far off fills little of a rough sea's wide lobe: its image is a
+  // faint, tall smear hanging from the waterline; on calm water it is a
+  // crisp copy. The previous box lobe, renormalised to the part above the
+  // horizon, went to full cover wherever a swell back tipped the ray under
+  // the horizon: two dark slabs floating well below the island.
+  let top = hit.normal.y;
+  let under = normal_cdf(-rise / blur);
+  let filled = clamp((normal_cdf((top - rise) / blur) - under) / max(1.0 - under, 1e-4), 0.0, 1.0);
+  let cover = filled * hit.cover;
+  if (cover <= 0.002) { return vec4f(0.0); }
+  let clearance = top - rise;
   // A slope facing the viewer, tipped toward the sky; flanks lit by a low
   // sun, crests brighter than the shore.
   let level = normalize(vec3f(-ray.x, 0.0, -ray.z) + vec3f(1e-5, 0.0, 0.0));
