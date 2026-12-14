@@ -1,4 +1,4 @@
-import { groundHeight } from "./terrain.js";
+import { groundHeight as islandGround } from "./terrain.js";
 import { tileHeight, spring } from "./walker.js";
 
 // One ground and one way of moving for the island's small animals
@@ -32,9 +32,11 @@ import { tileHeight, spring } from "./walker.js";
 //
 // domes: forest.obstacles.domes (with the landmarks' tiles). avoid(x, z):
 // a predicate for places to keep off, for a caller that has no tiles.
-// Nothing allocates per call.
-export function createFooting({ domes = null, avoid = null } = {}) {
-  const surface = domes?.length ? groundOf(domes) : groundHeight;
+// ground(x, z): the terrain (worlds: a scene's world provider, world.js;
+// the island's by default). Nothing allocates per call.
+export function createFooting({ domes = null, avoid = null, ground = islandGround } = {}) {
+  const groundHeight = ground;
+  const surface = domes?.length ? groundOf(domes, ground) : ground;
   const canStep = (y, x, z, run) => {
     if (avoid?.(x, z)) return false;
     const s = surface(x, z);
@@ -55,7 +57,7 @@ export function createFooting({ domes = null, avoid = null } = {}) {
 // bucketed in 4 m cells by their true extent, not their nominal radius (a
 // boulder's tile runs past its r, and a culling by r left penguins walking
 // 0.7 m inside one on seed 42). No allocation per query.
-export function groundOf(domes) {
+export function groundOf(domes, groundHeight = islandGround) {
   const CELL = 4;
   const cells = new Map();
   for (const d of domes) {

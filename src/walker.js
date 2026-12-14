@@ -1,6 +1,6 @@
-import { groundHeight, shoreDistance, HOME_START } from "./terrain.js";
+import { groundHeight } from "./terrain.js";
 import { CAT_SCALE, STAND_HEIGHT, HEAD } from "./cat-rig.js";
-import { seabedDepth, shoreAlong } from "./sea-surface.js";
+import { ISLAND_WORLD } from "./world.js";
 import { createBlockers, primitiveDistance, smoothMin, STICK } from "./blockers.js";
 
 // The cat's movement and the camera that follows it, in coast metres (x
@@ -101,8 +101,12 @@ const PIVOT = 0.26 * CAT_SCALE;
 const SKEW = [0.3, 0.6, -0.3, -0.6];
 
 // sea (sea-surface.js) gives the water level; wake (wake.js) takes the
-// cat's trail through it.
-export function createWalker(obstacles, sea = null, wake = null) {
+// cat's trail through it. world (world.js): the land under the cat, the
+// island unless a scene supplies its own.
+export function createWalker(obstacles, sea = null, wake = null, world = ISLAND_WORLD) {
+  // worlds: the terrain's questions go to the world provider. (The island's
+  // are terrain.js's own functions, under the names they always had here.)
+  const { ground: groundHeight, shore: shoreDistance, seabed } = world;
   const grid = spatialGrid(obstacles);
   // Still water the places hold (the pool, place-kit.js stillWater): the
   // cat wades in it as in the sea, and the wake ripples it, not the sea.
@@ -248,6 +252,7 @@ export function createWalker(obstacles, sea = null, wake = null) {
     // boat: the surface without the boat's deck (seabed, sand, boulders).
     bed: base,
     solids,
+    world, // worlds: the land this walker stands on (world.js)
     // boat: boat.js attaches itself ({ deck(x, z), carries(cat), update(dt,
     // input, cat, yaw) → true while it has the cat, view }); null detaches.
     set ride(r) {
@@ -695,7 +700,7 @@ export function createWalker(obstacles, sea = null, wake = null) {
     settle(rig.look, 0);
     events.length = 0;
     // Just up the beach below the original view, walking along the sand.
-    const p = HOME_START;
+    const p = world.spawn;
     cat.x = p.x;
     cat.z = p.z;
     cat.y = surface(p.x, p.z);
@@ -871,16 +876,16 @@ export function createWalker(obstacles, sea = null, wake = null) {
     const d = grid.domeHeight(x, z);
     const tile = d > -Infinity ? grid.domeAt(x, z)?.tile ?? null : null;
     const inland = shoreDistance(x, z);
-    const seabed = inland < 0 ? -seabedDepth(-inland, shoreAlong(x, z)) : -Infinity;
+    const bed = seabed(x, z, inland);
     const deck = ride ? ride.deck(x, z) : -Infinity;
-    const height = Math.max(g, d, seabed, deck);
-    const on = deck > -Infinity && deck >= height ? "deck" : tile && d >= height && d > g + 0.03 ? (tile.gradient ? "tile" : "rock") : seabed > g ? "seabed" : "ground";
+    const height = Math.max(g, d, bed, deck);
+    const on = deck > -Infinity && deck >= height ? "deck" : tile && d >= height && d > g + 0.03 ? (tile.gradient ? "tile" : "rock") : bed > g ? "seabed" : "ground";
     return { on, height, tile: on === "tile" || on === "rock" ? tile : null };
   }
 
   function base(x, z, inland = shoreDistance(x, z), ground = groundHeight(x, z)) {
     let h = Math.max(ground, grid.domeHeight(x, z));
-    if (inland < 0) h = Math.max(h, -seabedDepth(-inland, shoreAlong(x, z)));
+    if (inland < 0) h = Math.max(h, seabed(x, z, inland));
     return h;
   }
 
@@ -1435,9 +1440,10 @@ export function createWalker(obstacles, sea = null, wake = null) {
 
 // solid: the ground and every boulder and landmark top on it, for things
 // that must stay above them (fireflies.js); no walker needed.
-export function surfaceOf(obstacles) {
+export function surfaceOf(obstacles, world = ISLAND_WORLD) {
   const grid = spatialGrid({ trunks: [], domes: obstacles.domes ?? [] });
-  return (x, z) => Math.max(groundHeight(x, z), grid.domeHeight(x, z));
+  const ground = world.ground;
+  return (x, z) => Math.max(ground(x, z), grid.domeHeight(x, z));
 }
 
 // The surface of one height tile (a boulder's dome, a landmark's tile) at
@@ -1603,14 +1609,9 @@ function spatialGrid({ trunks, domes }) {
 
 // How a paw print and a footstep sound: 0 rock, 1 wet sand, 2 dry sand,
 // 3 dune scrub, 4 forest floor, 5 water.
+// (The island's; a scene's walker answers with its world's `kind`.)
 export function surfaceKind(x, z, onRock, inWater = false) {
-  if (inWater) return 5;
-  if (onRock) return 0;
-  const inland = shoreDistance(x, z);
-  if (inland < 1.7) return 1;
-  if (inland < 6) return 2;
-  if (inland < 11) return 3;
-  return 4;
+  return ISLAND_WORLD.kind(x, z, onRock, inWater);
 }
 
 const NO_WATER = { level: -Infinity, flowX: 0, flowZ: 0, breaking: 0 };
