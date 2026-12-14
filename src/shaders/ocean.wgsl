@@ -343,8 +343,9 @@ fn ocean(
   // The same seeded distant geometry, with reflection-origin parallax, also
   // exists outside the camera's sky texture. No extra pass or scene texture.
   if (cover < 0.98) {
-    // Softened by the same slope spread that blurs the sky's reflection.
-    let island_blur = 0.006 + sqrt(max(sea.variance, 0.0)) * 0.08;
+    // Spread over the slopes a pixel of sea holds: facets a standard
+    // deviation apart mirror directions twice that far apart.
+    let island_blur = 0.006 + sqrt(max(sea.variance, 0.0)) * 1.2;
     let islands = archipelago_radiance(p, reflected, island_table, island_blur, light,
       direct * sun_up, settings.skylight, reflection);
     reflection = mix(reflection, islands.rgb, islands.a);

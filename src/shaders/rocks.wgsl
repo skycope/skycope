@@ -293,7 +293,42 @@ export fn rock_traces(origin: vec3f, light: vec3f, reflected: vec3f, refracted: 
       corestone(o, vec3f(dot(m0.xyz, reflected), dot(m1.xyz, reflected), dot(m2.xyz, reflected)), 0.03, roughness * 0.25, fade, &hits.mirrored, m0, m1, m2, colour.rgb, origin.y, reflected.y);
     }
     if (to_bed) {
-      corestone(o, vec3f(dot(m0.xyz, refracted), dot(m1.xyz, refracted), dot(m2.xyz, refracted)), 0.04, 0.01, fade, &hits.sunk, m0, m1, m2, colour.rgb, origin.y, refracted.y);
+      var own: RockHit;
+      own.t = 1e6;
+      corestone(o, vec3f(dot(m0.xyz, refracted), dot(m1.xyz, refracted), dot(m2.xyz, refracted)), 0.04, 0.01, fade, &own, m0, m1, m2, colour.rgb, origin.y, refracted.y);
+      // At the surface the mesh's own waterline decides, not the corestone:
+      // the jointed mesh is flatter here and fuller there than the ellipsoid,
+      // which left a crescent of phantom rock on the water beside a flat
+      // face and a band of sand under a full one (the mesh fades into the
+      // sea below 18 cm, so its foot is what this pass draws). Deeper, the
+      // ellipsoid stands in, as before.
+      let info = textureLoad(rocks, vec2i(3, n), 0);
+      if (info.z > 0.0) {
+        let out = origin.xz - info.xy;
+        let reach = length(out);
+        if (reach < info.z + 0.4) {
+          let within = 1.0 - smoothstep(-0.05, 0.03, reach - waterline(rocks, n, atan2(out.y, out.x)));
+          let shallow = 1.0 - smoothstep(0.05, 0.3, origin.y - own.y);
+          if (own.cover > 0.0) {
+            own.cover = mix(own.cover, within * fade, shallow);
+          } else if (within > 0.0) {
+            own.cover = within * fade;
+            own.t = 0.0;
+            own.normal = normalize(vec3f(out.x, 1.5 * max(reach, 0.05), out.y));
+            own.albedo = colour.rgb;
+            own.y = origin.y;
+          }
+        }
+      }
+      if (own.cover > 0.0) {
+        hits.sunk.cover = max(hits.sunk.cover, own.cover);
+        if (own.t < hits.sunk.t) {
+          hits.sunk.t = own.t;
+          hits.sunk.normal = own.normal;
+          hits.sunk.albedo = own.albedo;
+          hits.sunk.y = own.y;
+        }
+      }
     }
   }
   hits.shadow = shadow.cover;
