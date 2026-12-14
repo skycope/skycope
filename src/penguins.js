@@ -258,7 +258,7 @@ export function createPenguins(group, { seed, domes, cluster, light = false, blo
     wet: 0,
     porpoise: 0,
     pitch: 0,
-    size: (0.92 + random() * 0.14) * 1.07 * WORLD_SCALE, // 0.57 m model → 0.85 m: a 0.6 m bird at the island's scale
+    size: (0.92 + random() * 0.14) * 0.9 * WORLD_SCALE, // qa: 0.57 m model → 0.71 m: a 0.5 m standing bird at the island's scale (was 1.07: 0.85 m, 2.4 cat-shoulders tall and five cats' bulk)
     bold: random(),
     calm: 10,
     seaTimer: 0,
