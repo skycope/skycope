@@ -99,6 +99,12 @@ export fn tone_adapt(night: f32, cover: f32) -> f32 {
 // encodes the land layer itself).
 export fn tonemap(hdr: vec3f, adapt: f32, proximity: f32) -> vec3f {
   let base = tone_curve(hdr, adapt);
-  let mapped = clamp(mix(base,coastal_grade(base,adapt),proximity), vec3f(0.0), vec3f(1.0));
+  // The sky and the far sea take the grade's saturation too (not its shade
+  // gain or contrast, which belong to surfaces): left out, a rich land sat
+  // under a paler sky than the one that lit it.
+  let y = dot(base, vec3f(0.2126, 0.7152, 0.0722));
+  let peak = max(base.r, max(base.g, base.b));
+  let far = base + (base - y) * RICH * (1.0 - smoothstep(0.7, 1.0, peak)) * (1.0 - smoothstep(0.15, 0.95, adapt));
+  let mapped = clamp(mix(far,coastal_grade(base,adapt),proximity), vec3f(0.0), vec3f(1.0));
   return select(1.055 * pow(mapped, vec3f(1.0 / 2.4)) - 0.055, mapped * 12.92, mapped <= vec3f(0.0031308));
 }

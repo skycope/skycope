@@ -501,9 +501,12 @@ export function animalMesh(parent, geometry, material, count, attributes = {}) {
   const mesh = new THREE.InstancedMesh(geometry, material, count);
   mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   mesh.frustumCulled = false;
-  // No sun shadows: the map re-renders only when the light or the cat's
+  // No cast sun shadow: the map re-renders only when the light or the cat's
   // anchor moves (landscape.js), so a moving animal's shadow would stay
-  // behind. Contact shadows come from createBlobs.
+  // behind. Contact shadows come from createBlobs. Receiving is free of
+  // that: an animal under a tree or behind a boulder stands in its shade
+  // instead of glowing sunlit there.
+  mesh.receiveShadow = true;
   parent.add(mesh);
   return { mesh, attrs };
 }
