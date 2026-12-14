@@ -76,7 +76,7 @@ const FRAMING = { run: 0.14, rest: -0.12, trees: -0.1, rate: 0.7, accel: 0.12 };
 // shortening (`length`) and its tilt (`tilt`); the boom is their soft-min
 // blend (`softness`). The same fan is solved where the cat and the swing
 // will be `lead` seconds on, so the arm starts in before a slab arrives.
-const BOOM = { samples: 8, tilts: [0, 0.3, 0.65, 1.05], top: 1.35, padNear: 0.05, pad: 0.4, band: 0.35, groundPad: 0.3, length: 2.4, tilt: 1.0, softness: 0.18, lead: 0.15, min: 0.6 };
+const BOOM = { samples: 8, tilts: [0, 0.3, 0.65, 1.05], top: 1.35, padNear: 0.05, pad: 0.4, band: 0.35, groundPad: 0.3, length: 2.4, tilt: 1.0, softness: 0.18, lead: 0.15, min: 0.9 };
 // How the arm and the tilt follow the solve: critically damped (rad/s) with a
 // bound on acceleration (m/s², rad/s²), drawing in faster than letting out.
 // A flick of the boom (m/s at the lens past `flick`, which the follow never
@@ -89,7 +89,7 @@ const ARM = { in: 7, out: 2.2, inAccel: 30, outAccel: 6, sweep: 40, sweepRate: 2
 // them over a soft `band`, the field blended over `blend` where two are
 // near alike. What that changes reaches the lens on springs (`rate` rad/s,
 // `accel` m/s²). It never jumps and never ends a frame inside.
-const LENS = { hard: 0.14, pad: 0.3, band: 0.25, step: 0.08, blend: 0.3, rate: 18, accel: 30 };
+const LENS = { hard: 0.14, last: 0.06, pad: 0.3, band: 0.25, step: 0.08, blend: 0.3, rate: 18, accel: 20 };
 // A stick hides the cat for a moment as the boom passes it; only when it
 // goes on hiding it does the boom draw in for it. How quickly that builds
 // and fades (1/s).
@@ -1219,7 +1219,7 @@ export function createWalker(obstacles, sea = null, wake = null) {
     const ground = lensGround(ex, ez);
     if (ey < ground + 0.2) ey = ground + 0.2;
     L.x = B.x; L.y = B.y; L.z = B.z;
-    march(L, ex, ey, ez);
+    march(L, ex, ey, ez, LENS.last);
     // Squeezed where there is no room (a crown's skirt down to the ground):
     // back along the line to the pivot, which is always clear, only as far
     // as it takes. (Rare: the boom has drawn in long before.)
@@ -1241,7 +1241,7 @@ export function createWalker(obstacles, sea = null, wake = null) {
   // Move `p` to (x, y, z) in steps no slab can slip between (longer where
   // none is near), sliding along any it meets. A stick on the way is passed
   // (as the boom passes it); the end is pushed off sticks and slabs alike.
-  function march(p, x, y, z) {
+  function march(p, x, y, z, last = LENS.hard) {
     for (let i = 0; i < 60; i++) {
       const dx = x - p.x, dy = y - p.y, dz = z - p.z;
       const left = Math.sqrt(dx * dx + dy * dy + dz * dz);
@@ -1254,7 +1254,7 @@ export function createWalker(obstacles, sea = null, wake = null) {
       keepOff(p, LENS.hard, 0, true);
       if (step === left) break;
     }
-    keepOff(p, LENS.hard, 0);
+    keepOff(p, last, 0);
   }
 
   // Push `p` out along the field's gradient: to at least `pad` (band 0,
