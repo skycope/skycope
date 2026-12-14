@@ -83,7 +83,7 @@ try {
     const row = {
       scene, load: load(), interval: summary(iv), cpu: { p50: r2(median(d.cpu)), p95: r2(q(d.cpu, 0.95)), max: r2(Math.max(...d.cpu)) }, land: { p50: r2(median(d.land)), p95: r2(q(d.land, 0.95)) },
       mesh: d.mesh, pass, passSum: sumP50, report: d.report, island: d.island, tri: d.tri, calls: d.calls, quality: d.quality, sizes: d.sizes, events: d.events,
-      whole: { p50: r2(median(whole)), min: r2(Math.min(...whole)), max: r2(Math.max(...whole)) }, wholeCpu: r2(median(cpu)), split, cat: d.cat.map((v) => Math.round(v)),
+      gov: d.gov, whole: { p50: r2(median(whole)), min: r2(Math.min(...whole)), max: r2(Math.max(...whole)) }, wholeCpu: r2(median(cpu)), split, cat: d.cat.map((v) => Math.round(v)),
     };
     rows.push(row);
     console.log(`\n${scene} (load ${row.load}) cat ${row.cat} Q${row.quality} tri ${row.tri} calls ${row.calls}`);

@@ -185,7 +185,7 @@ export function installProbe(opts) {
         const t = now();
         landMs = 0;
         const r = render(f);
-        hw.frames.push([t, now() - t, landMs]);
+        hw.frames.push([t, now() - t, landMs, s.landscape?.gpuMs ?? null, s.gpuMs ?? null, s.frameMsActual ?? 0, s.targetFps]);
         if (hw.frames.length > 60000) hw.frames.splice(0, 30000);
         return r;
       };
@@ -265,13 +265,13 @@ export function pageKit() {
       const col = (k) => a.map((x) => x[k]).filter(Number.isFinite);
       const events = s.stability.drain().events.filter((e) => e.kind !== "time");
       return {
-        stamps: frames.map((f) => f[0]), cpu: frames.map((f) => f[1]), land: frames.map((f) => f[2]),
+        stamps: frames.map((f) => f[0]), cpu: frames.map((f) => f[1]), land: frames.map((f) => f[2]), gov: frames.map((f) => [f[0], f[1], f[3], f[4], f[5], f[6]]),
         mesh: classic ? { p50: Number(land.meshGpuMs), p95: Number(land.meshGpuP95), n: Number(land.meshGpuSamples), submit: Number(land.meshSubmitMs) } : null,
         tri: classic ? Number(land.triangles) : L.native.info?.render?.triangles, calls: classic ? Number(land.drawCalls) : L.native.info?.render?.calls,
         passes: Object.fromEntries(["waves", "foam", "table", "clouds", "sky", "water"].map((k) => [k, col(k)])),
         report: s.passReport(), island: L.native?.timings ? { busy: L.native.timings.busy, failed: L.native.timings.failed, n: L.native.timings.samples.length } : null,
         quality: s.quality.level, sizes: s.sizes, fps: s.targetFps,
-        events: events.map((e) => e.kind + (e.kind === "quality" ? `:${e.from}>${e.to}` : "")),
+        events: events.map((e) => e.kind + (e.kind === "quality" ? `:${e.from}>${e.to} cost ${e.cost} src ${s.quality.source} late ${(s.quality.late ?? 0).toFixed(2)} missed ${s.quality.missed.toFixed(2)} fa ${Math.round(s.frameMsActual)}` : "")),
         cat: [s.walker.cat.x, s.walker.cat.z], heap: performance.memory?.usedJSHeapSize,
       };
     },
