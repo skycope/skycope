@@ -126,18 +126,29 @@ test('walkers sharing the same walls do not drop each other’s contacts', () =>
   for (const solids of [a, b]) assert.ok(solids.touches(0, 0.3, 0.1, 0.15));
 });
 
-test('a fast orbit cannot put a thin wall between the cat and lens', () => {
+// A flick of 2.2 rad in one event swings the boom across a wall 1.8 m
+// behind the cat. The lens never enters the wall, slides along it or round
+// its end in steps no bigger than the flick's own, and the arm draws in fast
+// enough that the wall hides the cat for at most a few frames. (It used to
+// be pulled in along the line in one frame instead: a cut of the boom.)
+test('a fast orbit swings the lens along a thin wall, never into it or in a cut', () => {
   const { x, y, z } = createWalker({ trunks: [], domes: [] }).cat;
   const wall = box(x, z - 1.8, 0, 0.04, 0.5, y - 1, y + 6);
   const w = createWalker({ trunks: [], domes: [], blockers: [wall] });
   w.camera.yaw = -1.1;
   w.update(0, NO_INPUT);
   w.orbit(2.2, 0);
+  let hidden = 0, was = [w.camera.x, w.camera.y, w.camera.z];
   for (let i = 0; i < 40; i++) {
     w.update(1 / 60, NO_INPUT);
     const c = w.camera;
-    assert.equal(w.solids.trace(x, y + 0.36, z, c.x, c.y, c.z, 0.025), 1);
+    assert.ok(w.solids.distance(c.x, c.y, c.z, 1) > 0.1, `frame ${i}: the lens at the wall`);
+    const step = Math.hypot(c.x - was[0], c.y - was[1], c.z - was[2]);
+    assert.ok(step < 0.5, `frame ${i}: the lens moved ${step.toFixed(2)} m`);
+    was = [c.x, c.y, c.z];
+    if (w.solids.trace(x, y + 0.36, z, c.x, c.y, c.z, 0.025) < 1) hidden++;
   }
+  assert.ok(hidden <= 4, `the wall hid the cat for ${hidden} frames`);
 });
 
 test('the muzzle meets a wall before the chest clips into it', () => {

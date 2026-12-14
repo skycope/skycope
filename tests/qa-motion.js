@@ -306,7 +306,14 @@ function createGaitMeter(world) {
 // A hitch: an acceleration no spring makes (m/s², °/s²) that also moves the
 // picture (a change of m/s, °/s within the frame).
 const HITCH = { accel: 54, dv: 0.4, alpha: 1680, dw: 14 };
-function traces(world) {
+// The camera's motion bounds (QA-03), on every trace the player does not
+// drive the boom on (orbits and zooms are the player's own): the lens never
+// faster than `speed` m/s, never accelerating harder than `accel` m/s², its
+// jerk's 99th percentile under `jerk` m/s³, at 30, 60 and 120 Hz. (Before the
+// continuous boom: 2,900 m/s², 2.6 million m/s³ at the wreck; after, on seed
+// 1847, under 40 m/s² and 410 m/s³.)
+const BOUND = { speed: 15, accel: 60, jerk: 800 };
+export function traces(world) {
   const { walker } = world;
   const home = HOME_START;
   const inland = Math.atan2(ISLAND.x - home.x, ISLAND.z - home.z);
@@ -326,7 +333,7 @@ function traces(world) {
     { id: 'swim-turn', start: () => { const p = islandPoint(HOME_THETA, -14); placeCat(walker, p.x, p.z, along); }, seconds: 12, input: (t) => ({ move: [t % 6 < 3 ? 0.7 : -0.7, 1], run: false, jump: false }) },
     { id: 'orbit-fast', orbits: true, start: at(home.x, home.z, along), seconds: 6, input: () => ({ move: [0, 0], run: false, jump: false }), each: (t, dt) => { if (t > 1 && t < 2.5) walker.orbit(3.0 * dt, 0); if (t > 3 && t < 3.4) walker.orbit(-6 * dt, 0.5 * dt); } },
     { id: 'orbit-while-running', start: at(home.x, home.z, along), seconds: 8, input: () => walk({ run: true }), each: (t, dt) => { if (t > 1 && t < 5) walker.orbit(1.2 * dt, 0); } },
-    { id: 'zoom', start: at(home.x, home.z, along), seconds: 6, input: () => walk(), each: (t, dt, f, hz) => { if (f % Math.round(hz / 6) === 0 && t > 1 && t < 2) walker.zoom(1.15); if (f % Math.round(hz / 6) === 0 && t > 3 && t < 4) walker.zoom(0.85); } },
+    { id: 'zoom', zooms: true, start: at(home.x, home.z, along), seconds: 6, input: () => walk(), each: (t, dt, f, hz) => { if (f % Math.round(hz / 6) === 0 && t > 1 && t < 2) walker.zoom(1.15); if (f % Math.round(hz / 6) === 0 && t > 3 && t < 4) walker.zoom(0.85); } },
     { id: 'idle-sit', start: at(home.x, home.z, along), seconds: 26, input: () => ({ move: [0, 0], run: false, jump: false }) },
   ];
   // Past trunks: the line through the densest stand near home.
@@ -362,7 +369,7 @@ function traces(world) {
   return list;
 }
 
-export function cameraCensus(world, { hz = 60, only = null } = {}) {
+export function cameraCensus(world, { hz = 60, only = null, onFrame = null } = {}) {
   const dt = 1 / hz;
   const { walker } = world;
   const rows = [], findings = [];
@@ -374,7 +381,7 @@ export function cameraCensus(world, { hz = 60, only = null } = {}) {
     const cam = walker.camera, cat = walker.cat;
     let prev = null, prev2 = null;
     const lin = [], jerk = [], ang = [], wobble = [];
-    let linHitch = 0, angHitch = 0, worstLin = 0, worstAng = 0, worstAt = null, inside = 0, under = 0, worstWobble = 0;
+    let linHitch = 0, angHitch = 0, worstLin = 0, worstAng = 0, worstAt = null, inside = 0, under = 0, worstWobble = 0, topSpeed = 0;
     let angWorstAt = null, worstCat = 0;
     const catWas = [cat.x, cat.z, cat.y];
     const frames = Math.round(trace.seconds * hz);
@@ -385,6 +392,7 @@ export function cameraCensus(world, { hz = 60, only = null } = {}) {
       const now = { x: cam.x, y: cam.y, z: cam.z, az: cam.azimuth, pitch: cam.pitch, off: wrap(Math.atan2(cat.x - cam.x, cat.z - cam.z) - cam.azimuth) };
       if (prev) {
         now.v = [(now.x - prev.x) / dt, (now.y - prev.y) / dt, (now.z - prev.z) / dt];
+        topSpeed = Math.max(topSpeed, Math.hypot(now.v[0], now.v[1], now.v[2]));
         now.w = [wrap(now.az - prev.az) / dt, (now.pitch - prev.pitch) / dt];
         now.woff = wrap(now.off - prev.off) / dt;
         if (prev.v) {
@@ -403,6 +411,7 @@ export function cameraCensus(world, { hz = 60, only = null } = {}) {
           if (dw > worstAng) { worstAng = dw; angWorstAt = +t.toFixed(2); }
         }
       }
+      onFrame?.({ trace: trace.id, f, t, now, prev });
       prev2 = prev; prev = now;
       catWas[0] = cat.x; catWas[1] = cat.z; catWas[2] = cat.y;
       // The lens inside something, or under the ground.
@@ -415,7 +424,7 @@ export function cameraCensus(world, { hz = 60, only = null } = {}) {
       trace: trace.id, hz, accelP50: +quantile(lin, 0.5).toFixed(2), accelP95: +quantile(lin, 0.95).toFixed(1), accelP99: +quantile(lin, 0.99).toFixed(1), accelMax: +(lin.at(-1) ?? 0).toFixed(1),
       jerkP95: +quantile(jerk, 0.95).toFixed(0), jerkP99: +quantile(jerk, 0.99).toFixed(0), jerkMax: +(jerk.at(-1) ?? 0).toFixed(0),
       angAccelP95: +quantile(ang, 0.95).toFixed(0), angAccelP99: +quantile(ang, 0.99).toFixed(0), angAccelMax: +(ang.at(-1) ?? 0).toFixed(0),
-      linearHitches: linHitch, angularHitches: angHitch, worstDv: +worstLin.toFixed(2), worstDvAt: worstAt, catStepThen: worstCat, worstDw: +worstAng.toFixed(1), worstDwAt: angWorstAt, catWobbleP99: +quantile(wobble, 0.99).toFixed(1), insideSolid: inside, underGround: under,
+      lensSpeedMax: +topSpeed.toFixed(1), linearHitches: linHitch, angularHitches: angHitch, worstDv: +worstLin.toFixed(2), worstDvAt: worstAt, catStepThen: worstCat, worstDw: +worstAng.toFixed(1), worstDwAt: angWorstAt, catWobbleP99: +quantile(wobble, 0.99).toFixed(1), insideSolid: inside, underGround: under,
     };
     rows.push(row);
     const F = (rule, severity, message) => findings.push({ rule, class: `camera:${trace.id}`, seed: world.seed, hz, severity, message });
@@ -423,6 +432,11 @@ export function cameraCensus(world, { hz = 60, only = null } = {}) {
     if (angHitch) F('camera-hitch', angHitch > 5 ? 3 : 2, `${trace.id} @${hz} Hz: the view's turn rate jolted (over ${HITCH.alpha}°/s²) ${angHitch}× (worst ${worstAng.toFixed(0)}°/s in one frame at t=${angWorstAt}s)`);
     if (inside) F('camera-inside', 3, `${trace.id} @${hz} Hz: the lens was inside a solid for ${inside} frame(s)`);
     if (under) F('camera-inside', 3, `${trace.id} @${hz} Hz: the lens was under the ground for ${under} frame(s)`);
+    if (!trace.orbits && !trace.zooms) {
+      if (topSpeed > BOUND.speed) F('camera-bound', 3, `${trace.id} @${hz} Hz: the lens moved at ${topSpeed.toFixed(1)} m/s (bound ${BOUND.speed}): a cut`);
+      if (row.accelMax > BOUND.accel) F('camera-bound', row.accelMax > 2 * BOUND.accel ? 3 : 2, `${trace.id} @${hz} Hz: the lens accelerated at ${row.accelMax} m/s² (bound ${BOUND.accel})`);
+      if (row.jerkP99 > BOUND.jerk) F('camera-bound', 2, `${trace.id} @${hz} Hz: the lens's jerk reached ${row.jerkP99} m/s³ at the 99th percentile (bound ${BOUND.jerk})`);
+    }
   }
   return { rows, findings };
 }

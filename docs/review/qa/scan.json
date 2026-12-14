@@ -165,44 +165,6 @@
    "seed": 1847
   },
   {
-   "key": "camera-hitch/camera:past-trunks",
-   "rule": "camera-hitch",
-   "class": "camera:past-trunks",
-   "severity": 3,
-   "seeds": [
-    1847,
-    1,
-    128,
-    889,
-    2026
-   ],
-   "hz": [
-    60,
-    120
-   ],
-   "message": "past-trunks @60 Hz: the lens jolted (over 54 m/s²) 6× (worst 1.58 m/s in one frame at t=4.55s, when the cat itself stepped 0.057 m)",
-   "count": 9,
-   "seed": 1847
-  },
-  {
-   "key": "camera-hitch/camera:weave-trunks",
-   "rule": "camera-hitch",
-   "class": "camera:weave-trunks",
-   "severity": 3,
-   "seeds": [
-    1,
-    42,
-    128,
-    889
-   ],
-   "hz": [
-    60
-   ],
-   "message": "weave-trunks @60 Hz: the lens jolted (over 54 m/s²) 12× (worst 8.44 m/s in one frame at t=5.67s, when the cat itself stepped 0.014 m)",
-   "count": 6,
-   "seed": 1
-  },
-  {
    "key": "placement/penguin",
    "rule": "placement",
    "class": "penguin",
@@ -224,38 +186,20 @@
    "seed": 1847
   },
   {
-   "key": "camera-hitch/camera:round-milkwood",
+   "key": "camera-hitch/camera:past-trunks",
    "rule": "camera-hitch",
-   "class": "camera:round-milkwood",
-   "severity": 3,
-   "seeds": [
-    42,
-    755,
-    2026
-   ],
-   "hz": [
-    60
-   ],
-   "message": "round-milkwood @60 Hz: the lens jolted (over 54 m/s²) 20× (worst 120.26 m/s in one frame at t=3.62s, when the cat itself stepped 0.016 m)",
-   "count": 5,
-   "seed": 42
-  },
-  {
-   "key": "camera-hitch/camera:through-penguins",
-   "rule": "camera-hitch",
-   "class": "camera:through-penguins",
+   "class": "camera:past-trunks",
    "severity": 3,
    "seeds": [
     1847,
-    889
+    128
    ],
    "hz": [
     60,
-    30,
     120
    ],
-   "message": "through-penguins @120 Hz: the lens jolted (over 54 m/s²) 36× (worst 112.63 m/s in one frame at t=5.17s, when the cat itself stepped 0.005 m)",
-   "count": 6,
+   "message": "past-trunks @120 Hz: the view's turn rate jolted (over 1680°/s²) 7× (worst 16°/s in one frame at t=4.37s)",
+   "count": 4,
    "seed": 1847
   },
   {
@@ -299,8 +243,8 @@
    "seed": 42
   },
   {
-   "key": "camera-hitch/camera:orbit-while-running",
-   "rule": "camera-hitch",
+   "key": "camera-bound/camera:orbit-while-running",
+   "rule": "camera-bound",
    "class": "camera:orbit-while-running",
    "severity": 3,
    "seeds": [
@@ -309,9 +253,54 @@
    "hz": [
     60
    ],
-   "message": "orbit-while-running @60 Hz: the lens jolted (over 54 m/s²) 7× (worst 6.82 m/s in one frame at t=2.18s, when the cat itself stepped 0.054 m)",
-   "count": 2,
+   "message": "orbit-while-running @60 Hz: the lens accelerated at 223.5 m/s² (bound 60)",
+   "count": 1,
    "seed": 755
+  },
+  {
+   "key": "camera-bound/camera:past-trunks",
+   "rule": "camera-bound",
+   "class": "camera:past-trunks",
+   "severity": 3,
+   "seeds": [
+    128
+   ],
+   "hz": [
+    60
+   ],
+   "message": "past-trunks @60 Hz: the lens moved at 15.9 m/s (bound 15): a cut",
+   "count": 3,
+   "seed": 128
+  },
+  {
+   "key": "camera-bound/camera:round-milkwood",
+   "rule": "camera-bound",
+   "class": "camera:round-milkwood",
+   "severity": 3,
+   "seeds": [
+    42
+   ],
+   "hz": [
+    60
+   ],
+   "message": "round-milkwood @60 Hz: the lens moved at 51.0 m/s (bound 15): a cut",
+   "count": 3,
+   "seed": 42
+  },
+  {
+   "key": "camera-bound/camera:through-penguins",
+   "rule": "camera-bound",
+   "class": "camera:through-penguins",
+   "severity": 3,
+   "seeds": [
+    889
+   ],
+   "hz": [
+    60
+   ],
+   "message": "through-penguins @60 Hz: the lens accelerated at 241.6 m/s² (bound 60)",
+   "count": 1,
+   "seed": 889
   },
   {
    "key": "pop-in/ground-detail",
@@ -557,7 +546,7 @@
     30,
     120
    ],
-   "message": "oystercatcher was 3.34 m inside the ground or a rock (20.3% of frames): it walks through what the cat walks over",
+   "message": "oystercatcher was 3.34 m inside the ground or a rock (19.9% of frames): it walks through what the cat walks over",
    "at": [
     54.7,
     0.13,
@@ -651,64 +640,64 @@
    "seed": 755
   },
   {
-   "key": "camera-hitch/camera:downhill-run",
+   "key": "camera-hitch/camera:orbit-while-running",
    "rule": "camera-hitch",
-   "class": "camera:downhill-run",
+   "class": "camera:orbit-while-running",
    "severity": 2,
    "seeds": [
-    1847
+    755
    ],
    "hz": [
     60
    ],
-   "message": "downhill-run @60 Hz: the lens jolted (over 54 m/s²) 3× (worst 1.24 m/s in one frame at t=0.23s, when the cat itself stepped 0.029 m)",
+   "message": "orbit-while-running @60 Hz: the lens jolted (over 54 m/s²) 3× (worst 3.72 m/s in one frame at t=2.2s, when the cat itself stepped 0.053 m)",
    "count": 2,
-   "seed": 1847
+   "seed": 755
   },
   {
-   "key": "camera-hitch/camera:orbit-fast",
+   "key": "camera-hitch/camera:round-milkwood",
    "rule": "camera-hitch",
-   "class": "camera:orbit-fast",
+   "class": "camera:round-milkwood",
    "severity": 2,
    "seeds": [
-    1847
+    42
    ],
    "hz": [
     60
    ],
-   "message": "orbit-fast @60 Hz: the view's turn rate jolted (over 1680°/s²) 1× (worst 44°/s in one frame at t=0.03s)",
-   "count": 1,
-   "seed": 1847
-  },
-  {
-   "key": "camera-hitch/camera:round-beacon",
-   "rule": "camera-hitch",
-   "class": "camera:round-beacon",
-   "severity": 2,
-   "seeds": [
-    1847
-   ],
-   "hz": [
-    120
-   ],
-   "message": "round-beacon @120 Hz: the view's turn rate jolted (over 1680°/s²) 1× (worst 19°/s in one frame at t=0.29s)",
-   "count": 1,
-   "seed": 1847
-  },
-  {
-   "key": "camera-hitch/camera:round-pool",
-   "rule": "camera-hitch",
-   "class": "camera:round-pool",
-   "severity": 2,
-   "seeds": [
-    1847
-   ],
-   "hz": [
-    120
-   ],
-   "message": "round-pool @120 Hz: the lens jolted (over 54 m/s²) 2× (worst 5.35 m/s in one frame at t=10.74s, when the cat itself stepped 0.008 m)",
+   "message": "round-milkwood @60 Hz: the lens jolted (over 54 m/s²) 4× (worst 50.94 m/s in one frame at t=4.28s, when the cat itself stepped 0.016 m)",
    "count": 2,
-   "seed": 1847
+   "seed": 42
+  },
+  {
+   "key": "camera-hitch/camera:through-penguins",
+   "rule": "camera-hitch",
+   "class": "camera:through-penguins",
+   "severity": 2,
+   "seeds": [
+    889
+   ],
+   "hz": [
+    60
+   ],
+   "message": "through-penguins @60 Hz: the lens jolted (over 54 m/s²) 2× (worst 4.03 m/s in one frame at t=9.42s, when the cat itself stepped 0.054 m)",
+   "count": 2,
+   "seed": 889
+  },
+  {
+   "key": "camera-hitch/camera:weave-trunks",
+   "rule": "camera-hitch",
+   "class": "camera:weave-trunks",
+   "severity": 2,
+   "seeds": [
+    1
+   ],
+   "hz": [
+    60
+   ],
+   "message": "weave-trunks @60 Hz: the view's turn rate jolted (over 1680°/s²) 1× (worst 29°/s in one frame at t=5.97s)",
+   "count": 1,
+   "seed": 1
   },
   {
    "key": "overlap/seal",
@@ -3769,7 +3758,7 @@
     "reached": true,
     "responds": "pose ripple",
     "missing": "spray sound",
-    "notes": "events here: honk; spray bursts 0; rings 26; wake frames 0"
+    "notes": "events here: honk; spray bursts 0; rings 27; wake frames 0"
    },
    {
     "seed": 1847,
@@ -3778,7 +3767,7 @@
     "reached": true,
     "responds": "pose wet sound spray ripple wake",
     "missing": "",
-    "notes": "events here: splash; spray bursts 10; rings 44; wake frames 2964"
+    "notes": "events here: splash; spray bursts 10; rings 43; wake frames 3000"
    },
    {
     "seed": 1847,
@@ -3895,7 +3884,7 @@
     "reached": true,
     "responds": "pose wet sound spray ripple wake",
     "missing": "",
-    "notes": "events here: splash; spray bursts 5; rings 6; wake frames 640"
+    "notes": "events here: splash; spray bursts 5; rings 6; wake frames 654"
    },
    {
     "seed": 1,
@@ -3904,7 +3893,7 @@
     "reached": true,
     "responds": "pose wet sound spray ripple wake",
     "missing": "",
-    "notes": "events here: splash; spray bursts 3; rings 6; wake frames 2556"
+    "notes": "events here: splash; spray bursts 3; rings 6; wake frames 2542"
    },
    {
     "seed": 1,
@@ -3913,7 +3902,7 @@
     "reached": true,
     "responds": "pose ripple",
     "missing": "print sound",
-    "notes": "events here: honk; spray bursts 0; rings 2; wake frames 0"
+    "notes": "events here: honk; spray bursts 0; rings 1; wake frames 0"
    },
    {
     "seed": 1,
@@ -3922,7 +3911,7 @@
     "reached": true,
     "responds": "pose ripple",
     "missing": "spray sound",
-    "notes": "events here: honk; spray bursts 0; rings 58; wake frames 0"
+    "notes": "events here: honk; spray bursts 0; rings 59; wake frames 0"
    },
    {
     "seed": 1,
@@ -3931,7 +3920,7 @@
     "reached": true,
     "responds": "pose wet sound spray ripple wake",
     "missing": "",
-    "notes": "events here: splash; spray bursts 15; rings 84; wake frames 2624"
+    "notes": "events here: splash; spray bursts 15; rings 84; wake frames 2627"
    },
    {
     "seed": 1,
@@ -3940,7 +3929,7 @@
     "reached": true,
     "responds": "pose wet sound spray ripple wake",
     "missing": "",
-    "notes": "events here: splash; spray bursts 15; rings 30; wake frames 457"
+    "notes": "events here: splash; spray bursts 15; rings 30; wake frames 454"
    },
    {
     "seed": 1,
@@ -4048,7 +4037,7 @@
     "reached": true,
     "responds": "pose wet sound spray ripple wake",
     "missing": "",
-    "notes": "events here: splash; spray bursts 4; rings 4; wake frames 557"
+    "notes": "events here: splash; spray bursts 4; rings 4; wake frames 560"
    },
    {
     "seed": 42,
@@ -4057,7 +4046,7 @@
     "reached": true,
     "responds": "pose wet wake ripple",
     "missing": "",
-    "notes": "events here: none; spray bursts 0; rings 0; wake frames 2590"
+    "notes": "events here: none; spray bursts 0; rings 0; wake frames 2587"
    },
    {
     "seed": 42,
@@ -4075,7 +4064,7 @@
     "reached": true,
     "responds": "pose ripple",
     "missing": "spray sound",
-    "notes": "events here: none; spray bursts 0; rings 18; wake frames 0"
+    "notes": "events here: none; spray bursts 0; rings 17; wake frames 0"
    },
    {
     "seed": 42,
@@ -4084,7 +4073,7 @@
     "reached": true,
     "responds": "pose wet sound spray ripple wake",
     "missing": "",
-    "notes": "events here: splash; spray bursts 13; rings 53; wake frames 1903"
+    "notes": "events here: splash; spray bursts 13; rings 54; wake frames 1905"
    },
    {
     "seed": 42,
@@ -4093,7 +4082,7 @@
     "reached": true,
     "responds": "pose wet sound spray ripple wake",
     "missing": "",
-    "notes": "events here: splash; spray bursts 4; rings 9; wake frames 651"
+    "notes": "events here: splash; spray bursts 4; rings 9; wake frames 649"
    },
    {
     "seed": 42,
@@ -4201,7 +4190,7 @@
     "reached": true,
     "responds": "pose wet sound spray ripple wake",
     "missing": "",
-    "notes": "events here: splash; spray bursts 4; rings 7; wake frames 348"
+    "notes": "events here: splash; spray bursts 4; rings 7; wake frames 356"
    },
    {
     "seed": 128,
@@ -4210,7 +4199,7 @@
     "reached": true,
     "responds": "pose wet sound spray ripple wake",
     "missing": "",
-    "notes": "events here: splash; spray bursts 7; rings 11; wake frames 2894"
+    "notes": "events here: splash; spray bursts 7; rings 11; wake frames 2886"
    },
    {
     "seed": 128,
@@ -4390,7 +4379,7 @@
     "reached": true,
     "responds": "pose wet sound spray ripple wake",
     "missing": "",
-    "notes": "events here: splash; spray bursts 11; rings 72; wake frames 2019"
+    "notes": "events here: splash; spray bursts 11; rings 72; wake frames 2029"
    },
    {
     "seed": 755,
@@ -4399,7 +4388,7 @@
     "reached": true,
     "responds": "pose wet sound spray ripple wake",
     "missing": "",
-    "notes": "events here: splash; spray bursts 7; rings 13; wake frames 1319"
+    "notes": "events here: splash; spray bursts 7; rings 13; wake frames 1309"
    },
    {
     "seed": 755,
@@ -4507,7 +4496,7 @@
     "reached": true,
     "responds": "pose wet wake ripple",
     "missing": "spray sound",
-    "notes": "events here: none; spray bursts 0; rings 0; wake frames 1193"
+    "notes": "events here: none; spray bursts 0; rings 0; wake frames 1209"
    },
    {
     "seed": 889,
@@ -4516,7 +4505,7 @@
     "reached": true,
     "responds": "pose wet sound spray ripple wake",
     "missing": "",
-    "notes": "events here: splash; spray bursts 6; rings 12; wake frames 2250"
+    "notes": "events here: splash; spray bursts 6; rings 12; wake frames 2234"
    },
    {
     "seed": 889,
@@ -4696,7 +4685,7 @@
     "reached": true,
     "responds": "pose wet sound spray ripple wake",
     "missing": "",
-    "notes": "events here: splash; spray bursts 11; rings 112; wake frames 1341"
+    "notes": "events here: splash; spray bursts 11; rings 112; wake frames 1351"
    },
    {
     "seed": 2026,
@@ -4705,7 +4694,7 @@
     "reached": true,
     "responds": "pose wet sound spray ripple wake",
     "missing": "",
-    "notes": "events here: splash; spray bursts 22; rings 41; wake frames 1257"
+    "notes": "events here: splash; spray bursts 22; rings 41; wake frames 1247"
    },
    {
     "seed": 2026,
