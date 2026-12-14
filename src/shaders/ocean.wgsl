@@ -1,6 +1,6 @@
 import { band_variance, cascade_size, SEA_TILE } from "./spectrum.wgsl";
 import { lut_uv, overcast_sky } from "./skyview.wgsl";
-import { rock_slots, rock_sea, rock_traces, rock_hides, RockSea, RockHit, RockHits } from "./rocks.wgsl";
+import { rock_slots, rock_sea, rock_traces, rock_hides, RockSea, RockHit, RockHits, ROCK_SUPPORT } from "./rocks.wgsl";
 import { cat_near, cat_sea, boat_hull, boat_sea, hull_mirror, hull_radiance, hull_sunk, hull_shade, Hull } from "./wake.wgsl";
 import { archipelago_sun, archipelago_radiance } from "./archipelago.wgsl";
 import { SeaPoint, tideglow, lamp_on_sea, waking_on_sea, wave_on_sea, wisp_on_sea, lantern_on_sea } from "./sea-magic.wgsl";
@@ -112,10 +112,10 @@ export fn ocean_view(
   let calm_metrics = shore_metrics(calm);
   if (calm_metrics.x < -1.5) { return background; }
   // Sea behind a boulder is hidden by the rock mesh too.
-  var slots = vec4u(0u);
-  if (calm_metrics.x < 14.0) {
+  var slots = vec2u(0u);
+  if (calm_metrics.x < ROCK_SUPPORT) {
     slots = rock_slots(calm, shore_grid);
-    if (!unified && surface.w == 0.0 && slots.x != 0u && rock_hides(eye, direction, distance, slots, shore_rocks)) { return background; }
+    if (!unified && surface.w == 0.0 && slots.y != 0u && rock_hides(eye, direction, distance, slots, shore_grid, shore_rocks)) { return background; }
   }
   // Only broad swells displace the intersection. Fine waves shade its normal;
   // tracing them with Newton steps produces discontinuous roots and dotted bands.
@@ -157,11 +157,11 @@ export fn ocean_view(
   // The displaced hit is usually in the calm hit's grid cell: reuse its list.
   var rock: RockSea;
   rock.edge = 99.0;
-  if (metrics.x > -1.6 && metrics.x < 14.0) {
-    if (any(floor(p.xz * 0.5) != floor(calm * 0.5))) { slots = rock_slots(p.xz, shore_grid); }
-    if (slots.x != 0u) {
+  if (metrics.x > -1.6 && metrics.x < ROCK_SUPPORT) {
+    if (calm_metrics.x >= ROCK_SUPPORT || any(floor(p.xz * 0.5) != floor(calm * 0.5))) { slots = rock_slots(p.xz, shore_grid); }
+    if (slots.y != 0u) {
       let pixel = max(length(footprint[0]), length(footprint[1]));
-      rock = rock_sea(p.xz, pixel, settings.time, length(settings.wind), settings.swell, slots, shore_rocks);
+      rock = rock_sea(p.xz, pixel, settings.time, length(settings.wind), settings.swell, slots, shore_grid, shore_rocks);
       let calm = 1.0 - rock.shelter * 0.7;
       sea.slope = sea.slope * calm + rock.slope;
       sea.height += rock.height;
@@ -227,7 +227,7 @@ export fn ocean_view(
     rock.bubbles = max(rock.bubbles,fringe*(1.0-fizz));
   }
   let water = ocean(p, metrics, direction, light, sky, sea, footprint, distance, settings, noise, filtering, sky_texture,
-    waves1, waves2, waves3, foam_layer, rock, slots, shore_rocks, sky_table, land_field, island_table, stir, hull);
+    waves1, waves2, waves3, foam_layer, rock, slots, shore_grid, shore_rocks, sky_table, land_field, island_table, stir, hull);
   if (surface.w <= 0.0) { return water; }
   // Beer-Lambert attenuation through the actual submerged path, in metres.
   let incidence = clamp(-direction.y, 0.0, 1.0);
@@ -241,7 +241,7 @@ fn ocean(
   footprint: mat2x2f, distance: f32, settings: OceanSettings,
   noise: texture_3d<f32>, filtering: sampler, sky_texture: texture_2d<f32>,
   waves1: texture_2d<f32>, waves2: texture_2d<f32>, waves3: texture_2d<f32>, foam_layer: texture_2d<f32>,
-  rock: RockSea, slots: vec4u, shore_rocks: texture_2d<f32>, sky_table: texture_2d<f32>,
+  rock: RockSea, slots: vec2u, shore_grid: texture_2d<u32>, shore_rocks: texture_2d<f32>, sky_table: texture_2d<f32>,
   land_field: texture_2d<f32>, island_table: texture_2d<f32>, stir: f32, hull: Hull,
 ) -> vec3f {
   // Keep most wave slope even at grazing angles: distant water must stay
@@ -275,10 +275,10 @@ fn ocean(
   let foam = surf_foam(p.xz, metrics, sea, pixel, settings, noise, filtering, foam_layer, rock);
   // Rocks shade the water: the sun behind a boulder leaves no glitter and no
   // light in the water, and the sky is partly hidden right at its foot.
-  let near_rocks = slots.x != 0u;
+  let near_rocks = slots.y != 0u;
   var traced: RockHits;
   if (near_rocks) {
-    traced = rock_traces(p, light, reflected, refract(ray, normal, 0.7519), sqrt(max(sea.variance, 0.0)), slots, shore_rocks);
+    traced = rock_traces(p, light, reflected, refract(ray, normal, 0.7519), sqrt(max(sea.variance, 0.0)), slots, shore_grid, shore_rocks);
   }
   // Distant terrain hides the actual light source as well as its mirror
   // image: the sun's visibility past the islands, once per frame (CPU).
