@@ -86,6 +86,8 @@ const PUSH = { ground: 48, trunk: 24, solid: 24, cat: 24 };
 // The cat's body, as the light keeps clear of it: a sphere this far above
 // its feet, this big.
 const CAT = { y: 0.2, r: 0.42 };
+// How high it is when it lifts out of the sand: just clear of the ground's push.
+const SAND = 0.25;
 
 const TAU = Math.PI * 2;
 const NONE = [];
@@ -193,6 +195,7 @@ export function createWispMind({ seed = 1, obstacles = null, surface = groundHei
     body.x = aim.x = x;
     body.y = aim.y = y;
     body.z = aim.z = z;
+    floorFelt = NaN;
   };
   // Outright, at rest (it was not drawn, or moved a long way).
   const jump = (x, y, z) => put(x, y, z);
@@ -221,7 +224,7 @@ export function createWispMind({ seed = 1, obstacles = null, surface = groundHei
       if (mode !== "hidden") return;
       const ahead = 5.5;
       const p = keepInside(cat.x + Math.sin(cat.heading) * ahead, cat.z + Math.cos(cat.heading) * ahead);
-      jump(p.x, surface(p.x, p.z) + 0.12, p.z);
+      jump(p.x, surface(p.x, p.z) + SAND, p.z);
       vel.y = 1.6;
       visible = true;
       flare = 0.35;
@@ -731,8 +734,8 @@ export function createWispMind({ seed = 1, obstacles = null, surface = groundHei
       // A moment of nothing but the sea; then it lifts out of the sand.
       if (since() > WISP.landed) {
         visible = true;
-        jump(body.x, surface(body.x, body.z) + 0.05, body.z);
-        Object.assign(climb, { x: body.x, z: body.z, from: 0.05, height: WISP.reach[0], stay: false });
+        jump(body.x, surface(body.x, body.z) + SAND, body.z);
+        Object.assign(climb, { x: body.x, z: body.z, from: SAND, height: WISP.reach[0], stay: false });
         set("rise");
       }
       return glowing(dt, ctx, 0, true);
