@@ -545,8 +545,9 @@ export function assetParts(world, { tolerance = 0.06 } = {}) {
     const ps = pieces(list);
     // The boat afloat is its own space (it sits on water): the hull is the body.
     const f = floating(ps, { ground: asset.own ? null : world.surface, tolerance });
-    // (A leaf clump a hand's breadth off its twig is a leaf, not a floating part.)
-    const real = f.groups.filter((g) => g.size > 0.04 && !(g.labels.every((l) => /foliage|lichen/.test(l)) && g.gap <= 0.15));
+    // (Leaf clumps are held to the same rule as any part: they grow from
+    // the bark, place-milkwood.js. They were let off up to 15 cm.)
+    const real = f.groups.filter((g) => g.size > 0.04);
     const u = asset.own ? { columns: 0, hanging: 0, worst: { gap: 0, x: 0, z: 0 }, share: 0 } : underGap(ps, groundHeight);
     rows.push({ asset: asset.id, pieces: ps.length, detached: real.length, largest: real[0] ? +real[0].size.toFixed(2) : 0, baseColumns: u.columns, hanging: u.hanging, hangShare: +u.share.toFixed(2), worstHang: +u.worst.gap.toFixed(2), groups: real.slice(0, 12) });
     for (const g of real.slice(0, 6)) {

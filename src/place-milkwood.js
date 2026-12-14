@@ -243,9 +243,12 @@ export function buildMilkwood(p, materials, { light = false, seed = 1 } = {}) {
     leafColour.copy(hsl(0.25 + Math.abs(variation) * 0.04, 0.42 + exposure * 0.08, 0.14 + exposure * 0.05 + Math.abs(variation) * 0.03));
     // The shoot's axis along its aim, turned about it by its own variation.
     const turn = new THREE.Quaternion().setFromUnitVectors(UP, aim).multiply(new THREE.Quaternion().setFromAxisAngle(UP, Math.atan2(out.x, out.z) + variation * 2));
+    const size = (1.1 + Math.abs(variation) * 0.3) * grow;
     return {
-      position: origin.clone(),
-      scale: new THREE.Vector3(1, 1, 1).multiplyScalar((1.1 + Math.abs(variation) * 0.3) * grow),
+      // (Set back along its aim by the height of the first leaf pair, 0.05
+      // in the shoot's own units, so that pair springs from the bark.)
+      position: origin.clone().addScaledVector(aim, -0.05 * size),
+      scale: new THREE.Vector3(1, 1, 1).multiplyScalar(size),
       rotation: new THREE.Euler().setFromQuaternion(turn),
       color: leafColour.clone(),
       ground: q.y - 1.0,
