@@ -13,10 +13,39 @@ import { toneAdapt } from "./tone-glsl.js";
 // How far along loading is at each of main.js's milestones, by how long the
 // steps before them take (building the island and its plants is the long
 // one).
-export const STAGES = { start: 0.12, gpu: 0.2, island: 0.34, world: 0.76, shaders: 0.94, ready: 1 };
+export const STAGES = { start: 0.1, gpu: 0.2, island: 0.36, world: 0.7, shaders: 0.86, ready: 1 };
 
 export function progressAt(stage, current = 0) {
   return Math.max(current, STAGES[stage] ?? 0);
+}
+
+// The light's way over the sea. Loading is shown by the one light crossing
+// the water toward the horizon: each milestone after the first is a small
+// lamp on its way (LAMPS), dark until that milestone is really reached.
+// `wayAt` is how far down the sea (0 the horizon, 1 the bottom edge) the
+// light is at a progress.
+export const LAMPS = ["gpu", "island", "world", "shaders", "ready"];
+
+export function wayAt(progress) {
+  return 0.66 - 0.54 * Math.max(0, Math.min(1.1, progress));
+}
+
+// Between milestones the light keeps drifting toward the next lamp without
+// reaching it: where it is heading after `stage` (a progress, `reach` of the
+// way to the next milestone) and about how long that stretch may take on a
+// slow machine (seconds; it decelerates all the way, and a milestone that
+// lands sooner simply takes over). The drift is one compositor transition,
+// so it keeps moving while the island's build holds the main thread.
+export const DRIFT = { start: 6, gpu: 5, island: 16, world: 7, shaders: 26, ready: 9 };
+
+export function driftAfter(stage, reach = 0.85) {
+  const names = Object.keys(STAGES);
+  const k = names.indexOf(stage);
+  if (k < 0) return null;
+  const from = STAGES[stage];
+  // Past the last lamp: on toward the horizon, where the veil lifts.
+  const next = k + 1 < names.length ? STAGES[names[k + 1]] : from + 0.1;
+  return { to: from + (next - from) * reach, seconds: DRIFT[stage] };
 }
 
 // ---- The view --------------------------------------------------------------
