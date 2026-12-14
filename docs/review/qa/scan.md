@@ -1,13 +1,13 @@
 # QA scan
 
-Seeds 1847, 1, 42, 128, 755, 889, 2026. 72 distinct findings (21 severity 3, 32 severity 2), all severity 2 and 3 findings are in the register (tests/qa-known.js). Regenerate: `node scripts/qa-scan.mjs`.
+Seeds 1847, 1, 42, 128, 755, 889, 2026. 70 distinct findings (20 severity 3, 31 severity 2), 5 not in the known list. Regenerate: `node scripts/qa-scan.mjs`.
 
 ## Findings, worst first
 
 | S | rule / class | seeds | register | what |
 |---|---|---|---|---|
 | 3 | floating/penguin | 7/7 @30,60,120Hz | QA-05 | penguin afloat rides on top of the water: its underside is at or above the surface in 39% of its frames at sea (up to 0.35 m clear), so the whole body shows dry (seed 1847 at -17.4, 0.2, 39.1) |
-| 3 | floating/seal | 7/7 @30,60,120Hz | QA-04 | seal swims with only 35% of its height under water: it lies on the sea as on a rock, body dry (a swimming seal shows its head and back) |
+| 3 | floating/seal | 7/7 @30,60,120Hz | QA-04 | seal swims with only 41% of its height under water: it lies on the sea as on a rock, body dry (a swimming seal shows its head and back) |
 | 3 | grounding/shoots | 7/7 | QA-08 | 2007 of 88067 shoots instances touch neither ground, rock, wood at any vertex (worst 0.46 m clear) (seed 128 at 11.9, 10.8, 72.5) |
 | 3 | heading-snap/standing-gull | 7/7 @30,60,120Hz | QA-07 | standing-gull turned more than 50° in a single frame 61× at 60 Hz (first: -57° at t=5.68s) (seed 1847 at 25.5, 0.0, 7.6) |
 | 3 | interaction/cat × tide pool | 7/7 | QA-01 | cat in tide pool: nothing answers at all (no ripple, wake, spray, wetness or sound) |
@@ -15,15 +15,14 @@ Seeds 1847, 1, 42, 128, 755, 889, 2026. 72 distinct findings (21 severity 3, 32 
 | 3 | parts/milkwood | 7/7 | QA-08 | milkwood: a 0.85 m part (4 piece(s), places-foliage) touches nothing: 25 cm from the rest, 7.94 m above the ground (seed 1847 at 26.9, 16.9, 78.3) |
 | 3 | seam/bark-along | 7/7 | QA-22 | the bark pattern slips along the trunk at 1599 of 1608 segment joins (99%), by up to 74.0 m of pattern: each segment measures "along" on its own axis from the world origin, so any bend restarts the bark (seed 1847 at 90.6, 16.0, 79.9) |
 | 3 | seam/bark-round | 7/7 | QA-22 | the bark pattern jumps round the trunk at 1198 of 1608 joins (75%), by up to 45.7 cm: each segment scales its circle by its own base radius and its own roll, and the taper is left out (seed 1847 at 90.6, 16.0, 79.9) |
-| 3 | teleport/seal | 7/7 @60,120Hz | QA-04 | seal jumped 1 m in one frame 4× at 60 Hz (first: instance 0 at t=88.4s, 78.7,-0.14,21.1 → 78.5,-0.13,22.1, 33 m from the eye) (seed 1847 at 78.5, -0.1, 22.1) |
-| 3 | camera-hitch/camera:past-trunks | 5/7 @60,120Hz | QA-03 | past-trunks @60 Hz: the lens jolted (over 54 m/s²) 6× (worst 1.58 m/s in one frame at t=4.55s, when the cat itself stepped 0.057 m) |
-| 3 | camera-hitch/camera:round-milkwood | 5/7 @30,60,120Hz | QA-03 | round-milkwood @120 Hz: the lens jolted (over 54 m/s²) 6× (worst 0.55 m/s in one frame at t=0.25s, when the cat itself stepped 0.006 m) |
-| 3 | camera-hitch/camera:weave-trunks | 4/7 @60Hz | QA-03 | weave-trunks @60 Hz: the lens jolted (over 54 m/s²) 12× (worst 8.44 m/s in one frame at t=5.67s, when the cat itself stepped 0.014 m) |
 | 3 | placement/penguin | 4/7 | QA-19 | the penguins live inside the wreck's zone (their ground overlaps it by 11.7 m): animals stand among its parts and a chase ends in them (seed 1847 at -5.1, 0.0, 36.2) |
-| 3 | camera-hitch/camera:through-penguins | 2/7 @30,60,120Hz | QA-03 | through-penguins @120 Hz: the lens jolted (over 54 m/s²) 36× (worst 112.63 m/s in one frame at t=5.17s, when the cat itself stepped 0.005 m) |
+| 3 | camera-bound/camera:round-milkwood | 2/7 @60Hz | **NEW** | round-milkwood @60 Hz: the lens moved at 51.7 m/s (bound 15): a cut |
+| 3 | camera-hitch/camera:past-trunks | 2/7 @60,120Hz | QA-03 | past-trunks @120 Hz: the view's turn rate jolted (over 1680°/s²) 6× (worst 16°/s in one frame at t=4.38s) |
 | 3 | placement/seal | 2/7 | QA-19 | the seals live inside the pool's zone (their ground overlaps it by 6.5 m): animals stand among its parts and a chase ends in them (seed 1 at 128.1, 0.0, 100.5) |
 | 3 | teleport/penguin | 2/7 @60Hz | QA-05 | penguin jumped 1.51 m in one frame 5× at 60 Hz (first: instance 6 at t=68.82s, -9.4,-0.12,28.6 → -9.4,1.4,28.6, 74 m from the eye) (seed 42 at -9.4, 1.4, 28.6) |
-| 3 | camera-hitch/camera:orbit-while-running | 1/7 @60Hz | QA-03 | orbit-while-running @60 Hz: the lens jolted (over 54 m/s²) 7× (worst 6.82 m/s in one frame at t=2.18s, when the cat itself stepped 0.054 m) |
+| 3 | camera-bound/camera:orbit-while-running | 1/7 @60Hz | **NEW** | orbit-while-running @60 Hz: the lens accelerated at 586.7 m/s² (bound 60) |
+| 3 | camera-bound/camera:past-trunks | 1/7 @60Hz | **NEW** | past-trunks @60 Hz: the lens accelerated at 145 m/s² (bound 60) |
+| 3 | camera-bound/camera:through-penguins | 1/7 @60Hz | **NEW** | through-penguins @60 Hz: the lens accelerated at 390 m/s² (bound 60) |
 | 3 | pop-in/ground-detail | 1/7 | QA-10 | ground-detail: 100% of instances end at 30 m, where one is 25 px across (the largest 40 px): they fill in over 3 m (0.55 s at a run) as the cat approaches, on a screen-door dissolve |
 | 3 | pop-in/shoots | 1/7 | QA-10 | shoots: 15% of instances are dropped at 16 m, where one is 32 px across (the largest 58 px): they fill in over 1.6 m (0.29 s at a run) as the cat approaches, on a screen-door dissolve |
 | 3 | pop-in/wood | 1/7 | QA-10 | wood: 26% of instances are dropped at 16 m, where one is 33 px across (the largest 108 px): they fill in over 1.6 m (0.29 s at a run) as the cat approaches, on a screen-door dissolve |
@@ -34,24 +33,23 @@ Seeds 1847, 1, 42, 128, 755, 889, 2026. 72 distinct findings (21 severity 3, 32 
 | 2 | interaction/penguins × wet sand | 7/7 | QA-02 | penguins in wet sand: nothing answers at all (no ripple, wake, spray, wetness or sound) |
 | 2 | interaction/seals × deep water | 7/7 | QA-02 | seals in deep water: answers with pose, wet, sound, spray but not wake (it leaves no mark on the water itself) |
 | 2 | interaction/seals × shallows | 7/7 | QA-02 | seals in shallows: nothing answers at all (no ripple, wake, spray, wetness or sound) |
-| 2 | interaction/seals × surf | 7/7 | QA-02 | seals in surf: answers with pose, wet but not wake, spray, sound (it leaves no mark on the water itself) |
+| 2 | interaction/seals × surf | 7/7 | QA-02 | seals in surf: answers with pose, wet, sound, spray but not wake (it leaves no mark on the water itself) |
 | 2 | interaction/whale × deep water | 7/7 | QA-02 | whale in deep water: answers with spray, sound, pose but not ripple (it leaves no mark on the water itself) |
 | 2 | parts/boat | 7/7 | QA-09 | boat: a 0.20 m part (1 piece(s), places-limewash) touches nothing: 10 cm from the rest, 1.11 m above the ground (seed 1847 at 74.8, 2.4, 41.1) |
 | 2 | scale/oystercatcher | 7/7 | QA-07 | oystercatcher length is 0.35 m at life size (0.49 m drawn); a real African oystercatcher is 0.42–0.5 m |
 | 2 | scale/standing-gull | 7/7 | QA-07 | standing-gull length is 0.46 m at life size (0.64 m drawn); a real kelp gull (standing) is 0.54–0.65 m |
 | 2 | speed/penguin | 7/7 @60,120Hz | QA-05 | penguin reached 13.6 m/s at 60 Hz (instance 13 at t=114.13s, -16.8,-0.16,37.14 → -16.8,0.06,37.11 in one frame); a real one tops out near 6.0 m/s (8.4 drawn) (seed 1847 at -16.8, 0.1, 37.1) |
-| 2 | speed/seal | 7/7 @30,60,120Hz | QA-04 | seal reached 40.6 m/s at 60 Hz (instance 4 at t=235.55s, 75.81,0.27,25.87 → 75.83,-0.41,25.9 in one frame); a real one tops out near 8.0 m/s (11.2 drawn) (seed 1847 at 75.8, -0.4, 25.9) |
 | 2 | speed/standing-gull | 7/7 @60,120Hz | QA-07 | standing-gull reached 64.1 m/s at 60 Hz (instance 3 at t=283.9s, -8.8,1.13,39.29 → -8.81,0.06,39.31 in one frame); a real one tops out near 16.0 m/s (22.4 drawn) (seed 1847 at -8.8, 0.1, 39.3) |
-| 2 | buried/oystercatcher | 6/7 @30,60,120Hz | QA-07 | oystercatcher was 3.34 m inside the ground or a rock (20.3% of frames): it walks through what the cat walks over (seed 1847 at 54.7, 0.1, 22.9) |
+| 2 | buried/oystercatcher | 6/7 @30,60,120Hz | QA-07 | oystercatcher was 3.34 m inside the ground or a rock (19.9% of frames): it walks through what the cat walks over (seed 1847 at 54.7, 0.1, 22.9) |
 | 2 | jitter/penguin | 6/7 @30,60,120Hz | QA-05 | penguin heading trembles (reverses every frame at over 90°/s for 4+ frames) 22.7× a minute per animal at 60 Hz |
-| 2 | buried/seal | 5/7 @30,60,120Hz | QA-04 | seal was 4.42 m inside the ground or a rock (10.1% of frames): it walks through what the cat walks over (seed 1847 at 77.2, -0.6, 25.1) |
 | 2 | placement/tortoise | 5/7 | QA-19 | the tortoises live inside the home-lantern's zone (their ground overlaps it by 1.1 m): animals stand among its parts and a chase ends in them (seed 1847 at 11.3, 0.0, 16.0) |
+| 2 | camera-hitch/camera:round-milkwood | 2/7 @60Hz | QA-03 | round-milkwood @60 Hz: the lens jolted (over 54 m/s²) 5× (worst 51.60 m/s in one frame at t=4.28s, when the cat itself stepped 0.016 m) |
 | 2 | buried/penguin | 1/7 @60Hz | QA-05 | penguin was 1.32 m inside the ground or a rock (7.2% of frames): it walks through what the cat walks over (seed 42 at -7.4, -0.0, 28.2) |
 | 2 | buried/standing-gull | 1/7 @60Hz | QA-07 | standing-gull was 1.12 m inside the ground or a rock (3.2% of frames): it walks through what the cat walks over (seed 755 at 37.8, 0.4, 15.5) |
-| 2 | camera-hitch/camera:downhill-run | 1/7 @60Hz | QA-03 | downhill-run @60 Hz: the lens jolted (over 54 m/s²) 3× (worst 1.24 m/s in one frame at t=0.23s, when the cat itself stepped 0.029 m) |
-| 2 | camera-hitch/camera:orbit-fast | 1/7 @60Hz | QA-03 | orbit-fast @60 Hz: the view's turn rate jolted (over 1680°/s²) 1× (worst 44°/s in one frame at t=0.03s) |
-| 2 | camera-hitch/camera:round-beacon | 1/7 @120Hz | QA-03 | round-beacon @120 Hz: the view's turn rate jolted (over 1680°/s²) 1× (worst 19°/s in one frame at t=0.29s) |
-| 2 | camera-hitch/camera:round-pool | 1/7 @120Hz | QA-03 | round-pool @120 Hz: the lens jolted (over 54 m/s²) 2× (worst 5.35 m/s in one frame at t=10.74s, when the cat itself stepped 0.008 m) |
+| 2 | camera-hitch/camera:orbit-fast | 1/7 @60Hz | QA-03 | orbit-fast @60 Hz: the view's turn rate jolted (over 1680°/s²) 1× (worst 29°/s in one frame at t=0.03s) |
+| 2 | camera-hitch/camera:orbit-while-running | 1/7 @60Hz | QA-03 | orbit-while-running @60 Hz: the lens jolted (over 54 m/s²) 3× (worst 9.78 m/s in one frame at t=2.2s, when the cat itself stepped 0.053 m) |
+| 2 | camera-hitch/camera:through-penguins | 1/7 @60Hz | QA-03 | through-penguins @60 Hz: the lens jolted (over 54 m/s²) 2× (worst 6.50 m/s in one frame at t=9.43s, when the cat itself stepped 0.054 m) |
+| 2 | overlap/seal | 1/7 @60Hz | **NEW** | two seals are within a fifth of a body length of each other, centre to centre, in 6% of frames (closest 0.02 body lengths): one inside another |
 | 2 | pop-in/fronds | 1/7 | QA-10 | fronds: 37% of instances are dropped at 50 m, where one is 26 px across (the largest 82 px): they fill in over 4 m (0.74 s at a run) as the cat approaches, on a screen-door dissolve |
 | 2 | pop-in/reeds | 1/7 | QA-10 | reeds: 100% of instances end at 90 m, where one is 15 px across (the largest 28 px): they fill in over 4 m (0.74 s at a run) as the cat approaches, on a screen-door dissolve |
 | 2 | pop-in/rock | 1/7 | QA-10 | rock: 80% of instances are dropped at 55 m, where one is 33 px across (the largest 156 px): they fill in over 4 m (0.74 s at a run) as the cat approaches, on a screen-door dissolve |
@@ -79,7 +77,7 @@ Seeds 1847, 1, 42, 128, 755, 889, 2026. 72 distinct findings (21 severity 3, 32 
 | 1 | buried/turf | 2/7 |  | 2 of 12607 turf instances lie wholly under a walkable surface (deepest 1.02 m): swallowed by a rock or a landmark's tile (seed 1847 at 17.9, 0.0, 74.2) |
 | 1 | buried/shrubs | 1/7 |  | 1 of 6555 shrubs instances lie wholly under a walkable surface (deepest 0.04 m): swallowed by a rock or a landmark's tile (seed 128 at 76.1, 0.0, 115.0) |
 
-Known findings that did not show in this run (fixed, or outside what was run): QA-04 heading-snap/seal
+Known findings that did not show in this run (fixed, or outside what was run): QA-03 camera-hitch/camera:downhill-run; QA-03 camera-hitch/camera:round-beacon; QA-03 camera-hitch/camera:round-pool; QA-03 camera-hitch/camera:weave-trunks; QA-04 buried/seal; QA-04 speed/seal; QA-04 teleport/seal
 
 ### Scale (seed 1847; the island is drawn 1.4× life)
 
@@ -108,8 +106,8 @@ Known findings that did not show in this run (fixed, or outside what was run): Q
 | cat | deep water | true | pose spray wake wet ripple |  |  |
 | cat | wet sand | true | print sound |  |  |
 | seals | shallows | false | — | ripple spray sound |  |
-| seals | surf | true | pose wet | wake spray sound | events here: none; spray bursts 0; rings 0 |
-| seals | deep water | true | pose wet sound spray | wake | events here: splash; spray bursts 4; rings 0 |
+| seals | surf | true | pose wet sound spray | wake | events here: splash; spray bursts 1; rings 0 |
+| seals | deep water | true | pose wet sound spray | wake | events here: splash; spray bursts 3; rings 0 |
 | penguins | wet sand | true | pose | print sound |  |
 | penguins | shallows | true | pose | ripple spray sound |  |
 | penguins | surf | true | pose wet sound | wake spray | events here: splash; spray bursts 0; rings 0 |
@@ -208,9 +206,9 @@ Known findings that did not show in this run (fixed, or outside what was run): Q
 |---|---|---|---|---|---|---|---|---|---|---|
 | 1847 | 4939 | 1608 | 4 | 1599 | 1198 | 0.99 | 0.75 | 0.112 | 74.02 | 0.457 |
 | 1 | 2808 | 895 | 0 | 883 | 729 | 0.99 | 0.81 | 0.069 | 74 | 0.285 |
-| 42 | 4945 | 1356 | 0 | 1341 | 1137 | 0.99 | 0.84 | 0.034 | 65.81 | 0.368 |
+| 42 | 4945 | 1356 | 0 | 1341 | 1137 | 0.99 | 0.84 | 0.04 | 65.81 | 0.368 |
 | 128 | 4174 | 1212 | 0 | 1202 | 934 | 0.99 | 0.77 | 0.052 | 67.79 | 0.398 |
-| 755 | 3664 | 1004 | 0 | 994 | 750 | 0.99 | 0.75 | 0.036 | 67.61 | 0.39 |
+| 755 | 3664 | 1004 | 0 | 994 | 750 | 0.99 | 0.75 | 0.043 | 67.61 | 0.39 |
 | 889 | 3955 | 1124 | 0 | 1119 | 802 | 1 | 0.71 | 0.064 | 80.19 | 0.42 |
 | 2026 | 3690 | 1123 | 0 | 1113 | 786 | 0.99 | 0.7 | 0.076 | 75.01 | 0.418 |
 
@@ -338,18 +336,18 @@ Known findings that did not show in this run (fixed, or outside what was run): Q
 | 1847 | crab | 60 | 181.7 | 1.72 | 5.6 | 0.029 | 0 | 0.2 | 97.9 | 2062 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 3.92 | 0.181 |
 | 1847 | standing-gull | 60 | 204.5 | 64.06 | 22.4 | 1.068 | 0 | 3.7 | 3843.8 | 9443 | 61 | 0 | 0 | 0.02 | 0.2 |  | 0 | 0 | 0.009 | 0.09 | 0.84 | 0.001 |
 | 1847 | penguin | 60 | 629.6 | 13.57 | 8.4 | 0.226 | 0 | 11 | 797.8 | 382 | 0 | 22.7 | 0 | 0 | 0 |  | 0.39 | 0.35 | 0.004 | 0.06 | 1.11 | 0 |
-| 1847 | seal | 60 | 374.7 | 40.6 | 11.2 | 0.997 | 4 | 7.9 | 2568.2 | 617 | 0 | 0 | 0 | 0.65 | 1.69 | 0.35 | 0.09 | 3.2 | 0.017 | 0.02 | 4.42 | 0.101 |
+| 1847 | seal | 60 | 287.7 | 7.67 | 11.2 | 0.128 | 0 | 14.2 | 428.7 | 229 | 0 | 0 | 0 | 0.67 | 0.7 | 0.41 | 0.09 | 1.74 | 0.016 | 0.03 | 0.89 | 0.001 |
 | 1847 | whale | 60 | 149 | 2.22 | 6 | 0.037 | 0 | 1.7 | 80.8 | 0 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
 | 1847 | tortoise | 60 | 9.8 | 0.12 | 0.3 | 0.002 | 0 | 0 | 6.5 | 34 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
-| 1847 | oystercatcher | 60 | 279.6 | 7.46 | 22.4 | 0.124 | 0 | 12.2 | 92.7 | 286 | 0 | 0.1 | 0 | 0 | 0 |  | 0 | 0 | 0.015 | 0.01 | 3.34 | 0.203 |
+| 1847 | oystercatcher | 60 | 279.6 | 7.46 | 22.4 | 0.124 | 0 | 12.2 | 92.7 | 286 | 0 | 0.1 | 0 | 0 | 0 |  | 0 | 0 | 0.015 | 0.01 | 3.34 | 0.199 |
 | 1847 | gull-flock | 30 | 28461.4 | 6.15 | 28 | 0.205 | 0 | 1.4 | 1.4 | 15 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
 | 1847 | cormorant-flock | 30 | 408059.6 | 19.01 | 30.8 | 0.634 | 0 | 1.4 | 12.4 | 4 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
 | 1847 | dolphin | 30 | 0 | 0 | 15.4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
 | 1847 | butterfly | 30 | 2372.9 | 1.1 | 7 | 0.037 | 0 | 1.1 | 1.5 | 5377 | 54 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
-| 1847 | crab | 30 | 177.8 | 0.27 | 5.6 | 0.009 | 0 | 7.5 | 8.1 | 1031 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 4 | 0.162 |
+| 1847 | crab | 30 | 177.8 | 0.27 | 5.6 | 0.009 | 0 | 7.5 | 8.1 | 1031 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 4 | 0.163 |
 | 1847 | standing-gull | 30 | 216.9 | 32.51 | 22.4 | 1.084 | 0 | 8.2 | 975.2 | 5387 | 3 | 0 | 0 | 0.17 | 0.24 |  | 0 | 0 | 0 | 1 | 0.58 | 0.001 |
-| 1847 | penguin | 30 | 772.5 | 7.1 | 8.4 | 0.237 | 0 | 18 | 204.2 | 386 | 0 | 11.7 | 0 | 0 | 0 |  | 0.39 | 0.35 | 0 | 0.22 | 0 | 0 |
-| 1847 | seal | 30 | 365.1 | 30.12 | 11.2 | 1.004 | 0 | 8.2 | 896.8 | 341 | 0 | 0 | 0 | 0.6 | 1.52 | 0.35 | 0.09 | 3.03 | 0.008 | 0.05 | 4.06 | 0.078 |
+| 1847 | penguin | 30 | 772.5 | 7.1 | 8.4 | 0.237 | 0 | 18 | 204.2 | 386 | 0 | 11.7 | 0 | 0 | 0 |  | 0.4 | 0.35 | 0 | 0.22 | 0 | 0 |
+| 1847 | seal | 30 | 297.2 | 6.32 | 11.2 | 0.211 | 0 | 12.9 | 103.9 | 229 | 0 | 0 | 0 | 0.5 | 0.27 | 0.42 | 0.06 | 1.55 | 0.005 | 0.1 | 0 | 0 |
 | 1847 | whale | 30 | 146.4 | 2.24 | 6 | 0.075 | 0 | 1.7 | 40.9 | 0 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
 | 1847 | tortoise | 30 | 12.5 | 0.11 | 0.3 | 0.004 | 0 | 0 | 3.2 | 34 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
 | 1847 | oystercatcher | 30 | 151.1 | 0.92 | 22.4 | 0.031 | 0 | 6.9 | 8 | 286 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 2.47 | 0.322 |
@@ -357,10 +355,10 @@ Known findings that did not show in this run (fixed, or outside what was run): Q
 | 1847 | cormorant-flock | 120 | 409591.2 | 19.04 | 30.8 | 0.159 | 0 | 1.8 | 48.6 | 4 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
 | 1847 | dolphin | 120 | 0 | 0 | 15.4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
 | 1847 | butterfly | 120 | 2442.9 | 27.45 | 7 | 0.229 | 0 | 1.1 | 3604.9 | 21154 | 105 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
-| 1847 | crab | 120 | 176.9 | 0.26 | 5.6 | 0.002 | 0 | 0.2 | 31 | 4119 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 3.38 | 0.161 |
+| 1847 | crab | 120 | 176.9 | 0.26 | 5.6 | 0.002 | 0 | 0.2 | 31 | 4119 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 3.38 | 0.16 |
 | 1847 | standing-gull | 120 | 140.8 | 127.84 | 22.4 | 1.065 | 0 | 1.3 | 15341.2 | 16236 | 42 | 0 | 0 | 0.03 | 0.23 |  | 0 | 0 | 0 | 0.85 | 1.08 | 0.002 |
-| 1847 | penguin | 120 | 472.9 | 26.97 | 8.4 | 0.225 | 0 | 34.6 | 3169.4 | 417 | 0 | 69.6 | 0 | 0 | 0 |  | 0.44 | 0.39 | 0 | 0.14 | 0 | 0 |
-| 1847 | seal | 120 | 355.3 | 84.12 | 11.2 | 0.998 | 4 | 7.7 | 10356.3 | 1315 | 0 | 0 | 0 | 0.66 | 1.79 | 0.35 | 0.08 | 3.3 | 0.023 | 0.07 | 4.42 | 0.088 |
+| 1847 | penguin | 120 | 472.9 | 26.97 | 8.4 | 0.225 | 0 | 34.6 | 3169.4 | 417 | 0 | 69.6 | 0 | 0 | 0 |  | 0.43 | 0.39 | 0 | 0.14 | 0 | 0 |
+| 1847 | seal | 120 | 369.5 | 6.79 | 11.2 | 0.057 | 0 | 13.2 | 1038.2 | 229 | 0 | 0 | 0 | 0.52 | 0.32 | 0.43 | 0.08 | 1.83 | 0.009 | 0.05 | 2.09 | 0.001 |
 | 1847 | whale | 120 | 90.8 | 4.58 | 6 | 0.038 | 0 | 5.3 | 316.7 | 1 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
 | 1847 | tortoise | 120 | 9.7 | 0.11 | 0.3 | 0.001 | 0 | 0.1 | 13 | 34 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
 | 1847 | oystercatcher | 120 | 346.6 | 41.79 | 22.4 | 0.348 | 0 | 19.2 | 5004.6 | 286 | 0 | 0 | 0 | 0.05 | 0.25 |  | 0 | 0 | 0 | 1 | 2.48 | 0.038 |
@@ -368,10 +366,10 @@ Known findings that did not show in this run (fixed, or outside what was run): Q
 | 1 | cormorant-flock | 60 | 396180.1 | 19.3 | 30.8 | 0.322 | 0 | 1.4 | 1.6 | 4 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
 | 1 | dolphin | 60 | 0 | 0 | 15.4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
 | 1 | butterfly | 60 | 2490.2 | 26.11 | 7 | 0.435 | 0 | 1.2 | 1721.5 | 10665 | 54 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
-| 1 | crab | 60 | 175.5 | 0.26 | 5.6 | 0.004 | 0 | 0 | 15.3 | 2062 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 2.64 | 0.328 |
+| 1 | crab | 60 | 175.5 | 0.26 | 5.6 | 0.004 | 0 | 0 | 15.3 | 2062 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 2.64 | 0.327 |
 | 1 | standing-gull | 60 | 190.3 | 66.16 | 22.4 | 1.103 | 0 | 1.7 | 3969.3 | 9215 | 56 | 0 | 0 | 0.02 | 0.17 |  | 0 | 0 | 0.003 | 0.14 | 0 | 0 |
 | 1 | penguin | 60 | 637.7 | 22.57 | 8.4 | 0.376 | 0 | 24.5 | 2475.9 | 553 | 0 | 29.3 | 0 | 0 | 0 |  | 0.28 | 0.35 | 0 | 0.3 | 0 | 0 |
-| 1 | seal | 60 | 442.9 | 40.61 | 11.2 | 1 | 8 | 8.2 | 2568 | 2931 | 0 | 0 | 0 | 0 | 0 | 0.34 | 0.03 | 0.51 | 0.022 | 0.05 | 2.06 | 0.02 |
+| 1 | seal | 60 | 467 | 4.79 | 11.2 | 0.08 | 0 | 15.1 | 224.7 | 229 | 0 | 0.2 | 0 | 0 | 0 | 0.37 | 0.03 | 0.24 | 0.006 | 0.09 | 0 | 0 |
 | 1 | whale | 60 | 129.4 | 2.23 | 6 | 0.037 | 0 | 1.7 | 80.8 | 0 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
 | 1 | tortoise | 60 | 11.1 | 0.06 | 0.3 | 0.001 | 0 | 0 | 0.2 | 34 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
 | 1 | oystercatcher | 60 | 259.9 | 7.47 | 22.4 | 0.125 | 0 | 12.6 | 104.6 | 286 | 0 | 0.5 | 0 | 0 | 0 |  | 0 | 0 | 0.006 | 0.01 | 2.64 | 0.145 |
@@ -382,7 +380,7 @@ Known findings that did not show in this run (fixed, or outside what was run): Q
 | 42 | crab | 60 | 179.4 | 1.67 | 5.6 | 0.028 | 0 | 0.1 | 110.1 | 2056 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0.79 | 0.017 |
 | 42 | standing-gull | 60 | 143.7 | 66.04 | 22.4 | 1.101 | 0 | 3.4 | 3962.3 | 10242 | 50 | 0 | 0 | 0.02 | 0.17 |  | 0 | 0 | 0.002 | 0.03 | 0 | 0 |
 | 42 | penguin | 60 | 245.5 | 37.5 | 8.4 | 1.514 | 5 | 17.4 | 4308.5 | 599 | 0 | 60.2 | 0 | 0.22 | 1.1 |  | 0.38 | 1.49 | 0.001 | 0.09 | 1.32 | 0.072 |
-| 42 | seal | 60 | 317.1 | 40.65 | 11.2 | 1 | 4 | 7.2 | 2567.7 | 2109 | 0 | 0 | 0 | 0.52 | 0.88 | 0.37 | 0.05 | 2.31 | 0.006 | 0.09 | 3.2 | 0.018 |
+| 42 | seal | 60 | 355 | 7.03 | 11.2 | 0.117 | 0 | 10.3 | 170.7 | 229 | 0 | 0 | 0 | 0.43 | 0.75 | 0.41 | 0.06 | 2.18 | 0 | 0.26 | 1.26 | 0.001 |
 | 42 | whale | 60 | 95 | 4.65 | 6 | 0.077 | 0 | 5.2 | 158.3 | 1 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
 | 42 | tortoise | 60 | 12.7 | 0.06 | 0.3 | 0.001 | 0 | 0.1 | 0.2 | 34 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
 | 42 | oystercatcher | 60 | 288.3 | 7.49 | 22.4 | 0.125 | 0 | 12.3 | 91.2 | 286 | 0 | 0 | 0 | 0.07 | 0.25 |  | 0 | 0 | 0.002 | 0.04 | 0.85 | 0.023 |
@@ -390,10 +388,10 @@ Known findings that did not show in this run (fixed, or outside what was run): Q
 | 128 | cormorant-flock | 60 | 400460.7 | 17.24 | 30.8 | 0.287 | 0 | 1.4 | 36 | 3 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
 | 128 | dolphin | 60 | 0 | 0 | 15.4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
 | 128 | butterfly | 60 | 2397.5 | 2.16 | 7 | 0.036 | 0 | 1.1 | 3 | 10562 | 49 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
-| 128 | crab | 60 | 188.4 | 1.75 | 5.6 | 0.029 | 0 | 0.2 | 96.8 | 2060 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0.53 | 0.111 |
+| 128 | crab | 60 | 188.4 | 1.75 | 5.6 | 0.029 | 0 | 0.2 | 96.8 | 2060 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0.53 | 0.112 |
 | 128 | standing-gull | 60 | 245.3 | 67.3 | 22.4 | 1.122 | 0 | 3.9 | 4038.2 | 9337 | 50 | 0 | 0 | 0.02 | 0.18 |  | 0 | 0 | 0.032 | 0.01 | 0 | 0 |
 | 128 | penguin | 60 | 449.6 | 25.97 | 8.4 | 0.433 | 0 | 15.3 | 1552.7 | 402 | 0 | 11.4 | 0 | 0.07 | 0.15 |  | 0.44 | 0.4 | 0.001 | 0.07 | 0.33 | 0 |
-| 128 | seal | 60 | 326.1 | 40.76 | 11.2 | 1 | 4 | 7.1 | 2568 | 1794 | 0 | 0 | 0 | 0.35 | 0.48 | 0.36 | 0.05 | 1.96 | 0.028 | 0.05 | 2.89 | 0.022 |
+| 128 | seal | 60 | 356.5 | 6.39 | 11.2 | 0.107 | 0 | 10.4 | 240.3 | 229 | 0 | 0 | 0 | 0.3 | 0.25 | 0.41 | 0.05 | 1.15 | 0.045 | 0.03 | 1.13 | 0.001 |
 | 128 | whale | 60 | 96.6 | 4.58 | 6 | 0.076 | 0 | 5.2 | 158.4 | 0 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
 | 128 | tortoise | 60 | 12.5 | 0.15 | 0.3 | 0.002 | 0 | 0 | 6.4 | 34 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
 | 128 | oystercatcher | 60 | 316.5 | 7.58 | 22.4 | 0.126 | 0 | 12.4 | 104.1 | 286 | 0 | 0 | 0 | 0.05 | 0.23 |  | 0 | 0 | 0.001 | 0.03 | 0.18 | 0.008 |
@@ -401,10 +399,10 @@ Known findings that did not show in this run (fixed, or outside what was run): Q
 | 755 | cormorant-flock | 60 | 415101 | 18.26 | 30.8 | 0.304 | 0 | 1.5 | 1.8 | 4 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
 | 755 | dolphin | 60 | 0 | 0 | 15.4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
 | 755 | butterfly | 60 | 2487.8 | 24.13 | 7 | 0.402 | 0 | 1.2 | 1603.3 | 10717 | 54 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
-| 755 | crab | 60 | 184.6 | 0.26 | 5.6 | 0.004 | 0 | 0.1 | 15.4 | 2058 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 2.55 | 0.099 |
+| 755 | crab | 60 | 184.6 | 0.26 | 5.6 | 0.004 | 0 | 0.1 | 15.4 | 2058 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 2.55 | 0.101 |
 | 755 | standing-gull | 60 | 228 | 65.96 | 22.4 | 1.099 | 0 | 3.8 | 3957.8 | 10461 | 54 | 0 | 0 | 0.02 | 0.18 |  | 0 | 0 | 0.018 | 0.07 | 1.12 | 0.032 |
 | 755 | penguin | 60 | 695.1 | 28.68 | 8.4 | 0.778 | 2 | 79.4 | 1726.5 | 557 | 0 | 65.4 | 0 | 0.17 | 0.14 | 0.03 | 0.29 | 0.52 | 0.004 | 0.05 | 1.19 | 0 |
-| 755 | seal | 60 | 317.7 | 40.73 | 11.2 | 1.004 | 4 | 7.2 | 2567.7 | 1257 | 0 | 0 | 0 | 0.47 | 0.69 | 0.36 | 0.05 | 2.13 | 0.017 | 0.01 | 0 | 0 |
+| 755 | seal | 60 | 359.8 | 6.87 | 11.2 | 0.114 | 0 | 10.6 | 189.2 | 229 | 0 | 0 | 0 | 0.45 | 0.68 | 0.39 | 0.05 | 1.42 | 0.01 | 0.01 | 0 | 0 |
 | 755 | whale | 60 | 125.8 | 4.64 | 6 | 0.077 | 0 | 4.8 | 158.5 | 1 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
 | 755 | tortoise | 60 | 11 | 0.06 | 0.3 | 0.001 | 0 | 0 | 0.2 | 34 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
 | 755 | oystercatcher | 60 | 243 | 7.46 | 22.4 | 0.124 | 0 | 12.7 | 104.7 | 286 | 0 | 0 | 0 | 0.03 | 0.24 |  | 0 | 0 | 0.003 | 0.13 | 0.42 | 0.077 |
@@ -414,8 +412,8 @@ Known findings that did not show in this run (fixed, or outside what was run): Q
 | 889 | butterfly | 60 | 2401.3 | 2.16 | 7 | 0.036 | 0 | 1.1 | 4 | 10621 | 52 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
 | 889 | crab | 60 | 182.9 | 0.26 | 5.6 | 0.004 | 0 | 0.1 | 15.3 | 2061 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 2.4 | 0.139 |
 | 889 | standing-gull | 60 | 191.3 | 64.85 | 22.4 | 1.081 | 0 | 1.9 | 3891 | 9774 | 52 | 0 | 0 | 0.17 | 0.25 |  | 0 | 0 | 0.002 | 0.13 | 0.53 | 0 |
-| 889 | penguin | 60 | 827.6 | 13.69 | 8.4 | 0.228 | 0 | 11.6 | 1490 | 257 | 0 | 0 | 0 | 0 | 0 |  | 0.29 | 0.36 | 0.002 | 0.03 | 0 | 0 |
-| 889 | seal | 60 | 354.2 | 40.79 | 11.2 | 1 | 5 | 6.9 | 2568.8 | 538 | 0 | 0 | 0 | 0 | 0 | 0.38 | 0.05 | 0.28 | 0 | 0.25 | 0 | 0 |
+| 889 | penguin | 60 | 760.7 | 13.69 | 8.4 | 0.228 | 0 | 10.7 | 1489.7 | 257 | 0 | 0 | 0 | 0 | 0 |  | 0.27 | 0.36 | 0.002 | 0.03 | 0 | 0 |
+| 889 | seal | 60 | 379.9 | 3.79 | 11.2 | 0.063 | 0 | 10.2 | 170.9 | 229 | 0 | 0 | 0 | 0.03 | 0.14 | 0.41 | 0.04 | 0.24 | 0.003 | 0.03 | 0 | 0 |
 | 889 | whale | 60 | 122.1 | 4.59 | 6 | 0.077 | 0 | 4.8 | 158.4 | 1 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
 | 889 | tortoise | 60 | 14.8 | 0.11 | 0.3 | 0.002 | 0 | 0 | 6.5 | 34 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
 | 889 | oystercatcher | 60 | 247.4 | 0.93 | 22.4 | 0.016 | 0 | 11.9 | 14.3 | 286 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0.002 | 0.09 | 2.52 | 0.029 |
@@ -423,13 +421,13 @@ Known findings that did not show in this run (fixed, or outside what was run): Q
 | 2026 | cormorant-flock | 60 | 390870.1 | 16.96 | 30.8 | 0.283 | 0 | 1.3 | 29.7 | 4 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
 | 2026 | dolphin | 60 | 0 | 0 | 15.4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
 | 2026 | butterfly | 60 | 2375.6 | 1.84 | 7 | 0.031 | 0 | 1.1 | 2.5 | 10562 | 48 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
-| 2026 | crab | 60 | 180.2 | 1.77 | 5.6 | 0.03 | 0 | 0.1 | 96.5 | 2062 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0.53 | 0.019 |
+| 2026 | crab | 60 | 180.2 | 1.77 | 5.6 | 0.03 | 0 | 0.1 | 96.5 | 2062 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0.53 | 0.02 |
 | 2026 | standing-gull | 60 | 180.3 | 64.62 | 22.4 | 1.077 | 0 | 1.8 | 3877.2 | 10767 | 46 | 0 | 0 | 0.02 | 0.18 |  | 0 | 0 | 0.002 | 0.03 | 0 | 0 |
 | 2026 | penguin | 60 | 926.2 | 13.8 | 8.4 | 0.23 | 0 | 71.2 | 799 | 419 | 0 | 43.8 | 0 | 0 | 0 | 0.04 | 0.45 | 0.36 | 0.004 | 0.09 | 0 | 0 |
-| 2026 | seal | 60 | 492.3 | 40.87 | 11.2 | 1.001 | 7 | 9.2 | 2568.2 | 1304 | 0 | 0 | 0 | 0.03 | 0.43 | 0.35 | 0.07 | 1.01 | 0.017 | 0.06 | 1.27 | 0.017 |
+| 2026 | seal | 60 | 478.8 | 9.91 | 11.2 | 0.165 | 0 | 13.9 | 461.8 | 229 | 0 | 0 | 0 | 0.03 | 0.34 | 0.39 | 0.04 | 0.49 | 0.056 | 0.02 | 0 | 0 |
 | 2026 | whale | 60 | 107.7 | 2.22 | 6 | 0.037 | 0 | 1.7 | 80.8 | 1 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
 | 2026 | tortoise | 60 | 14.9 | 0.07 | 0.3 | 0.001 | 0 | 0 | 0.2 | 34 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
-| 2026 | oystercatcher | 60 | 296.3 | 7.46 | 22.4 | 0.124 | 0 | 12.3 | 110.6 | 286 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0.001 | 0.08 | 0.89 | 0.068 |
+| 2026 | oystercatcher | 60 | 290.3 | 7.46 | 22.4 | 0.124 | 0 | 12.1 | 110.6 | 286 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0.001 | 0.01 | 0.66 | 0.046 |
 
 ### The wisp
 
@@ -450,271 +448,271 @@ Known findings that did not show in this run (fixed, or outside what was run): Q
 | seed | class | hz | travelled | glideShare | stride | strideOverBody |
 |---|---|---|---|---|---|---|
 | 1847 | penguin | 60 | 158.6 | 0.026 | 0.161 | 0.26 |
-| 1847 | seal | 60 | 24.1 | 0.008 | 0.941 | 0.37 |
+| 1847 | seal | 60 | 21.4 | 0.023 | 0.839 | 0.33 |
 | 1847 | tortoise | 60 | 9.8 | 0.001 | 0.114 | 0.27 |
 | 1847 | oystercatcher | 60 | 203.3 | 0.002 | 0.251 | 0.56 |
 | 1847 | penguin | 30 | 197.6 | 0.036 | 0.15 | 0.24 |
-| 1847 | seal | 30 | 25.6 | 0 | 0.943 | 0.37 |
+| 1847 | seal | 30 | 23.9 | 0.016 | 0.839 | 0.33 |
 | 1847 | tortoise | 30 | 12.2 | 0 | 0.114 | 0.27 |
 | 1847 | oystercatcher | 30 | 151.3 | 0.001 | 0.251 | 0.56 |
 | 1847 | penguin | 120 | 136.8 | 0.031 | 0.153 | 0.24 |
-| 1847 | seal | 120 | 25.6 | 0.007 | 0.939 | 0.37 |
+| 1847 | seal | 120 | 22.2 | 0.016 | 0.808 | 0.32 |
 | 1847 | tortoise | 120 | 9.5 | 0.001 | 0.114 | 0.27 |
 | 1847 | oystercatcher | 120 | 211.2 | 0.002 | 0.251 | 0.56 |
 | 1 | penguin | 60 | 149 | 0.034 | 0.108 | 0.17 |
-| 1 | seal | 60 | 43.2 | 0.008 | 0.945 | 0.33 |
+| 1 | seal | 60 | 42.4 | 0.023 | 0.772 | 0.27 |
 | 1 | tortoise | 60 | 10.9 | 0 | 0.114 | 0.27 |
 | 1 | oystercatcher | 60 | 179.5 | 0.001 | 0.251 | 0.56 |
 | 42 | penguin | 60 | 114.7 | 0.029 | 0.155 | 0.23 |
-| 42 | seal | 60 | 16 | 0.011 | 0.959 | 0.38 |
+| 42 | seal | 60 | 13.9 | 0.015 | 0.725 | 0.29 |
 | 42 | tortoise | 60 | 12.6 | 0.001 | 0.114 | 0.27 |
 | 42 | oystercatcher | 60 | 213.1 | 0.001 | 0.251 | 0.56 |
 | 128 | penguin | 60 | 114.6 | 0.025 | 0.158 | 0.23 |
-| 128 | seal | 60 | 15.6 | 0.012 | 0.961 | 0.41 |
+| 128 | seal | 60 | 13.4 | 0.024 | 0.73 | 0.31 |
 | 128 | tortoise | 60 | 11.6 | 0.001 | 0.114 | 0.27 |
 | 128 | oystercatcher | 60 | 233.1 | 0.001 | 0.251 | 0.56 |
 | 755 | penguin | 60 | 185.9 | 0.036 | 0.114 | 0.19 |
-| 755 | seal | 60 | 18.8 | 0.01 | 0.951 | 0.37 |
+| 755 | seal | 60 | 18.6 | 0.032 | 0.784 | 0.3 |
 | 755 | tortoise | 60 | 10.8 | 0.001 | 0.114 | 0.27 |
 | 755 | oystercatcher | 60 | 180.4 | 0.001 | 0.251 | 0.56 |
-| 889 | penguin | 60 | 211.2 | 0.02 | 0.168 | 0.26 |
-| 889 | seal | 60 | 29.7 | 0.008 | 0.941 | 0.35 |
+| 889 | penguin | 60 | 203.5 | 0.035 | 0.167 | 0.26 |
+| 889 | seal | 60 | 25.8 | 0.007 | 0.777 | 0.29 |
 | 889 | tortoise | 60 | 14.6 | 0.001 | 0.114 | 0.27 |
 | 889 | oystercatcher | 60 | 246.2 | 0.001 | 0.251 | 0.56 |
 | 2026 | penguin | 60 | 295.5 | 0.077 | 0.141 | 0.23 |
-| 2026 | seal | 60 | 49.4 | 0.015 | 0.94 | 0.37 |
+| 2026 | seal | 60 | 49.1 | 0.025 | 0.817 | 0.32 |
 | 2026 | tortoise | 60 | 14.5 | 0.001 | 0.114 | 0.27 |
-| 2026 | oystercatcher | 60 | 226.6 | 0.002 | 0.251 | 0.56 |
+| 2026 | oystercatcher | 60 | 220.6 | 0.002 | 0.251 | 0.56 |
 
 ### Camera traces
 
 | seed | trace | hz | accelP95 | accelP99 | accelMax | jerkP99 | jerkMax | angAccelP99 | angAccelMax | linearHitches | angularHitches | worstDv | worstDvAt | worstDw | catWobbleP99 | insideSolid | underGround |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| 1847 | walk-beach | 60 | 6.1 | 8 | 8.1 | 51 | 98 | 195 | 201 | 0 | 0 | 0.14 | 5.68 | 3.4 | 0.7 | 0 | 0 |
-| 1847 | run-beach | 60 | 4.7 | 6.6 | 10.2 | 109 | 280 | 109 | 118 | 0 | 0 | 0.17 | 1.63 | 2 | 12.8 | 0 | 0 |
-| 1847 | reverse | 60 | 5.7 | 7.1 | 7.2 | 23 | 25 | 138 | 139 | 0 | 0 | 0.12 | 2.93 | 2.3 | 0.4 | 0 | 0 |
-| 1847 | strafe-turn | 60 | 7 | 7.4 | 7.4 | 30 | 32 | 191 | 192 | 0 | 0 | 0.12 | 2.37 | 3.2 | 0.4 | 0 | 0 |
-| 1847 | stop-start | 60 | 6.7 | 11.1 | 12.7 | 113 | 387 | 230 | 251 | 0 | 0 | 0.21 | 2.6 | 4.2 | 2.7 | 0 | 0 |
-| 1847 | hop | 60 | 9.6 | 10.3 | 10.3 | 116 | 134 | 100 | 103 | 0 | 0 | 0.17 | 6.2 | 1.7 | 0.3 | 0 | 0 |
-| 1847 | uphill-run | 60 | 9.6 | 38.7 | 51.4 | 627 | 1594 | 184 | 1001 | 0 | 0 | 0.86 | 2.48 | 16.7 | 0.9 | 0 | 0 |
-| 1847 | downhill-run | 60 | 7 | 37.1 | 74.6 | 572 | 1299 | 501 | 2312 | 3 | 2 | 1.24 | 0.23 | 38.5 | 0.5 | 0 | 0 |
-| 1847 | into-water | 60 | 2.1 | 3.7 | 5.2 | 19 | 46 | 84 | 109 | 0 | 0 | 0.09 | 0.03 | 1.8 | 0.2 | 0 | 0 |
-| 1847 | swim-turn | 60 | 2.1 | 2.3 | 2.4 | 9 | 9 | 60 | 60 | 0 | 0 | 0.04 | 9.42 | 1 | 0.1 | 0 | 0 |
-| 1847 | orbit-fast | 60 | 72 | 87.8 | 92.8 | 1066 | 1715 | 1474 | 2650 | 0 | 1 | 1.55 | 3.43 | 44.2 | 0 | 0 | 0 |
-| 1847 | orbit-while-running | 60 | 12.4 | 15.4 | 16.5 | 216 | 301 | 292 | 302 | 0 | 0 | 0.28 | 5.07 | 5 | 13.5 | 0 | 0 |
-| 1847 | zoom | 60 | 15.1 | 27.3 | 44.2 | 843 | 1591 | 171 | 176 | 0 | 0 | 0.74 | 3.18 | 2.9 | 4.4 | 0 | 0 |
-| 1847 | idle-sit | 60 | 0 | 0.2 | 0.6 | 1 | 2 | 0 | 0 | 0 | 0 | 0.01 | 0.03 | 0 | 0 | 0 | 0 |
-| 1847 | past-trunks | 60 | 28.1 | 44.3 | 94.8 | 943 | 1256 | 1219 | 3519 | 6 | 3 | 1.58 | 4.55 | 58.6 | 38.6 | 0 | 0 |
-| 1847 | weave-trunks | 60 | 9.8 | 32.7 | 43.4 | 403 | 1152 | 272 | 503 | 0 | 0 | 0.72 | 5.65 | 8.4 | 1.1 | 0 | 0 |
-| 1847 | at-boulder | 60 | 9 | 28.8 | 38.7 | 114 | 125 | 173 | 188 | 0 | 0 | 0.64 | 0.03 | 3.1 | 0.9 | 0 | 0 |
-| 1847 | round-boulder | 60 | 3.4 | 4.7 | 5.8 | 83 | 139 | 142 | 151 | 0 | 0 | 0.1 | 7.33 | 2.5 | 11.6 | 0 | 0 |
-| 1847 | round-lighthouse | 60 | 2.1 | 2.7 | 3 | 23 | 58 | 62 | 69 | 0 | 0 | 0.05 | 0.18 | 1.2 | 0.4 | 0 | 0 |
-| 1847 | round-beacon | 60 | 2.9 | 9.4 | 13.4 | 45 | 666 | 616 | 795 | 0 | 0 | 0.22 | 0.3 | 13.2 | 0.9 | 0 | 0 |
-| 1847 | round-milkwood | 60 | 2.3 | 5.1 | 7.4 | 13 | 28 | 80 | 89 | 0 | 0 | 0.12 | 0.03 | 1.5 | 0.4 | 0 | 0 |
-| 1847 | round-wreck | 60 | 1.5 | 8.4 | 12.8 | 31 | 42 | 80 | 89 | 0 | 0 | 0.21 | 0.03 | 1.5 | 0.2 | 0 | 0 |
-| 1847 | round-boat | 60 | 1.5 | 2.9 | 3.1 | 11 | 14 | 80 | 89 | 0 | 0 | 0.05 | 0.3 | 1.5 | 0.3 | 0 | 0 |
-| 1847 | round-pool | 60 | 5.2 | 23.2 | 43.5 | 366 | 1154 | 313 | 482 | 0 | 0 | 0.73 | 10.43 | 8 | 1.4 | 0 | 0 |
-| 1847 | through-penguins | 60 | 31 | 44.9 | 61.1 | 1036 | 1555 | 918 | 1418 | 3 | 0 | 1.02 | 3.57 | 23.6 | 20 | 0 | 0 |
-| 1847 | walk-beach | 30 | 5.7 | 17 | 21.6 | 61 | 72 | 179 | 186 | 0 | 0 | 0.72 | 0.07 | 6.2 | 9.1 | 0 | 0 |
-| 1847 | run-beach | 30 | 4.8 | 6.6 | 7.3 | 30 | 207 | 142 | 144 | 0 | 0 | 0.24 | 1.6 | 4.8 | 22.1 | 0 | 0 |
-| 1847 | reverse | 30 | 4.7 | 5.9 | 6 | 30 | 39 | 138 | 140 | 0 | 0 | 0.2 | 2.87 | 4.7 | 0.9 | 0 | 0 |
-| 1847 | strafe-turn | 30 | 5.1 | 5.7 | 5.8 | 22 | 24 | 190 | 194 | 0 | 0 | 0.19 | 2.33 | 6.5 | 0.9 | 0 | 0 |
-| 1847 | stop-start | 30 | 6.3 | 6.7 | 7.8 | 92 | 182 | 206 | 236 | 0 | 0 | 0.26 | 4.43 | 7.9 | 13 | 0 | 0 |
-| 1847 | hop | 30 | 10 | 10.5 | 10.7 | 108 | 112 | 159 | 164 | 0 | 0 | 0.36 | 5.27 | 5.5 | 1.3 | 0 | 0 |
-| 1847 | uphill-run | 30 | 14.6 | 38.9 | 42.4 | 612 | 659 | 140 | 373 | 0 | 0 | 1.41 | 2.43 | 12.4 | 1.5 | 0 | 0 |
-| 1847 | downhill-run | 30 | 6.2 | 26.9 | 50.9 | 395 | 1061 | 135 | 1248 | 0 | 0 | 1.7 | 0.3 | 41.6 | 0 | 0 | 0 |
-| 1847 | into-water | 30 | 1.4 | 3 | 3.3 | 13 | 20 | 82 | 107 | 0 | 0 | 0.11 | 2.23 | 3.6 | 0.5 | 0 | 0 |
-| 1847 | swim-turn | 30 | 1.7 | 1.9 | 1.9 | 7 | 7 | 61 | 61 | 0 | 0 | 0.06 | 6.37 | 2 | 0.3 | 0 | 0 |
-| 1847 | orbit-fast | 30 | 57.2 | 68.8 | 72.5 | 768 | 852 | 1432 | 1522 | 0 | 0 | 2.42 | 3.43 | 50.7 | 0 | 0 | 0 |
-| 1847 | orbit-while-running | 30 | 9.8 | 13.8 | 15.5 | 138 | 161 | 284 | 301 | 0 | 0 | 0.52 | 5.1 | 10 | 25.4 | 0 | 0 |
-| 1847 | zoom | 30 | 13.9 | 21.7 | 29.7 | 453 | 650 | 201 | 202 | 0 | 0 | 0.99 | 3.2 | 6.7 | 10 | 0 | 0 |
-| 1847 | idle-sit | 30 | 0 | 0.2 | 0.5 | 1 | 2 | 0 | 0 | 0 | 0 | 0.02 | 0.07 | 0 | 0 | 0 | 0 |
-| 1847 | past-trunks | 30 | 22.1 | 32.1 | 36.6 | 485 | 520 | 565 | 1258 | 0 | 0 | 1.22 | 3.33 | 41.9 | 63 | 0 | 0 |
-| 1847 | weave-trunks | 30 | 9.4 | 23 | 35.5 | 330 | 545 | 216 | 279 | 0 | 0 | 1.18 | 5.6 | 9.3 | 2.4 | 0 | 0 |
-| 1847 | at-boulder | 30 | 9.1 | 27.1 | 34.5 | 108 | 115 | 284 | 325 | 0 | 0 | 1.15 | 0.07 | 10.8 | 12.4 | 0 | 0 |
-| 1847 | round-boulder | 30 | 2.9 | 4.4 | 5.4 | 60 | 67 | 154 | 182 | 0 | 0 | 0.18 | 8.23 | 6.1 | 12.3 | 0 | 0 |
-| 1847 | round-lighthouse | 30 | 1.9 | 2.8 | 3 | 23 | 29 | 73 | 83 | 0 | 0 | 0.1 | 0.2 | 2.8 | 1.3 | 0 | 0 |
-| 1847 | round-beacon | 30 | 3 | 8.4 | 17.6 | 88 | 409 | 541 | 1106 | 0 | 0 | 0.59 | 0.27 | 36.9 | 2 | 0 | 0 |
-| 1847 | round-milkwood | 30 | 1.9 | 4.8 | 68.8 | 16 | 1743 | 90 | 3818 | 2 | 2 | 2.29 | 0.1 | 127.3 | 1.1 | 0 | 0 |
-| 1847 | round-wreck | 30 | 1.2 | 7.8 | 11.4 | 29 | 39 | 84 | 90 | 0 | 0 | 0.38 | 0.07 | 3 | 0.5 | 0 | 0 |
-| 1847 | round-boat | 30 | 1.2 | 2.5 | 2.6 | 8 | 12 | 84 | 90 | 0 | 0 | 0.09 | 0.23 | 3 | 0.6 | 0 | 0 |
-| 1847 | round-pool | 30 | 5 | 18.5 | 35.6 | 300 | 542 | 284 | 412 | 0 | 0 | 1.19 | 10.37 | 13.7 | 5 | 0 | 0 |
-| 1847 | through-penguins | 30 | 30.4 | 45.6 | 168.3 | 1033 | 3916 | 1879 | 6063 | 2 | 4 | 5.61 | 6.97 | 202.1 | 25 | 0 | 0 |
-| 1847 | walk-beach | 120 | 4.7 | 15 | 19.3 | 109 | 211 | 181 | 186 | 0 | 0 | 0.16 | 0.02 | 1.5 | 0.5 | 0 | 0 |
-| 1847 | run-beach | 120 | 6.4 | 12.1 | 14.1 | 182 | 426 | 173 | 178 | 0 | 0 | 0.12 | 1.81 | 1.5 | 10.6 | 0 | 0 |
-| 1847 | reverse | 120 | 3.7 | 4.9 | 4.9 | 19 | 22 | 136 | 137 | 0 | 0 | 0.04 | 2.94 | 1.1 | 0.3 | 0 | 0 |
-| 1847 | strafe-turn | 120 | 3.8 | 4 | 4 | 15 | 16 | 188 | 190 | 0 | 0 | 0.03 | 0.38 | 1.6 | 0.3 | 0 | 0 |
-| 1847 | stop-start | 120 | 6.4 | 7.8 | 10 | 81 | 236 | 78 | 92 | 0 | 0 | 0.08 | 4.6 | 0.8 | 8.9 | 0 | 0 |
-| 1847 | hop | 120 | 10 | 10.4 | 10.7 | 139 | 198 | 170 | 176 | 0 | 0 | 0.09 | 7.16 | 1.5 | 0.5 | 0 | 0 |
-| 1847 | uphill-run | 120 | 7.3 | 26.6 | 37.7 | 343 | 1271 | 144 | 254 | 0 | 0 | 0.31 | 7.3 | 2.1 | 3.4 | 0 | 0 |
-| 1847 | downhill-run | 120 | 5.3 | 24.2 | 36.6 | 339 | 1287 | 0 | 0 | 0 | 0 | 0.3 | 9.72 | 0 | 0 | 0 | 0 |
-| 1847 | into-water | 120 | 1 | 2.4 | 3 | 10 | 20 | 16 | 37 | 0 | 0 | 0.02 | 0.02 | 0.3 | 0 | 0 | 0 |
-| 1847 | swim-turn | 120 | 1.2 | 1.3 | 1.3 | 5 | 5 | 59 | 60 | 0 | 0 | 0.01 | 0.38 | 0.5 | 0.1 | 0 | 0 |
-| 1847 | orbit-fast | 120 | 45.7 | 54.6 | 57.9 | 474 | 1292 | 1444 | 1533 | 0 | 0 | 0.48 | 3.43 | 12.8 | 0 | 0 | 0 |
-| 1847 | orbit-while-running | 120 | 11 | 31.4 | 41.5 | 586 | 1865 | 295 | 303 | 0 | 0 | 0.35 | 7.86 | 2.5 | 1.1 | 0 | 0 |
-| 1847 | zoom | 120 | 12.5 | 23.3 | 40.3 | 1351 | 2647 | 167 | 171 | 0 | 0 | 0.34 | 3.17 | 1.4 | 16.1 | 0 | 0 |
-| 1847 | idle-sit | 120 | 0 | 0.2 | 0.6 | 1 | 2 | 0 | 0 | 0 | 0 | 0.01 | 0.02 | 0 | 0 | 0 | 0 |
-| 1847 | past-trunks | 120 | 20.8 | 29.5 | 43.6 | 900 | 3184 | 928 | 2200 | 0 | 2 | 0.36 | 0.28 | 18.3 | 47.8 | 0 | 0 |
-| 1847 | weave-trunks | 120 | 7.8 | 24.2 | 30.1 | 275 | 1061 | 272 | 360 | 0 | 0 | 0.25 | 5.68 | 3 | 0.8 | 0 | 0 |
-| 1847 | at-boulder | 120 | 8.6 | 29.7 | 40.7 | 122 | 188 | 102 | 107 | 0 | 0 | 0.34 | 0.02 | 0.9 | 0.4 | 0 | 0 |
-| 1847 | round-boulder | 120 | 1.6 | 2.3 | 2.6 | 25 | 109 | 123 | 129 | 0 | 0 | 0.02 | 11.42 | 1.1 | 0.6 | 0 | 0 |
-| 1847 | round-lighthouse | 120 | 1.9 | 2.6 | 3.1 | 31 | 169 | 73 | 82 | 0 | 0 | 0.03 | 1.87 | 0.7 | 0.3 | 0 | 0 |
-| 1847 | round-beacon | 120 | 2.5 | 12.5 | 41.7 | 322 | 2425 | 503 | 2227 | 0 | 1 | 0.35 | 0.29 | 18.6 | 0.6 | 0 | 0 |
-| 1847 | round-milkwood | 120 | 1.7 | 38.6 | 66.3 | 484 | 5697 | 1141 | 3206 | 6 | 6 | 0.55 | 0.25 | 26.7 | 0.4 | 0 | 0 |
+| 1847 | walk-beach | 60 | 6.1 | 8.5 | 15.7 | 193 | 526 | 201 | 343 | 0 | 0 | 0.26 | 6.02 | 5.7 | 0.8 | 0 | 0 |
+| 1847 | run-beach | 60 | 5.3 | 7.4 | 10.1 | 112 | 279 | 110 | 118 | 0 | 0 | 0.17 | 1.63 | 2 | 14.1 | 0 | 0 |
+| 1847 | reverse | 60 | 5 | 6.4 | 6.4 | 21 | 27 | 138 | 139 | 0 | 0 | 0.11 | 2.93 | 2.3 | 0.5 | 0 | 0 |
+| 1847 | strafe-turn | 60 | 5.9 | 6.3 | 6.3 | 25 | 26 | 191 | 192 | 0 | 0 | 0.11 | 2.37 | 3.2 | 0.4 | 0 | 0 |
+| 1847 | stop-start | 60 | 7.2 | 10.2 | 12.5 | 114 | 383 | 230 | 251 | 0 | 0 | 0.21 | 2.6 | 4.2 | 3 | 0 | 0 |
+| 1847 | hop | 60 | 9.5 | 10.3 | 10.3 | 121 | 134 | 100 | 103 | 0 | 0 | 0.17 | 6.2 | 1.7 | 0.4 | 0 | 0 |
+| 1847 | uphill-run | 60 | 5.2 | 6.5 | 7.6 | 57 | 101 | 127 | 150 | 0 | 0 | 0.13 | 13.85 | 2.5 | 1 | 0 | 0 |
+| 1847 | downhill-run | 60 | 4.2 | 11.1 | 18 | 89 | 156 | 184 | 446 | 0 | 0 | 0.3 | 0.43 | 7.4 | 0.5 | 0 | 0 |
+| 1847 | into-water | 60 | 2.3 | 3.5 | 9 | 17 | 501 | 109 | 187 | 0 | 0 | 0.15 | 10.05 | 3.1 | 0.2 | 0 | 0 |
+| 1847 | swim-turn | 60 | 1.8 | 1.9 | 2 | 7 | 7 | 60 | 60 | 0 | 0 | 0.03 | 9.42 | 1 | 0.1 | 0 | 0 |
+| 1847 | orbit-fast | 60 | 63.7 | 77.8 | 82.1 | 876 | 1899 | 1474 | 1747 | 0 | 1 | 1.37 | 3.43 | 29.1 | 0 | 0 | 0 |
+| 1847 | orbit-while-running | 60 | 11.8 | 14.9 | 15.8 | 217 | 317 | 292 | 302 | 0 | 0 | 0.26 | 5.07 | 5 | 14.5 | 0 | 0 |
+| 1847 | zoom | 60 | 13.1 | 23.7 | 38.3 | 731 | 1379 | 171 | 176 | 0 | 0 | 0.64 | 3.18 | 2.9 | 4.9 | 0 | 0 |
+| 1847 | idle-sit | 60 | 0.2 | 0.4 | 0.6 | 1 | 4 | 13 | 13 | 0 | 0 | 0.01 | 0.03 | 0.2 | 0 | 0 | 0 |
+| 1847 | past-trunks | 60 | 13.8 | 25.8 | 31.4 | 344 | 657 | 969 | 1657 | 0 | 0 | 0.52 | 3.95 | 27.6 | 33.8 | 0 | 0 |
+| 1847 | weave-trunks | 60 | 6.2 | 8.2 | 9.2 | 62 | 163 | 352 | 449 | 0 | 0 | 0.15 | 6.7 | 7.5 | 1 | 0 | 0 |
+| 1847 | at-boulder | 60 | 8.7 | 28.8 | 38.7 | 113 | 125 | 173 | 188 | 0 | 0 | 0.64 | 0.03 | 3.1 | 1 | 0 | 0 |
+| 1847 | round-boulder | 60 | 3.1 | 4.6 | 5.1 | 78 | 123 | 142 | 151 | 0 | 0 | 0.09 | 7.33 | 2.5 | 13 | 0 | 0 |
+| 1847 | round-lighthouse | 60 | 2 | 2.7 | 3 | 23 | 59 | 62 | 69 | 0 | 0 | 0.05 | 1.68 | 1.2 | 0.4 | 0 | 0 |
+| 1847 | round-beacon | 60 | 2.9 | 7.7 | 12.3 | 48 | 540 | 770 | 824 | 0 | 0 | 0.2 | 0.32 | 13.7 | 0.9 | 0 | 0 |
+| 1847 | round-milkwood | 60 | 1.4 | 5.1 | 7.1 | 14 | 21 | 80 | 89 | 0 | 0 | 0.12 | 0.03 | 1.5 | 0.4 | 0 | 0 |
+| 1847 | round-wreck | 60 | 1.3 | 8.4 | 12.8 | 32 | 42 | 80 | 89 | 0 | 0 | 0.21 | 0.03 | 1.5 | 0.3 | 0 | 0 |
+| 1847 | round-boat | 60 | 1.3 | 2.6 | 2.8 | 9 | 13 | 80 | 89 | 0 | 0 | 0.05 | 0.28 | 1.5 | 0.3 | 0 | 0 |
+| 1847 | round-pool | 60 | 5.6 | 8.4 | 9.9 | 90 | 293 | 396 | 480 | 0 | 0 | 0.17 | 10.48 | 8 | 1.6 | 0 | 0 |
+| 1847 | through-penguins | 60 | 11.6 | 17.2 | 19.8 | 285 | 424 | 627 | 814 | 0 | 0 | 0.33 | 3.35 | 13.6 | 33.7 | 0 | 0 |
+| 1847 | walk-beach | 30 | 5 | 17 | 21.6 | 67 | 72 | 179 | 186 | 0 | 0 | 0.72 | 0.07 | 6.2 | 10.2 | 0 | 0 |
+| 1847 | run-beach | 30 | 5.8 | 7.3 | 7.5 | 36 | 192 | 143 | 144 | 0 | 0 | 0.25 | 0.3 | 4.8 | 24.3 | 0 | 0 |
+| 1847 | reverse | 30 | 4.2 | 5.3 | 5.4 | 23 | 34 | 138 | 140 | 0 | 0 | 0.18 | 2.87 | 4.7 | 1 | 0 | 0 |
+| 1847 | strafe-turn | 30 | 4.4 | 4.9 | 4.9 | 18 | 20 | 190 | 194 | 0 | 0 | 0.16 | 2.33 | 6.5 | 1 | 0 | 0 |
+| 1847 | stop-start | 30 | 6.3 | 6.6 | 7.6 | 100 | 181 | 206 | 236 | 0 | 0 | 0.25 | 4.43 | 7.9 | 14.1 | 0 | 0 |
+| 1847 | hop | 30 | 10 | 10.6 | 10.7 | 108 | 112 | 159 | 164 | 0 | 0 | 0.36 | 7.27 | 5.5 | 1.4 | 0 | 0 |
+| 1847 | uphill-run | 30 | 4.7 | 7.4 | 12.3 | 112 | 189 | 130 | 265 | 0 | 0 | 0.41 | 12.37 | 8.8 | 0.8 | 0 | 0 |
+| 1847 | downhill-run | 30 | 3.4 | 7.9 | 9.5 | 48 | 69 | 82 | 96 | 0 | 0 | 0.32 | 0.07 | 3.2 | 0 | 0 | 0 |
+| 1847 | into-water | 30 | 1.8 | 2.8 | 3 | 11 | 18 | 102 | 115 | 0 | 0 | 0.1 | 1.5 | 3.8 | 0.5 | 0 | 0 |
+| 1847 | swim-turn | 30 | 1.4 | 1.6 | 1.6 | 6 | 6 | 61 | 61 | 0 | 0 | 0.05 | 0.37 | 2 | 0.3 | 0 | 0 |
+| 1847 | orbit-fast | 30 | 51.3 | 61.6 | 64.8 | 683 | 758 | 1432 | 1522 | 0 | 0 | 2.16 | 3.43 | 50.7 | 0 | 0 | 0 |
+| 1847 | orbit-while-running | 30 | 9.4 | 13.4 | 15 | 138 | 160 | 284 | 301 | 0 | 0 | 0.5 | 5.1 | 10 | 26.5 | 0 | 0 |
+| 1847 | zoom | 30 | 12 | 18.8 | 25.7 | 392 | 563 | 201 | 202 | 0 | 0 | 0.86 | 3.2 | 6.7 | 11 | 0 | 0 |
+| 1847 | idle-sit | 30 | 0.1 | 0.3 | 0.5 | 0 | 2 | 6 | 7 | 0 | 0 | 0.02 | 0.07 | 0.2 | 0 | 0 | 0 |
+| 1847 | past-trunks | 30 | 10.9 | 15.8 | 27 | 297 | 394 | 852 | 934 | 0 | 0 | 0.9 | 3.83 | 31.1 | 48.2 | 0 | 0 |
+| 1847 | weave-trunks | 30 | 4.2 | 7.5 | 9 | 58 | 92 | 331 | 373 | 0 | 0 | 0.3 | 9.23 | 12.4 | 3.2 | 0 | 0 |
+| 1847 | at-boulder | 30 | 9.1 | 27.1 | 34.5 | 107 | 115 | 284 | 325 | 0 | 0 | 1.15 | 0.07 | 10.8 | 13.6 | 0 | 0 |
+| 1847 | round-boulder | 30 | 2.7 | 3.9 | 4.9 | 51 | 67 | 154 | 182 | 0 | 0 | 0.16 | 8.23 | 6.1 | 13.6 | 0 | 0 |
+| 1847 | round-lighthouse | 30 | 1.8 | 2.7 | 2.9 | 21 | 30 | 73 | 83 | 0 | 0 | 0.1 | 0.2 | 2.8 | 1.4 | 0 | 0 |
+| 1847 | round-beacon | 30 | 2.9 | 7.4 | 13.8 | 53 | 362 | 793 | 830 | 0 | 0 | 0.46 | 0.27 | 27.7 | 2.3 | 0 | 0 |
+| 1847 | round-milkwood | 30 | 1.1 | 4.8 | 6.5 | 15 | 18 | 84 | 90 | 0 | 0 | 0.22 | 0.07 | 3 | 1.1 | 0 | 0 |
+| 1847 | round-wreck | 30 | 1.1 | 7.8 | 11.4 | 30 | 39 | 84 | 90 | 0 | 0 | 0.38 | 0.07 | 3 | 0.6 | 0 | 0 |
+| 1847 | round-boat | 30 | 1.1 | 2.4 | 2.4 | 7 | 11 | 84 | 90 | 0 | 0 | 0.08 | 0.2 | 3 | 0.7 | 0 | 0 |
+| 1847 | round-pool | 30 | 4.6 | 8.3 | 11.5 | 102 | 115 | 434 | 544 | 0 | 0 | 0.38 | 10.4 | 18.1 | 5.6 | 0 | 0 |
+| 1847 | through-penguins | 30 | 9.6 | 15.1 | 18.2 | 222 | 226 | 453 | 551 | 0 | 0 | 0.61 | 5.27 | 18.4 | 28.3 | 0 | 0 |
+| 1847 | walk-beach | 120 | 4.9 | 15 | 19.3 | 147 | 739 | 181 | 186 | 0 | 0 | 0.16 | 0.02 | 1.5 | 0.6 | 0 | 0 |
+| 1847 | run-beach | 120 | 6.6 | 11.9 | 13.9 | 183 | 414 | 173 | 178 | 0 | 0 | 0.12 | 1.81 | 1.5 | 11.4 | 0 | 0 |
+| 1847 | reverse | 120 | 3.3 | 4.5 | 4.5 | 19 | 22 | 136 | 137 | 0 | 0 | 0.04 | 2.94 | 1.1 | 0.3 | 0 | 0 |
+| 1847 | strafe-turn | 120 | 3.2 | 3.4 | 3.5 | 13 | 14 | 188 | 190 | 0 | 0 | 0.03 | 0.38 | 1.6 | 0.3 | 0 | 0 |
+| 1847 | stop-start | 120 | 6.4 | 7.8 | 9.9 | 82 | 236 | 78 | 92 | 0 | 0 | 0.08 | 4.6 | 0.8 | 9.4 | 0 | 0 |
+| 1847 | hop | 120 | 10 | 10.3 | 10.7 | 140 | 208 | 170 | 176 | 0 | 0 | 0.09 | 7.16 | 1.5 | 0.6 | 0 | 0 |
+| 1847 | uphill-run | 120 | 5 | 7.6 | 16.9 | 176 | 555 | 176 | 212 | 0 | 0 | 0.14 | 3.35 | 1.8 | 6.9 | 0 | 0 |
+| 1847 | downhill-run | 120 | 2.6 | 6 | 10.7 | 67 | 116 | 102 | 181 | 0 | 0 | 0.09 | 0.02 | 1.5 | 0 | 0 | 0 |
+| 1847 | into-water | 120 | 1.1 | 2.3 | 2.7 | 7 | 19 | 57 | 115 | 0 | 0 | 0.02 | 1.49 | 1 | 0 | 0 | 0 |
+| 1847 | swim-turn | 120 | 1.1 | 1.2 | 1.2 | 4 | 4 | 59 | 60 | 0 | 0 | 0.01 | 0.33 | 0.5 | 0.1 | 0 | 0 |
+| 1847 | orbit-fast | 120 | 41.3 | 49.6 | 52.6 | 386 | 1163 | 1444 | 1533 | 0 | 0 | 0.44 | 3.43 | 12.8 | 0 | 0 | 0 |
+| 1847 | orbit-while-running | 120 | 7.5 | 12.8 | 15 | 157 | 333 | 295 | 303 | 0 | 0 | 0.13 | 1.66 | 2.5 | 1.2 | 0 | 0 |
+| 1847 | zoom | 120 | 10.8 | 20.2 | 35 | 1171 | 2294 | 167 | 171 | 0 | 0 | 0.29 | 3.17 | 1.4 | 17.4 | 0 | 0 |
+| 1847 | idle-sit | 120 | 0.1 | 0.3 | 0.6 | 1 | 2 | 3 | 3 | 0 | 0 | 0 | 0.02 | 0 | 0 | 0 | 0 |
+| 1847 | past-trunks | 120 | 13.5 | 22.3 | 30.9 | 425 | 2648 | 1056 | 1872 | 0 | 6 | 0.26 | 3.88 | 15.6 | 45.5 | 0 | 0 |
+| 1847 | weave-trunks | 120 | 4 | 6.2 | 6.8 | 50 | 113 | 328 | 361 | 0 | 0 | 0.06 | 9.06 | 3 | 1.2 | 0 | 0 |
+| 1847 | at-boulder | 120 | 8.6 | 29.7 | 40.7 | 122 | 189 | 102 | 107 | 0 | 0 | 0.34 | 0.02 | 0.9 | 0.4 | 0 | 0 |
+| 1847 | round-boulder | 120 | 1.6 | 2.2 | 2.4 | 26 | 109 | 123 | 129 | 0 | 0 | 0.02 | 11.42 | 1.1 | 0.7 | 0 | 0 |
+| 1847 | round-lighthouse | 120 | 1.9 | 2.6 | 3.1 | 32 | 170 | 73 | 82 | 0 | 0 | 0.03 | 1.87 | 0.7 | 0.3 | 0 | 0 |
+| 1847 | round-beacon | 120 | 2.4 | 5.9 | 28.5 | 136 | 2507 | 585 | 860 | 0 | 0 | 0.24 | 0.23 | 7.2 | 0.6 | 0 | 0 |
+| 1847 | round-milkwood | 120 | 1 | 5.3 | 7.4 | 16 | 21 | 81 | 88 | 0 | 0 | 0.06 | 0.02 | 0.7 | 0.4 | 0 | 0 |
 | 1847 | round-wreck | 120 | 0.9 | 8.9 | 13.5 | 34 | 43 | 81 | 88 | 0 | 0 | 0.11 | 0.02 | 0.7 | 0.2 | 0 | 0 |
-| 1847 | round-boat | 120 | 0.9 | 2.1 | 2.2 | 5 | 13 | 81 | 88 | 0 | 0 | 0.02 | 0.21 | 0.7 | 0.2 | 0 | 0 |
-| 1847 | round-pool | 120 | 4.3 | 17.1 | 641.6 | 266 | 75064 | 184 | 42766 | 2 | 2 | 5.35 | 10.74 | 356.4 | 1.1 | 0 | 0 |
-| 1847 | through-penguins | 120 | 44.4 | 143.6 | 13515.8 | 7691 | 1488305 | 3733 | 88729 | 36 | 31 | 112.63 | 5.17 | 739.4 | 35.7 | 0 | 0 |
-| 1 | walk-beach | 60 | 3.1 | 4.2 | 4.4 | 23 | 25 | 107 | 110 | 0 | 0 | 0.07 | 2.1 | 1.8 | 0.3 | 0 | 0 |
-| 1 | run-beach | 60 | 4.2 | 6.5 | 6.6 | 28 | 31 | 8 | 15 | 0 | 0 | 0.11 | 0.32 | 0.2 | 0.2 | 0 | 0 |
-| 1 | reverse | 60 | 5.7 | 7.1 | 7.2 | 37 | 47 | 138 | 139 | 0 | 0 | 0.12 | 2.93 | 2.3 | 0.4 | 0 | 0 |
-| 1 | strafe-turn | 60 | 7 | 7.4 | 7.5 | 31 | 32 | 191 | 192 | 0 | 0 | 0.12 | 2.37 | 3.2 | 0.4 | 0 | 0 |
-| 1 | stop-start | 60 | 6.2 | 6.5 | 6.6 | 46 | 56 | 12 | 17 | 0 | 0 | 0.11 | 2.32 | 0.3 | 0 | 0 | 0 |
-| 1 | hop | 60 | 10.1 | 10.3 | 10.3 | 133 | 134 | 35 | 44 | 0 | 0 | 0.17 | 6.2 | 0.7 | 0.3 | 0 | 0 |
-| 1 | uphill-run | 60 | 8.6 | 38.8 | 51.9 | 502 | 1363 | 222 | 432 | 0 | 0 | 0.86 | 7.93 | 7.2 | 0.9 | 0 | 0 |
-| 1 | downhill-run | 60 | 19.1 | 36.8 | 51.6 | 626 | 1364 | 512 | 1304 | 0 | 0 | 0.86 | 1.43 | 21.7 | 5.2 | 0 | 0 |
-| 1 | into-water | 60 | 1.8 | 3.6 | 4.3 | 16 | 57 | 90 | 119 | 0 | 0 | 0.07 | 2.1 | 2 | 0.2 | 0 | 0 |
-| 1 | swim-turn | 60 | 2.2 | 2.4 | 2.5 | 9 | 9 | 60 | 60 | 0 | 0 | 0.04 | 0.4 | 1 | 0.1 | 0 | 0 |
-| 1 | orbit-fast | 60 | 72 | 87.9 | 92.9 | 815 | 1625 | 1449 | 1524 | 0 | 0 | 1.55 | 3.43 | 25.4 | 0 | 0 | 0 |
-| 1 | orbit-while-running | 60 | 8.8 | 16.2 | 17.6 | 162 | 299 | 292 | 302 | 0 | 0 | 0.29 | 5.07 | 5 | 0.7 | 0 | 0 |
-| 1 | zoom | 60 | 15.2 | 27.3 | 44.2 | 843 | 1591 | 0 | 0 | 0 | 0 | 0.74 | 3.18 | 0 | 0 | 0 | 0 |
-| 1 | idle-sit | 60 | 0 | 0.3 | 0.7 | 1 | 2 | 0 | 0 | 0 | 0 | 0.01 | 0.03 | 0 | 0 | 0 | 0 |
-| 1 | past-trunks | 60 | 7.2 | 26.8 | 43.1 | 701 | 1128 | 1060 | 2104 | 0 | 1 | 0.72 | 2.77 | 35.1 | 6.5 | 0 | 0 |
-| 1 | weave-trunks | 60 | 23.8 | 70.5 | 506.1 | 2977 | 22721 | 2243 | 27626 | 12 | 11 | 8.44 | 5.67 | 460.4 | 5.4 | 0 | 0 |
-| 1 | at-boulder | 60 | 8.8 | 26.9 | 36.1 | 113 | 117 | 143 | 155 | 0 | 0 | 0.6 | 0.03 | 2.6 | 0.7 | 0 | 0 |
-| 1 | round-boulder | 60 | 3.2 | 6 | 6.8 | 70 | 145 | 152 | 157 | 0 | 0 | 0.11 | 11.22 | 2.6 | 5.6 | 0 | 0 |
-| 1 | round-lighthouse | 60 | 1.4 | 2.9 | 3.1 | 11 | 17 | 80 | 89 | 0 | 0 | 0.05 | 0.28 | 1.5 | 0.3 | 0 | 0 |
-| 1 | round-beacon | 60 | 2.9 | 9.4 | 13.6 | 45 | 658 | 607 | 793 | 0 | 0 | 0.23 | 0.3 | 13.2 | 0.9 | 0 | 0 |
-| 1 | round-milkwood | 60 | 1.7 | 3.5 | 9.6 | 18 | 81 | 92 | 100 | 0 | 0 | 0.16 | 0.03 | 1.7 | 0.3 | 0 | 0 |
-| 1 | round-wreck | 60 | 1.8 | 11.5 | 17 | 39 | 52 | 80 | 89 | 0 | 0 | 0.28 | 0.03 | 1.5 | 0.3 | 0 | 0 |
-| 1 | round-boat | 60 | 7.8 | 23.1 | 43.5 | 376 | 1154 | 334 | 512 | 0 | 0 | 0.73 | 11.17 | 8.5 | 0.4 | 0 | 0 |
-| 1 | round-pool | 60 | 5.6 | 10 | 15 | 95 | 164 | 183 | 202 | 0 | 0 | 0.25 | 0.03 | 3.4 | 14.3 | 0 | 0 |
-| 1 | through-penguins | 60 | 5.4 | 14.4 | 15 | 87 | 278 | 629 | 774 | 0 | 0 | 0.25 | 0.12 | 12.9 | 1.7 | 0 | 0 |
+| 1847 | round-boat | 120 | 0.9 | 2 | 2.2 | 5 | 13 | 81 | 88 | 0 | 0 | 0.02 | 0.2 | 0.7 | 0.2 | 0 | 0 |
+| 1847 | round-pool | 120 | 4.3 | 7.3 | 7.8 | 48 | 113 | 495 | 652 | 0 | 0 | 0.06 | 10.57 | 5.4 | 1.2 | 0 | 0 |
+| 1847 | through-penguins | 120 | 11 | 16 | 21.3 | 293 | 498 | 984 | 1271 | 0 | 0 | 0.18 | 5.29 | 10.6 | 35.5 | 0 | 0 |
+| 1 | walk-beach | 60 | 3.2 | 3.6 | 4.8 | 17 | 24 | 108 | 114 | 0 | 0 | 0.08 | 0.03 | 1.9 | 0.4 | 0 | 0 |
+| 1 | run-beach | 60 | 4.9 | 7.2 | 7.4 | 33 | 103 | 36 | 69 | 0 | 0 | 0.12 | 0.33 | 1.2 | 0.2 | 0 | 0 |
+| 1 | reverse | 60 | 5 | 6.4 | 6.4 | 20 | 21 | 138 | 139 | 0 | 0 | 0.11 | 2.93 | 2.3 | 0.5 | 0 | 0 |
+| 1 | strafe-turn | 60 | 5.9 | 6.3 | 6.3 | 30 | 33 | 191 | 192 | 0 | 0 | 0.11 | 2.37 | 3.2 | 0.4 | 0 | 0 |
+| 1 | stop-start | 60 | 6.2 | 6.5 | 6.6 | 39 | 87 | 65 | 87 | 0 | 0 | 0.11 | 2.32 | 1.5 | 0 | 0 | 0 |
+| 1 | hop | 60 | 10.1 | 10.3 | 10.4 | 133 | 134 | 115 | 115 | 0 | 0 | 0.17 | 2.2 | 1.9 | 0.3 | 0 | 0 |
+| 1 | uphill-run | 60 | 5.6 | 7.6 | 10.7 | 98 | 203 | 132 | 190 | 0 | 0 | 0.18 | 15.15 | 3.2 | 0.7 | 0 | 0 |
+| 1 | downhill-run | 60 | 6 | 9.3 | 11.1 | 143 | 229 | 176 | 260 | 0 | 0 | 0.18 | 1.58 | 4.3 | 1 | 0 | 0 |
+| 1 | into-water | 60 | 2.4 | 3.4 | 4.6 | 18 | 211 | 110 | 218 | 0 | 0 | 0.08 | 0.03 | 3.6 | 0.3 | 0 | 0 |
+| 1 | swim-turn | 60 | 1.8 | 2 | 2.2 | 7 | 7 | 60 | 60 | 0 | 0 | 0.04 | 0.4 | 1 | 0.1 | 0 | 0 |
+| 1 | orbit-fast | 60 | 63.6 | 77.8 | 82.1 | 633 | 1429 | 1449 | 1524 | 0 | 0 | 1.37 | 3.43 | 25.4 | 0 | 0 | 0 |
+| 1 | orbit-while-running | 60 | 8.7 | 16.1 | 17.4 | 158 | 270 | 292 | 302 | 0 | 0 | 0.29 | 5.07 | 5 | 0.7 | 0 | 0 |
+| 1 | zoom | 60 | 13.2 | 23.7 | 38.3 | 731 | 1379 | 0 | 0 | 0 | 0 | 0.64 | 3.18 | 0 | 0 | 0 | 0 |
+| 1 | idle-sit | 60 | 0.3 | 0.6 | 1 | 1 | 5 | 17 | 17 | 0 | 0 | 0.02 | 0.03 | 0.3 | 0 | 0 | 0 |
+| 1 | past-trunks | 60 | 5.7 | 11.2 | 20 | 187 | 767 | 816 | 1067 | 0 | 0 | 0.33 | 0.22 | 17.8 | 5.9 | 0 | 0 |
+| 1 | weave-trunks | 60 | 8.2 | 14.7 | 21.3 | 326 | 811 | 866 | 1568 | 0 | 0 | 0.35 | 5.98 | 26.1 | 3.7 | 0 | 0 |
+| 1 | at-boulder | 60 | 8.6 | 26.9 | 36.1 | 113 | 138 | 143 | 155 | 0 | 0 | 0.6 | 0.03 | 2.6 | 0.7 | 0 | 0 |
+| 1 | round-boulder | 60 | 2.8 | 5.4 | 6.1 | 65 | 131 | 152 | 157 | 0 | 0 | 0.1 | 11.22 | 2.6 | 6.3 | 0 | 0 |
+| 1 | round-lighthouse | 60 | 1.3 | 2.6 | 2.8 | 10 | 17 | 80 | 89 | 0 | 0 | 0.05 | 0.28 | 1.5 | 0.3 | 0 | 0 |
+| 1 | round-beacon | 60 | 2.9 | 7.7 | 12.3 | 49 | 522 | 768 | 822 | 0 | 0 | 0.21 | 0.32 | 13.7 | 0.9 | 0 | 0 |
+| 1 | round-milkwood | 60 | 1.5 | 5.3 | 9.3 | 27 | 86 | 100 | 115 | 0 | 0 | 0.15 | 0.03 | 1.9 | 0.4 | 0 | 0 |
+| 1 | round-wreck | 60 | 1.7 | 11.5 | 17 | 39 | 52 | 80 | 89 | 0 | 0 | 0.28 | 0.03 | 1.5 | 0.3 | 0 | 0 |
+| 1 | round-boat | 60 | 5.9 | 8.7 | 11.3 | 49 | 155 | 396 | 457 | 0 | 0 | 0.19 | 0.03 | 7.6 | 0.7 | 0 | 0 |
+| 1 | round-pool | 60 | 5 | 10 | 15 | 88 | 153 | 183 | 202 | 0 | 0 | 0.25 | 0.03 | 3.4 | 16 | 0 | 0 |
+| 1 | through-penguins | 60 | 4.1 | 6.5 | 8.8 | 83 | 208 | 195 | 690 | 0 | 0 | 0.15 | 1.43 | 11.5 | 1.4 | 0 | 0 |
 | 42 | walk-beach | 60 | 1 | 2.2 | 2.3 | 12 | 20 | 0 | 0 | 0 | 0 | 0.04 | 0.18 | 0 | 0 | 0 | 0 |
-| 42 | run-beach | 60 | 4.9 | 6.3 | 6.4 | 37 | 55 | 105 | 108 | 0 | 0 | 0.11 | 1.57 | 1.8 | 0.8 | 0 | 0 |
-| 42 | reverse | 60 | 5.7 | 7.1 | 7.2 | 23 | 23 | 138 | 139 | 0 | 0 | 0.12 | 2.93 | 2.3 | 0.4 | 0 | 0 |
-| 42 | strafe-turn | 60 | 7 | 7.4 | 7.5 | 30 | 32 | 191 | 192 | 0 | 0 | 0.12 | 2.37 | 3.2 | 0.4 | 0 | 0 |
-| 42 | stop-start | 60 | 6.2 | 6.5 | 6.6 | 46 | 56 | 12 | 17 | 0 | 0 | 0.11 | 2.32 | 0.3 | 0 | 0 | 0 |
-| 42 | hop | 60 | 10.1 | 10.3 | 10.3 | 133 | 134 | 35 | 44 | 0 | 0 | 0.17 | 6.2 | 0.7 | 0.3 | 0 | 0 |
-| 42 | uphill-run | 60 | 7.8 | 39.4 | 52.3 | 475 | 1363 | 152 | 279 | 0 | 0 | 0.87 | 7.02 | 4.6 | 1.2 | 0 | 0 |
-| 42 | downhill-run | 60 | 11.2 | 38.2 | 51.6 | 475 | 1364 | 424 | 474 | 0 | 0 | 0.86 | 1.32 | 7.9 | 1.5 | 0 | 0 |
-| 42 | into-water | 60 | 1.9 | 3.6 | 4.3 | 16 | 91 | 86 | 109 | 0 | 0 | 0.07 | 2.1 | 1.8 | 0.2 | 0 | 0 |
-| 42 | swim-turn | 60 | 2.2 | 2.4 | 2.5 | 9 | 9 | 60 | 60 | 0 | 0 | 0.04 | 0.4 | 1 | 0.1 | 0 | 0 |
-| 42 | orbit-fast | 60 | 72 | 87.9 | 92.9 | 815 | 1625 | 1449 | 1524 | 0 | 0 | 1.55 | 3.43 | 25.4 | 0 | 0 | 0 |
-| 42 | orbit-while-running | 60 | 8.8 | 16.2 | 17.5 | 161 | 299 | 292 | 302 | 0 | 0 | 0.29 | 5.07 | 5 | 0.7 | 0 | 0 |
-| 42 | zoom | 60 | 15.2 | 27.3 | 44.2 | 843 | 1591 | 0 | 0 | 0 | 0 | 0.74 | 3.18 | 0 | 0 | 0 | 0 |
-| 42 | idle-sit | 60 | 0 | 0.3 | 0.7 | 1 | 2 | 0 | 0 | 0 | 0 | 0.01 | 0.03 | 0 | 0 | 0 | 0 |
-| 42 | past-trunks | 60 | 23.4 | 38.8 | 46 | 818 | 1259 | 696 | 987 | 0 | 0 | 0.77 | 3.4 | 16.4 | 21.7 | 0 | 0 |
-| 42 | weave-trunks | 60 | 9.1 | 37.8 | 45 | 394 | 1242 | 739 | 2151 | 0 | 3 | 0.75 | 13.82 | 35.9 | 2.7 | 0 | 0 |
-| 42 | at-boulder | 60 | 8.1 | 27.9 | 37.5 | 115 | 149 | 161 | 168 | 0 | 0 | 0.62 | 0.03 | 2.8 | 0.8 | 0 | 0 |
-| 42 | round-boulder | 60 | 3.1 | 4.1 | 4.8 | 59 | 139 | 132 | 145 | 0 | 0 | 0.08 | 11.53 | 2.4 | 1.8 | 0 | 0 |
-| 42 | round-lighthouse | 60 | 4.4 | 6.6 | 8.1 | 68 | 159 | 191 | 211 | 0 | 0 | 0.13 | 9.85 | 3.5 | 4.4 | 0 | 0 |
-| 42 | round-beacon | 60 | 1.8 | 4.9 | 6.5 | 33 | 122 | 208 | 285 | 0 | 0 | 0.11 | 0.48 | 4.8 | 0.8 | 0 | 0 |
-| 42 | round-milkwood | 60 | 14.3 | 4951.7 | 7786.6 | 295906 | 467110 | 138218 | 161090 | 17 | 16 | 129.78 | 3.57 | 2684.8 | 1.6 | 0 | 0 |
-| 42 | round-wreck | 60 | 9.8 | 18.5 | 43.8 | 293 | 1151 | 90 | 251 | 0 | 0 | 0.73 | 0.62 | 4.2 | 0.3 | 0 | 0 |
-| 42 | round-boat | 60 | 1.5 | 3.2 | 3.4 | 9 | 11 | 80 | 89 | 0 | 0 | 0.06 | 0.27 | 1.5 | 0.3 | 0 | 0 |
-| 42 | round-pool | 60 | 1.6 | 8.6 | 12.6 | 28 | 39 | 80 | 89 | 0 | 0 | 0.21 | 0.03 | 1.5 | 0.3 | 0 | 0 |
-| 42 | through-penguins | 60 | 8.1 | 10.7 | 11.4 | 182 | 315 | 283 | 305 | 0 | 0 | 0.19 | 2.8 | 5.1 | 22.1 | 0 | 0 |
+| 42 | run-beach | 60 | 5.1 | 6.4 | 6.5 | 42 | 160 | 105 | 108 | 0 | 0 | 0.11 | 1.57 | 1.8 | 0.9 | 0 | 0 |
+| 42 | reverse | 60 | 5 | 6.4 | 6.4 | 20 | 21 | 138 | 139 | 0 | 0 | 0.11 | 2.93 | 2.3 | 0.5 | 0 | 0 |
+| 42 | strafe-turn | 60 | 5.9 | 6.3 | 6.3 | 25 | 26 | 191 | 192 | 0 | 0 | 0.11 | 2.37 | 3.2 | 0.4 | 0 | 0 |
+| 42 | stop-start | 60 | 6.2 | 6.5 | 6.6 | 39 | 86 | 65 | 87 | 0 | 0 | 0.11 | 2.32 | 1.5 | 0 | 0 | 0 |
+| 42 | hop | 60 | 10.1 | 10.3 | 10.4 | 133 | 134 | 115 | 115 | 0 | 0 | 0.17 | 2.2 | 1.9 | 0.3 | 0 | 0 |
+| 42 | uphill-run | 60 | 5.5 | 7.6 | 11.1 | 132 | 241 | 124 | 150 | 0 | 0 | 0.18 | 12.53 | 2.5 | 1.1 | 0 | 0 |
+| 42 | downhill-run | 60 | 4.8 | 6.9 | 10.5 | 123 | 289 | 131 | 139 | 0 | 0 | 0.18 | 1.52 | 2.3 | 1.1 | 0 | 0 |
+| 42 | into-water | 60 | 2.4 | 3.4 | 4.6 | 18 | 197 | 110 | 216 | 0 | 0 | 0.08 | 0.03 | 3.6 | 0.3 | 0 | 0 |
+| 42 | swim-turn | 60 | 1.8 | 2 | 2.2 | 7 | 7 | 60 | 60 | 0 | 0 | 0.04 | 0.4 | 1 | 0.1 | 0 | 0 |
+| 42 | orbit-fast | 60 | 63.6 | 77.8 | 82.1 | 635 | 1429 | 1449 | 1524 | 0 | 0 | 1.37 | 3.43 | 25.4 | 0 | 0 | 0 |
+| 42 | orbit-while-running | 60 | 8.7 | 16.1 | 17.4 | 158 | 270 | 292 | 302 | 0 | 0 | 0.29 | 5.07 | 5 | 0.7 | 0 | 0 |
+| 42 | zoom | 60 | 13.2 | 23.7 | 38.3 | 731 | 1379 | 0 | 0 | 0 | 0 | 0.64 | 3.18 | 0 | 0 | 0 | 0 |
+| 42 | idle-sit | 60 | 0.3 | 0.6 | 1 | 1 | 5 | 17 | 17 | 0 | 0 | 0.02 | 0.03 | 0.3 | 0 | 0 | 0 |
+| 42 | past-trunks | 60 | 9 | 15.7 | 21.5 | 330 | 486 | 721 | 814 | 0 | 0 | 0.36 | 8.75 | 13.6 | 22 | 0 | 0 |
+| 42 | weave-trunks | 60 | 7.5 | 10.8 | 13.4 | 79 | 160 | 774 | 899 | 0 | 0 | 0.22 | 13.92 | 15 | 2.7 | 0 | 0 |
+| 42 | at-boulder | 60 | 8 | 27.9 | 37.5 | 119 | 150 | 161 | 168 | 0 | 0 | 0.62 | 0.03 | 2.8 | 0.9 | 0 | 0 |
+| 42 | round-boulder | 60 | 2.8 | 3.7 | 4.5 | 59 | 120 | 132 | 145 | 0 | 0 | 0.07 | 10.38 | 2.4 | 2 | 0 | 0 |
+| 42 | round-lighthouse | 60 | 3.9 | 5.7 | 7.1 | 62 | 143 | 191 | 211 | 0 | 0 | 0.12 | 9.85 | 3.5 | 5 | 0 | 0 |
+| 42 | round-beacon | 60 | 1.9 | 4.2 | 8.4 | 55 | 366 | 247 | 595 | 0 | 0 | 0.14 | 0.5 | 9.9 | 0.7 | 0 | 0 |
+| 42 | round-milkwood | 60 | 7.4 | 20 | 3096.2 | 691 | 183940 | 783 | 169821 | 5 | 5 | 51.6 | 4.28 | 2830.4 | 0.3 | 0 | 0 |
+| 42 | round-wreck | 60 | 3 | 12.3 | 18.5 | 45 | 59 | 83 | 89 | 0 | 0 | 0.31 | 0.03 | 1.5 | 0.3 | 0 | 0 |
+| 42 | round-boat | 60 | 1.4 | 3.1 | 3.2 | 8 | 10 | 80 | 89 | 0 | 0 | 0.05 | 0.03 | 1.5 | 0.3 | 0 | 0 |
+| 42 | round-pool | 60 | 1.4 | 8.6 | 12.6 | 28 | 39 | 80 | 89 | 0 | 0 | 0.21 | 0.03 | 1.5 | 0.3 | 0 | 0 |
+| 42 | through-penguins | 60 | 7.6 | 10.3 | 11.4 | 178 | 296 | 283 | 305 | 0 | 0 | 0.19 | 1.23 | 5.1 | 24.7 | 0 | 0 |
 | 128 | walk-beach | 60 | 1.3 | 2.5 | 2.6 | 7 | 8 | 1 | 1 | 0 | 0 | 0.04 | 0.17 | 0 | 0 | 0 | 0 |
-| 128 | run-beach | 60 | 4.9 | 6.3 | 6.4 | 46 | 56 | 105 | 108 | 0 | 0 | 0.11 | 1.57 | 1.8 | 0.8 | 0 | 0 |
-| 128 | reverse | 60 | 5.7 | 7.1 | 7.2 | 23 | 23 | 138 | 139 | 0 | 0 | 0.12 | 2.93 | 2.3 | 0.4 | 0 | 0 |
-| 128 | strafe-turn | 60 | 7 | 7.4 | 7.5 | 30 | 32 | 191 | 192 | 0 | 0 | 0.12 | 2.37 | 3.2 | 0.4 | 0 | 0 |
-| 128 | stop-start | 60 | 6.2 | 6.5 | 6.6 | 46 | 56 | 12 | 17 | 0 | 0 | 0.11 | 2.32 | 0.3 | 0 | 0 | 0 |
-| 128 | hop | 60 | 10.1 | 10.3 | 10.3 | 133 | 134 | 34 | 43 | 0 | 0 | 0.17 | 6.2 | 0.7 | 0.3 | 0 | 0 |
-| 128 | uphill-run | 60 | 5.5 | 26.5 | 52 | 469 | 1361 | 107 | 555 | 0 | 0 | 0.87 | 11.78 | 9.3 | 1.9 | 0 | 0 |
-| 128 | downhill-run | 60 | 6 | 24.6 | 51.5 | 391 | 1363 | 31 | 287 | 0 | 0 | 0.86 | 1.83 | 4.8 | 0 | 0 | 0 |
-| 128 | into-water | 60 | 1.8 | 3.9 | 7.8 | 19 | 66 | 84 | 109 | 0 | 0 | 0.13 | 0.03 | 1.8 | 0.2 | 0 | 0 |
-| 128 | swim-turn | 60 | 2.2 | 2.4 | 2.5 | 9 | 9 | 60 | 60 | 0 | 0 | 0.04 | 0.4 | 1 | 0.1 | 0 | 0 |
-| 128 | orbit-fast | 60 | 72 | 87.9 | 92.9 | 815 | 1625 | 1449 | 1524 | 0 | 0 | 1.55 | 3.43 | 25.4 | 0 | 0 | 0 |
-| 128 | orbit-while-running | 60 | 8.8 | 16.2 | 17.5 | 162 | 299 | 292 | 302 | 0 | 0 | 0.29 | 5.07 | 5 | 0.7 | 0 | 0 |
-| 128 | zoom | 60 | 15.2 | 27.3 | 44.2 | 843 | 1591 | 0 | 0 | 0 | 0 | 0.74 | 3.18 | 0 | 0 | 0 | 0 |
-| 128 | idle-sit | 60 | 0 | 0.3 | 0.7 | 1 | 2 | 0 | 0 | 0 | 0 | 0.01 | 0.03 | 0 | 0 | 0 | 0 |
-| 128 | past-trunks | 60 | 26.5 | 604.8 | 3455.3 | 7249 | 207299 | 729 | 1431 | 11 | 0 | 57.59 | 9.07 | 23.9 | 2.4 | 0 | 0 |
-| 128 | weave-trunks | 60 | 7.3 | 36.7 | 44 | 339 | 1410 | 918 | 2080 | 0 | 2 | 0.73 | 4.18 | 34.7 | 4.8 | 0 | 0 |
-| 128 | at-boulder | 60 | 8.4 | 28.1 | 37.6 | 113 | 122 | 133 | 146 | 0 | 0 | 0.63 | 0.03 | 2.4 | 3.8 | 0 | 0 |
-| 128 | round-boulder | 60 | 2.2 | 4.7 | 5.2 | 28 | 93 | 154 | 169 | 0 | 0 | 0.09 | 11.92 | 2.8 | 0.7 | 0 | 0 |
-| 128 | round-lighthouse | 60 | 3.4 | 4.7 | 5.6 | 37 | 115 | 132 | 143 | 0 | 0 | 0.09 | 11.88 | 2.4 | 1.4 | 0 | 0 |
-| 128 | round-beacon | 60 | 1.8 | 4.8 | 6.5 | 32 | 130 | 216 | 282 | 0 | 0 | 0.11 | 0.48 | 4.7 | 0.8 | 0 | 0 |
-| 128 | round-milkwood | 60 | 2.3 | 9.6 | 945 | 336 | 56111 | 272 | 659 | 4 | 0 | 15.75 | 10.3 | 11 | 0.6 | 0 | 0 |
-| 128 | round-wreck | 60 | 11.5 | 28 | 43.6 | 330 | 1154 | 89 | 222 | 0 | 0 | 0.73 | 9.58 | 3.7 | 0.3 | 0 | 0 |
-| 128 | round-boat | 60 | 5.5 | 14.7 | 43.7 | 290 | 1153 | 171 | 214 | 0 | 0 | 0.73 | 1.25 | 3.6 | 0.2 | 0 | 0 |
-| 128 | round-pool | 60 | 6 | 16.8 | 43 | 325 | 1153 | 191 | 196 | 0 | 0 | 0.72 | 11.55 | 3.3 | 5.2 | 0 | 0 |
-| 128 | through-penguins | 60 | 6.3 | 9.1 | 11.8 | 133 | 334 | 101 | 104 | 0 | 0 | 0.2 | 3.62 | 1.7 | 5.3 | 0 | 0 |
+| 128 | run-beach | 60 | 5.1 | 6.4 | 6.5 | 47 | 113 | 105 | 108 | 0 | 0 | 0.11 | 1.57 | 1.8 | 0.9 | 0 | 0 |
+| 128 | reverse | 60 | 5 | 6.4 | 6.4 | 20 | 21 | 138 | 139 | 0 | 0 | 0.11 | 2.93 | 2.3 | 0.5 | 0 | 0 |
+| 128 | strafe-turn | 60 | 5.9 | 6.3 | 6.3 | 25 | 26 | 191 | 192 | 0 | 0 | 0.11 | 2.37 | 3.2 | 0.4 | 0 | 0 |
+| 128 | stop-start | 60 | 6.2 | 6.5 | 6.6 | 39 | 87 | 65 | 87 | 0 | 0 | 0.11 | 2.32 | 1.5 | 0 | 0 | 0 |
+| 128 | hop | 60 | 10.1 | 10.3 | 10.4 | 133 | 134 | 115 | 115 | 0 | 0 | 0.17 | 2.2 | 1.9 | 0.3 | 0 | 0 |
+| 128 | uphill-run | 60 | 5.5 | 8.4 | 10.9 | 135 | 218 | 132 | 165 | 0 | 0 | 0.18 | 12.02 | 2.8 | 1 | 0 | 0 |
+| 128 | downhill-run | 60 | 4 | 6.7 | 10.2 | 94 | 215 | 78 | 97 | 0 | 0 | 0.17 | 2.03 | 1.6 | 0.1 | 0 | 0 |
+| 128 | into-water | 60 | 2.5 | 3.5 | 4.6 | 22 | 176 | 110 | 212 | 0 | 0 | 0.08 | 0.03 | 3.5 | 0.2 | 0 | 0 |
+| 128 | swim-turn | 60 | 1.8 | 2 | 2.2 | 7 | 7 | 60 | 60 | 0 | 0 | 0.04 | 0.4 | 1 | 0.1 | 0 | 0 |
+| 128 | orbit-fast | 60 | 63.6 | 77.8 | 82.1 | 637 | 1429 | 1449 | 1524 | 0 | 0 | 1.37 | 3.43 | 25.4 | 0 | 0 | 0 |
+| 128 | orbit-while-running | 60 | 8.7 | 16.1 | 17.4 | 158 | 270 | 292 | 302 | 0 | 0 | 0.29 | 5.07 | 5 | 0.7 | 0 | 0 |
+| 128 | zoom | 60 | 13.2 | 23.7 | 38.3 | 731 | 1379 | 0 | 0 | 0 | 0 | 0.64 | 3.18 | 0 | 0 | 0 | 0 |
+| 128 | idle-sit | 60 | 0.3 | 0.6 | 1 | 1 | 5 | 17 | 17 | 0 | 0 | 0.02 | 0.03 | 0.3 | 0 | 0 | 0 |
+| 128 | past-trunks | 60 | 11.2 | 22.6 | 145 | 575 | 6208 | 853 | 4161 | 2 | 2 | 2.42 | 9.13 | 69.4 | 2.7 | 0 | 0 |
+| 128 | weave-trunks | 60 | 4.7 | 6.7 | 8.2 | 45 | 109 | 522 | 571 | 0 | 0 | 0.14 | 0.03 | 9.5 | 9.7 | 0 | 0 |
+| 128 | at-boulder | 60 | 8.4 | 28.1 | 37.6 | 113 | 187 | 133 | 146 | 0 | 0 | 0.63 | 0.03 | 2.4 | 4.2 | 0 | 0 |
+| 128 | round-boulder | 60 | 2.2 | 4.1 | 4.4 | 24 | 93 | 154 | 169 | 0 | 0 | 0.07 | 11.92 | 2.8 | 0.7 | 0 | 0 |
+| 128 | round-lighthouse | 60 | 3 | 4.4 | 5 | 35 | 115 | 132 | 143 | 0 | 0 | 0.08 | 11.88 | 2.4 | 1.5 | 0 | 0 |
+| 128 | round-beacon | 60 | 1.9 | 4.2 | 8.4 | 63 | 352 | 262 | 594 | 0 | 0 | 0.14 | 0.5 | 9.9 | 0.7 | 0 | 0 |
+| 128 | round-milkwood | 60 | 1.8 | 4.4 | 7.8 | 99 | 225 | 351 | 695 | 0 | 0 | 0.13 | 0.08 | 11.6 | 0.7 | 0 | 0 |
+| 128 | round-wreck | 60 | 2.5 | 19.7 | 29.5 | 72 | 93 | 80 | 89 | 0 | 0 | 0.49 | 0.03 | 1.5 | 0.3 | 0 | 0 |
+| 128 | round-boat | 60 | 2.2 | 2.7 | 2.7 | 16 | 28 | 80 | 89 | 0 | 0 | 0.04 | 2.5 | 1.5 | 0.3 | 0 | 0 |
+| 128 | round-pool | 60 | 5.2 | 7.9 | 10 | 77 | 233 | 344 | 345 | 0 | 0 | 0.17 | 11.4 | 5.7 | 5.8 | 0 | 0 |
+| 128 | through-penguins | 60 | 6.2 | 9.1 | 11.9 | 132 | 335 | 101 | 104 | 0 | 0 | 0.2 | 3.62 | 1.7 | 5.7 | 0 | 0 |
 | 755 | walk-beach | 60 | 5.8 | 22.3 | 28.1 | 79 | 91 | 0 | 0 | 0 | 0 | 0.47 | 0.03 | 0 | 0 | 0 | 0 |
-| 755 | run-beach | 60 | 4.3 | 6.5 | 6.6 | 50 | 57 | 8 | 13 | 0 | 0 | 0.11 | 0.32 | 0.2 | 0.3 | 0 | 0 |
-| 755 | reverse | 60 | 5.7 | 7.1 | 7.2 | 26 | 39 | 138 | 139 | 0 | 0 | 0.12 | 2.93 | 2.3 | 0.4 | 0 | 0 |
-| 755 | strafe-turn | 60 | 7 | 7.4 | 7.5 | 30 | 32 | 191 | 192 | 0 | 0 | 0.12 | 2.37 | 3.2 | 0.4 | 0 | 0 |
-| 755 | stop-start | 60 | 6.2 | 6.6 | 7.1 | 47 | 56 | 12 | 17 | 0 | 0 | 0.12 | 6.33 | 0.3 | 0 | 0 | 0 |
-| 755 | hop | 60 | 10.1 | 10.3 | 10.3 | 133 | 134 | 35 | 44 | 0 | 0 | 0.17 | 6.2 | 0.7 | 0.2 | 0 | 0 |
-| 755 | uphill-run | 60 | 19.3 | 48.8 | 53.1 | 815 | 1398 | 293 | 1474 | 0 | 0 | 0.88 | 10.98 | 24.6 | 19 | 0 | 0 |
-| 755 | downhill-run | 60 | 7.6 | 18.5 | 29.4 | 232 | 663 | 793 | 1180 | 0 | 0 | 0.49 | 1.48 | 19.7 | 26.8 | 0 | 0 |
-| 755 | into-water | 60 | 3 | 5 | 6.3 | 30 | 63 | 120 | 155 | 0 | 0 | 0.1 | 5.12 | 2.6 | 0.4 | 0 | 0 |
-| 755 | swim-turn | 60 | 2.2 | 2.4 | 2.5 | 9 | 9 | 60 | 60 | 0 | 0 | 0.04 | 0.4 | 1 | 0.1 | 0 | 0 |
-| 755 | orbit-fast | 60 | 72 | 87.9 | 92.9 | 814 | 1625 | 1449 | 1524 | 0 | 0 | 1.55 | 3.43 | 25.4 | 0 | 0 | 0 |
-| 755 | orbit-while-running | 60 | 15.5 | 90.5 | 409.4 | 7550 | 23127 | 1471 | 6692 | 7 | 4 | 6.82 | 2.18 | 111.5 | 0.7 | 0 | 0 |
-| 755 | zoom | 60 | 15.2 | 27.3 | 44.2 | 843 | 1591 | 0 | 0 | 0 | 0 | 0.74 | 3.18 | 0 | 0 | 0 | 0 |
-| 755 | idle-sit | 60 | 0 | 0.3 | 0.7 | 1 | 2 | 0 | 0 | 0 | 0 | 0.01 | 0.03 | 0 | 0 | 0 | 0 |
-| 755 | past-trunks | 60 | 18.8 | 33.4 | 41.8 | 508 | 1122 | 615 | 744 | 0 | 0 | 0.7 | 8.05 | 12.4 | 32.3 | 0 | 0 |
-| 755 | weave-trunks | 60 | 5.8 | 12.5 | 28.5 | 199 | 624 | 512 | 735 | 0 | 0 | 0.47 | 0.83 | 12.2 | 1.2 | 0 | 0 |
-| 755 | at-boulder | 60 | 8.3 | 21 | 28.1 | 111 | 148 | 137 | 152 | 0 | 0 | 0.47 | 0.03 | 2.5 | 0.4 | 0 | 0 |
-| 755 | round-boulder | 60 | 5.3 | 6.5 | 6.7 | 61 | 130 | 181 | 185 | 0 | 0 | 0.11 | 9.88 | 3.1 | 9.5 | 0 | 0 |
-| 755 | round-lighthouse | 60 | 1.3 | 2.7 | 2.9 | 10 | 17 | 76 | 83 | 0 | 0 | 0.05 | 0.3 | 1.4 | 0.2 | 0 | 0 |
-| 755 | round-beacon | 60 | 2.6 | 6.3 | 7.4 | 46 | 163 | 244 | 288 | 0 | 0 | 0.12 | 0.5 | 4.8 | 0.5 | 0 | 0 |
-| 755 | round-milkwood | 60 | 11.1 | 216.7 | 2076.9 | 15531 | 124459 | 2580 | 55076 | 10 | 13 | 34.62 | 7.73 | 917.9 | 0.4 | 0 | 0 |
-| 755 | round-wreck | 60 | 2.5 | 18.4 | 27.7 | 67 | 88 | 80 | 89 | 0 | 0 | 0.46 | 0.03 | 1.5 | 0.3 | 0 | 0 |
-| 755 | round-boat | 60 | 1.5 | 5.1 | 7.1 | 12 | 21 | 80 | 89 | 0 | 0 | 0.12 | 0.03 | 1.5 | 0.3 | 0 | 0 |
-| 755 | round-pool | 60 | 3 | 3.8 | 4.9 | 54 | 101 | 92 | 101 | 0 | 0 | 0.08 | 6.62 | 1.7 | 8.9 | 0 | 0 |
-| 755 | through-penguins | 60 | 4.3 | 6.5 | 15.2 | 185 | 362 | 160 | 168 | 0 | 0 | 0.25 | 2.52 | 2.8 | 25.3 | 0 | 0 |
+| 755 | run-beach | 60 | 5.4 | 6.6 | 17.9 | 198 | 679 | 64 | 310 | 0 | 0 | 0.3 | 2.43 | 5.2 | 0.3 | 0 | 0 |
+| 755 | reverse | 60 | 5 | 6.4 | 6.4 | 20 | 21 | 138 | 139 | 0 | 0 | 0.11 | 2.93 | 2.3 | 0.5 | 0 | 0 |
+| 755 | strafe-turn | 60 | 6.1 | 8.9 | 13.9 | 101 | 281 | 218 | 313 | 0 | 0 | 0.23 | 4.43 | 5.2 | 0.4 | 0 | 0 |
+| 755 | stop-start | 60 | 6.3 | 6.9 | 7 | 44 | 86 | 61 | 87 | 0 | 0 | 0.12 | 6.33 | 1.5 | 0 | 0 | 0 |
+| 755 | hop | 60 | 10.1 | 10.3 | 10.4 | 133 | 134 | 115 | 115 | 0 | 0 | 0.17 | 2.2 | 1.9 | 0.3 | 0 | 0 |
+| 755 | uphill-run | 60 | 6.4 | 10.3 | 14.6 | 223 | 382 | 244 | 450 | 0 | 0 | 0.24 | 15.83 | 7.5 | 23.1 | 0 | 0 |
+| 755 | downhill-run | 60 | 6.8 | 22.7 | 29 | 201 | 428 | 643 | 1120 | 0 | 0 | 0.48 | 0.48 | 18.7 | 23.9 | 0 | 0 |
+| 755 | into-water | 60 | 3.1 | 4.5 | 7.9 | 30 | 417 | 135 | 220 | 0 | 0 | 0.13 | 9.55 | 3.7 | 0.5 | 0 | 0 |
+| 755 | swim-turn | 60 | 1.8 | 2 | 2.2 | 7 | 8 | 60 | 60 | 0 | 0 | 0.04 | 0.4 | 1 | 0.1 | 0 | 0 |
+| 755 | orbit-fast | 60 | 63.6 | 77.8 | 82.1 | 623 | 1429 | 1449 | 1524 | 0 | 0 | 1.37 | 3.43 | 25.4 | 0 | 0 | 0 |
+| 755 | orbit-while-running | 60 | 12.3 | 19 | 586.7 | 6861 | 34289 | 336 | 10423 | 3 | 3 | 9.78 | 2.2 | 173.7 | 0.7 | 0 | 0 |
+| 755 | zoom | 60 | 13.2 | 23.7 | 38.3 | 731 | 1379 | 0 | 0 | 0 | 0 | 0.64 | 3.18 | 0 | 0 | 0 | 0 |
+| 755 | idle-sit | 60 | 0.3 | 0.6 | 1 | 1 | 5 | 17 | 17 | 0 | 0 | 0.02 | 0.03 | 0.3 | 0 | 0 | 0 |
+| 755 | past-trunks | 60 | 10.9 | 17.6 | 22 | 301 | 495 | 717 | 819 | 0 | 0 | 0.37 | 8.47 | 13.7 | 24 | 0 | 0 |
+| 755 | weave-trunks | 60 | 3.1 | 7.7 | 10 | 79 | 466 | 604 | 733 | 0 | 0 | 0.17 | 0.22 | 12.2 | 1.1 | 0 | 0 |
+| 755 | at-boulder | 60 | 8.3 | 21 | 28.1 | 111 | 156 | 137 | 152 | 0 | 0 | 0.47 | 0.03 | 2.5 | 0.5 | 0 | 0 |
+| 755 | round-boulder | 60 | 4.7 | 5.9 | 6 | 58 | 121 | 181 | 185 | 0 | 0 | 0.1 | 9.87 | 3.1 | 10.7 | 0 | 0 |
+| 755 | round-lighthouse | 60 | 1.2 | 2.4 | 2.6 | 8 | 17 | 76 | 83 | 0 | 0 | 0.04 | 0.28 | 1.4 | 0.3 | 0 | 0 |
+| 755 | round-beacon | 60 | 2.1 | 5.9 | 8.6 | 59 | 300 | 354 | 590 | 0 | 0 | 0.14 | 0.53 | 9.8 | 0.6 | 0 | 0 |
+| 755 | round-milkwood | 60 | 8.1 | 20.1 | 63.7 | 654 | 2847 | 975 | 3093 | 2 | 3 | 1.06 | 7.97 | 51.5 | 0.5 | 0 | 0 |
+| 755 | round-wreck | 60 | 2.4 | 18.4 | 27.7 | 68 | 88 | 80 | 89 | 0 | 0 | 0.46 | 0.03 | 1.5 | 0.3 | 0 | 0 |
+| 755 | round-boat | 60 | 1.4 | 5.1 | 7.1 | 13 | 21 | 80 | 89 | 0 | 0 | 0.12 | 0.03 | 1.5 | 0.3 | 0 | 0 |
+| 755 | round-pool | 60 | 2.7 | 4.6 | 8.5 | 88 | 297 | 100 | 211 | 0 | 0 | 0.14 | 0.28 | 3.5 | 10 | 0 | 0 |
+| 755 | through-penguins | 60 | 4.2 | 6.4 | 15.2 | 185 | 361 | 160 | 168 | 0 | 0 | 0.25 | 2.52 | 2.8 | 26.5 | 0 | 0 |
 | 889 | walk-beach | 60 | 1 | 2.2 | 2.3 | 12 | 20 | 0 | 0 | 0 | 0 | 0.04 | 0.18 | 0 | 0 | 0 | 0 |
-| 889 | run-beach | 60 | 4.2 | 6.5 | 6.6 | 23 | 27 | 14 | 17 | 0 | 0 | 0.11 | 0.32 | 0.3 | 0.3 | 0 | 0 |
-| 889 | reverse | 60 | 5.7 | 7.1 | 7.2 | 35 | 46 | 138 | 139 | 0 | 0 | 0.12 | 2.93 | 2.3 | 0.4 | 0 | 0 |
-| 889 | strafe-turn | 60 | 7 | 7.4 | 7.5 | 30 | 32 | 191 | 192 | 0 | 0 | 0.12 | 2.37 | 3.2 | 0.4 | 0 | 0 |
-| 889 | stop-start | 60 | 5.8 | 6.5 | 6.6 | 33 | 39 | 12 | 17 | 0 | 0 | 0.11 | 0.32 | 0.3 | 0 | 0 | 0 |
-| 889 | hop | 60 | 10.1 | 10.3 | 10.3 | 133 | 134 | 37 | 46 | 0 | 0 | 0.17 | 6.2 | 0.8 | 0.2 | 0 | 0 |
-| 889 | uphill-run | 60 | 8.6 | 32.8 | 52.1 | 444 | 1355 | 181 | 260 | 0 | 0 | 0.87 | 4.55 | 4.3 | 2 | 0 | 0 |
-| 889 | downhill-run | 60 | 3 | 6.4 | 6.8 | 16 | 28 | 30 | 33 | 0 | 0 | 0.11 | 0.32 | 0.5 | 0 | 0 | 0 |
-| 889 | into-water | 60 | 1.7 | 3.9 | 7.2 | 18 | 55 | 84 | 109 | 0 | 0 | 0.12 | 0.03 | 1.8 | 0.2 | 0 | 0 |
-| 889 | swim-turn | 60 | 2.2 | 2.4 | 2.5 | 9 | 9 | 60 | 60 | 0 | 0 | 0.04 | 0.4 | 1 | 0.1 | 0 | 0 |
-| 889 | orbit-fast | 60 | 72 | 87.9 | 92.9 | 815 | 1625 | 1449 | 1524 | 0 | 0 | 1.55 | 3.43 | 25.4 | 0 | 0 | 0 |
-| 889 | orbit-while-running | 60 | 8.8 | 16.2 | 17.4 | 162 | 299 | 292 | 302 | 0 | 0 | 0.29 | 5.07 | 5 | 0.7 | 0 | 0 |
-| 889 | zoom | 60 | 15.2 | 27.3 | 44.2 | 843 | 1591 | 0 | 0 | 0 | 0 | 0.74 | 3.18 | 0 | 0 | 0 | 0 |
-| 889 | idle-sit | 60 | 0 | 0.3 | 0.7 | 1 | 2 | 0 | 0 | 0 | 0 | 0.01 | 0.03 | 0 | 0 | 0 | 0 |
-| 889 | past-trunks | 60 | 24.6 | 41.4 | 63.7 | 991 | 2050 | 909 | 2109 | 2 | 2 | 1.06 | 2.17 | 35.1 | 13.5 | 0 | 0 |
-| 889 | weave-trunks | 60 | 14.6 | 41.3 | 58 | 561 | 1337 | 1011 | 3168 | 2 | 4 | 0.97 | 11.75 | 52.8 | 4.3 | 0 | 0 |
+| 889 | run-beach | 60 | 5 | 7.6 | 7.7 | 31 | 77 | 42 | 68 | 0 | 0 | 0.13 | 0.33 | 1.1 | 0.3 | 0 | 0 |
+| 889 | reverse | 60 | 5 | 6.4 | 6.4 | 20 | 21 | 138 | 139 | 0 | 0 | 0.11 | 2.93 | 2.3 | 0.5 | 0 | 0 |
+| 889 | strafe-turn | 60 | 5.9 | 6.3 | 6.3 | 25 | 26 | 191 | 192 | 0 | 0 | 0.11 | 2.37 | 3.2 | 0.4 | 0 | 0 |
+| 889 | stop-start | 60 | 6.3 | 7.6 | 7.8 | 37 | 88 | 61 | 87 | 0 | 0 | 0.13 | 0.35 | 1.5 | 0 | 0 | 0 |
+| 889 | hop | 60 | 10.1 | 10.3 | 10.4 | 133 | 134 | 115 | 115 | 0 | 0 | 0.17 | 2.2 | 1.9 | 0.3 | 0 | 0 |
+| 889 | uphill-run | 60 | 5.3 | 7.2 | 15 | 79 | 474 | 159 | 175 | 0 | 0 | 0.25 | 4.02 | 2.9 | 3.3 | 0 | 0 |
+| 889 | downhill-run | 60 | 3.3 | 6.4 | 6.7 | 37 | 93 | 72 | 86 | 0 | 0 | 0.11 | 0.3 | 1.4 | 0 | 0 | 0 |
+| 889 | into-water | 60 | 2.4 | 3.5 | 7.3 | 16 | 382 | 111 | 210 | 0 | 0 | 0.12 | 9.22 | 3.5 | 0.2 | 0 | 0 |
+| 889 | swim-turn | 60 | 1.8 | 2 | 2.2 | 7 | 8 | 60 | 60 | 0 | 0 | 0.04 | 0.4 | 1 | 0.1 | 0 | 0 |
+| 889 | orbit-fast | 60 | 63.6 | 77.8 | 82.1 | 631 | 1429 | 1449 | 1524 | 0 | 0 | 1.37 | 3.43 | 25.4 | 0 | 0 | 0 |
+| 889 | orbit-while-running | 60 | 9.7 | 20.1 | 26 | 167 | 665 | 345 | 399 | 0 | 0 | 0.43 | 5.02 | 6.6 | 0.7 | 0 | 0 |
+| 889 | zoom | 60 | 13.2 | 23.7 | 38.3 | 731 | 1379 | 0 | 0 | 0 | 0 | 0.64 | 3.18 | 0 | 0 | 0 | 0 |
+| 889 | idle-sit | 60 | 0.3 | 0.6 | 1 | 1 | 5 | 17 | 17 | 0 | 0 | 0.02 | 0.03 | 0.3 | 0 | 0 | 0 |
+| 889 | past-trunks | 60 | 9.9 | 15.4 | 30.2 | 276 | 744 | 760 | 864 | 0 | 0 | 0.5 | 6.25 | 14.4 | 13.4 | 0 | 0 |
+| 889 | weave-trunks | 60 | 7 | 9.7 | 11.8 | 55 | 98 | 792 | 966 | 0 | 0 | 0.2 | 11.43 | 16.1 | 3.7 | 0 | 0 |
 | 889 | at-boulder | 60 | 8.1 | 28.6 | 38.4 | 113 | 125 | 0 | 4 | 0 | 0 | 0.64 | 0.03 | 0.1 | 0 | 0 | 0 |
-| 889 | round-boulder | 60 | 2.7 | 4.1 | 4.3 | 65 | 91 | 145 | 155 | 0 | 0 | 0.07 | 11.97 | 2.6 | 7.8 | 0 | 0 |
-| 889 | round-lighthouse | 60 | 1.3 | 2.7 | 2.9 | 10 | 15 | 75 | 83 | 0 | 0 | 0.05 | 0.3 | 1.4 | 0.2 | 0 | 0 |
-| 889 | round-beacon | 60 | 2.6 | 6.4 | 7.4 | 45 | 163 | 244 | 288 | 0 | 0 | 0.12 | 0.5 | 4.8 | 0.5 | 0 | 0 |
-| 889 | round-milkwood | 60 | 2.1 | 2.6 | 11.6 | 13 | 223 | 92 | 796 | 0 | 0 | 0.19 | 0.03 | 13.3 | 0.5 | 0 | 0 |
-| 889 | round-wreck | 60 | 2.9 | 21.3 | 32 | 77 | 101 | 80 | 89 | 0 | 0 | 0.53 | 0.03 | 1.5 | 0.2 | 0 | 0 |
-| 889 | round-boat | 60 | 4.3 | 5.3 | 6.2 | 47 | 111 | 164 | 173 | 0 | 0 | 0.1 | 11.07 | 2.9 | 7.5 | 0 | 0 |
-| 889 | round-pool | 60 | 1.5 | 2.9 | 3.1 | 11 | 12 | 80 | 89 | 0 | 0 | 0.05 | 0.28 | 1.5 | 0.3 | 0 | 0 |
-| 889 | through-penguins | 60 | 14.9 | 44.7 | 57.9 | 921 | 1644 | 377 | 413 | 4 | 0 | 0.97 | 9.37 | 6.9 | 15.3 | 0 | 0 |
-| 2026 | walk-beach | 60 | 6.3 | 9 | 9.7 | 41 | 115 | 190 | 195 | 0 | 0 | 0.16 | 7.83 | 3.2 | 0.8 | 0 | 0 |
-| 2026 | run-beach | 60 | 8.7 | 14.5 | 16.2 | 304 | 446 | 160 | 164 | 0 | 0 | 0.27 | 2.13 | 2.7 | 14 | 0 | 0 |
-| 2026 | reverse | 60 | 5.7 | 7.1 | 7.2 | 23 | 23 | 138 | 139 | 0 | 0 | 0.12 | 2.93 | 2.3 | 0.4 | 0 | 0 |
-| 2026 | strafe-turn | 60 | 6.9 | 7.4 | 7.5 | 30 | 32 | 190 | 192 | 0 | 0 | 0.12 | 2.37 | 3.2 | 0.4 | 0 | 0 |
-| 2026 | stop-start | 60 | 7.2 | 12.1 | 14.2 | 148 | 294 | 142 | 155 | 0 | 0 | 0.24 | 4.95 | 2.6 | 13.3 | 0 | 0 |
-| 2026 | hop | 60 | 10.1 | 10.3 | 10.3 | 133 | 135 | 3 | 3 | 0 | 0 | 0.17 | 6.2 | 0 | 0.2 | 0 | 0 |
-| 2026 | uphill-run | 60 | 21.3 | 43.9 | 51.9 | 580 | 1362 | 226 | 479 | 0 | 0 | 0.87 | 3.92 | 8 | 10.8 | 0 | 0 |
-| 2026 | downhill-run | 60 | 14.9 | 41.8 | 53.3 | 733 | 1890 | 455 | 1489 | 0 | 0 | 0.89 | 5.25 | 24.8 | 5.6 | 0 | 0 |
-| 2026 | into-water | 60 | 1.9 | 3.5 | 4.3 | 16 | 21 | 84 | 109 | 0 | 0 | 0.07 | 2.1 | 1.8 | 0.2 | 0 | 0 |
-| 2026 | swim-turn | 60 | 2.2 | 2.4 | 2.5 | 9 | 9 | 60 | 60 | 0 | 0 | 0.04 | 0.4 | 1 | 0.1 | 0 | 0 |
-| 2026 | orbit-fast | 60 | 72 | 87.9 | 92.9 | 815 | 1625 | 1449 | 1524 | 0 | 0 | 1.55 | 3.43 | 25.4 | 0 | 0 | 0 |
-| 2026 | orbit-while-running | 60 | 8.8 | 16.5 | 17.9 | 167 | 299 | 292 | 302 | 0 | 0 | 0.3 | 5.07 | 5 | 0.7 | 0 | 0 |
-| 2026 | zoom | 60 | 15.2 | 27.3 | 44.2 | 843 | 1591 | 0 | 0 | 0 | 0 | 0.74 | 3.18 | 0 | 0 | 0 | 0 |
-| 2026 | idle-sit | 60 | 0 | 0.3 | 0.7 | 1 | 2 | 0 | 0 | 0 | 0 | 0.01 | 0.03 | 0 | 0 | 0 | 0 |
-| 2026 | past-trunks | 60 | 23.8 | 43.9 | 104.8 | 1143 | 1907 | 1329 | 3764 | 4 | 2 | 1.75 | 4.68 | 62.7 | 24.2 | 0 | 0 |
-| 2026 | weave-trunks | 60 | 15.5 | 35.7 | 43.8 | 602 | 1151 | 600 | 1108 | 0 | 0 | 0.73 | 2.98 | 18.5 | 2 | 0 | 0 |
-| 2026 | at-boulder | 60 | 8.5 | 28.4 | 38.1 | 113 | 125 | 169 | 178 | 0 | 0 | 0.63 | 0.03 | 3 | 1.3 | 0 | 0 |
-| 2026 | round-boulder | 60 | 2.3 | 3.1 | 3.4 | 17 | 20 | 100 | 109 | 0 | 0 | 0.06 | 8.47 | 1.8 | 0.3 | 0 | 0 |
-| 2026 | round-lighthouse | 60 | 3.9 | 5.1 | 6.3 | 57 | 133 | 159 | 170 | 0 | 0 | 0.1 | 9.57 | 2.8 | 4.8 | 0 | 0 |
-| 2026 | round-beacon | 60 | 1.8 | 4.8 | 6.5 | 32 | 130 | 216 | 281 | 0 | 0 | 0.11 | 0.48 | 4.7 | 0.8 | 0 | 0 |
-| 2026 | round-milkwood | 60 | 12 | 53.5 | 538 | 2361 | 29629 | 1475 | 7188 | 7 | 6 | 8.97 | 5.35 | 119.8 | 0.3 | 0 | 0 |
-| 2026 | round-wreck | 60 | 1.5 | 10.5 | 15.8 | 38 | 51 | 80 | 89 | 0 | 0 | 0.26 | 0.03 | 1.5 | 0.2 | 0 | 0 |
-| 2026 | round-boat | 60 | 6.6 | 23.4 | 41.9 | 363 | 1153 | 531 | 864 | 0 | 0 | 0.7 | 7.2 | 14.4 | 0.7 | 0 | 0 |
-| 2026 | round-pool | 60 | 6 | 11.1 | 14.8 | 55 | 211 | 242 | 307 | 0 | 0 | 0.25 | 0.03 | 5.1 | 1.5 | 0 | 0 |
-| 2026 | through-penguins | 60 | 6 | 7.6 | 9.8 | 74 | 348 | 176 | 184 | 0 | 0 | 0.16 | 1.27 | 3.1 | 20.6 | 0 | 0 |
+| 889 | round-boulder | 60 | 2.9 | 6.1 | 15 | 88 | 487 | 154 | 345 | 0 | 0 | 0.25 | 11.65 | 5.7 | 8.7 | 0 | 0 |
+| 889 | round-lighthouse | 60 | 1.2 | 2.4 | 2.6 | 9 | 15 | 75 | 83 | 0 | 0 | 0.04 | 0.28 | 1.4 | 0.3 | 0 | 0 |
+| 889 | round-beacon | 60 | 2.1 | 5.9 | 8.6 | 56 | 299 | 355 | 590 | 0 | 0 | 0.14 | 0.53 | 9.8 | 0.6 | 0 | 0 |
+| 889 | round-milkwood | 60 | 1.4 | 3.1 | 7.8 | 14 | 113 | 141 | 717 | 0 | 0 | 0.13 | 0.03 | 12 | 0.7 | 0 | 0 |
+| 889 | round-wreck | 60 | 2.9 | 21.3 | 32 | 78 | 101 | 80 | 89 | 0 | 0 | 0.53 | 0.03 | 1.5 | 0.3 | 0 | 0 |
+| 889 | round-boat | 60 | 3.8 | 4.5 | 5.9 | 47 | 109 | 164 | 173 | 0 | 0 | 0.1 | 11.07 | 2.9 | 8.5 | 0 | 0 |
+| 889 | round-pool | 60 | 1.6 | 2.9 | 2.9 | 5 | 12 | 84 | 92 | 0 | 0 | 0.05 | 0.28 | 1.5 | 0.4 | 0 | 0 |
+| 889 | through-penguins | 60 | 16.9 | 30.2 | 390 | 1383 | 22531 | 1049 | 14769 | 2 | 3 | 6.5 | 9.43 | 246.2 | 26 | 0 | 0 |
+| 2026 | walk-beach | 60 | 5.8 | 8.1 | 9 | 36 | 115 | 190 | 195 | 0 | 0 | 0.15 | 7.82 | 3.2 | 0.9 | 0 | 0 |
+| 2026 | run-beach | 60 | 8.5 | 14.6 | 15.8 | 305 | 447 | 160 | 164 | 0 | 0 | 0.26 | 2.13 | 2.7 | 15.1 | 0 | 0 |
+| 2026 | reverse | 60 | 5 | 6.4 | 6.4 | 20 | 21 | 138 | 139 | 0 | 0 | 0.11 | 2.93 | 2.3 | 0.5 | 0 | 0 |
+| 2026 | strafe-turn | 60 | 5.8 | 6.2 | 6.3 | 25 | 26 | 190 | 192 | 0 | 0 | 0.11 | 2.37 | 3.2 | 0.4 | 0 | 0 |
+| 2026 | stop-start | 60 | 7.1 | 12 | 14 | 189 | 295 | 142 | 155 | 0 | 0 | 0.23 | 4.95 | 2.6 | 14.5 | 0 | 0 |
+| 2026 | hop | 60 | 10.1 | 10.4 | 10.8 | 133 | 135 | 28 | 30 | 0 | 0 | 0.18 | 1.18 | 0.5 | 0.2 | 0 | 0 |
+| 2026 | uphill-run | 60 | 6.3 | 8.5 | 11.4 | 174 | 301 | 170 | 266 | 0 | 0 | 0.19 | 6.23 | 4.4 | 24.2 | 0 | 0 |
+| 2026 | downhill-run | 60 | 6.3 | 9.3 | 13.4 | 157 | 206 | 129 | 219 | 0 | 0 | 0.22 | 5.22 | 3.6 | 1.1 | 0 | 0 |
+| 2026 | into-water | 60 | 2.2 | 3.4 | 8.8 | 14 | 472 | 109 | 185 | 0 | 0 | 0.15 | 10.55 | 3.1 | 0.3 | 0 | 0 |
+| 2026 | swim-turn | 60 | 1.8 | 2 | 2.1 | 7 | 7 | 60 | 60 | 0 | 0 | 0.04 | 0.4 | 1 | 0.1 | 0 | 0 |
+| 2026 | orbit-fast | 60 | 63.6 | 77.8 | 82.1 | 645 | 1429 | 1449 | 1524 | 0 | 0 | 1.37 | 3.43 | 25.4 | 0 | 0 | 0 |
+| 2026 | orbit-while-running | 60 | 8.9 | 16.4 | 17.7 | 158 | 270 | 292 | 302 | 0 | 0 | 0.3 | 5.07 | 5 | 0.7 | 0 | 0 |
+| 2026 | zoom | 60 | 13.2 | 23.7 | 38.3 | 731 | 1379 | 0 | 0 | 0 | 0 | 0.64 | 3.18 | 0 | 0 | 0 | 0 |
+| 2026 | idle-sit | 60 | 0.3 | 0.6 | 1 | 1 | 5 | 16 | 17 | 0 | 0 | 0.02 | 0.03 | 0.3 | 0 | 0 | 0 |
+| 2026 | past-trunks | 60 | 11.6 | 19.2 | 21.7 | 242 | 496 | 802 | 857 | 0 | 0 | 0.36 | 4.83 | 14.3 | 25.9 | 0 | 0 |
+| 2026 | weave-trunks | 60 | 5 | 10.7 | 12.9 | 76 | 164 | 545 | 690 | 0 | 0 | 0.22 | 9.97 | 11.5 | 1.7 | 0 | 0 |
+| 2026 | at-boulder | 60 | 8.4 | 28.4 | 38.1 | 113 | 127 | 169 | 178 | 0 | 0 | 0.63 | 0.03 | 3 | 1.4 | 0 | 0 |
+| 2026 | round-boulder | 60 | 2.2 | 2.7 | 2.9 | 17 | 20 | 100 | 109 | 0 | 0 | 0.05 | 8.45 | 1.8 | 0.3 | 0 | 0 |
+| 2026 | round-lighthouse | 60 | 3.6 | 4.5 | 5.9 | 60 | 133 | 159 | 170 | 0 | 0 | 0.1 | 9.57 | 2.8 | 5.4 | 0 | 0 |
+| 2026 | round-beacon | 60 | 1.9 | 4.2 | 8.4 | 63 | 351 | 262 | 594 | 0 | 0 | 0.14 | 0.5 | 9.9 | 0.7 | 0 | 0 |
+| 2026 | round-milkwood | 60 | 5.1 | 14.7 | 26.7 | 387 | 841 | 344 | 963 | 0 | 0 | 0.44 | 5.13 | 16 | 0.3 | 0 | 0 |
+| 2026 | round-wreck | 60 | 1.4 | 10.5 | 15.8 | 39 | 51 | 80 | 89 | 0 | 0 | 0.26 | 0.03 | 1.5 | 0.3 | 0 | 0 |
+| 2026 | round-boat | 60 | 6.2 | 9.9 | 12.1 | 79 | 308 | 471 | 710 | 0 | 0 | 0.2 | 7.55 | 11.8 | 0.8 | 0 | 0 |
+| 2026 | round-pool | 60 | 5.4 | 10.1 | 14.8 | 50 | 187 | 242 | 307 | 0 | 0 | 0.25 | 0.03 | 5.1 | 1.7 | 0 | 0 |
+| 2026 | through-penguins | 60 | 6.1 | 7.5 | 9.8 | 125 | 348 | 176 | 184 | 0 | 0 | 0.16 | 1.27 | 3.1 | 21.6 | 0 | 0 |
 
 ### Placement: animal homes against landmark zones (gap in metres, negative is inside)
 

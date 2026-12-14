@@ -56,7 +56,7 @@
     30,
     120
    ],
-   "message": "seal swims with only 35% of its height under water: it lies on the sea as on a rock, body dry (a swimming seal shows its head and back)",
+   "message": "seal swims with only 41% of its height under water: it lies on the sea as on a rock, body dry (a swimming seal shows its head and back)",
    "count": 9,
    "seed": 1847
   },
@@ -232,92 +232,6 @@
    "seed": 1847
   },
   {
-   "key": "teleport/seal",
-   "rule": "teleport",
-   "class": "seal",
-   "severity": 3,
-   "seeds": [
-    1847,
-    1,
-    42,
-    128,
-    755,
-    889,
-    2026
-   ],
-   "hz": [
-    60,
-    120
-   ],
-   "message": "seal jumped 1 m in one frame 4× at 60 Hz (first: instance 0 at t=88.4s, 78.7,-0.14,21.1 → 78.5,-0.13,22.1, 33 m from the eye)",
-   "at": [
-    78.5,
-    -0.13,
-    22.1
-   ],
-   "count": 8,
-   "seed": 1847
-  },
-  {
-   "key": "camera-hitch/camera:past-trunks",
-   "rule": "camera-hitch",
-   "class": "camera:past-trunks",
-   "severity": 3,
-   "seeds": [
-    1847,
-    1,
-    128,
-    889,
-    2026
-   ],
-   "hz": [
-    60,
-    120
-   ],
-   "message": "past-trunks @60 Hz: the lens jolted (over 54 m/s²) 6× (worst 1.58 m/s in one frame at t=4.55s, when the cat itself stepped 0.057 m)",
-   "count": 9,
-   "seed": 1847
-  },
-  {
-   "key": "camera-hitch/camera:round-milkwood",
-   "rule": "camera-hitch",
-   "class": "camera:round-milkwood",
-   "severity": 3,
-   "seeds": [
-    1847,
-    42,
-    128,
-    755,
-    2026
-   ],
-   "hz": [
-    30,
-    120,
-    60
-   ],
-   "message": "round-milkwood @120 Hz: the lens jolted (over 54 m/s²) 6× (worst 0.55 m/s in one frame at t=0.25s, when the cat itself stepped 0.006 m)",
-   "count": 11,
-   "seed": 1847
-  },
-  {
-   "key": "camera-hitch/camera:weave-trunks",
-   "rule": "camera-hitch",
-   "class": "camera:weave-trunks",
-   "severity": 3,
-   "seeds": [
-    1,
-    42,
-    128,
-    889
-   ],
-   "hz": [
-    60
-   ],
-   "message": "weave-trunks @60 Hz: the lens jolted (over 54 m/s²) 12× (worst 8.44 m/s in one frame at t=5.67s, when the cat itself stepped 0.014 m)",
-   "count": 6,
-   "seed": 1
-  },
-  {
    "key": "placement/penguin",
    "rule": "placement",
    "class": "penguin",
@@ -339,21 +253,36 @@
    "seed": 1847
   },
   {
-   "key": "camera-hitch/camera:through-penguins",
+   "key": "camera-bound/camera:round-milkwood",
+   "rule": "camera-bound",
+   "class": "camera:round-milkwood",
+   "severity": 3,
+   "seeds": [
+    42,
+    755
+   ],
+   "hz": [
+    60
+   ],
+   "message": "round-milkwood @60 Hz: the lens moved at 51.7 m/s (bound 15): a cut",
+   "count": 3,
+   "seed": 42
+  },
+  {
+   "key": "camera-hitch/camera:past-trunks",
    "rule": "camera-hitch",
-   "class": "camera:through-penguins",
+   "class": "camera:past-trunks",
    "severity": 3,
    "seeds": [
     1847,
-    889
+    128
    ],
    "hz": [
-    60,
-    30,
-    120
+    120,
+    60
    ],
-   "message": "through-penguins @120 Hz: the lens jolted (over 54 m/s²) 36× (worst 112.63 m/s in one frame at t=5.17s, when the cat itself stepped 0.005 m)",
-   "count": 6,
+   "message": "past-trunks @120 Hz: the view's turn rate jolted (over 1680°/s²) 6× (worst 16°/s in one frame at t=4.38s)",
+   "count": 3,
    "seed": 1847
   },
   {
@@ -397,8 +326,8 @@
    "seed": 42
   },
   {
-   "key": "camera-hitch/camera:orbit-while-running",
-   "rule": "camera-hitch",
+   "key": "camera-bound/camera:orbit-while-running",
+   "rule": "camera-bound",
    "class": "camera:orbit-while-running",
    "severity": 3,
    "seeds": [
@@ -407,9 +336,39 @@
    "hz": [
     60
    ],
-   "message": "orbit-while-running @60 Hz: the lens jolted (over 54 m/s²) 7× (worst 6.82 m/s in one frame at t=2.18s, when the cat itself stepped 0.054 m)",
+   "message": "orbit-while-running @60 Hz: the lens accelerated at 586.7 m/s² (bound 60)",
    "count": 2,
    "seed": 755
+  },
+  {
+   "key": "camera-bound/camera:past-trunks",
+   "rule": "camera-bound",
+   "class": "camera:past-trunks",
+   "severity": 3,
+   "seeds": [
+    128
+   ],
+   "hz": [
+    60
+   ],
+   "message": "past-trunks @60 Hz: the lens accelerated at 145 m/s² (bound 60)",
+   "count": 1,
+   "seed": 128
+  },
+  {
+   "key": "camera-bound/camera:through-penguins",
+   "rule": "camera-bound",
+   "class": "camera:through-penguins",
+   "severity": 3,
+   "seeds": [
+    889
+   ],
+   "hz": [
+    60
+   ],
+   "message": "through-penguins @60 Hz: the lens accelerated at 390 m/s² (bound 60)",
+   "count": 2,
+   "seed": 889
   },
   {
    "key": "pop-in/ground-detail",
@@ -607,7 +566,7 @@
     2026
    ],
    "hz": [],
-   "message": "seals in surf: answers with pose, wet but not wake, spray, sound (it leaves no mark on the water itself)",
+   "message": "seals in surf: answers with pose, wet, sound, spray but not wake (it leaves no mark on the water itself)",
    "count": 7,
    "seed": 1847
   },
@@ -720,34 +679,6 @@
    "seed": 1847
   },
   {
-   "key": "speed/seal",
-   "rule": "speed",
-   "class": "seal",
-   "severity": 2,
-   "seeds": [
-    1847,
-    1,
-    42,
-    128,
-    755,
-    889,
-    2026
-   ],
-   "hz": [
-    60,
-    30,
-    120
-   ],
-   "message": "seal reached 40.6 m/s at 60 Hz (instance 4 at t=235.55s, 75.81,0.27,25.87 → 75.83,-0.41,25.9 in one frame); a real one tops out near 8.0 m/s (11.2 drawn)",
-   "at": [
-    75.83,
-    -0.41,
-    25.9
-   ],
-   "count": 9,
-   "seed": 1847
-  },
-  {
    "key": "speed/standing-gull",
    "rule": "speed",
    "class": "standing-gull",
@@ -792,7 +723,7 @@
     30,
     120
    ],
-   "message": "oystercatcher was 3.34 m inside the ground or a rock (20.3% of frames): it walks through what the cat walks over",
+   "message": "oystercatcher was 3.34 m inside the ground or a rock (19.9% of frames): it walks through what the cat walks over",
    "at": [
     54.7,
     0.13,
@@ -824,32 +755,6 @@
    "seed": 1847
   },
   {
-   "key": "buried/seal",
-   "rule": "buried",
-   "class": "seal",
-   "severity": 2,
-   "seeds": [
-    1847,
-    1,
-    42,
-    128,
-    2026
-   ],
-   "hz": [
-    60,
-    30,
-    120
-   ],
-   "message": "seal was 4.42 m inside the ground or a rock (10.1% of frames): it walks through what the cat walks over",
-   "at": [
-    77.2,
-    -0.57,
-    25.1
-   ],
-   "count": 7,
-   "seed": 1847
-  },
-  {
    "key": "placement/tortoise",
    "rule": "placement",
    "class": "tortoise",
@@ -870,6 +775,22 @@
    ],
    "count": 5,
    "seed": 1847
+  },
+  {
+   "key": "camera-hitch/camera:round-milkwood",
+   "rule": "camera-hitch",
+   "class": "camera:round-milkwood",
+   "severity": 2,
+   "seeds": [
+    42,
+    755
+   ],
+   "hz": [
+    60
+   ],
+   "message": "round-milkwood @60 Hz: the lens jolted (over 54 m/s²) 5× (worst 51.60 m/s in one frame at t=4.28s, when the cat itself stepped 0.016 m)",
+   "count": 4,
+   "seed": 42
   },
   {
    "key": "buried/penguin",
@@ -912,21 +833,6 @@
    "seed": 755
   },
   {
-   "key": "camera-hitch/camera:downhill-run",
-   "rule": "camera-hitch",
-   "class": "camera:downhill-run",
-   "severity": 2,
-   "seeds": [
-    1847
-   ],
-   "hz": [
-    60
-   ],
-   "message": "downhill-run @60 Hz: the lens jolted (over 54 m/s²) 3× (worst 1.24 m/s in one frame at t=0.23s, when the cat itself stepped 0.029 m)",
-   "count": 2,
-   "seed": 1847
-  },
-  {
    "key": "camera-hitch/camera:orbit-fast",
    "rule": "camera-hitch",
    "class": "camera:orbit-fast",
@@ -937,39 +843,54 @@
    "hz": [
     60
    ],
-   "message": "orbit-fast @60 Hz: the view's turn rate jolted (over 1680°/s²) 1× (worst 44°/s in one frame at t=0.03s)",
+   "message": "orbit-fast @60 Hz: the view's turn rate jolted (over 1680°/s²) 1× (worst 29°/s in one frame at t=0.03s)",
    "count": 1,
    "seed": 1847
   },
   {
-   "key": "camera-hitch/camera:round-beacon",
+   "key": "camera-hitch/camera:orbit-while-running",
    "rule": "camera-hitch",
-   "class": "camera:round-beacon",
+   "class": "camera:orbit-while-running",
    "severity": 2,
    "seeds": [
-    1847
+    755
    ],
    "hz": [
-    120
+    60
    ],
-   "message": "round-beacon @120 Hz: the view's turn rate jolted (over 1680°/s²) 1× (worst 19°/s in one frame at t=0.29s)",
-   "count": 1,
-   "seed": 1847
-  },
-  {
-   "key": "camera-hitch/camera:round-pool",
-   "rule": "camera-hitch",
-   "class": "camera:round-pool",
-   "severity": 2,
-   "seeds": [
-    1847
-   ],
-   "hz": [
-    120
-   ],
-   "message": "round-pool @120 Hz: the lens jolted (over 54 m/s²) 2× (worst 5.35 m/s in one frame at t=10.74s, when the cat itself stepped 0.008 m)",
+   "message": "orbit-while-running @60 Hz: the lens jolted (over 54 m/s²) 3× (worst 9.78 m/s in one frame at t=2.2s, when the cat itself stepped 0.053 m)",
    "count": 2,
-   "seed": 1847
+   "seed": 755
+  },
+  {
+   "key": "camera-hitch/camera:through-penguins",
+   "rule": "camera-hitch",
+   "class": "camera:through-penguins",
+   "severity": 2,
+   "seeds": [
+    889
+   ],
+   "hz": [
+    60
+   ],
+   "message": "through-penguins @60 Hz: the lens jolted (over 54 m/s²) 2× (worst 6.50 m/s in one frame at t=9.43s, when the cat itself stepped 0.054 m)",
+   "count": 2,
+   "seed": 889
+  },
+  {
+   "key": "overlap/seal",
+   "rule": "overlap",
+   "class": "seal",
+   "severity": 2,
+   "seeds": [
+    2026
+   ],
+   "hz": [
+    60
+   ],
+   "message": "two seals are within a fifth of a body length of each other, centre to centre, in 6% of frames (closest 0.02 body lengths): one inside another",
+   "count": 1,
+   "seed": 2026
   },
   {
    "key": "pop-in/fronds",
@@ -3919,9 +3840,9 @@
     "actor": "seals",
     "medium": "surf",
     "reached": true,
-    "responds": "pose wet",
-    "missing": "wake spray sound",
-    "notes": "events here: none; spray bursts 0; rings 0"
+    "responds": "pose wet sound spray",
+    "missing": "wake",
+    "notes": "events here: splash; spray bursts 1; rings 0"
    },
    {
     "seed": 1847,
@@ -3930,7 +3851,7 @@
     "reached": true,
     "responds": "pose wet sound spray",
     "missing": "wake",
-    "notes": "events here: splash; spray bursts 4; rings 0"
+    "notes": "events here: splash; spray bursts 3; rings 0"
    },
    {
     "seed": 1847,
@@ -4225,9 +4146,9 @@
     "actor": "seals",
     "medium": "surf",
     "reached": true,
-    "responds": "pose wet",
-    "missing": "wake spray sound",
-    "notes": "events here: none; spray bursts 0; rings 0"
+    "responds": "pose wet sound spray",
+    "missing": "wake",
+    "notes": "events here: splash; spray bursts 3; rings 0"
    },
    {
     "seed": 42,
@@ -4236,7 +4157,7 @@
     "reached": true,
     "responds": "pose wet sound spray",
     "missing": "wake",
-    "notes": "events here: splash; spray bursts 4; rings 0"
+    "notes": "events here: splash; spray bursts 1; rings 0"
    },
    {
     "seed": 42,
@@ -4378,18 +4299,18 @@
     "actor": "seals",
     "medium": "surf",
     "reached": true,
-    "responds": "pose wet sound",
-    "missing": "wake spray",
-    "notes": "events here: splash; spray bursts 0; rings 0"
+    "responds": "pose wet sound spray",
+    "missing": "wake",
+    "notes": "events here: splash; spray bursts 4; rings 0"
    },
    {
     "seed": 128,
     "actor": "seals",
     "medium": "deep water",
     "reached": true,
-    "responds": "pose wet sound spray",
+    "responds": "pose wet sound",
     "missing": "wake",
-    "notes": "events here: splash; spray bursts 4; rings 0"
+    "notes": "events here: splash; spray bursts 0; rings 0"
    },
    {
     "seed": 128,
@@ -4785,7 +4706,7 @@
     "reached": true,
     "responds": "—",
     "missing": "ripple wet pose sound",
-    "notes": "16 paw steps, 0 counted as in water; the pool's drawn water stands 0.29 m over its floor (the cat's leg is 0.28 m) but walker.water() there is the sea's level 0.14, under the floor at 0.48: the pool is a painted mesh (place-shore.js buildPool), unknown to the walker, the wake and the coat"
+    "notes": "15 paw steps, 0 counted as in water; the pool's drawn water stands 0.29 m over its floor (the cat's leg is 0.28 m) but walker.water() there is the sea's level 0.14, under the floor at 0.48: the pool is a painted mesh (place-shore.js buildPool), unknown to the walker, the wake and the coat"
    },
    {
     "seed": 2026,
@@ -4801,7 +4722,7 @@
     "actor": "cat",
     "medium": "surf",
     "reached": true,
-    "responds": "sound ripple pose spray wake wet",
+    "responds": "pose spray sound ripple wake wet",
     "missing": "",
     "notes": ""
    },
@@ -4819,7 +4740,7 @@
     "actor": "cat",
     "medium": "wet sand",
     "reached": true,
-    "responds": "print sound ripple",
+    "responds": "print sound",
     "missing": "",
     "notes": ""
    },
@@ -4839,7 +4760,7 @@
     "reached": true,
     "responds": "pose wet sound spray",
     "missing": "wake",
-    "notes": "events here: splash; spray bursts 3; rings 0"
+    "notes": "events here: splash; spray bursts 4; rings 0"
    },
    {
     "seed": 2026,
@@ -7016,10 +6937,10 @@
     "seed": 1847,
     "class": "seal",
     "hz": 60,
-    "travelled": 24.1,
-    "glideShare": 0.008,
-    "stride": 0.941,
-    "strideOverBody": 0.37
+    "travelled": 21.4,
+    "glideShare": 0.023,
+    "stride": 0.839,
+    "strideOverBody": 0.33
    },
    {
     "seed": 1847,
@@ -7052,10 +6973,10 @@
     "seed": 1847,
     "class": "seal",
     "hz": 30,
-    "travelled": 25.6,
-    "glideShare": 0,
-    "stride": 0.943,
-    "strideOverBody": 0.37
+    "travelled": 23.9,
+    "glideShare": 0.016,
+    "stride": 0.839,
+    "strideOverBody": 0.33
    },
    {
     "seed": 1847,
@@ -7088,10 +7009,10 @@
     "seed": 1847,
     "class": "seal",
     "hz": 120,
-    "travelled": 25.6,
-    "glideShare": 0.007,
-    "stride": 0.939,
-    "strideOverBody": 0.37
+    "travelled": 22.2,
+    "glideShare": 0.016,
+    "stride": 0.808,
+    "strideOverBody": 0.32
    },
    {
     "seed": 1847,
@@ -7124,10 +7045,10 @@
     "seed": 1,
     "class": "seal",
     "hz": 60,
-    "travelled": 43.2,
-    "glideShare": 0.008,
-    "stride": 0.945,
-    "strideOverBody": 0.33
+    "travelled": 42.4,
+    "glideShare": 0.023,
+    "stride": 0.772,
+    "strideOverBody": 0.27
    },
    {
     "seed": 1,
@@ -7160,10 +7081,10 @@
     "seed": 42,
     "class": "seal",
     "hz": 60,
-    "travelled": 16,
-    "glideShare": 0.011,
-    "stride": 0.959,
-    "strideOverBody": 0.38
+    "travelled": 13.9,
+    "glideShare": 0.015,
+    "stride": 0.725,
+    "strideOverBody": 0.29
    },
    {
     "seed": 42,
@@ -7196,10 +7117,10 @@
     "seed": 128,
     "class": "seal",
     "hz": 60,
-    "travelled": 15.6,
-    "glideShare": 0.012,
-    "stride": 0.961,
-    "strideOverBody": 0.41
+    "travelled": 13.4,
+    "glideShare": 0.024,
+    "stride": 0.73,
+    "strideOverBody": 0.31
    },
    {
     "seed": 128,
@@ -7232,10 +7153,10 @@
     "seed": 755,
     "class": "seal",
     "hz": 60,
-    "travelled": 18.8,
-    "glideShare": 0.01,
-    "stride": 0.951,
-    "strideOverBody": 0.37
+    "travelled": 18.6,
+    "glideShare": 0.032,
+    "stride": 0.784,
+    "strideOverBody": 0.3
    },
    {
     "seed": 755,
@@ -7259,19 +7180,19 @@
     "seed": 889,
     "class": "penguin",
     "hz": 60,
-    "travelled": 211.2,
-    "glideShare": 0.02,
-    "stride": 0.168,
+    "travelled": 203.5,
+    "glideShare": 0.035,
+    "stride": 0.167,
     "strideOverBody": 0.26
    },
    {
     "seed": 889,
     "class": "seal",
     "hz": 60,
-    "travelled": 29.7,
-    "glideShare": 0.008,
-    "stride": 0.941,
-    "strideOverBody": 0.35
+    "travelled": 25.8,
+    "glideShare": 0.007,
+    "stride": 0.777,
+    "strideOverBody": 0.29
    },
    {
     "seed": 889,
@@ -7304,10 +7225,10 @@
     "seed": 2026,
     "class": "seal",
     "hz": 60,
-    "travelled": 49.4,
-    "glideShare": 0.015,
-    "stride": 0.94,
-    "strideOverBody": 0.37
+    "travelled": 49.1,
+    "glideShare": 0.025,
+    "stride": 0.817,
+    "strideOverBody": 0.32
    },
    {
     "seed": 2026,
@@ -7322,7 +7243,7 @@
     "seed": 2026,
     "class": "oystercatcher",
     "hz": 60,
-    "travelled": 226.6,
+    "travelled": 220.6,
     "glideShare": 0.002,
     "stride": 0.251,
     "strideOverBody": 0.56
