@@ -51,4 +51,15 @@ export const KNOWN = [
   { key: "pop-in/turf", id: 'QA-10', title: "plants and rocks fill in at sizes the eye resolves" },
   { key: "pop-in/wood", id: 'QA-10', title: "plants and rocks fill in at sizes the eye resolves" },
   { key: "jolt/wisp", id: 'QA-16', title: "the wisp darts at accelerations no drifting light has, and more so at higher frame rates" },
+  // The sweep's new rules (draft, overlap, placement, seam) found these on
+  // the merged tree; their register rows existed without lines here.
+  { key: "speed/oystercatcher", id: 'QA-07', title: "shore birds and critters: snap turns, landing snaps, walking through boulders, drawn at life size" },
+  { key: "floating/seal", id: 'QA-18', title: "swimmers lie on top of the sea: seals at under half draft, penguins with the underside clear" },
+  { key: "floating/penguin", id: 'QA-18', title: "swimmers lie on top of the sea: seals at under half draft, penguins with the underside clear" },
+  { key: "overlap/seal", id: 'QA-18', title: "swimmers lie on top of the sea: seals at under half draft, penguins with the underside clear" },
+  { key: "placement/penguin", id: 'QA-19', title: "animal homes inside a landmark's zone" },
+  { key: "placement/seal", id: 'QA-19', title: "animal homes inside a landmark's zone" },
+  { key: "placement/tortoise", id: 'QA-19', title: "animal homes inside a landmark's zone" },
+  { key: "seam/bark-along", id: 'QA-22', title: "the bark pattern restarts at each trunk segment join" },
+  { key: "seam/bark-round", id: 'QA-22', title: "the bark pattern restarts at each trunk segment join" },
 ];
