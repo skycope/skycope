@@ -171,7 +171,7 @@ Gate result: on speed unified passes on this machine at equal land pixels everyw
 
 - **Shipped:** the governor change above. `?renderer=unified&msaa=1` and `&grid=land` switches for the gate.
 - **Kept, not reverted:** forest sphere culling (`eae6945`). Against `41f037b`: triangles −13%, draws −18% in the forest, CPU −0.13 to −0.17 ms per frame (IQR entirely negative), whole frame −0.1, +0.02 and +0.3 ms on three runs with every IQR spanning zero. It did not improve the whole frame, and it did not cost the CPU that was feared.
-- **Not merged:** `perf/wake-bounds-14`. All six shaders validate on Dawn here and its 9 tests pass. One completed swimming A/B: −0.21 ms (IQR −0.5 to −0.01, 12 of 16 rounds). At the edge of noise, and no image comparison was made.
+- **Not merged:** `perf/wake-bounds-14`. All six shaders validate on Dawn here and its 9 tests pass. Two swimming A/Bs: −0.21 ms (IQR −0.5 to −0.01, 12 of 16 rounds) and −0.05 ms (IQR −0.44 to +0.28, 9 of 14). Not measurably faster on this GPU, so the merge condition fails; no image comparison was made. The modelled 72 to 80% fewer segment visits is worth at most 0.2 ms here.
 - **Measured for the coast lane:** rock-grid lists (`931cd95`) cost +0.64 ms in dense shallows (IQR +0.40 to +1.50), unresolved elsewhere. Shore textures upload once on both commits.
 
 ## Verdict on every proposed idea
@@ -199,7 +199,7 @@ MEASURED is an A/B on this GPU. BOUNDED is a ceiling taken from the budget above
 | sky-engine · Rust/WASM kernel | both | REJECTED: its own trigger is a 3 ms p95 kernel; the largest is `packChunk` at 0.82 ms | no |
 | sky-engine · Engine swap, worker rendering | both | REJECTED: CPU is 3 to 5 ms of the frame and unified already beats classic on it | no |
 | sky-server · Build-time baking, server rendering | both | REJECTED: see idea 6; nothing in the frame loop is server work | no |
-| coast-lab · Wake tile masks | both | MEASURED: −0.21 ms swimming, at the edge of noise | after an image check |
+| coast-lab · Wake tile masks | both | MEASURED: −0.21 and −0.05 ms swimming, inside noise | no |
 | world-quality · Static instance buffer caching, capped uploads | both | BOUNDED at 0.1 to 0.3 ms (`bufferSubData` 0.11 ms) | no |
 | world-quality · Group draws by material and cell | both | BOUNDED at 1 ms CPU | no |
 | 13 Dec · Frame limiter and interval governor | both | MEASURED on a 60 Hz timer only; no real display | check on a display |
@@ -210,7 +210,7 @@ Freed now: no rendering milliseconds. The governor change gives back what was be
 
 Headroom at Q0 against 16.7 ms: about 7.8 ms in the forest, 5 to 7 swimming, 2 in a storm, none looking back at the island from the sea.
 
-Available next: about 2.3 ms in sea views from far water at lower resolution; 1.6 to 3.0 ms on land from unified once its materials match; 0.2 ms from the wake bounds.
+Available next: about 2.3 ms in sea views from far water at lower resolution; 1.6 to 3.0 ms on land from unified once its materials match.
 
 What that buys on land: halving land pixels saves 1.5 ms in the forest, so native-resolution land (2.67× the pixels) would cost roughly 5 to 7 ms. That fits the forest's headroom alone and nothing at sea. A third more land pixels costs about 1 ms and fits everywhere except the sea-back view.
 
