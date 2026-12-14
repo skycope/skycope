@@ -9,7 +9,9 @@
 import * as THREE from 'three';
 import { groundHeight, shoreDistance, islandPoint, HOME_START, HOME_THETA, ISLAND } from '../src/terrain.js';
 import { primitiveDistance } from '../src/blockers.js';
-import { surfaceKind, SWIM_LIMIT } from '../src/walker.js';
+import { landPaw } from '../src/paw-contact.js';
+import { strandWalk } from './qa-paws.js';
+import { SWIM_LIMIT } from '../src/walker.js';
 import { seededRandom } from '../src/random.js';
 import { stepWorld, placeCat } from './qa-world.js';
 import { animalMeshes, REAL } from './qa-census.js';
@@ -569,6 +571,14 @@ export function interactionMatrix(world, { hz = 30 } = {}) {
   // From the middle (deep enough to swim) out to the margin, where it wades.
   if (pool) legs.push({ x: pool.x, z: pool.z, heading: 0, seconds: 4, move: [0, 1], pool: true });
   legs.push({ x: out.x, z: out.z, heading: Math.atan2(out.x - ISLAND.x, out.z - ISLAND.z), seconds: 55, move: [0, 1] });
+  // A paw and the cat's centre often land in different media. Score sand
+  // separately along the strand so a fast crossing cannot skip the test.
+  let pawCell;
+  const pawState = {walker, wake, pawWet:0, landscape:{addPrint() {}},
+    sound:{step(kind) { if (kind === 5 && pawCell) {
+      pawCell.reached = true;
+      pawCell.channels.add('sound');
+    } }}};
   for (const leg of legs) {
     placeCat(walker, leg.x, leg.z, leg.heading);
     walker.events.length = 0;
@@ -579,13 +589,13 @@ export function interactionMatrix(world, { hz = 30 } = {}) {
       const c = here === 'dry' ? null : cell('cat', here);
       if (c) c.reached = true;
       const before = rings.length;
-      world.cat.update(cat, dt, t, walker.surface, (name, x, z) => {
+      pawState.time = t;
+      world.cat.update(cat, dt, t, walker.surface, (name, x, z, ...args) => {
         steps++;
-        const depth = walker.water(x, z).level - walker.surface(x, z);
-        const kind = surfaceKind(x, z, walker.surface(x, z) > groundHeight(x, z) + 0.03, depth > 0.008);
-        // main.js footstep(): rings and a plip under a wet paw; a print in sand.
-        if (kind === 5) { wetSteps++; wake.ring(x, z, 0.5); c?.channels.add('sound'); }
-        else if (c && here === 'wet sand' && kind === 1) { c.channels.add('print'); c.channels.add('sound'); }
+        const medium = leg.pool ? (Math.hypot(x-pool.x,z-pool.z)<1.5 ? 'tide pool' : 'dry') : mediumAt(world,x,z);
+        pawCell = medium === 'dry' ? null : cell('cat',medium);
+        const kind = landPaw(pawState,name,x,z,...args);
+        if (kind === 5) wetSteps++;
         return kind;
       }, light, wake);
       if (c) {
@@ -606,6 +616,14 @@ export function interactionMatrix(world, { hz = 30 } = {}) {
       cell('cat', 'tide pool').notes.push(`${steps} paw steps, ${wetSteps} in water; the drawn water stands ${(level - floor).toFixed(2)} m over the floor's middle (leg ${(0.2 * 1.4).toFixed(2)} m); ${declared}; walker.water() there ${Number.isFinite(here) ? here.toFixed(2) : 'dry'}${still && Math.abs(here - still.level) > 1e-6 ? ' (NOT the pool: the walker does not see it)' : ''}`);
     }
   }
+
+  const sand = cell('cat','wet sand');
+  const p = strandWalk(world.seed);
+  sand.reached = p.contacts > 0;
+  sand.channels.delete('sound');
+  if (p.contacts && p.prints === p.contacts) sand.channels.add('print');
+  if (p.contacts && p.sounds === p.contacts) sand.channels.add('sound');
+  sand.notes.push('Strand probe at 30 Hz, '+p.contacts+' sand contacts, '+p.prints+' prints, '+p.sounds+' steps, '+p.splashes+' water sounds');
 
   // --- Seals and penguins: sent into the sea by the cat, and watched.
   const watch = (actor, list, afloat, centre, seconds) => {
