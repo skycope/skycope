@@ -1,0 +1,75 @@
+import { groundHeight } from "./terrain.js";
+import { surfaceOf, spring } from "./walker.js";
+
+// One ground and one way of moving for the island's small animals
+// (critters.js, shore-life.js; seals.js stands on the same surface).
+//
+// Upstream of QA-07: each mover had its own idea of the ground (sand from
+// groundHeight, which knows no boulders; boulders as their centres plus a
+// margin) and set its heading and height outright when its state changed.
+// So gulls and oystercatchers walked through rocks and dropped a metre on
+// landing, and butterflies flipped round in a frame. Here every small
+// mover gets the same things:
+//
+//   surface(x, z)   the ground the cat walks: sand, and the boulder and
+//                   landmark tiles (walker.surfaceOf over the domes). An
+//                   animal stands at this height, so it is never inside rock.
+//   canStep(y, x, z, run)
+//                   whether a step of `run` metres from height y onto (x, z)
+//                   is one a small animal takes: up no steeper than ~50°,
+//                   down no more than a hop. A rock face is a wall; a low
+//                   flat stone is walked over.
+//   flat(x, z)      open sand or a low, level stone: somewhere to stand,
+//                   land or appear.
+//   steer(m, want, turnRate, speed, accel, dt)
+//                   headings are only ever turned, at a bounded rate, and
+//                   speed only eased; the animal goes forward only as far
+//                   as it faces where it wants to go. Returns the step.
+//   flight(m, want, omega, dt)
+//                   height above the surface on a critically damped spring
+//                   (m.lift = { x, v }), so a bird flares down onto the
+//                   ground rather than being set on it.
+//
+// domes: forest.obstacles.domes (with the landmarks' tiles). avoid(x, z):
+// a predicate for places to keep off, for a caller that has no tiles.
+// Nothing allocates per call.
+export function createFooting({ domes = null, avoid = null } = {}) {
+  const surface = domes?.length ? surfaceOf({ domes }) : groundHeight;
+  const canStep = (y, x, z, run) => {
+    if (avoid?.(x, z)) return false;
+    const s = surface(x, z);
+    return s - y <= 0.02 + run * 1.2 && y - s <= 0.05 + run * 3;
+  };
+  const flat = (x, z) => {
+    if (avoid?.(x, z)) return false;
+    const s = surface(x, z);
+    if (s - groundHeight(x, z) > 0.25) return false;
+    const e = 0.25;
+    return Math.abs(surface(x + e, z) - s) < 0.12 && Math.abs(surface(x - e, z) - s) < 0.12
+      && Math.abs(surface(x, z + e) - s) < 0.12 && Math.abs(surface(x, z - e) - s) < 0.12;
+  };
+  return { surface, canStep, flat };
+}
+
+const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+
+// m: { heading, speed }. Turns m.heading toward `want` at no more than
+// `turnRate` rad/s and eases m.speed toward `speed` (scaled by how nearly it
+// faces the way it wants to go) at `accel` m/s². Returns the distance to
+// move along the new heading this frame.
+export function steer(m, want, turnRate, speed, accel, dt) {
+  const d = wrap(want - m.heading);
+  const t = turnRate * dt;
+  m.heading = wrap(m.heading + (d > t ? t : d < -t ? -t : d));
+  const facing = Math.cos(wrap(want - m.heading));
+  const goal = speed * (facing > 0 ? facing * facing : 0);
+  const a = accel * dt;
+  const ds = goal - m.speed;
+  m.speed += ds > a ? a : ds < -a ? -a : ds;
+  return m.speed * dt;
+}
+
+// A bird's height above the ground, eased: m.lift = { x, v } (metres, m/s).
+export function flight(m, want, omega, dt) {
+  return spring(m.lift, want, omega, dt);
+}

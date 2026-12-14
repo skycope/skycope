@@ -1,7 +1,8 @@
 import * as THREE from "three";
 import { seededRandom } from "./random.js";
-import { groundHeight, islandPoint, shoreDistance } from "./terrain.js";
-import { rockLayout } from "./rocks.js";
+import { islandPoint, shoreDistance } from "./terrain.js";
+import { WORLD_SCALE, turnToward } from "./animal-forms.js";
+import { createFooting, steer, flight } from "./footing.js";
 
 // Small things worth a cat's attention, animated on the CPU (a few dozen
 // matrices a frame) with wingbeats and leg scuttles in the vertex shader:
@@ -12,9 +13,14 @@ import { rockLayout } from "./rocks.js";
 //   walk off from a cat and take wing if it keeps coming.
 // (No fireflies of their own: the milkwood's gift is the island's only ones.)
 // `interest` is the nearest one, for the cat's head (and tail) to follow.
-// `rocks`: the final rock list (forest.js, with the landmarks' stones).
-export function createCritters(group, seed, flowers, rocks = null) {
+// `obstacles`: forest.obstacles (its domes, with the landmarks' tiles): the
+// ground the cat walks, which these stand on and keep to (footing.js).
+// Every critter is modelled at life size and drawn at WORLD_SCALE, like the
+// island (QA-07: they were drawn at life size, a quarter small by the cat).
+export function createCritters(group, seed, flowers, obstacles = null) {
   const random = seededRandom(seed ^ 0x2c1b3c6d);
+  const footing = createFooting({ domes: obstacles?.domes });
+  const { surface } = footing;
   const shared = { time: { value: 0 } };
   const spots = flowers.length ? flowers : [{ x: 58, z: 70, h: 1 }];
 
@@ -32,16 +38,19 @@ export function createCritters(group, seed, flowers, rocks = null) {
     const spot = spots[Math.floor(random() * spots.length)];
     const colour = palette[Math.floor(random() * palette.length)];
     flyMesh.setColorAt(i, new THREE.Color(...colour.map((c) => c ** 2.2)));
+    const y = surface(spot.x, spot.z) + 0.6;
     return {
       spot,
       x: spot.x,
-      y: groundHeight(spot.x, spot.z) + 0.6,
+      y,
       z: spot.z,
       phase: random() * 100,
       flee: 0,
       fleeX: 0,
       fleeZ: 0,
-      heading: 0,
+      heading: random() * Math.PI * 2,
+      speed: 0,
+      lift: { x: y, v: 0 },
     };
   });
   group.add(flyMesh);
@@ -65,17 +74,14 @@ export function createCritters(group, seed, flowers, rocks = null) {
   gullMesh.geometry.setAttribute("wing", gullWing);
   group.add(gullMesh);
   // Along the beach from the home view, where the cat starts: in sight of
-  // it, but a walk away.
-  // Clear of the boulders: the very list forest.js draws (with the
-  // landmarks' stones; recomputing the layout here missed those).
-  const boulders = (rocks ?? rockLayout(seededRandom(seed))).map((r) => ({ x: r.position.x, z: r.position.z, r: Math.max(r.scale.x, r.scale.z) + 0.6 }));
-  const clear = (x, z) => boulders.every((b) => (x - b.x) ** 2 + (z - b.z) ** 2 > b.r * b.r);
+  // it, but a walk away, on open sand (the ground the cat walks: no stone
+  // under any of the party).
   const home = Math.atan2(-70, -52);
   const gullSpot = { theta: home + 0.15 };
   for (let k = 0; k < 40; k++) {
     const theta = home + (k % 2 ? -1 : 1) * (0.1 + k * 0.01);
     const probe = [0, 1, 2].map((j) => islandPoint(theta + (j - 1) * 0.03, 1));
-    if (probe.every((q) => clear(q.x, q.z))) { gullSpot.theta = theta; break; }
+    if (probe.every((q) => footing.flat(q.x, q.z))) { gullSpot.theta = theta; break; }
   }
   const gulls = Array.from({ length: gullCount }, () => landGull({}, gullSpot.theta));
 
@@ -92,29 +98,41 @@ export function createCritters(group, seed, flowers, rocks = null) {
     let { x, z } = islandPoint(theta, 1);
     for (let k = 0; k < 12; k++) {
       const q = islandPoint(theta + (random() - 0.5) * 0.08, 0.4 + random() * 1.4);
-      if (clear(q.x, q.z)) { x = q.x; z = q.z; break; }
+      if (footing.flat(q.x, q.z)) { x = q.x; z = q.z; break; }
     }
+    const heading = random() * Math.PI * 2;
     return Object.assign(gull, {
-      x, z, y: groundHeight(x, z),
-      heading: random() * Math.PI * 2,
+      x, z, y: surface(x, z),
+      heading,
+      want: heading,
+      speed: 0,
       state: "idle",
       timer: 1 + random() * 3,
       peck: 0,
       pecking: 0,
       size: 0.9 + random() * 0.2,
-      vx: 0, vz: 0, vy: 0,
+      // Its height in flight, on a spring (footing.flight).
+      lift: { x: surface(x, z), v: 0 },
+      wing: 0,
+      flare: 0,
       flight: 0,
       away: 0,
+      target: null,
     });
   }
 
+  // A crab comes up out of the sand somewhere open on the beach.
   function spawnCrab(crab) {
-    const { x, z } = islandPoint(random() * Math.PI * 2, 1.2 + random() * 3.5);
+    let { x, z } = islandPoint(random() * Math.PI * 2, 1.2 + random() * 3.5);
+    for (let k = 0; k < 12 && !footing.flat(x, z); k++) ({ x, z } = islandPoint(random() * Math.PI * 2, 1.2 + random() * 3.5));
+    const heading = random() * Math.PI * 2;
     return Object.assign(crab, {
       x,
       z,
-      heading: random() * Math.PI * 2,
+      heading,
+      want: heading,
       speed: 0,
+      dir: 1,
       wander: random() * 5,
       state: "idle",
       sink: 0,
@@ -140,7 +158,10 @@ export function createCritters(group, seed, flowers, rocks = null) {
         }
       };
 
-      // Butterflies by day: loop between the flowers of their patch.
+      // Butterflies by day: loop between the flowers of their patch. They
+      // fly where they face and turn hard but never round in a frame (QA-07:
+      // the heading was the last frame's motion, so it flipped as the
+      // target swung past, and the return from a fright was at any speed).
       const day = night < 0.5;
       flyMesh.visible = day;
       if (day) {
@@ -149,7 +170,7 @@ export function createCritters(group, seed, flowers, rocks = null) {
           const t = time * 0.35 + f.phase;
           let tx = f.spot.x + Math.sin(t * 0.9) * 1.6 + Math.sin(t * 2.3) * 0.4;
           let tz = f.spot.z + Math.cos(t * 0.7) * 1.6 + Math.cos(t * 1.9) * 0.4;
-          let ty = groundHeight(tx, tz) + 0.25 + f.spot.h * 0.4 + Math.abs(Math.sin(t * 1.7)) * 0.5;
+          let ty = surface(tx, tz) + 0.25 + f.spot.h * 0.4 + Math.abs(Math.sin(t * 1.7)) * 0.5;
           const dc = Math.hypot(f.x - cat.x, f.z - cat.z);
           if (dc < 1.1 + cat.speed * 0.3 && f.flee <= 0) {
             f.flee = 3 + random() * 2;
@@ -160,16 +181,17 @@ export function createCritters(group, seed, flowers, rocks = null) {
             f.flee -= dt;
             tx = f.x + f.fleeX * 2;
             tz = f.z + f.fleeZ * 2;
-            ty = Math.max(ty, groundHeight(f.x, f.z) + 1.8);
+            ty = Math.max(ty, surface(f.x, f.z) + 1.8);
           }
-          // Butterflies bob and jink rather than glide.
-          const k = Math.min(1, dt * (f.flee > 0 ? 2.5 : 1.3));
-          const nx = f.x + (tx - f.x) * k;
-          const nz = f.z + (tz - f.z) * k;
-          if (Math.hypot(nx - f.x, nz - f.z) > 1e-4) f.heading = Math.atan2(nx - f.x, nz - f.z);
-          f.x = nx;
-          f.z = nz;
-          f.y += (ty + Math.sin(time * 9 + f.phase) * 0.05 - f.y) * k;
+          const td = Math.hypot(tx - f.x, tz - f.z);
+          // (Turning gentler as it comes up to where it is going: it does not
+          // tremble round a point it has all but reached.)
+          const step = steer(f, Math.atan2(tx - f.x, tz - f.z), (f.flee > 0 ? 9 : 6) * Math.min(1, Math.max(0.25, td / 0.8)), f.flee > 0 ? 2.6 : Math.min(1.4, 0.25 + td * 1.3), 5, dt);
+          f.x += Math.sin(f.heading) * step;
+          f.z += Math.cos(f.heading) * step;
+          // Bob and flutter about the eased height; never into the ground.
+          flight(f, ty + Math.sin(time * 9 + f.phase) * 0.05, f.flee > 0 ? 5 : 3.5, dt);
+          f.y = Math.max(f.lift.x, surface(f.x, f.z) + 0.08);
           euler.set(Math.sin(time * 3 + f.phase) * 0.3, f.heading, 0);
           place(flyMesh, i, f.x, f.y, f.z, euler, 1);
           consider(f.x, f.y, f.z, "butterfly");
@@ -178,6 +200,7 @@ export function createCritters(group, seed, flowers, rocks = null) {
       }
 
       // Crabs: sidle, pause, and bolt for a burrow when the cat is close.
+      // They keep to the open sand: a stone is a wall to them.
       for (let i = 0; i < crabCount; i++) {
         const c = crabs[i];
         if (c.hidden > 0) {
@@ -196,18 +219,17 @@ export function createCritters(group, seed, flowers, rocks = null) {
         } else if (c.state === "sidle" && c.wander < 0) {
           c.state = "idle";
           c.wander = 1 + random() * 4;
-          c.heading += (random() - 0.5) * 1.2;
+          c.want = c.heading + (random() - 0.5) * 1.2;
         }
         let speed = 0;
+        if (c.state === "sidle") speed = 0.25 * c.dir;
         let moveX = Math.cos(c.heading);
         let moveZ = -Math.sin(c.heading);
-        if (c.state === "sidle") speed = 0.25 * c.dir;
         if (c.state === "bolt") {
           // Crabs run sideways: turn so the escape line is along the body.
           const ax = (c.x - cat.x) / (dc || 1);
           const az = (c.z - cat.z) / (dc || 1);
-          const turn = Math.atan2(-az, ax) - c.heading;
-          c.heading += Math.atan2(Math.sin(turn), Math.cos(turn)) * Math.min(1, dt * 6);
+          c.want = Math.atan2(-az, ax);
           moveX = ax;
           moveZ = az;
           speed = 1.6;
@@ -216,29 +238,39 @@ export function createCritters(group, seed, flowers, rocks = null) {
             c.sink = 0;
           }
         }
+        c.heading = turnToward(c.heading, c.want, dt * (c.state === "bolt" ? 9 : 4));
         if (c.state === "burrow") {
-          c.sink += dt * 0.6;
-          if (c.sink > 0.06) {
+          c.sink += dt * 0.15;
+          if (c.sink > 0.045) {
             c.hidden = 15 + random() * 20;
           }
         }
+        const run = Math.abs(speed) * dt;
         const nx = c.x + moveX * speed * dt;
         const nz = c.z + moveZ * speed * dt;
-        if (shoreDistance(nx, nz) > 0.8 && shoreDistance(nx, nz) < 7) {
+        const y = surface(c.x, c.z);
+        if (speed !== 0 && shoreDistance(nx, nz) > 0.8 && shoreDistance(nx, nz) < 7 && footing.canStep(y, nx, nz, run)) {
           c.x = nx;
           c.z = nz;
         } else if (c.state === "bolt") c.state = "burrow";
+        else if (c.state === "sidle") c.dir = -c.dir;
         crabGait.setX(i, Math.abs(speed) > 0 ? 1 : 0);
         euler.set(0, c.heading, 0);
-        place(crabMesh, i, c.x, groundHeight(c.x, c.z) + 0.018 - c.sink, c.z, euler, 1);
-        consider(c.x, groundHeight(c.x, c.z), c.z, "crab");
+        const ground = surface(c.x, c.z);
+        place(crabMesh, i, c.x, ground + (0.013 - c.sink) * WORLD_SCALE, c.z, euler, 1);
+        consider(c.x, ground, c.z, "crab");
       }
       crabMesh.instanceMatrix.needsUpdate = true;
       crabGait.needsUpdate = true;
 
       // Gulls: peck, look about and pace; step away from a cat at a few
       // metres, and take off, fly low along the shore and alight farther
-      // on if it keeps coming. They roost elsewhere at night.
+      // on if it keeps coming. They roost elsewhere at night. Every heading
+      // is turned toward what it wants (QA-07: a walk away from the cat or
+      // a new pace set the heading outright, 67° in a frame), and in the air
+      // the height over the ground is a spring whose rest falls to nothing
+      // over the landing spot, so a gull glides in, flares with its wings
+      // up and puts its feet down (it was set on the sand from 0.7–1.1 m).
       gullMesh.visible = night < 0.6;
       if (gullMesh.visible) {
         for (let i = 0; i < gullCount; i++) {
@@ -255,53 +287,68 @@ export function createCritters(group, seed, flowers, rocks = null) {
               const along = Math.atan2(g.z - 70, g.x - 58);
               const side = Math.sign(Math.sin(along) * ax * -1 + Math.cos(along) * az) || 1;
               g.away = along + side * (0.25 + random() * 0.2);
-              g.vy = 2.2;
+              g.lift.x = g.y;
+              g.lift.v = 2.2;
+              g.target = null;
             } else if (dc < 4.5) {
               g.state = "walk";
-              g.heading = Math.atan2(ax, az);
+              g.want = Math.atan2(ax, az);
               g.timer = 0.6;
             } else if (g.timer < 0) {
               const r = random();
               g.state = r < 0.35 ? "walk" : "idle";
-              if (g.state === "walk") g.heading += (random() - 0.5) * 2.4;
+              if (g.state === "walk") g.want = g.heading + (random() - 0.5) * 2.4;
               g.timer = g.state === "walk" ? 0.8 + random() * 1.5 : 1.5 + random() * 4;
             }
           }
-          let speed = 0;
-          if (g.state === "walk") speed = dc < 4.5 ? 0.9 : 0.35;
+          let pitch = 0;
           if (g.state === "fly") {
             // Toward the landing spot, climbing, then gliding down onto it.
             g.flight += dt;
             if (!g.target) {
               g.target = islandPoint(g.away, 0.8);
-              for (let k = 0; k < 10 && !clear(g.target.x, g.target.z); k++) g.target = islandPoint(g.away + (k + 1) * 0.02, 0.8 + k * 0.2);
+              for (let k = 0; k < 10 && !footing.flat(g.target.x, g.target.z); k++) g.target = islandPoint(g.away + (k + 1) * 0.02, 0.8 + k * 0.2);
             }
-            const target = g.target;
-            const tx = target.x - g.x;
-            const tz = target.z - g.z;
+            const tx = g.target.x - g.x;
+            const tz = g.target.z - g.z;
             const td = Math.hypot(tx, tz);
-            const want = Math.atan2(tx, tz);
-            const turn = Math.atan2(Math.sin(want - g.heading), Math.cos(want - g.heading));
-            g.heading += turn * Math.min(1, dt * 2);
-            const ground = groundHeight(g.x, g.z);
-            const cruise = ground + Math.min(3.5, 0.6 + td * 0.25);
-            g.y += (cruise - g.y) * Math.min(1, dt * 1.5);
-            speed = Math.min(6, 2 + g.flight * 3, td * 1.2 + 0.4);
-            if (td < 0.4 && g.flight > 1.5) {
+            g.heading = turnToward(g.heading, Math.atan2(tx, tz), dt * 2.5);
+            g.want = g.heading;
+            const fly = Math.min(6, 2 + g.flight * 3, td * 1.2 + (td > 0.5 ? 0.4 : 0));
+            g.speed += (fly - g.speed) * Math.min(1, dt * 3);
+            // Over what is under it and just ahead (boulders included).
+            const fx = Math.sin(g.heading) * 1.5;
+            const fz = Math.cos(g.heading) * 1.5;
+            const ground = surface(g.x, g.z);
+            const under = Math.max(ground, surface(g.x + fx, g.z + fz));
+            flight(g, under + Math.min(3.5, 0.6 + td * 0.25) * Math.min(1, td / 3), 2.6, dt);
+            if (g.lift.x < ground) { g.lift.x = ground; g.lift.v = Math.max(0, g.lift.v); }
+            // Flare: low and near, the body tips up and the wings hold.
+            g.flare += ((td < 2.5 && g.flight > 1 ? 1 : 0) - g.flare) * Math.min(1, dt * 4);
+            pitch = -0.1 * (1 - g.flare) - 0.45 * g.flare;
+            if (td < 0.35 && g.lift.x - ground < 0.03 && g.flight > 1.5) {
               g.state = "idle";
               g.target = null;
               g.timer = 2 + random() * 3;
-              g.y = ground;
+              g.lift.v = 0;
             }
           }
-          const nx = g.x + Math.sin(g.heading) * speed * dt;
-          const nz = g.z + Math.cos(g.heading) * speed * dt;
+          const walk = g.state === "walk" ? (dc < 4.5 ? 0.9 : 0.35) : 0;
+          const step = g.state === "fly" ? g.speed * dt : steer(g, g.want, 5, walk, 4, dt);
+          const nx = g.x + Math.sin(g.heading) * step;
+          const nz = g.z + Math.cos(g.heading) * step;
           const inland = shoreDistance(nx, nz);
-          if (g.state === "fly" || (inland > 0.1 && inland < 6 && clear(nx, nz))) {
+          if (g.state === "fly" || (inland > 0.1 && inland < 6 && footing.canStep(g.y, nx, nz, step))) {
             g.x = nx;
             g.z = nz;
-          } else if (g.state === "walk") g.heading += Math.PI * 0.5 * dt;
-          if (g.state !== "fly") g.y = groundHeight(g.x, g.z);
+          } else if (g.state === "walk") {
+            // Blocked by a stone or the sea: turn along it.
+            g.want = g.heading + 1.2;
+            g.speed = 0;
+          }
+          g.y = g.state === "fly" ? Math.max(g.lift.x, surface(g.x, g.z)) : surface(g.x, g.z);
+          g.wing += ((g.state === "fly" ? Math.min(1, g.flight * 4) : 0) - g.wing) * Math.min(1, dt * 8);
+          if (g.state !== "fly") g.flare += (0 - g.flare) * Math.min(1, dt * 4);
           // Head: pecks at the sand now and then while idle; bobs as it walks.
           if (g.state === "idle" && g.pecking <= 0 && random() < dt * 0.5) g.pecking = 0.5;
           g.pecking -= dt;
@@ -309,10 +356,10 @@ export function createCritters(group, seed, flowers, rocks = null) {
             ? (g.pecking > 0 ? Math.sin((g.pecking / 0.5) * Math.PI) : 0)
             : g.state === "walk" ? Math.abs(Math.sin(time * 9 + i)) * 0.25 : 0;
           gullPeck.setX(i, peck);
-          gullWing.setX(i, g.state === "fly" ? Math.min(1, g.flight * 4) : 0);
-          euler.set(g.state === "fly" ? -0.1 : 0, g.heading, 0);
+          gullWing.setX(i, g.wing);
+          euler.set(g.state === "fly" ? pitch : -0.45 * g.flare, g.heading, 0);
           place(gullMesh, i, g.x, g.y, g.z, euler, g.size);
-          if (g.state !== "fly") consider(g.x, g.y + 0.3, g.z, "gull");
+          if (g.state !== "fly") consider(g.x, g.y + 0.4, g.z, "gull");
         }
         gullMesh.instanceMatrix.needsUpdate = true;
         gullPeck.needsUpdate = true;
@@ -320,10 +367,11 @@ export function createCritters(group, seed, flowers, rocks = null) {
       }
       return best < 6 ? interest : null;
 
+      // Every critter is modelled at life size: drawn at the island's scale.
       function place(mesh, index, x, y, z, rotation, s) {
         position.set(x, y, z);
         quaternion.setFromEuler(rotation);
-        scale.setScalar(s);
+        scale.setScalar(s * WORLD_SCALE);
         matrix.compose(position, quaternion, scale);
         mesh.setMatrixAt(index, matrix);
       }
@@ -491,10 +539,12 @@ function gullGeometry() {
   };
   // Body: white below, the dark mantle over the back.
   const body = new THREE.SphereGeometry(1, 10, 7);
-  body.scale(0.075, 0.075, 0.19);
+  // (A kelp gull is slim: at its true length a 7.5 cm body radius
+  // displaced 5.3 litres for a 1.1 kg bird, census rule "bulk".)
+  body.scale(0.058, 0.06, 0.19);
   body.rotateX(0.18);
   body.translate(0, 0.19, -0.02);
-  add(body, WHITE, [0, 0], (x, y) => (y > 0.215 ? BACK : WHITE));
+  add(body, WHITE, [0, 0], (x, y) => (y > 0.206 ? BACK : WHITE));
   // Head and bill.
   const head = new THREE.SphereGeometry(0.05, 8, 6);
   head.scale(1, 1, 1.15);

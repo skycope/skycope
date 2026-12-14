@@ -49,7 +49,7 @@ export function buildWorld(seed, { keep = false, wind = [4, 2] } = {}) {
   places.blockers.push(...home.surfaces.solids);
   const fauna = createFauna(land, seed);
   const cat = createCat(land, { sync: true });
-  const critters = createCritters(land, seed, forest.obstacles.flowers, forest.rocks);
+  const critters = createCritters(land, seed, forest.obstacles.flowers, forest.obstacles);
   const boatPlace = places.layout.find((p) => p.id === 'boat') ?? null;
   const wildlife = createWildlife(land, seed, { obstacles: forest.obstacles, boatPlace });
   forest.obstacles.bodies = wildlife.bodies;
