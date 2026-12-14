@@ -647,8 +647,14 @@ function occlusionGlsl(foliage) {
     reflectedLight.directSpecular *= farShade;
     ${
       foliage
-        ? `vec3 canopyReflectance = vec3( 0.13, 0.20, 0.07 );
-    reflectedLight.indirectDiffuse += canopyLight * canopyReflectance * diffuseColor.rgb * vShade * 0.25;`
+        ? `// grade: the light inside a crown. A leaf passes about as much as
+    // it reflects, nearly all of it green, so the air between the leaves
+    // of a sunlit crown holds a yellow-green light a sixth as strong as
+    // the sun outside (and almost no blue). At a twentieth, as it was,
+    // shaded leaves were lit by the blue sky alone: every crown seen from
+    // its shaded side went a flat dark teal.
+    vec3 crownLight = vec3( 0.07, 0.17, 0.028 );
+    reflectedLight.indirectDiffuse += canopyLight * crownLight * diffuseColor.rgb * vShade;`
         : `// grade: the sky a canopy hides is not black: it is the crown's
     // underside, lit through the leaves by the sun on the crown's top and
     // sides (leaves pass ~10% of green, little red or blue) and by the sky.

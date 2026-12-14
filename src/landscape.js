@@ -825,7 +825,11 @@ export function createLandscape(canvas, seed, { light = false, worldFactory = nu
     // and the foreground stands in front of them. Thin by night, where the
     // haze is dark and would only blacken the far land.
     const dusk = (1 - THREE.MathUtils.smoothstep(celestial.sun[1], 0.02, 0.25)) * (1 - night);
-    scene.fog.density = (0.0042 + 0.0058 * THREE.MathUtils.smoothstep(cover, 0.35, 1) + 0.0025 * dusk + Math.min(rainRate, 6) * 0.0007) * (1 - 0.35 * night);
+    // grade: at the old densities (0.0042 clear, 0.0099 overcast, 0.0142
+    // storm) a trunk 100 m off was 24%, 67% and 90% horizon colour: a wall
+    // of pale fog behind the first trees, and blue-grey crowns across a
+    // clear island. Now 11%, 27% and 53%: depth, not a veil.
+    scene.fog.density = (0.0024 + 0.0022 * THREE.MathUtils.smoothstep(cover, 0.35, 1) + 0.0015 * dusk + Math.min(rainRate, 6) * 0.0005) * (1 - 0.35 * night);
     // The environment is baked at unit exposure; environmentIntensity carries
     // the eye's adaptation frame to frame, so it is rebuilt only when the sun,
     // weather or night changes, not as exposure drifts.
@@ -886,12 +890,18 @@ export function createLandscape(canvas, seed, { light = false, worldFactory = nu
     // Aerial perspective: the haze is the horizon sky toward each fragment,
     // bright and warm toward the sun, cooler and bluer away from it, rather
     // than one colour for the whole view.
+    // grade: under a deck the horizon is the cloud's underside, not the
+    // clear sky's bright blue haze. The clear-sky horizon, greyed, left the
+    // far trees and the distant islands paler and bluer than the storm
+    // sky behind them (a glowing wall; a sky-blue island on grey cloud).
+    // Measured on the route's stills, the drawn deck at the horizon is
+    // 2.2× the dome's mean luminance when dry and 1.4× in heavy rain.
+    const deck = THREE.MathUtils.smoothstep(cover, 0.55, 1);
+    const domeLuma = lighting.sky[0] * 0.2126 + lighting.sky[1] * 0.7152 + lighting.sky[2] * 0.0722;
+    const deckLuma = domeLuma * (2.2 - 0.8 * THREE.MathUtils.smoothstep(rainRate, 0.3, 8));
     const haze = (h) => {
       const c = h.map((v) => v * exposure * lighting.gloom);
-      // Grey the haze under cloud, as the sky pass does.
-      const grey = c[0] * 0.2126 + c[1] * 0.7152 + c[2] * 0.0722;
-      const k = THREE.MathUtils.smoothstep(cover, 0.55, 1) * 0.7;
-      return c.map((v, i) => v + (grey * [0.92, 0.96, 1][i] - v) * k);
+      return c.map((v, i) => v + (deckLuma * [0.95, 0.975, 1][i] - v) * deck);
     };
     const toward = haze(hazeToward);
     const away = haze(hazeAway);
@@ -901,11 +911,8 @@ export function createLandscape(canvas, seed, { light = false, worldFactory = nu
     isles.sunLight.value.copy(sun.color).multiplyScalar(sun.intensity);
     isles.skyLight.value.setRGB(...sky);
     isles.bounceLight.value.setRGB(...bounce);
-    // Under a deck the horizon behind the islands is the cloud's grey
-    // underside, not the clear-sky haze: dim their veil to match.
-    const veil = (1 - 0.6 * THREE.MathUtils.smoothstep(cover, 0.5, 1)) * (1 - 0.3 * Math.min(1, rainRate / 4));
-    isles.hazeToward.value.setRGB(...toward).multiplyScalar(veil);
-    isles.hazeAway.value.setRGB(...away).multiplyScalar(veil);
+    isles.hazeToward.value.setRGB(...toward);
+    isles.hazeAway.value.setRGB(...away);
     // Clear maritime air (~50 km visibility, blue fading first); cloud and
     // rain close it in to a few kilometres.
     const thick = 1 + 3 * THREE.MathUtils.smoothstep(cover, 0.4, 1) + Math.min(rainRate, 8) * 1.2;

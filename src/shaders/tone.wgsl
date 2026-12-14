@@ -63,8 +63,14 @@ fn tone_curve(hdr: vec3f, adapt: f32) -> vec3f {
   let vibrance: f32 = mix(VIBRANCE, OVERCAST_VIBRANCE, overcast);
   return max(vec3f(luma) + (color - luma) * (1.0 + vibrance * (1.0 - chroma) * (1.0 - rods)), vec3f(0.0));
 }
-// Recover diffuse detail in shaded leaves and fur without raising black.
-// Compress the colour boost near saturation and leave specular whites alone.
+// The picture's grade. Shade opens by a gain, not an added grey: the old
+// additive lift (0.023, 0.032, 0.039 at its peak) was as large as a shaded
+// leaf's own radiance, so every shadow went the same blue-grey and the
+// woods read as one flat tone. A gain keeps each surface's hue: shaded
+// leaves stay green, shaded sand stays warm, and black stays black. RICH is
+// saturation proper (the vibrance above only lifts muted colours), eased
+// off toward the highlights so foam, cloud and glints stay neutral.
+const RICH: f32 = 0.26;
 fn coastal_grade(c: vec3f, adapt: f32) -> vec3f {
   let y: f32 = dot(c,vec3f(0.2126,0.7152,0.0722));
   let peak: f32 = max(c.r,max(c.g,c.b));
@@ -73,10 +79,10 @@ fn coastal_grade(c: vec3f, adapt: f32) -> vec3f {
   let shade: f32 = 1.0-smoothstep(0.0,0.26,y);
   let lift: f32 = shade*y/(y+0.052);
   let chroma: f32 = floor_c/max(peak,0.001);
-  let bias: vec3f = vec3f(0.023,0.032,0.039)*lift
+  let bias: vec3f = c*lift*0.85
     + vec3f(0.032,0.011,-0.018)*y*(1.0-peak);
   let contrast: f32 = 0.19*(y-0.27)*(1.0-y)*smoothstep(0.0,0.16,y);
-  let vivid: f32 = 0.54*chroma+0.08*(1.0-peak);
+  let vivid: f32 = 0.54*chroma+0.08*(1.0-peak)+RICH*(1.0-smoothstep(0.7,1.0,peak));
   return max(c+daylight*(bias+contrast+(c-y)*vivid),vec3f(0.0));
 }
 // glsl: end
