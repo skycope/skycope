@@ -29,9 +29,9 @@ export function createTracker(world) {
   const tracks = meshes.map((a) => {
     a.mesh.geometry.computeBoundingBox();
     const size = a.mesh.geometry.boundingBox.getSize(new THREE.Vector3());
-    return { ...a, length: Math.max(size.x, size.y, size.z), baseY: a.mesh.geometry.boundingBox.min.y, instances: [], stats: null };
+    return { ...a, length: Math.max(size.x, size.y, size.z), height: size.y, baseY: a.mesh.geometry.boundingBox.min.y, instances: [], stats: null };
   });
-  const blank = () => ({ frames: 0, moved: 0, maxSpeed: 0, maxStep: 0, teleports: 0, accel: [], yawRate: [], maxYawRate: 0, headingSnaps: 0, reversals: 0, movingSeconds: 0, yawFlips: 0, scalePops: 0, maxScale: [0, 0, 0], floatFrames: 0, groundFrames: 0, buriedFrames: 0, worstFloat: 0, worstBuried: 0, worstFloatAt: null, longestFloat: 0, verticalSnaps: 0, maxVerticalStep: 0, firstTeleport: null, firstSnap: null });
+  const blank = () => ({ frames: 0, moved: 0, maxSpeed: 0, maxStep: 0, teleports: 0, accel: [], yawRate: [], maxYawRate: 0, headingSnaps: 0, reversals: 0, movingSeconds: 0, yawFlips: 0, scalePops: 0, maxScale: [0, 0, 0], floatFrames: 0, groundFrames: 0, buriedFrames: 0, worstFloat: 0, worstBuried: 0, worstFloatAt: null, longestFloat: 0, verticalSnaps: 0, maxVerticalStep: 0, seaFrames: 0, draftFrames: 0, draft: 0, onTopFrames: 0, worstOnTop: 0, onTopAt: null, pairFrames: 0, overlapFrames: 0, worstOverlap: 1, firstTeleport: null, firstSnap: null });
   for (const t of tracks) t.stats = blank();
   return {
     tracks,
@@ -46,6 +46,21 @@ export function createTracker(world) {
         const medium = REAL[t.real].medium;
         const drawn = t.scale ?? 1.4;
         if (!mesh.visible) { t.instances.length = 0; continue; }
+        if (mesh.count > 1 && mesh.count <= 20 && t.indexed !== false && t.instances.length === mesh.count && (stats.frames & 7) === 0) {
+          let closest = Infinity;
+          for (let a = 0; a < mesh.count; a++) for (let b = a + 1; b < mesh.count; b++) {
+            const p = t.instances[a], q = t.instances[b];
+            if (!p || !q || !(p.s > 0.05) || !(q.s > 0.05)) continue;
+            const d = Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z) / (t.length * Math.max(p.s, q.s));
+            if (d < closest) closest = d;
+          }
+          if (closest < Infinity) {
+            stats.pairFrames++;
+            // Nearer than a fifth of a body length, centre to centre: one inside the other.
+            if (closest < 0.2) stats.overlapFrames++;
+            if (closest < stats.worstOverlap) stats.worstOverlap = closest;
+          }
+        }
         for (let i = 0; i < mesh.count; i++) {
           mesh.getMatrixAt(i, _m);
           const e = _m.elements;
@@ -115,6 +130,14 @@ export function createTracker(world) {
             }
             // (A swimmer lies along the surface: its origin may ride up to half a body above it.)
             const above = base - Math.max(s, sea + 0.6 * body);
+            // On top of the water: afloat (well clear of the bed) with its
+            // underside at or above the surface, so the whole body shows dry.
+            if (medium === 'ground+sea' && Number.isFinite(sea) && sea - s > 0.5 * body * 0.3 && dry > 0.3) {
+              stats.seaFrames++;
+              // Draft: how much of a level body's height is under the surface.
+              if (Math.abs(now.up) > 0.8) { stats.draftFrames++; stats.draft += Math.max(0, Math.min(1, (sea - base) / (t.height * sy))); }
+              if (base > sea - 0.02) { stats.onTopFrames++; if (base - sea > stats.worstOnTop) { stats.worstOnTop = base - sea; stats.onTopAt = [+now.x.toFixed(1), +now.y.toFixed(2), +now.z.toFixed(1)]; } }
+            }
             const flying = medium === 'ground+air' && dry > 0.25;
             if (above > 0.12 && !flying) {
               now.float = (was?.float ?? 0) + dt;
@@ -207,7 +230,7 @@ export function moverCensus(world, { hz = 60, seconds = { watch: 14, approach: 9
       yawP99: +quantile(s.yawRate, 0.99).toFixed(0), yawMax: +s.maxYawRate.toFixed(0), headingSnaps: s.headingSnaps, yawFlipsPerMin: +(s.yawFlips / Math.max(0.05, s.frames / hz / 60)).toFixed(1),
       reversalsPerMovingSecond: +(s.reversals / Math.max(1, s.movingSeconds)).toFixed(2), scalePops: s.scalePops,
       floatShare: +(s.floatFrames / Math.max(1, s.groundFrames)).toFixed(3), longestFloat: +s.longestFloat.toFixed(2), worstFloat: +s.worstFloat.toFixed(2), worstBuried: +s.worstBuried.toFixed(2), buriedShare: +(s.buriedFrames / Math.max(1, s.groundFrames)).toFixed(3),
-      maxScale: s.maxScale.map((v) => +v.toFixed(3)), body: +body.toFixed(2),
+      draft: s.draftFrames > 60 ? +(s.draft / s.draftFrames).toFixed(2) : null, onTopShare: +(s.onTopFrames / Math.max(1, s.seaFrames)).toFixed(2), worstOnTop: +s.worstOnTop.toFixed(2), overlapShare: +(s.overlapFrames / Math.max(1, s.pairFrames)).toFixed(3), closestPair: +s.worstOverlap.toFixed(2), maxScale: s.maxScale.map((v) => +v.toFixed(3)), body: +body.toFixed(2),
     };
     rows.push(row);
     const F = (rule, severity, message, at) => findings.push({ rule, class: t.class, seed: world.seed, hz, severity, message, at });
@@ -218,6 +241,9 @@ export function moverCensus(world, { hz = 60, seconds = { watch: 14, approach: 9
     if (row.yawFlipsPerMin > 2) F('jitter', 2 - small, `${t.class} heading trembles (reverses every frame at over 90°/s for 4+ frames) ${row.yawFlipsPerMin}× a minute per animal at ${hz} Hz`);
     if (row.reversalsPerMovingSecond > 1.5) F('jitter', 2, `${t.class} reverses its direction of travel ${row.reversalsPerMovingSecond}× per moving second at ${hz} Hz`);
     if (s.scalePops) F('pop', 2, `${t.class} changed size by over 25% in one frame ${s.scalePops}× within 60 m of the eye`);
+    if (s.seaFrames > 60 && row.onTopShare > 0.2) F('floating', 3, `${t.class} afloat rides on top of the water: its underside is at or above the surface in ${(row.onTopShare * 100).toFixed(0)}% of its frames at sea (up to ${s.worstOnTop.toFixed(2)} m clear), so the whole body shows dry`, s.onTopAt);
+    if (row.draft !== null && row.draft < 0.45) F('floating', 3, `${t.class} swims with only ${(row.draft * 100).toFixed(0)}% of its height under water: it lies on the sea as on a rock, body dry (a swimming ${t.class} shows its head and back)`);
+    if (row.overlapShare > 0.05) F('overlap', 2, `two ${t.class}s are within a fifth of a body length of each other, centre to centre, in ${(row.overlapShare * 100).toFixed(0)}% of frames (closest ${row.closestPair} body lengths): one inside another`);
     const medium = REAL[t.real].medium;
     if (s.longestFloat > (medium === 'ground' ? 0.25 : 2.5) && s.worstFloat > 0.2) F('floating', 3, `${t.class} hung ${s.worstFloat.toFixed(2)} m above the ground or rock under it for ${s.longestFloat.toFixed(1)} s (${(row.floatShare * 100).toFixed(1)}% of frames)`, s.worstFloatAt);
     if (row.buriedShare > 0.01 && s.worstBuried > 0.1) F('buried', 2 - small, `${t.class} was ${s.worstBuried.toFixed(2)} m inside the ground or a rock (${(row.buriedShare * 100).toFixed(1)}% of frames): it walks through what the cat walks over`, s.worstBuriedAt);
@@ -713,4 +739,29 @@ export async function wispCensus(world, { hz = 60 } = {}) {
   if (stats.under > 5) F('buried', 2, `the wisp was under the ground or a rock for ${stats.under} frame(s), up to ${stats.worstUnder.toFixed(2)} m`);
   if (stats.inTrunk > 5) F('buried', 2, `the wisp was inside a trunk for ${stats.inTrunk} frame(s)`);
   return { rows: [row], findings };
+}
+
+// ---------------------------------------------------------------------------
+// rule: placement. An animal's home may not lie inside a landmark's zone
+// (seen in the sweep: the penguin colony standing in the shipwreck).
+export function placement(world) {
+  const w = world.wildlife;
+  const homes = [
+    { class: 'penguin', x: w.penguins.centre.x, z: w.penguins.centre.z, r: 4 },
+    { class: 'seal', x: w.seals.rock.x, z: w.seals.rock.z, r: 3 },
+  ];
+  if (w.tortoise.tortoise) homes.push({ class: 'tortoise', x: w.tortoise.tortoise.x, z: w.tortoise.tortoise.z, r: 1 });
+  if (w.oystercatchers.birds?.[0]) homes.push({ class: 'oystercatcher', x: w.oystercatchers.birds[0].x, z: w.oystercatchers.birds[0].z, r: 2 });
+  const rows = [], findings = [];
+  const places = [...world.places.layout.map((p) => ({ id: p.id, x: p.x, z: p.z, r: p.r ?? 5 })), { id: 'home-lantern', x: world.home.site.x, z: world.home.site.z, r: 1.5 }];
+  for (const h of homes) {
+    let near = null;
+    for (const p of places) {
+      const gap = Math.hypot(h.x - p.x, h.z - p.z) - p.r - h.r;
+      if (!near || gap < near.gap) near = { id: p.id, gap };
+    }
+    rows.push({ class: h.class, nearest: near.id, gap: +near.gap.toFixed(1) });
+    if (near.gap < 0) findings.push({ rule: 'placement', class: h.class, seed: world.seed, severity: near.gap < -3 ? 3 : 2, message: `the ${h.class}s live inside the ${near.id}'s zone (their ground overlaps it by ${(-near.gap).toFixed(1)} m): animals stand among its parts and a chase ends in them`, at: [h.x, 0, h.z] });
+  }
+  return { rows, findings };
 }

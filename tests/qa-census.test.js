@@ -26,7 +26,7 @@ const RULES = {
   grounding: ['no rock, plant or piece of wood floats or is swallowed', ['grounding', 'buried']],
   parts: ['no part of a landmark, the boat or the lantern hangs in the air', ['parts', 'under-gap']],
   'pop-in': ['no plant or rock class fills in at a size the eye resolves', ['pop-in']],
-  movers: ['no animal (nor the wisp) teleports, snaps round, trembles, slides, floats or sinks', ['teleport', 'speed', 'heading-snap', 'jitter', 'jolt', 'pop', 'floating', 'foot-slide']],
+  movers: ['no animal (nor the wisp) teleports, snaps round, trembles, slides, floats or sinks', ['teleport', 'speed', 'heading-snap', 'jitter', 'jolt', 'pop', 'floating', 'foot-slide', 'overlap', 'placement']],
   camera: ['the camera never jolts, enters a solid or goes under the ground on the input traces', ['camera-hitch', 'camera-inside']],
   solidity: ['the cat is never inside anything and can always get away', ['trap', 'penetration']],
   interaction: ['everything that meets water or wet sand leaves a mark on it', ['interaction']],
@@ -45,7 +45,7 @@ if (process.env.QA_CENSUS) {
   for (const [n, seed] of seeds.entries()) {
     const world = buildWorld(seed);
     for (let i = 0; i < 10; i++) stepWorld(world, 1 / 30);
-    findings.push(...census.coverage(world).findings, ...census.rockGrounding(world).findings, ...census.vegetationGrounding(world).findings, ...census.assetParts(world).findings);
+    findings.push(...motion.placement(world).findings, ...census.coverage(world).findings, ...census.rockGrounding(world).findings, ...census.vegetationGrounding(world).findings, ...census.assetParts(world).findings);
     if (n === 0) findings.push(...census.popIn(world).findings);
     if (!simSeeds.includes(seed)) continue;
     const movers = motion.moverCensus(world, { hz: 60 });

@@ -3,7 +3,7 @@
 // filmstrips, so a reviewer can scan the whole game in a few minutes.
 //
 //   node scripts/qa-sweep.mjs <outDir> [--only noon,dusk,storm,magic,wisp] [--match text]
-//        [--seed 1847] [--port 5345] [--cdp 9477] [--size 960x600]
+//        [--seed 1847] [--port 5345] [--cdp 9477] [--size 960x600] [--part 2/3]
 //
 // It starts its own dev server and its own headless Chrome (one at a time,
 // killed after each batch) and stops both when done. Stills land in
@@ -33,6 +33,7 @@ const SEED = Number(arg('seed', 1847));
 const PORT = Number(arg('port', 5345));
 const CDP = Number(arg('cdp', 9477));
 const [W, H] = String(arg('size', '960x600')).split('x').map(Number);
+const PART = arg('part', null)?.split('/').map(Number) ?? null;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const NOON = 750, DUSK = 1105, LOW = 1080, NIGHT = 1320;
 
@@ -247,7 +248,7 @@ function shots(sites, batch) {
 
 const BATCHES = [
   { id: 'noon', kind: 'day', query: 'weather=clear', minutes: NOON },
-  { id: 'dusk', kind: 'day', query: 'weather=clear', minutes: LOW },
+  { id: 'dusk', kind: 'day', query: 'weather=clear', minutes: LOW, lean: true },
   { id: 'storm', kind: 'day', query: 'weather=storm', minutes: NOON, lean: true },
   { id: 'storm-dusk', kind: 'day', query: 'weather=storm', minutes: LOW, lean: true, veryLean: true },
   { id: 'magic', kind: 'magic', query: 'weather=clear&magic=all', minutes: NIGHT },
@@ -329,6 +330,8 @@ for (const batch of BATCHES) {
     let list = shots(sites, batch);
     if (batch.lean) list = list.filter((s) => (s.strip ? LEAN_STRIPS : batch.veryLean ? VERY_LEAN : LEAN).test(s.name));
     if (batch.veryLean) list = list.filter((s) => !s.strip || /^(surf on a shore rock|cat walks into the sea)/.test(s.name));
+    // --part 1/3: a third of the batch's shots (a long batch in several short runs).
+    if (PART) { const [k, n] = PART; const size = Math.ceil(list.length / n); list = list.slice((k - 1) * size, k * size); }
     console.log(`${batch.id}: ${list.length} shots`);
     const snap = async (file) => {
       const r = await page.send('Page.captureScreenshot', { format: 'jpeg', quality: 80 });
@@ -337,7 +340,7 @@ for (const batch of BATCHES) {
     let n = 0;
     for (const s of list) {
       const minutes = s.minutes ?? batch.minutes;
-      const base = `${String(++n).padStart(3, '0')}-${s.name.replace(/[^a-z0-9]+/gi, '-').toLowerCase().replace(/^-|-$/g, '')}`;
+      const base = `${PART ? `p${PART[0]}-` : ''}${String(++n).padStart(3, '0')}-${s.name.replace(/[^a-z0-9]+/gi, '-').toLowerCase().replace(/^-|-$/g, '')}`;
       try {
         await page.evaluate(`qa.time(${minutes}); ${s.setup};`);
         // (A look up: the boom's elevation cannot go under the cat, so tilt the view.)
@@ -374,11 +377,11 @@ for (const batch of BATCHES) {
     for (const e of mine.filter((q) => q.sheet !== 'strip')) { if (!groups.has(e.sheet)) groups.set(e.sheet, []); groups.get(e.sheet).push(e); }
     const sheets = [];
     for (const [name, entries] of groups)
-      for (let i = 0; i < entries.length; i += 12) sheets.push({ file: `sheet-${batch.id}-${name}${entries.length > 12 ? `-${i / 12 + 1}` : ''}.jpg`, title: `${batch.id} · ${name}`, rows: null, cells: entries.slice(i, i + 12) });
+      for (let i = 0; i < entries.length; i += 12) sheets.push({ file: `sheet-${batch.id}${PART ? `-p${PART[0]}` : ''}-${name}${entries.length > 12 ? `-${i / 12 + 1}` : ''}.jpg`, title: `${batch.id} · ${name}`, rows: null, cells: entries.slice(i, i + 12) });
     const strips = mine.filter((q) => q.sheet === 'strip');
-    for (let i = 0; i < strips.length; i += 3) sheets.push({ file: `strip-${batch.id}-${String(i / 3 + 1).padStart(2, '0')}.jpg`, title: `${batch.id} · filmstrips`, rows: strips.slice(i, i + 3) });
+    for (let i = 0; i < strips.length; i += 3) sheets.push({ file: `strip-${batch.id}${PART ? `-p${PART[0]}` : ''}-${String(i / 3 + 1).padStart(2, '0')}.jpg`, title: `${batch.id} · filmstrips`, rows: strips.slice(i, i + 3) });
     for (const sheet of sheets) {
-      const cw = sheet.rows ? 240 : 480, ch = Math.round(cw * H / W);
+      const cw = sheet.rows ? 320 : 480, ch = Math.round(cw * H / W);
       const cell = (src, label) => `<figure><img src="file://${path.join(out, src)}" width="${cw}" height="${ch}"><figcaption>${label}</figcaption></figure>`;
       const body = sheet.rows
         ? sheet.rows.map((r) => `<h2>${r.name} <small>(${r.files.length} frames, ${r.every} ms apart)</small></h2><div class="row">${r.files.map((f, k) => cell(f, `${k + 1}`)).join('')}</div>`).join('')
@@ -398,7 +401,7 @@ for (const batch of BATCHES) {
   } finally {
     await page.close();
   }
-  await writeFile(path.join(out, 'index.json'), JSON.stringify(index, null, 1));
+  await writeFile(path.join(out, `index-${batch.id}${PART ? `-p${PART[0]}` : ''}.json`), JSON.stringify(index.filter((e) => e.batch === batch.id), null, 1));
 }
 stop();
 console.log(`sheets in ${path.join(out, 'sheets')}`);
