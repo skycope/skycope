@@ -33,6 +33,8 @@ export const RIDE = {
   launch: 8,
   hop: 0.55,
   beach: 0.7,
+  // How fast the cat walks along the boards to its station (m/s).
+  walk: 1.1,
   // How close the cat must be to the hull to board (m).
   reach: 0.45,
   // Farther out than this the cat will not jump overboard (it could not
@@ -149,6 +151,10 @@ export function createBoatRide({ landmark, sea, bed, solids = null, magic = null
   }
 
   let hullBody, prop;
+  // Where the cat is aboard (boat frame; h: its height on the boards, eased
+  // over the thwarts): at its station unless it has just come over the side.
+  const seat = { x: STATION.x, z: STATION.z, h: deckHeight(STATION.x, STATION.z) };
+  const moving = { x: 0, z: 0, heading: 0, vx: 0, vz: 0 };
   const api = {
     attachHull(hull) {
       if (hullBody) return;
@@ -170,6 +176,19 @@ export function createBoatRide({ landmark, sea, bed, solids = null, magic = null
     launcher,
     get afloat() {
       return afloat();
+    },
+    // The hull where it is and how it moves, once it does (launching or
+    // afloat), for whoever must keep out of its way (penguins.js); null on
+    // its logs. One record, rewritten in place.
+    get hull() {
+      if (ride.state === "asleep" || ride.state === "ready") return null;
+      const p = afloat() ? s : pose;
+      moving.x = p.x;
+      moving.z = p.z;
+      moving.heading = p.heading;
+      moving.vx = p.vx;
+      moving.vz = p.vz;
+      return moving;
     },
     get aboard() {
       return ride.state === "aboard" || ride.state === "boarding";
@@ -237,6 +256,7 @@ export function createBoatRide({ landmark, sea, bed, solids = null, magic = null
         const hx = Math.sin(p.heading) * 1.6, hz = Math.cos(p.heading) * 1.6;
         setCapsule(hullBody, p.x - hx, p.y + 0.1, p.z - hz, p.x + hx, p.y + 0.1, p.z + hz, 0.62);
         hullBody.body = ride.state === "launching";
+        if (ride.state === "launching" && cat) shoulder(cat, dt);
         hullBody.lens = !api.aboard;
         hullBody.live = true;
       }
@@ -267,6 +287,20 @@ export function createBoatRide({ landmark, sea, bed, solids = null, magic = null
           cat.vy = 2.4;
           cat.air = 0.001;
           cat.speed = 1.1;
+        } else {
+          // One that pushed it springs back out from under: the hull is
+          // about to roll over where it stands and slide past (filmed, the
+          // gunwale came down through the cat). Out to its own side of the
+          // keel, never down the beach ahead of the slide.
+          const fx = Math.sin(landmark.facing), fz = Math.cos(landmark.facing);
+          const v = (cat.x - landmark.x) * fz - (cat.z - landmark.z) * fx;
+          const u = (cat.x - landmark.x) * fx + (cat.z - landmark.z) * fz;
+          const side = v >= 0 ? 1 : -1;
+          const end = clamp(u / H, -1, 1) * 0.5;
+          cat.heading = Math.atan2(fz * side + fx * end, -fx * side + fz * end);
+          cat.vy = 2.3;
+          cat.air = 0.001;
+          cat.speed = 1.7;
         }
       }
       return false;
@@ -332,12 +366,25 @@ export function createBoatRide({ landmark, sea, bed, solids = null, magic = null
         tether = null;
         ride.state = "boarding";
         ride.t = 0;
-        const end = toWorld(STATION.x, STATION.z);
+        // Over the gunwale where it is, onto the boards just inside; it
+        // walks forward to its station from there (holdCat). (It used to
+        // fly from wherever it was to the bow in one leap: from amidships,
+        // two metres sideways through the air.)
+        const from = toLocal(cat.x, cat.z);
+        const side = Math.sign(from.x);
+        seat.x = clamp(from.x, -0.18, 0.18);
+        seat.z = clamp(from.z, -H * 0.55, STATION.z);
+        if (deckHeight(seat.x, seat.z) === -Infinity) {
+          seat.x = STATION.x;
+          seat.z = STATION.z;
+        }
+        seat.h = deckHeight(seat.x, seat.z);
+        const end = toWorld(seat.x, seat.z);
         const distance = Math.hypot(end.x - cat.x, end.z - cat.z);
         Object.assign(ride.hop, {
           x: cat.x, y: cat.y, z: cat.z, heading: cat.heading,
-          duration: clamp(distance / 3.2, RIDE.hop, 0.9),
-          side: Math.sign(toLocal(cat.x, cat.z).x),
+          duration: clamp(distance / 3.2, 0.42, 0.9),
+          side,
         });
         events.push({ type: "jump" });
       }
@@ -346,8 +393,8 @@ export function createBoatRide({ landmark, sea, bed, solids = null, magic = null
     if (ride.state === "boarding") {
       stepBoat(dt, null, 0, false, null);
       const k = Math.min(1, ride.t / ride.hop.duration);
-      const st = toWorld(STATION.x, STATION.z);
-      const endY = deckWorld(STATION.x, STATION.z);
+      const st = toWorld(seat.x, seat.z);
+      const endY = deckWorld(seat.x, seat.z);
       const e = k * k * (3 - 2 * k);
       cat.x = ride.hop.x + (st.x - ride.hop.x) * e;
       cat.z = ride.hop.z + (st.z - ride.hop.z) * e;
@@ -426,6 +473,26 @@ export function createBoatRide({ landmark, sea, bed, solids = null, magic = null
     return false;
   }
 
+  // The launching hull shoulders the cat aside: a standing cat is no match
+  // for a boat coming over onto its keel or sliding down the sand. Out
+  // across the keel to the side it is on, as fast as a cat sidesteps and no
+  // faster (the walker's own solids only stop the cat walking in; they do
+  // not move it when the solid moves).
+  function shoulder(cat, dt) {
+    if (cat.y > pose.y + 1.2) return;
+    const fx = Math.sin(pose.heading), fz = Math.cos(pose.heading);
+    const dx = cat.x - pose.x, dz = cat.z - pose.z;
+    const u = dx * fx + dz * fz, v = dx * fz - dz * fx;
+    if (Math.abs(u) > H + 0.35) return;
+    // Its plan, wider while it is on its beam ends.
+    const half = halfBreadth(clamp(u / H, -1, 1)) + 0.3 + 0.45 * Math.abs(Math.sin(pose.roll));
+    const inside = half - Math.abs(v);
+    if (inside <= 0) return;
+    const move = Math.min(inside, 3 * dt) * (v >= 0 ? 1 : -1);
+    cat.x += fz * move;
+    cat.z -= fx * move;
+  }
+
   function setMoor(x, z, heading) {
     moor.x = x;
     moor.z = z;
@@ -497,14 +564,27 @@ export function createBoatRide({ landmark, sea, bed, solids = null, magic = null
     // Standing, front paws up on the breasthook; sitting, a step back so
     // all four are on the bow sheets.
     const sz = STATION.z - 0.05 * clamp(cat.sit, 0, 1);
-    const st = toWorld(STATION.x, sz);
+    // From where it came aboard it walks to its station along the boards,
+    // stepping over the thwarts (its height eased, not stepped).
+    const gx = STATION.x - seat.x, gz = sz - seat.z;
+    const gap = Math.hypot(gx, gz);
+    const walking = gap > 0.02;
+    if (walking) {
+      const step = Math.min(gap, RIDE.walk * dt) / gap;
+      seat.x += gx * step;
+      seat.z += gz * step;
+    }
+    const board = deckHeight(seat.x, seat.z);
+    seat.h += clamp(board - seat.h, -1.6 * dt, 1.6 * dt);
+    if (!walking) seat.h = board;
+    const st = toWorld(seat.x, seat.z);
     cat.x = st.x;
     cat.z = st.z;
-    cat.y = deckWorld(STATION.x, sz);
-    // Faces the bow; the head turns into the wind of its going and to
-    // whatever is off the bow.
-    cat.heading = s.heading;
-    cat.speed = 0;
+    cat.y = deckWorld(seat.x, seat.z) + seat.h - board;
+    // Faces the bow (walking to it, the way it is going); the head turns
+    // into the wind of its going and to whatever is off the bow.
+    cat.heading = walking && gap > 0.15 ? s.heading + Math.atan2(gx, gz) : s.heading;
+    cat.speed = walking ? RIDE.walk : 0;
     cat.turn = s.r * 0.6;
     cat.air = 0;
     cat.vy = 0;
