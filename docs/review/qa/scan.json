@@ -89,25 +89,6 @@
    "seed": 1847
   },
   {
-   "key": "interaction/cat × tide pool",
-   "rule": "interaction",
-   "class": "cat × tide pool",
-   "severity": 3,
-   "seeds": [
-    1847,
-    1,
-    42,
-    128,
-    755,
-    889,
-    2026
-   ],
-   "hz": [],
-   "message": "cat in tide pool: nothing answers at all (no ripple, wake, spray, wetness or sound)",
-   "count": 7,
-   "seed": 1847
-  },
-  {
    "key": "jolt/wisp",
    "rule": "jolt",
    "class": "wisp",
@@ -448,63 +429,6 @@
    "seed": 1847
   },
   {
-   "key": "interaction/penguins × deep water",
-   "rule": "interaction",
-   "class": "penguins × deep water",
-   "severity": 2,
-   "seeds": [
-    1847,
-    1,
-    42,
-    128,
-    755,
-    889,
-    2026
-   ],
-   "hz": [],
-   "message": "penguins in deep water: answers with pose, wet, sound but not wake (it leaves no mark on the water itself)",
-   "count": 7,
-   "seed": 1847
-  },
-  {
-   "key": "interaction/penguins × shallows",
-   "rule": "interaction",
-   "class": "penguins × shallows",
-   "severity": 2,
-   "seeds": [
-    1847,
-    1,
-    42,
-    128,
-    755,
-    889,
-    2026
-   ],
-   "hz": [],
-   "message": "penguins in shallows: nothing answers at all (no ripple, wake, spray, wetness or sound)",
-   "count": 7,
-   "seed": 1847
-  },
-  {
-   "key": "interaction/penguins × surf",
-   "rule": "interaction",
-   "class": "penguins × surf",
-   "severity": 2,
-   "seeds": [
-    1847,
-    1,
-    42,
-    128,
-    755,
-    889,
-    2026
-   ],
-   "hz": [],
-   "message": "penguins in surf: answers with pose, wet, sound but not wake, spray (it leaves no mark on the water itself)",
-   "count": 7,
-   "seed": 1847
-  },
-  {
    "key": "interaction/penguins × wet sand",
    "rule": "interaction",
    "class": "penguins × wet sand",
@@ -521,83 +445,7 @@
    "hz": [],
    "message": "penguins in wet sand: nothing answers at all (no ripple, wake, spray, wetness or sound)",
    "count": 7,
-   "seed": 1847
-  },
-  {
-   "key": "interaction/seals × deep water",
-   "rule": "interaction",
-   "class": "seals × deep water",
-   "severity": 2,
-   "seeds": [
-    1847,
-    1,
-    42,
-    128,
-    755,
-    889,
-    2026
-   ],
-   "hz": [],
-   "message": "seals in deep water: answers with pose, wet, sound, spray but not wake (it leaves no mark on the water itself)",
-   "count": 7,
-   "seed": 1847
-  },
-  {
-   "key": "interaction/seals × shallows",
-   "rule": "interaction",
-   "class": "seals × shallows",
-   "severity": 2,
-   "seeds": [
-    1847,
-    1,
-    42,
-    128,
-    755,
-    889,
-    2026
-   ],
-   "hz": [],
-   "message": "seals in shallows: nothing answers at all (no ripple, wake, spray, wetness or sound)",
-   "count": 7,
-   "seed": 889
-  },
-  {
-   "key": "interaction/seals × surf",
-   "rule": "interaction",
-   "class": "seals × surf",
-   "severity": 2,
-   "seeds": [
-    1847,
-    1,
-    42,
-    128,
-    755,
-    889,
-    2026
-   ],
-   "hz": [],
-   "message": "seals in surf: answers with pose, wet, sound, spray but not wake (it leaves no mark on the water itself)",
-   "count": 7,
-   "seed": 1847
-  },
-  {
-   "key": "interaction/whale × deep water",
-   "rule": "interaction",
-   "class": "whale × deep water",
-   "severity": 2,
-   "seeds": [
-    1847,
-    1,
-    42,
-    128,
-    755,
-    889,
-    2026
-   ],
-   "hz": [],
-   "message": "whale in deep water: answers with spray, sound, pose but not ripple (it leaves no mark on the water itself)",
-   "count": 7,
-   "seed": 1847
+   "seed": 42
   },
   {
    "key": "scale/oystercatcher",
@@ -873,7 +721,7 @@
    "hz": [
     60
    ],
-   "message": "two seals are within a fifth of a body length of each other, centre to centre, in 6% of frames (closest 0.02 body lengths): one inside another",
+   "message": "two seals are within a fifth of a body length of each other, centre to centre, in 6% of frames (closest 0.03 body lengths): one inside another",
    "count": 1,
    "seed": 2026
   },
@@ -1109,6 +957,25 @@
    "seed": 1847
   },
   {
+   "key": "interaction/penguins × shallows",
+   "rule": "interaction",
+   "class": "penguins × shallows",
+   "severity": 1,
+   "seeds": [
+    1847,
+    1,
+    42,
+    128,
+    755,
+    889,
+    2026
+   ],
+   "hz": [],
+   "message": "penguins in shallows: answers with pose, ripple but not spray, sound",
+   "count": 7,
+   "seed": 1847
+  },
+  {
    "key": "scale/cormorant-flock",
    "rule": "scale",
    "class": "cormorant-flock",
@@ -1265,6 +1132,23 @@
    "seed": 1847
   },
   {
+   "key": "interaction/cat × wet sand",
+   "rule": "interaction",
+   "class": "cat × wet sand",
+   "severity": 1,
+   "seeds": [
+    1,
+    42,
+    128,
+    755,
+    2026
+   ],
+   "hz": [],
+   "message": "cat never met wet sand in the probe (not measured)",
+   "count": 5,
+   "seed": 1
+  },
+  {
    "key": "buried/blades",
    "rule": "buried",
    "class": "blades",
@@ -1286,6 +1170,22 @@
    "seed": 42
   },
   {
+   "key": "interaction/seals × shallows",
+   "rule": "interaction",
+   "class": "seals × shallows",
+   "severity": 1,
+   "seeds": [
+    1847,
+    42,
+    128,
+    755
+   ],
+   "hz": [],
+   "message": "seals never met shallows in the probe (not measured)",
+   "count": 4,
+   "seed": 1847
+  },
+  {
    "key": "buried/succulents",
    "rule": "buried",
    "class": "succulents",
@@ -1302,21 +1202,6 @@
     0,
     118.25608825683594
    ],
-   "count": 3,
-   "seed": 42
-  },
-  {
-   "key": "interaction/cat × wet sand",
-   "rule": "interaction",
-   "class": "cat × wet sand",
-   "severity": 1,
-   "seeds": [
-    42,
-    128,
-    889
-   ],
-   "hz": [],
-   "message": "cat never met wet sand in the probe (not measured)",
    "count": 3,
    "seed": 42
   },
@@ -1379,6 +1264,19 @@
    ],
    "count": 1,
    "seed": 128
+  },
+  {
+   "key": "interaction/seals × surf",
+   "rule": "interaction",
+   "class": "seals × surf",
+   "severity": 1,
+   "seeds": [
+    889
+   ],
+   "hz": [],
+   "message": "seals in surf: answers with pose, wet, wake, ripple but not spray, sound",
+   "count": 1,
+   "seed": 889
   },
   {
    "key": "under-gap/milkwood",
@@ -3788,16 +3686,16 @@
     "actor": "cat",
     "medium": "tide pool",
     "reached": true,
-    "responds": "—",
-    "missing": "ripple wet pose sound",
-    "notes": "13 paw steps, 0 counted as in water; the pool's drawn water stands 0.29 m over its floor (the cat's leg is 0.28 m) but walker.water() there is the sea's level 0.15, under the floor at 0.47: the pool is a painted mesh (place-shore.js buildPool), unknown to the walker, the wake and the coat"
+    "responds": "sound ripple pose spray wet",
+    "missing": "",
+    "notes": "15 paw steps, 9 in water; the drawn water stands 0.29 m over the floor's middle (leg 0.28 m); declared still body pool, level 0.76; walker.water() there 0.76"
    },
    {
     "seed": 1847,
     "actor": "cat",
     "medium": "shallows",
     "reached": true,
-    "responds": "sound ripple pose spray",
+    "responds": "pose spray sound ripple",
     "missing": "",
     "notes": ""
    },
@@ -3806,7 +3704,7 @@
     "actor": "cat",
     "medium": "surf",
     "reached": true,
-    "responds": "sound ripple pose spray wake wet",
+    "responds": "pose spray sound ripple wake wet",
     "missing": "",
     "notes": ""
    },
@@ -3824,7 +3722,7 @@
     "actor": "cat",
     "medium": "wet sand",
     "reached": true,
-    "responds": "print sound",
+    "responds": "print sound ripple",
     "missing": "",
     "notes": ""
    },
@@ -3842,63 +3740,63 @@
     "actor": "seals",
     "medium": "surf",
     "reached": true,
-    "responds": "pose wet sound spray",
-    "missing": "wake",
-    "notes": "events here: splash; spray bursts 1; rings 0"
+    "responds": "pose wet sound spray ripple wake",
+    "missing": "",
+    "notes": "events here: splash; spray bursts 4; rings 6; wake frames 70"
    },
    {
     "seed": 1847,
     "actor": "seals",
     "medium": "deep water",
     "reached": true,
-    "responds": "pose wet sound spray",
-    "missing": "wake",
-    "notes": "events here: splash; spray bursts 3; rings 0"
+    "responds": "pose wet sound spray ripple wake",
+    "missing": "",
+    "notes": "events here: splash; spray bursts 6; rings 10; wake frames 2770"
    },
    {
     "seed": 1847,
     "actor": "penguins",
     "medium": "wet sand",
     "reached": true,
-    "responds": "pose",
+    "responds": "pose ripple",
     "missing": "print sound",
-    "notes": ""
+    "notes": "events here: honk; spray bursts 0; rings 1; wake frames 0"
    },
    {
     "seed": 1847,
     "actor": "penguins",
     "medium": "shallows",
     "reached": true,
-    "responds": "pose",
-    "missing": "ripple spray sound",
-    "notes": ""
+    "responds": "pose ripple",
+    "missing": "spray sound",
+    "notes": "events here: honk; spray bursts 0; rings 26; wake frames 0"
    },
    {
     "seed": 1847,
     "actor": "penguins",
     "medium": "surf",
     "reached": true,
-    "responds": "pose wet sound",
-    "missing": "wake spray",
-    "notes": "events here: splash; spray bursts 0; rings 0"
+    "responds": "pose wet sound spray ripple wake",
+    "missing": "",
+    "notes": "events here: splash; spray bursts 10; rings 44; wake frames 2964"
    },
    {
     "seed": 1847,
     "actor": "penguins",
     "medium": "deep water",
     "reached": true,
-    "responds": "pose wet sound",
-    "missing": "wake",
-    "notes": "events here: splash; spray bursts 0; rings 0"
+    "responds": "pose wet sound spray ripple wake",
+    "missing": "",
+    "notes": "events here: splash; spray bursts 7; rings 13; wake frames 515"
    },
    {
     "seed": 1847,
     "actor": "whale",
     "medium": "deep water",
     "reached": true,
-    "responds": "spray sound pose",
-    "missing": "ripple",
-    "notes": "whale.js blow/splash/splashTail → spray.emit; events blow, breach, crash, slap, fluke; no mark on the sea surface itself (wake.js takes only the cat and the boat)"
+    "responds": "pose spray sound wake ripple",
+    "missing": "",
+    "notes": "29 s at the surface; events blow, fluke; spray bursts 21; rings 0; wake frames 1240"
    },
    {
     "seed": 1847,
@@ -3941,16 +3839,16 @@
     "actor": "cat",
     "medium": "tide pool",
     "reached": true,
-    "responds": "wet",
-    "missing": "ripple pose sound",
-    "notes": "21 paw steps, 0 counted as in water; the pool's drawn water stands 0.29 m over its floor (the cat's leg is 0.28 m) but walker.water() there is dry: the pool is a painted mesh (place-shore.js buildPool), unknown to the walker, the wake and the coat"
+    "responds": "sound ripple pose spray wet",
+    "missing": "",
+    "notes": "7 paw steps, 7 in water; the drawn water stands 0.29 m over the floor's middle (leg 0.28 m); declared still body pool, level 0.75; walker.water() there 0.75"
    },
    {
     "seed": 1,
     "actor": "cat",
     "medium": "shallows",
     "reached": true,
-    "responds": "sound ripple pose spray",
+    "responds": "pose spray sound ripple",
     "missing": "",
     "notes": ""
    },
@@ -3959,7 +3857,7 @@
     "actor": "cat",
     "medium": "surf",
     "reached": true,
-    "responds": "sound ripple pose spray wake wet",
+    "responds": "pose spray sound ripple wake wet",
     "missing": "",
     "notes": ""
    },
@@ -3968,7 +3866,7 @@
     "actor": "cat",
     "medium": "deep water",
     "reached": true,
-    "responds": "pose spray wake wet ripple sound",
+    "responds": "pose spray wake wet ripple",
     "missing": "",
     "notes": ""
    },
@@ -3976,82 +3874,82 @@
     "seed": 1,
     "actor": "cat",
     "medium": "wet sand",
-    "reached": true,
-    "responds": "print sound",
-    "missing": "",
-    "notes": ""
-   },
-   {
-    "seed": 1,
-    "actor": "seals",
-    "medium": "shallows",
     "reached": false,
     "responds": "—",
-    "missing": "ripple spray sound",
-    "notes": ""
-   },
-   {
-    "seed": 1,
-    "actor": "seals",
-    "medium": "surf",
-    "reached": true,
-    "responds": "pose wet sound spray",
-    "missing": "wake",
-    "notes": "events here: splash; spray bursts 4; rings 0"
-   },
-   {
-    "seed": 1,
-    "actor": "seals",
-    "medium": "deep water",
-    "reached": true,
-    "responds": "pose wet",
-    "missing": "wake",
-    "notes": "events here: none; spray bursts 0; rings 0"
-   },
-   {
-    "seed": 1,
-    "actor": "penguins",
-    "medium": "wet sand",
-    "reached": true,
-    "responds": "pose",
     "missing": "print sound",
     "notes": ""
    },
    {
     "seed": 1,
+    "actor": "seals",
+    "medium": "shallows",
+    "reached": true,
+    "responds": "pose sound spray ripple",
+    "missing": "",
+    "notes": "events here: splash; spray bursts 1; rings 1; wake frames 0"
+   },
+   {
+    "seed": 1,
+    "actor": "seals",
+    "medium": "surf",
+    "reached": true,
+    "responds": "pose wet sound spray ripple wake",
+    "missing": "",
+    "notes": "events here: splash; spray bursts 5; rings 6; wake frames 640"
+   },
+   {
+    "seed": 1,
+    "actor": "seals",
+    "medium": "deep water",
+    "reached": true,
+    "responds": "pose wet sound spray ripple wake",
+    "missing": "",
+    "notes": "events here: splash; spray bursts 3; rings 6; wake frames 2556"
+   },
+   {
+    "seed": 1,
+    "actor": "penguins",
+    "medium": "wet sand",
+    "reached": true,
+    "responds": "pose ripple",
+    "missing": "print sound",
+    "notes": "events here: honk; spray bursts 0; rings 2; wake frames 0"
+   },
+   {
+    "seed": 1,
     "actor": "penguins",
     "medium": "shallows",
     "reached": true,
-    "responds": "pose",
-    "missing": "ripple spray sound",
-    "notes": ""
+    "responds": "pose ripple",
+    "missing": "spray sound",
+    "notes": "events here: honk; spray bursts 0; rings 58; wake frames 0"
    },
    {
     "seed": 1,
     "actor": "penguins",
     "medium": "surf",
     "reached": true,
-    "responds": "pose wet sound",
-    "missing": "wake spray",
-    "notes": "events here: honk, splash; spray bursts 0; rings 0"
+    "responds": "pose wet sound spray ripple wake",
+    "missing": "",
+    "notes": "events here: splash; spray bursts 15; rings 84; wake frames 2624"
    },
    {
     "seed": 1,
     "actor": "penguins",
     "medium": "deep water",
     "reached": true,
-    "responds": "pose wet sound",
-    "missing": "wake",
-    "notes": "events here: splash; spray bursts 0; rings 0"
+    "responds": "pose wet sound spray ripple wake",
+    "missing": "",
+    "notes": "events here: splash; spray bursts 15; rings 30; wake frames 457"
    },
    {
     "seed": 1,
     "actor": "whale",
     "medium": "deep water",
     "reached": true,
-    "responds": "spray sound pose",
-    "missing": "ripple",
-    "notes": "whale.js blow/splash/splashTail → spray.emit; events blow, breach, crash, slap, fluke; no mark on the sea surface itself (wake.js takes only the cat and the boat)"
+    "responds": "pose spray sound wake ripple",
+    "missing": "",
+    "notes": "37 s at the surface; events blow, fluke; spray bursts 21; rings 0; wake frames 554"
    },
    {
     "seed": 1,
@@ -4094,9 +3992,9 @@
     "actor": "cat",
     "medium": "tide pool",
     "reached": true,
-    "responds": "—",
-    "missing": "ripple wet pose sound",
-    "notes": "13 paw steps, 0 counted as in water; the pool's drawn water stands 0.29 m over its floor (the cat's leg is 0.28 m) but walker.water() there is the sea's level 0.13, under the floor at 0.48: the pool is a painted mesh (place-shore.js buildPool), unknown to the walker, the wake and the coat"
+    "responds": "sound ripple pose spray wet",
+    "missing": "",
+    "notes": "15 paw steps, 9 in water; the drawn water stands 0.29 m over the floor's middle (leg 0.28 m); declared still body pool, level 0.77; walker.water() there 0.77"
    },
    {
     "seed": 42,
@@ -4112,7 +4010,7 @@
     "actor": "cat",
     "medium": "surf",
     "reached": true,
-    "responds": "pose spray sound ripple wake wet",
+    "responds": "sound ripple pose spray wake wet",
     "missing": "",
     "notes": ""
    },
@@ -4121,7 +4019,7 @@
     "actor": "cat",
     "medium": "deep water",
     "reached": true,
-    "responds": "pose spray wake wet ripple sound",
+    "responds": "ripple pose spray wake wet sound",
     "missing": "",
     "notes": ""
    },
@@ -4148,18 +4046,18 @@
     "actor": "seals",
     "medium": "surf",
     "reached": true,
-    "responds": "pose wet sound spray",
-    "missing": "wake",
-    "notes": "events here: splash; spray bursts 3; rings 0"
+    "responds": "pose wet sound spray ripple wake",
+    "missing": "",
+    "notes": "events here: splash; spray bursts 4; rings 4; wake frames 557"
    },
    {
     "seed": 42,
     "actor": "seals",
     "medium": "deep water",
     "reached": true,
-    "responds": "pose wet sound spray",
-    "missing": "wake",
-    "notes": "events here: splash; spray bursts 1; rings 0"
+    "responds": "pose wet wake ripple",
+    "missing": "",
+    "notes": "events here: none; spray bursts 0; rings 0; wake frames 2590"
    },
    {
     "seed": 42,
@@ -4168,43 +4066,43 @@
     "reached": true,
     "responds": "pose",
     "missing": "print sound",
-    "notes": ""
+    "notes": "events here: none; spray bursts 0; rings 0; wake frames 0"
    },
    {
     "seed": 42,
     "actor": "penguins",
     "medium": "shallows",
     "reached": true,
-    "responds": "pose",
-    "missing": "ripple spray sound",
-    "notes": ""
+    "responds": "pose ripple",
+    "missing": "spray sound",
+    "notes": "events here: none; spray bursts 0; rings 18; wake frames 0"
    },
    {
     "seed": 42,
     "actor": "penguins",
     "medium": "surf",
     "reached": true,
-    "responds": "pose wet sound",
-    "missing": "wake spray",
-    "notes": "events here: splash; spray bursts 0; rings 0"
+    "responds": "pose wet sound spray ripple wake",
+    "missing": "",
+    "notes": "events here: splash; spray bursts 13; rings 53; wake frames 1903"
    },
    {
     "seed": 42,
     "actor": "penguins",
     "medium": "deep water",
     "reached": true,
-    "responds": "pose wet sound",
-    "missing": "wake",
-    "notes": "events here: splash; spray bursts 0; rings 0"
+    "responds": "pose wet sound spray ripple wake",
+    "missing": "",
+    "notes": "events here: splash; spray bursts 4; rings 9; wake frames 651"
    },
    {
     "seed": 42,
     "actor": "whale",
     "medium": "deep water",
     "reached": true,
-    "responds": "spray sound pose",
-    "missing": "ripple",
-    "notes": "whale.js blow/splash/splashTail → spray.emit; events blow, breach, crash, slap, fluke; no mark on the sea surface itself (wake.js takes only the cat and the boat)"
+    "responds": "pose spray sound wake ripple",
+    "missing": "",
+    "notes": "29 s at the surface; events blow, fluke; spray bursts 21; rings 0; wake frames 1284"
    },
    {
     "seed": 42,
@@ -4247,16 +4145,16 @@
     "actor": "cat",
     "medium": "tide pool",
     "reached": true,
-    "responds": "—",
-    "missing": "ripple wet pose sound",
-    "notes": "13 paw steps, 0 counted as in water; the pool's drawn water stands 0.29 m over its floor (the cat's leg is 0.28 m) but walker.water() there is the sea's level 0.13, under the floor at 0.50: the pool is a painted mesh (place-shore.js buildPool), unknown to the walker, the wake and the coat"
+    "responds": "sound ripple pose spray wet",
+    "missing": "",
+    "notes": "15 paw steps, 9 in water; the drawn water stands 0.29 m over the floor's middle (leg 0.28 m); declared still body pool, level 0.79; walker.water() there 0.79"
    },
    {
     "seed": 128,
     "actor": "cat",
     "medium": "shallows",
     "reached": true,
-    "responds": "sound ripple pose spray",
+    "responds": "pose spray sound ripple",
     "missing": "",
     "notes": ""
    },
@@ -4265,7 +4163,7 @@
     "actor": "cat",
     "medium": "surf",
     "reached": true,
-    "responds": "pose spray sound ripple wake wet",
+    "responds": "sound ripple pose spray wake wet",
     "missing": "",
     "notes": ""
    },
@@ -4301,18 +4199,18 @@
     "actor": "seals",
     "medium": "surf",
     "reached": true,
-    "responds": "pose wet sound spray",
-    "missing": "wake",
-    "notes": "events here: splash; spray bursts 4; rings 0"
+    "responds": "pose wet sound spray ripple wake",
+    "missing": "",
+    "notes": "events here: splash; spray bursts 4; rings 7; wake frames 348"
    },
    {
     "seed": 128,
     "actor": "seals",
     "medium": "deep water",
     "reached": true,
-    "responds": "pose wet sound",
-    "missing": "wake",
-    "notes": "events here: splash; spray bursts 0; rings 0"
+    "responds": "pose wet sound spray ripple wake",
+    "missing": "",
+    "notes": "events here: splash; spray bursts 7; rings 11; wake frames 2894"
    },
    {
     "seed": 128,
@@ -4321,43 +4219,43 @@
     "reached": true,
     "responds": "pose",
     "missing": "print sound",
-    "notes": ""
+    "notes": "events here: none; spray bursts 0; rings 0; wake frames 0"
    },
    {
     "seed": 128,
     "actor": "penguins",
     "medium": "shallows",
     "reached": true,
-    "responds": "pose",
-    "missing": "ripple spray sound",
-    "notes": ""
+    "responds": "pose ripple",
+    "missing": "spray sound",
+    "notes": "events here: bray, honk; spray bursts 0; rings 19; wake frames 0"
    },
    {
     "seed": 128,
     "actor": "penguins",
     "medium": "surf",
     "reached": true,
-    "responds": "pose wet sound",
-    "missing": "wake spray",
-    "notes": "events here: splash; spray bursts 0; rings 0"
+    "responds": "pose wet sound spray ripple wake",
+    "missing": "",
+    "notes": "events here: splash; spray bursts 3; rings 25; wake frames 811"
    },
    {
     "seed": 128,
     "actor": "penguins",
     "medium": "deep water",
     "reached": true,
-    "responds": "pose wet sound",
-    "missing": "wake",
-    "notes": "events here: splash; spray bursts 0; rings 0"
+    "responds": "pose wet sound spray ripple wake",
+    "missing": "",
+    "notes": "events here: splash; spray bursts 8; rings 15; wake frames 972"
    },
    {
     "seed": 128,
     "actor": "whale",
     "medium": "deep water",
     "reached": true,
-    "responds": "spray sound pose",
-    "missing": "ripple",
-    "notes": "whale.js blow/splash/splashTail → spray.emit; events blow, breach, crash, slap, fluke; no mark on the sea surface itself (wake.js takes only the cat and the boat)"
+    "responds": "pose spray sound wake ripple",
+    "missing": "",
+    "notes": "29 s at the surface; events blow, fluke; spray bursts 21; rings 0; wake frames 471"
    },
    {
     "seed": 128,
@@ -4400,16 +4298,16 @@
     "actor": "cat",
     "medium": "tide pool",
     "reached": true,
-    "responds": "—",
-    "missing": "ripple wet pose sound",
-    "notes": "13 paw steps, 0 counted as in water; the pool's drawn water stands 0.29 m over its floor (the cat's leg is 0.28 m) but walker.water() there is dry: the pool is a painted mesh (place-shore.js buildPool), unknown to the walker, the wake and the coat"
+    "responds": "sound ripple pose spray wet",
+    "missing": "",
+    "notes": "15 paw steps, 9 in water; the drawn water stands 0.29 m over the floor's middle (leg 0.28 m); declared still body pool, level 0.83; walker.water() there 0.83"
    },
    {
     "seed": 755,
     "actor": "cat",
     "medium": "shallows",
     "reached": true,
-    "responds": "ripple sound pose spray",
+    "responds": "pose spray sound ripple",
     "missing": "",
     "notes": ""
    },
@@ -4435,9 +4333,9 @@
     "seed": 755,
     "actor": "cat",
     "medium": "wet sand",
-    "reached": true,
-    "responds": "print sound",
-    "missing": "",
+    "reached": false,
+    "responds": "—",
+    "missing": "print sound",
     "notes": ""
    },
    {
@@ -4454,18 +4352,18 @@
     "actor": "seals",
     "medium": "surf",
     "reached": true,
-    "responds": "pose wet sound spray",
-    "missing": "wake",
-    "notes": "events here: splash; spray bursts 4; rings 0"
+    "responds": "pose wet sound spray ripple wake",
+    "missing": "",
+    "notes": "events here: splash; spray bursts 4; rings 4; wake frames 519"
    },
    {
     "seed": 755,
     "actor": "seals",
     "medium": "deep water",
     "reached": true,
-    "responds": "pose wet sound",
-    "missing": "wake",
-    "notes": "events here: splash; spray bursts 0; rings 0"
+    "responds": "pose wet sound spray ripple wake",
+    "missing": "",
+    "notes": "events here: splash; spray bursts 8; rings 16; wake frames 2673"
    },
    {
     "seed": 755,
@@ -4474,43 +4372,43 @@
     "reached": true,
     "responds": "pose",
     "missing": "print sound",
-    "notes": ""
+    "notes": "events here: honk; spray bursts 0; rings 0; wake frames 0"
    },
    {
     "seed": 755,
     "actor": "penguins",
     "medium": "shallows",
     "reached": true,
-    "responds": "pose",
-    "missing": "ripple spray sound",
-    "notes": ""
+    "responds": "pose ripple",
+    "missing": "spray sound",
+    "notes": "events here: none; spray bursts 0; rings 44; wake frames 0"
    },
    {
     "seed": 755,
     "actor": "penguins",
     "medium": "surf",
     "reached": true,
-    "responds": "pose wet sound",
-    "missing": "wake spray",
-    "notes": "events here: splash; spray bursts 0; rings 0"
+    "responds": "pose wet sound spray ripple wake",
+    "missing": "",
+    "notes": "events here: splash; spray bursts 11; rings 72; wake frames 2019"
    },
    {
     "seed": 755,
     "actor": "penguins",
     "medium": "deep water",
     "reached": true,
-    "responds": "pose wet sound",
-    "missing": "wake",
-    "notes": "events here: splash; spray bursts 0; rings 0"
+    "responds": "pose wet sound spray ripple wake",
+    "missing": "",
+    "notes": "events here: splash; spray bursts 7; rings 13; wake frames 1319"
    },
    {
     "seed": 755,
     "actor": "whale",
     "medium": "deep water",
     "reached": true,
-    "responds": "spray sound pose",
-    "missing": "ripple",
-    "notes": "whale.js blow/splash/splashTail → spray.emit; events blow, breach, crash, slap, fluke; no mark on the sea surface itself (wake.js takes only the cat and the boat)"
+    "responds": "pose spray sound wake ripple",
+    "missing": "",
+    "notes": "38 s at the surface; events blow, fluke; spray bursts 31; rings 0; wake frames 777"
    },
    {
     "seed": 755,
@@ -4553,9 +4451,9 @@
     "actor": "cat",
     "medium": "tide pool",
     "reached": true,
-    "responds": "—",
-    "missing": "ripple wet pose sound",
-    "notes": "13 paw steps, 0 counted as in water; the pool's drawn water stands 0.29 m over its floor (the cat's leg is 0.28 m) but walker.water() there is the sea's level 0.15, under the floor at 0.51: the pool is a painted mesh (place-shore.js buildPool), unknown to the walker, the wake and the coat"
+    "responds": "sound ripple pose spray wet",
+    "missing": "",
+    "notes": "15 paw steps, 9 in water; the drawn water stands 0.29 m over the floor's middle (leg 0.28 m); declared still body pool, level 0.80; walker.water() there 0.80"
    },
    {
     "seed": 889,
@@ -4571,7 +4469,7 @@
     "actor": "cat",
     "medium": "surf",
     "reached": true,
-    "responds": "pose spray sound ripple wake wet",
+    "responds": "sound ripple pose spray wake wet",
     "missing": "",
     "notes": ""
    },
@@ -4580,7 +4478,7 @@
     "actor": "cat",
     "medium": "deep water",
     "reached": true,
-    "responds": "pose spray wake wet ripple sound",
+    "responds": "ripple pose spray wake wet sound",
     "missing": "",
     "notes": ""
    },
@@ -4588,9 +4486,9 @@
     "seed": 889,
     "actor": "cat",
     "medium": "wet sand",
-    "reached": false,
-    "responds": "—",
-    "missing": "print sound",
+    "reached": true,
+    "responds": "print sound ripple",
+    "missing": "",
     "notes": ""
    },
    {
@@ -4598,27 +4496,27 @@
     "actor": "seals",
     "medium": "shallows",
     "reached": true,
-    "responds": "pose",
-    "missing": "ripple spray sound",
-    "notes": ""
+    "responds": "pose sound spray ripple wake",
+    "missing": "",
+    "notes": "events here: bark, splash; spray bursts 1; rings 1; wake frames 73"
    },
    {
     "seed": 889,
     "actor": "seals",
     "medium": "surf",
     "reached": true,
-    "responds": "pose wet sound spray",
-    "missing": "wake",
-    "notes": "events here: splash; spray bursts 4; rings 0"
+    "responds": "pose wet wake ripple",
+    "missing": "spray sound",
+    "notes": "events here: none; spray bursts 0; rings 0; wake frames 1193"
    },
    {
     "seed": 889,
     "actor": "seals",
     "medium": "deep water",
     "reached": true,
-    "responds": "pose wet sound",
-    "missing": "wake",
-    "notes": "events here: splash; spray bursts 0; rings 0"
+    "responds": "pose wet sound spray ripple wake",
+    "missing": "",
+    "notes": "events here: splash; spray bursts 6; rings 12; wake frames 2250"
    },
    {
     "seed": 889,
@@ -4627,43 +4525,43 @@
     "reached": true,
     "responds": "pose",
     "missing": "print sound",
-    "notes": ""
+    "notes": "events here: honk; spray bursts 0; rings 0; wake frames 0"
    },
    {
     "seed": 889,
     "actor": "penguins",
     "medium": "shallows",
     "reached": true,
-    "responds": "pose",
-    "missing": "ripple spray sound",
-    "notes": ""
+    "responds": "pose ripple",
+    "missing": "spray sound",
+    "notes": "events here: none; spray bursts 0; rings 26; wake frames 0"
    },
    {
     "seed": 889,
     "actor": "penguins",
     "medium": "surf",
     "reached": true,
-    "responds": "pose wet sound",
-    "missing": "wake spray",
-    "notes": "events here: splash; spray bursts 0; rings 0"
+    "responds": "pose wet sound spray ripple wake",
+    "missing": "",
+    "notes": "events here: splash; spray bursts 12; rings 60; wake frames 719"
    },
    {
     "seed": 889,
     "actor": "penguins",
     "medium": "deep water",
     "reached": true,
-    "responds": "pose wet sound",
-    "missing": "wake",
-    "notes": "events here: splash; spray bursts 0; rings 0"
+    "responds": "pose wet sound spray ripple wake",
+    "missing": "",
+    "notes": "events here: splash; spray bursts 10; rings 19; wake frames 563"
    },
    {
     "seed": 889,
     "actor": "whale",
     "medium": "deep water",
     "reached": true,
-    "responds": "spray sound pose",
-    "missing": "ripple",
-    "notes": "whale.js blow/splash/splashTail → spray.emit; events blow, breach, crash, slap, fluke; no mark on the sea surface itself (wake.js takes only the cat and the boat)"
+    "responds": "pose spray sound wake ripple",
+    "missing": "",
+    "notes": "47 s at the surface; events blow, fluke; spray bursts 41; rings 0; wake frames 1059"
    },
    {
     "seed": 889,
@@ -4706,9 +4604,9 @@
     "actor": "cat",
     "medium": "tide pool",
     "reached": true,
-    "responds": "—",
-    "missing": "ripple wet pose sound",
-    "notes": "15 paw steps, 0 counted as in water; the pool's drawn water stands 0.29 m over its floor (the cat's leg is 0.28 m) but walker.water() there is the sea's level 0.14, under the floor at 0.48: the pool is a painted mesh (place-shore.js buildPool), unknown to the walker, the wake and the coat"
+    "responds": "sound ripple pose spray wet",
+    "missing": "",
+    "notes": "13 paw steps, 8 in water; the drawn water stands 0.29 m over the floor's middle (leg 0.28 m); declared still body pool, level 0.77; walker.water() there 0.77"
    },
    {
     "seed": 2026,
@@ -4733,7 +4631,7 @@
     "actor": "cat",
     "medium": "deep water",
     "reached": true,
-    "responds": "pose spray wake wet sound ripple",
+    "responds": "pose spray wake sound ripple wet",
     "missing": "",
     "notes": ""
    },
@@ -4742,36 +4640,36 @@
     "actor": "cat",
     "medium": "wet sand",
     "reached": true,
-    "responds": "print sound",
-    "missing": "",
+    "responds": "sound ripple",
+    "missing": "print",
     "notes": ""
    },
    {
     "seed": 2026,
     "actor": "seals",
     "medium": "shallows",
-    "reached": false,
-    "responds": "—",
-    "missing": "ripple spray sound",
-    "notes": ""
+    "reached": true,
+    "responds": "pose sound spray ripple",
+    "missing": "",
+    "notes": "events here: bark, splash; spray bursts 1; rings 1; wake frames 0"
    },
    {
     "seed": 2026,
     "actor": "seals",
     "medium": "surf",
     "reached": true,
-    "responds": "pose wet sound spray",
-    "missing": "wake",
-    "notes": "events here: splash; spray bursts 4; rings 0"
+    "responds": "pose wet sound spray ripple wake",
+    "missing": "",
+    "notes": "events here: splash; spray bursts 4; rings 5; wake frames 645"
    },
    {
     "seed": 2026,
     "actor": "seals",
     "medium": "deep water",
     "reached": true,
-    "responds": "pose wet sound",
-    "missing": "wake",
-    "notes": "events here: splash; spray bursts 0; rings 0"
+    "responds": "pose wet sound spray ripple wake",
+    "missing": "",
+    "notes": "events here: splash; spray bursts 2; rings 3; wake frames 2545"
    },
    {
     "seed": 2026,
@@ -4780,43 +4678,43 @@
     "reached": true,
     "responds": "pose",
     "missing": "print sound",
-    "notes": ""
+    "notes": "events here: none; spray bursts 0; rings 0; wake frames 0"
    },
    {
     "seed": 2026,
     "actor": "penguins",
     "medium": "shallows",
     "reached": true,
-    "responds": "pose",
-    "missing": "ripple spray sound",
-    "notes": ""
+    "responds": "pose ripple",
+    "missing": "spray sound",
+    "notes": "events here: bray, honk; spray bursts 0; rings 79; wake frames 0"
    },
    {
     "seed": 2026,
     "actor": "penguins",
     "medium": "surf",
     "reached": true,
-    "responds": "pose wet sound",
-    "missing": "wake spray",
-    "notes": "events here: splash; spray bursts 0; rings 0"
+    "responds": "pose wet sound spray ripple wake",
+    "missing": "",
+    "notes": "events here: splash; spray bursts 11; rings 112; wake frames 1341"
    },
    {
     "seed": 2026,
     "actor": "penguins",
     "medium": "deep water",
     "reached": true,
-    "responds": "pose wet sound",
-    "missing": "wake",
-    "notes": "events here: splash; spray bursts 0; rings 0"
+    "responds": "pose wet sound spray ripple wake",
+    "missing": "",
+    "notes": "events here: splash; spray bursts 22; rings 41; wake frames 1257"
    },
    {
     "seed": 2026,
     "actor": "whale",
     "medium": "deep water",
     "reached": true,
-    "responds": "spray sound pose",
-    "missing": "ripple",
-    "notes": "whale.js blow/splash/splashTail → spray.emit; events blow, breach, crash, slap, fluke; no mark on the sea surface itself (wake.js takes only the cat and the boat)"
+    "responds": "pose spray sound wake ripple",
+    "missing": "",
+    "notes": "24 s at the surface; events blow, fluke; spray bursts 11; rings 0; wake frames 358"
    },
    {
     "seed": 2026,
@@ -4914,7 +4812,7 @@
    {
     "seed": 1847,
     "asset": "pool",
-    "pieces": 1004,
+    "pieces": 1015,
     "detached": 0,
     "largest": 0,
     "baseColumns": 394,
@@ -5002,7 +4900,7 @@
    {
     "seed": 1,
     "asset": "pool",
-    "pieces": 1010,
+    "pieces": 1035,
     "detached": 0,
     "largest": 0,
     "baseColumns": 393,
@@ -5090,7 +4988,7 @@
    {
     "seed": 42,
     "asset": "pool",
-    "pieces": 1031,
+    "pieces": 1026,
     "detached": 0,
     "largest": 0,
     "baseColumns": 394,
@@ -5178,7 +5076,7 @@
    {
     "seed": 128,
     "asset": "pool",
-    "pieces": 1045,
+    "pieces": 1027,
     "detached": 0,
     "largest": 0,
     "baseColumns": 393,
@@ -5266,7 +5164,7 @@
    {
     "seed": 755,
     "asset": "pool",
-    "pieces": 1034,
+    "pieces": 1025,
     "detached": 0,
     "largest": 0,
     "baseColumns": 394,
@@ -5354,7 +5252,7 @@
    {
     "seed": 889,
     "asset": "pool",
-    "pieces": 1007,
+    "pieces": 1016,
     "detached": 0,
     "largest": 0,
     "baseColumns": 393,
@@ -5442,7 +5340,7 @@
    {
     "seed": 2026,
     "asset": "pool",
-    "pieces": 1020,
+    "pieces": 1019,
     "detached": 0,
     "largest": 0,
     "baseColumns": 394,
@@ -7659,7 +7557,7 @@
     "class": "seal",
     "hz": 60,
     "travelled": 42.4,
-    "glideShare": 0.023,
+    "glideShare": 0.024,
     "stride": 0.772,
     "strideOverBody": 0.27
    },
@@ -7856,7 +7754,7 @@
     "seed": 2026,
     "class": "oystercatcher",
     "hz": 60,
-    "travelled": 220.6,
+    "travelled": 223.4,
     "glideShare": 0.002,
     "stride": 0.251,
     "strideOverBody": 0.56
@@ -8005,13 +7903,13 @@
     "hz": 60,
     "frames": 5459,
     "modes": "greet lead answer circle",
-    "maxSpeed": 8.01,
-    "maxStep": 0.134,
+    "maxSpeed": 8.42,
+    "maxStep": 0.14,
     "teleports": 0,
-    "accelP99": 57.1,
-    "accelMax": 245.5,
-    "jolts": 16,
-    "reversalsPerMovingSecond": 0.65,
+    "accelP99": 65.1,
+    "accelMax": 224.6,
+    "jolts": 25,
+    "reversalsPerMovingSecond": 0.44,
     "underGround": 0,
     "worstUnder": 0,
     "inTrunk": 0

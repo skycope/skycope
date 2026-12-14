@@ -3,7 +3,7 @@ import { groundHeight } from "./terrain.js";
 import { box, capsule, cylinder, setCapsule } from "./blockers.js";
 import { seededRandom } from "./random.js";
 import { part, merge, sweep, lathe, place, smooth01, srgb, staticMesh, glowMaterial, prop } from "./place-kit.js";
-import { heightTile, discTile, timberTile } from "./place-kit.js";
+import { heightTile, discTile, timberTile, stillWater } from "./place-kit.js";
 import { POOL } from "./place-rocks.js";
 import { HULL, hullPoint as boatPoint, halfBreadth, outerColour } from "./boat-forms.js";
 import { restPose } from "./boat-launch.js";
@@ -443,6 +443,9 @@ export function buildPool(p, materials, { light = false, seed = 1 } = {}) {
   const level = shelf - 0.07; // still water
   const wob = (a, k) => Math.sin(a * 3 + k) * 0.18 + Math.sin(a * 5 + k * 2.3) * 0.1 + Math.sin(a * 9 + k) * 0.05;
   const basinR = (a) => POOL.basin + wob(a, 1.3);
+  // The basin is a bowl, not a tub: 0.29 m of water in the middle (a cat
+  // swims there), shelving to 0.15 m under the wall (it wades).
+  const floorAt = (r, a) => floor + 0.14 * smooth01(0.3, 1, r / (basinR(a) - 0.12));
   const outerR = (a) => POOL.shelf + wob(a, 4.1) * 1.2;
   // Height of the shelf at (r, a): the floor, the basin wall, the worn top,
   // and the outer flank running down under the sand.
@@ -464,8 +467,9 @@ export function buildPool(p, materials, { light = false, seed = 1 } = {}) {
   };
   const height = (r, a) => {
     const rb = basinR(a), ro = outerR(a);
-    if (r < rb - 0.12) return floor;
-    if (r < rb + 0.12) return floor + (shelf - cut(r, a) - floor) * smooth01(rb - 0.12, rb + 0.12, r);
+    if (r < rb - 0.12) return floorAt(r, a);
+    const foot = floorAt(rb - 0.12, a);
+    if (r < rb + 0.12) return foot + (shelf - cut(r, a) - foot) * smooth01(rb - 0.12, rb + 0.12, r);
     if (r < ro - 0.5) return shelf + Math.sin(a * 7 + r * 3) * 0.04 + Math.sin(a * 13 + r * 5) * 0.025 + Math.sin(a * 23 - r * 7) * 0.012 - 0.06 * smooth01(rb, ro, r) - cut(r, a);
     return shelf - 0.06 - cut(r, a) + (gmin - 0.35 - shelf) * smooth01(ro - 0.5, ro + 0.25, r);
   };
@@ -503,12 +507,12 @@ export function buildPool(p, materials, { light = false, seed = 1 } = {}) {
   const floorPositions = [];
   const floorIndex = [];
   const fr = 10, fa = light ? 32 : 48;
-  floorPositions.push(0, floor + 0.01, 0);
+  floorPositions.push(0, floorAt(0, 0) + 0.01, 0);
   for (let i = 1; i <= fr; i++)
     for (let j = 0; j < fa; j++) {
       const a = (j / fa) * Math.PI * 2;
       const r = (basinR(a) - 0.05) * (i / fr);
-      floorPositions.push(Math.cos(a) * r, floor + 0.01 + Math.sin(a * 4 + r * 5) * 0.012, Math.sin(a) * r);
+      floorPositions.push(Math.cos(a) * r, floorAt(r, a) + 0.01 + Math.sin(a * 4 + r * 5) * 0.012, Math.sin(a) * r);
     }
   for (let j = 0; j < fa; j++) floorIndex.push(0, 1 + ((j + 1) % fa), 1 + j);
   for (let i = 1; i < fr; i++)
@@ -538,7 +542,7 @@ export function buildPool(p, materials, { light = false, seed = 1 } = {}) {
       const a = random() * Math.PI * 2;
       const edge = random() < 0.6;
       const r = (basinR(a) - 0.05) * (edge ? 0.75 + random() * 0.2 : random() * 0.7);
-      fn(Math.cos(a) * r, floor + 0.01, Math.sin(a) * r, a, i);
+      fn(Math.cos(a) * r, floorAt(r, a) + 0.01, Math.sin(a) * r, a, i);
     }
   };
   scatter(light ? 7 : 11, (x, y, z, a, i) => {
@@ -603,6 +607,9 @@ export function buildPool(p, materials, { light = false, seed = 1 } = {}) {
   water.setAttribute("position", new THREE.Float32BufferAttribute(waterPositions, 3));
   water.setIndex(waterIndex);
   water.computeVertexNormals();
+  // The same water as a body the walker wades in and the wake ripples: its
+  // edge is the drawn film's.
+  const still = stillWater({ id: p.id, x: p.x, z: p.z, level, outline: (a) => basinR(a) + 0.06, ripples: materials.ripples });
 
   // Klipfish: small, mottled, darting.
   const fishCount = light ? 3 : 5;
@@ -640,7 +647,7 @@ export function buildPool(p, materials, { light = false, seed = 1 } = {}) {
     lod: { near, far, farDistance: 30, cullDistance: 115 },
     // solid: the camera keeps above the pool's still water (it slid under
     // the surface and saw it as a flat green board).
-    surfaces: { tiles: domes, solids: [cylinder(p.x, p.z, POOL.basin + 0.15, floor - 0.3, level + 0.05, { body: false })] },
+    surfaces: { tiles: domes, waters: [still], solids: [cylinder(p.x, p.z, POOL.basin + 0.15, floor - 0.3, level + 0.05, { body: false })] },
     affordances: (() => {
       // The rim on the landward side, looking into the water: where a cat
       // sits still and the anemones and klipfish come back.
@@ -667,7 +674,7 @@ export function buildPool(p, materials, { light = false, seed = 1 } = {}) {
         f.a += (speed / f.r) * f.dir * dt;
         if (near2) f.a += Math.sin(away - f.a) * dt * 2;
         const rr = Math.min(f.r, basinR(f.a) - 0.25);
-        o.position.set(Math.cos(f.a) * rr, f.y, Math.sin(f.a) * rr);
+        o.position.set(Math.cos(f.a) * rr, Math.max(f.y, floorAt(rr, f.a) + 0.045), Math.sin(f.a) * rr);
         o.rotation.set(0, -f.a - (f.dir > 0 ? 0 : Math.PI), Math.sin(time * 9 + f.i) * 0.15 * (0.3 + f.dart));
         o.updateMatrix();
         fish.setMatrixAt(f.i, o.matrix);

@@ -1,15 +1,14 @@
 # QA scan
 
-Seeds 1847, 1, 42, 128, 755, 889, 2026. 70 distinct findings (18 severity 3, 32 severity 2), 0 not in the known list. Regenerate: `node scripts/qa-scan.mjs`.
+Seeds 1847, 1, 42, 128, 755, 889, 2026. 65 distinct findings (17 severity 3, 25 severity 2), 0 not in the known list. Regenerate: `node scripts/qa-scan.mjs`.
 
 ## Findings, worst first
 
 | S | rule / class | seeds | register | what |
 |---|---|---|---|---|
-| 3 | floating/penguin | 7/7 @30,60,120Hz | QA-18 | penguin afloat rides on top of the water: its underside is at or above the surface in 39% of its frames at sea (up to 0.35 m clear), so the whole body shows dry (seed 1847 at -17.4, 0.2, 39.1) |
-| 3 | floating/seal | 7/7 @30,60,120Hz | QA-18 | seal swims with only 41% of its height under water: it lies on the sea as on a rock, body dry (a swimming seal shows its head and back) |
+| 3 | floating/penguin | 7/7 @30,60,120Hz | QA-05 | penguin afloat rides on top of the water: its underside is at or above the surface in 39% of its frames at sea (up to 0.35 m clear), so the whole body shows dry (seed 1847 at -17.4, 0.2, 39.1) |
+| 3 | floating/seal | 7/7 @30,60,120Hz | QA-04 | seal swims with only 41% of its height under water: it lies on the sea as on a rock, body dry (a swimming seal shows its head and back) |
 | 3 | heading-snap/standing-gull | 7/7 @30,60,120Hz | QA-07 | standing-gull turned more than 50° in a single frame 61× at 60 Hz (first: -57° at t=5.68s) (seed 1847 at 25.5, 0.0, 7.6) |
-| 3 | interaction/cat × tide pool | 7/7 | QA-01 | cat in tide pool: nothing answers at all (no ripple, wake, spray, wetness or sound) |
 | 3 | jolt/wisp | 7/7 @30,60,120Hz | QA-16 | the wisp's velocity jolted (over 90 m/s², 0.6 m/s in a frame) 48× at 60 Hz (first: stop, mode lead→lead, t=6.3s, step 0.01 m) (seed 1847 at -9.5, 1.7, 39.3) |
 | 3 | seam/bark-along | 7/7 | QA-22 | the bark pattern slips along the trunk at 1599 of 1608 segment joins (99%), by up to 74.0 m of pattern: each segment measures "along" on its own axis from the world origin, so any bend restarts the bark (seed 1847 at 90.6, 16.0, 79.9) |
 | 3 | seam/bark-round | 7/7 | QA-22 | the bark pattern jumps round the trunk at 1198 of 1608 joins (75%), by up to 45.7 cm: each segment scales its circle by its own base radius and its own roll, and the taper is left out (seed 1847 at 90.6, 16.0, 79.9) |
@@ -24,17 +23,10 @@ Seeds 1847, 1, 42, 128, 755, 889, 2026. 70 distinct findings (18 severity 3, 32 
 | 3 | pop-in/ground-detail | 1/7 | QA-10 | ground-detail: 100% of instances end at 30 m, where one is 25 px across (the largest 40 px): they fill in over 3 m (0.55 s at a run) as the cat approaches, on a screen-door dissolve |
 | 3 | pop-in/shoots | 1/7 | QA-10 | shoots: 17% of instances are dropped at 16 m, where one is 32 px across (the largest 59 px): they fill in over 1.6 m (0.29 s at a run) as the cat approaches, on a screen-door dissolve |
 | 3 | pop-in/wood | 1/7 | QA-10 | wood: 26% of instances are dropped at 16 m, where one is 36 px across (the largest 107 px): they fill in over 1.6 m (0.29 s at a run) as the cat approaches, on a screen-door dissolve |
-| 2 | anchoring/shoots | 7/7 | QA-22 | from 16 m, 20952 of 77608 drawn leaf shoots grow from no drawn wood that reaches the ground (worst far from any) (seed 1847 at 62.1, 14.7, 96.9) |
-| 2 | anchoring/wood | 7/7 | QA-22 | from 16 m, 2420 of 44387 drawn wood pieces hang from wood the level leaves out though it would be 1.5 px wide (thickest loose 2.4 cm across) (seed 1847 at 76.0, 12.1, 96.0) |
+| 2 | anchoring/shoots | 7/7 | QA-24 | from 16 m, 20952 of 77608 drawn leaf shoots grow from no drawn wood that reaches the ground (worst far from any) (seed 1847 at 62.1, 14.7, 96.9) |
+| 2 | anchoring/wood | 7/7 | QA-24 | from 16 m, 2420 of 44387 drawn wood pieces hang from wood the level leaves out though it would be 1.5 px wide (thickest loose 2.4 cm across) (seed 1847 at 76.0, 12.1, 96.0) |
 | 2 | heading-snap/butterfly | 7/7 @30,60,120Hz | QA-07 | butterfly turned more than 50° in a single frame 51× at 60 Hz (first: -180° at t=6.35s) (seed 1847 at 58.6, 0.0, 44.9) |
-| 2 | interaction/penguins × deep water | 7/7 | QA-02 | penguins in deep water: answers with pose, wet, sound but not wake (it leaves no mark on the water itself) |
-| 2 | interaction/penguins × shallows | 7/7 | QA-02 | penguins in shallows: nothing answers at all (no ripple, wake, spray, wetness or sound) |
-| 2 | interaction/penguins × surf | 7/7 | QA-02 | penguins in surf: answers with pose, wet, sound but not wake, spray (it leaves no mark on the water itself) |
 | 2 | interaction/penguins × wet sand | 7/7 | QA-02 | penguins in wet sand: nothing answers at all (no ripple, wake, spray, wetness or sound) |
-| 2 | interaction/seals × deep water | 7/7 | QA-02 | seals in deep water: answers with pose, wet, sound, spray but not wake (it leaves no mark on the water itself) |
-| 2 | interaction/seals × shallows | 7/7 | QA-02 | seals in shallows: nothing answers at all (no ripple, wake, spray, wetness or sound) |
-| 2 | interaction/seals × surf | 7/7 | QA-02 | seals in surf: answers with pose, wet, sound, spray but not wake (it leaves no mark on the water itself) |
-| 2 | interaction/whale × deep water | 7/7 | QA-02 | whale in deep water: answers with spray, sound, pose but not ripple (it leaves no mark on the water itself) |
 | 2 | scale/oystercatcher | 7/7 | QA-07 | oystercatcher length is 0.35 m at life size (0.49 m drawn); a real African oystercatcher is 0.42–0.5 m |
 | 2 | scale/standing-gull | 7/7 | QA-07 | standing-gull length is 0.46 m at life size (0.64 m drawn); a real kelp gull (standing) is 0.54–0.65 m |
 | 2 | speed/penguin | 7/7 @60,120Hz | QA-05 | penguin reached 13.6 m/s at 60 Hz (instance 13 at t=114.13s, -16.8,-0.16,37.14 → -16.8,0.06,37.11 in one frame); a real one tops out near 6.0 m/s (8.4 drawn) (seed 1847 at -16.8, 0.1, 37.1) |
@@ -48,7 +40,7 @@ Seeds 1847, 1, 42, 128, 755, 889, 2026. 70 distinct findings (18 severity 3, 32 
 | 2 | camera-hitch/camera:orbit-fast | 1/7 @60Hz | QA-03 | orbit-fast @60 Hz: the view's turn rate jolted (over 1680°/s²) 1× (worst 44°/s in one frame at t=0.03s) |
 | 2 | camera-hitch/camera:round-beacon | 1/7 @120Hz | QA-03 | round-beacon @120 Hz: the view's turn rate jolted (over 1680°/s²) 1× (worst 19°/s in one frame at t=0.29s) |
 | 2 | camera-hitch/camera:round-pool | 1/7 @120Hz | QA-03 | round-pool @120 Hz: the lens jolted (over 54 m/s²) 2× (worst 5.35 m/s in one frame at t=10.74s, when the cat itself stepped 0.008 m) |
-| 2 | overlap/seal | 1/7 @60Hz | QA-18 | two seals are within a fifth of a body length of each other, centre to centre, in 6% of frames (closest 0.02 body lengths): one inside another |
+| 2 | overlap/seal | 1/7 @60Hz | QA-18 | two seals are within a fifth of a body length of each other, centre to centre, in 6% of frames (closest 0.03 body lengths): one inside another |
 | 2 | pop-in/fronds | 1/7 | QA-10 | fronds: 37% of instances are dropped at 50 m, where one is 26 px across (the largest 82 px): they fill in over 4 m (0.74 s at a run) as the cat approaches, on a screen-door dissolve |
 | 2 | pop-in/reeds | 1/7 | QA-10 | reeds: 100% of instances end at 90 m, where one is 15 px across (the largest 28 px): they fill in over 4 m (0.74 s at a run) as the cat approaches, on a screen-door dissolve |
 | 2 | pop-in/rock | 1/7 | QA-10 | rock: 80% of instances are dropped at 55 m, where one is 33 px across (the largest 156 px): they fill in over 4 m (0.74 s at a run) as the cat approaches, on a screen-door dissolve |
@@ -62,6 +54,7 @@ Seeds 1847, 1, 42, 128, 755, 889, 2026. 70 distinct findings (18 severity 3, 32 
 | 1 | buried/ground-detail | 7/7 |  | 12 of 3730 ground-detail instances lie wholly under a walkable surface (deepest 13.08 m): swallowed by a rock or a landmark's tile (seed 1847 at 125.0, 0.0, 60.1) |
 | 1 | interaction/boat × surf | 7/7 |  | boat in surf: answers with wake, sound, pose but not spray |
 | 1 | interaction/boat × wet sand | 7/7 |  | boat in wet sand: answers with sound, pose but not print |
+| 1 | interaction/penguins × shallows | 7/7 |  | penguins in shallows: answers with pose, ripple but not spray, sound |
 | 1 | scale/cormorant-flock | 7/7 |  | cormorant-flock span is 0.68 m at life size (0.95 m drawn); a real Cape cormorant (flying) is 0.95–1.1 m |
 | 1 | scale/gull-flock | 7/7 |  | gull-flock span is 0.89 m at life size (1.25 m drawn); a real kelp gull (soaring) is 1.25–1.42 m |
 | 1 | under-gap/boat | 7/7 |  | boat: 73% of its base outline (206 of 284 columns) hangs above the terrain, worst 0.45 m (a candidate: an overhang reads the same; look at the sheet) (seed 1847 at 77.9, 0.0, 38.9) |
@@ -69,12 +62,14 @@ Seeds 1847, 1, 42, 128, 755, 889, 2026. 70 distinct findings (18 severity 3, 32 
 | 1 | under-gap/wreck | 7/7 |  | wreck: 27% of its base outline (236 of 873 columns) hangs above the terrain, worst 0.45 m (a candidate: an overhang reads the same; look at the sheet) (seed 1847 at -6.4, 0.0, 34.4) |
 | 1 | buried/needles | 6/7 |  | 3 of 7878 needles instances lie wholly under a walkable surface (deepest 0.11 m): swallowed by a rock or a landmark's tile (seed 1847 at 81.8, 0.0, 46.5) |
 | 1 | parts/milkwood | 6/7 |  | milkwood: a 0.32 m part (1 piece(s), places-foliage) touches nothing: 5 cm from the rest, 4.10 m above the ground (seed 1847 at 21.0, 12.5, 67.1) |
+| 1 | interaction/cat × wet sand | 5/7 |  | cat never met wet sand in the probe (not measured) |
 | 1 | buried/blades | 4/7 |  | 1 of 11047 blades instances lie wholly under a walkable surface (deepest 0.42 m): swallowed by a rock or a landmark's tile (seed 42 at 24.3, 0.0, 67.3) |
+| 1 | interaction/seals × shallows | 4/7 |  | seals never met shallows in the probe (not measured) |
 | 1 | buried/succulents | 3/7 |  | 1 of 2869 succulents instances lie wholly under a walkable surface (deepest 0.02 m): swallowed by a rock or a landmark's tile (seed 42 at 64.7, 0.0, 118.3) |
-| 1 | interaction/cat × wet sand | 3/7 |  | cat never met wet sand in the probe (not measured) |
 | 1 | speed/butterfly | 3/7 @60,120Hz |  | butterfly reached 27.4 m/s at 120 Hz (instance 13 at t=678.9s, 3.56,7.82,15.66 → 3.75,7.82,15.78 in one frame); a real one tops out near 5.0 m/s (7.0 drawn) (seed 1847 at 3.8, 7.8, 15.8) |
 | 1 | buried/turf | 2/7 |  | 2 of 12607 turf instances lie wholly under a walkable surface (deepest 1.02 m): swallowed by a rock or a landmark's tile (seed 1847 at 17.9, 0.0, 74.2) |
 | 1 | buried/shrubs | 1/7 |  | 1 of 6555 shrubs instances lie wholly under a walkable surface (deepest 0.04 m): swallowed by a rock or a landmark's tile (seed 128 at 76.1, 0.0, 115.0) |
+| 1 | interaction/seals × surf | 1/7 |  | seals in surf: answers with pose, wet, wake, ripple but not spray, sound |
 | 1 | under-gap/milkwood | 1/7 |  | milkwood: 18% of its base outline (9 of 51 columns) hangs above the terrain, worst 0.43 m (a candidate: an overhang reads the same; look at the sheet) (seed 889 at 56.4, 0.0, 96.0) |
 
 Known findings that did not show in this run (fixed, or outside what was run): QA-04 buried/seal; QA-04 speed/seal; QA-04 teleport/seal
@@ -100,19 +95,19 @@ Known findings that did not show in this run (fixed, or outside what was run): Q
 
 | actor | medium | reached | responds | missing | notes |
 |---|---|---|---|---|---|
-| cat | tide pool | true | — | ripple wet pose sound | 13 paw steps, 0 counted as in water; the pool's drawn water stands 0.29 m over its floor (the cat's leg is 0.28 m) but walker.water() there is the sea's level 0.15, under the floor at 0.47: the pool is a painted mesh (place-shore.js buildPool), unknown to the walker, the wake and the coat |
-| cat | shallows | true | sound ripple pose spray |  |  |
-| cat | surf | true | sound ripple pose spray wake wet |  |  |
+| cat | tide pool | true | sound ripple pose spray wet |  | 15 paw steps, 9 in water; the drawn water stands 0.29 m over the floor's middle (leg 0.28 m); declared still body pool, level 0.76; walker.water() there 0.76 |
+| cat | shallows | true | pose spray sound ripple |  |  |
+| cat | surf | true | pose spray sound ripple wake wet |  |  |
 | cat | deep water | true | pose spray wake wet ripple |  |  |
-| cat | wet sand | true | print sound |  |  |
+| cat | wet sand | true | print sound ripple |  |  |
 | seals | shallows | false | — | ripple spray sound |  |
-| seals | surf | true | pose wet sound spray | wake | events here: splash; spray bursts 1; rings 0 |
-| seals | deep water | true | pose wet sound spray | wake | events here: splash; spray bursts 3; rings 0 |
-| penguins | wet sand | true | pose | print sound |  |
-| penguins | shallows | true | pose | ripple spray sound |  |
-| penguins | surf | true | pose wet sound | wake spray | events here: splash; spray bursts 0; rings 0 |
-| penguins | deep water | true | pose wet sound | wake | events here: splash; spray bursts 0; rings 0 |
-| whale | deep water | true | spray sound pose | ripple | whale.js blow/splash/splashTail → spray.emit; events blow, breach, crash, slap, fluke; no mark on the sea surface itself (wake.js takes only the cat and the boat) |
+| seals | surf | true | pose wet sound spray ripple wake |  | events here: splash; spray bursts 4; rings 6; wake frames 70 |
+| seals | deep water | true | pose wet sound spray ripple wake |  | events here: splash; spray bursts 6; rings 10; wake frames 2770 |
+| penguins | wet sand | true | pose ripple | print sound | events here: honk; spray bursts 0; rings 1; wake frames 0 |
+| penguins | shallows | true | pose ripple | spray sound | events here: honk; spray bursts 0; rings 26; wake frames 0 |
+| penguins | surf | true | pose wet sound spray ripple wake |  | events here: splash; spray bursts 10; rings 44; wake frames 2964 |
+| penguins | deep water | true | pose wet sound spray ripple wake |  | events here: splash; spray bursts 7; rings 13; wake frames 515 |
+| whale | deep water | true | pose spray sound wake ripple |  | 29 s at the surface; events blow, fluke; spray bursts 21; rings 0; wake frames 1240 |
 | boat | wet sand | true | sound pose | print | launch slides on the logs (boat-launch.js); no keel groove or wet trail in the sand |
 | boat | shallows | true | wake ripple sound pose |  | boat.js: wake.boat() each frame afloat; wake.ring on launch (boat.js:245) |
 | boat | surf | true | wake sound pose | spray | boat-dynamics.js rides the drawn swell; wake.boat() trail; no bow spray |
@@ -301,7 +296,7 @@ Known findings that did not show in this run (fixed, or outside what was run): Q
 | 1847 | milkwood | 13118 | 1 | 0.32 | 42 | 0 | 0 | 0 |
 | 1847 | wreck | 24 | 0 | 0 | 873 | 236 | 0.27 | 0.45 |
 | 1847 | boat | 27 | 0 | 0 | 284 | 206 | 0.73 | 0.45 |
-| 1847 | pool | 1004 | 0 | 0 | 394 | 0 | 0 | 0 |
+| 1847 | pool | 1015 | 0 | 0 | 394 | 0 | 0 | 0 |
 | 1847 | home-lantern | 11 | 0 | 0 | 11 | 1 | 0.09 | 0.09 |
 | 1847 | boat-afloat | 84 | 0 | 0 | 0 | 0 | 0 | 0 |
 | 1 | lighthouse | 177 | 0 | 0 | 991 | 138 | 0.14 | 0.32 |
@@ -309,7 +304,7 @@ Known findings that did not show in this run (fixed, or outside what was run): Q
 | 1 | milkwood | 13181 | 3 | 0.34 | 29 | 0 | 0 | 0 |
 | 1 | wreck | 23 | 0 | 0 | 801 | 223 | 0.28 | 0.45 |
 | 1 | boat | 27 | 0 | 0 | 348 | 272 | 0.78 | 0.45 |
-| 1 | pool | 1010 | 0 | 0 | 393 | 0 | 0 | 0 |
+| 1 | pool | 1035 | 0 | 0 | 393 | 0 | 0 | 0 |
 | 1 | home-lantern | 11 | 0 | 0 | 11 | 1 | 0.09 | 0.09 |
 | 1 | boat-afloat | 84 | 0 | 0 | 0 | 0 | 0 | 0 |
 | 42 | lighthouse | 177 | 0 | 0 | 997 | 198 | 0.2 | 0.42 |
@@ -317,7 +312,7 @@ Known findings that did not show in this run (fixed, or outside what was run): Q
 | 42 | milkwood | 12890 | 0 | 0 | 35 | 0 | 0 | 0 |
 | 42 | wreck | 25 | 0 | 0 | 925 | 245 | 0.26 | 0.45 |
 | 42 | boat | 27 | 0 | 0 | 326 | 252 | 0.77 | 0.45 |
-| 42 | pool | 1031 | 0 | 0 | 394 | 0 | 0 | 0 |
+| 42 | pool | 1026 | 0 | 0 | 394 | 0 | 0 | 0 |
 | 42 | home-lantern | 11 | 0 | 0 | 11 | 1 | 0.09 | 0.09 |
 | 42 | boat-afloat | 84 | 0 | 0 | 0 | 0 | 0 | 0 |
 | 128 | lighthouse | 177 | 0 | 0 | 993 | 139 | 0.14 | 0.32 |
@@ -325,7 +320,7 @@ Known findings that did not show in this run (fixed, or outside what was run): Q
 | 128 | milkwood | 13150 | 1 | 0.32 | 29 | 0 | 0 | 0 |
 | 128 | wreck | 23 | 0 | 0 | 605 | 166 | 0.27 | 0.45 |
 | 128 | boat | 27 | 0 | 0 | 353 | 262 | 0.74 | 0.45 |
-| 128 | pool | 1045 | 0 | 0 | 393 | 0 | 0 | 0 |
+| 128 | pool | 1027 | 0 | 0 | 393 | 0 | 0 | 0 |
 | 128 | home-lantern | 11 | 0 | 0 | 11 | 1 | 0.09 | 0.09 |
 | 128 | boat-afloat | 84 | 0 | 0 | 0 | 0 | 0 | 0 |
 | 755 | lighthouse | 177 | 0 | 0 | 997 | 202 | 0.2 | 0.45 |
@@ -333,7 +328,7 @@ Known findings that did not show in this run (fixed, or outside what was run): Q
 | 755 | milkwood | 13110 | 1 | 0.29 | 43 | 0 | 0 | 0 |
 | 755 | wreck | 23 | 0 | 0 | 772 | 211 | 0.27 | 0.45 |
 | 755 | boat | 27 | 0 | 0 | 253 | 171 | 0.68 | 0.45 |
-| 755 | pool | 1034 | 0 | 0 | 394 | 0 | 0 | 0 |
+| 755 | pool | 1025 | 0 | 0 | 394 | 0 | 0 | 0 |
 | 755 | home-lantern | 11 | 0 | 0 | 11 | 1 | 0.09 | 0.09 |
 | 755 | boat-afloat | 84 | 0 | 0 | 0 | 0 | 0 | 0 |
 | 889 | lighthouse | 177 | 0 | 0 | 980 | 196 | 0.2 | 0.45 |
@@ -341,7 +336,7 @@ Known findings that did not show in this run (fixed, or outside what was run): Q
 | 889 | milkwood | 13199 | 3 | 0.33 | 51 | 9 | 0.18 | 0.43 |
 | 889 | wreck | 24 | 0 | 0 | 685 | 189 | 0.28 | 0.45 |
 | 889 | boat | 27 | 0 | 0 | 289 | 211 | 0.73 | 0.45 |
-| 889 | pool | 1007 | 0 | 0 | 393 | 0 | 0 | 0 |
+| 889 | pool | 1016 | 0 | 0 | 393 | 0 | 0 | 0 |
 | 889 | home-lantern | 11 | 0 | 0 | 11 | 1 | 0.09 | 0.09 |
 | 889 | boat-afloat | 84 | 0 | 0 | 0 | 0 | 0 | 0 |
 | 2026 | lighthouse | 177 | 0 | 0 | 1004 | 197 | 0.2 | 0.41 |
@@ -349,7 +344,7 @@ Known findings that did not show in this run (fixed, or outside what was run): Q
 | 2026 | milkwood | 13131 | 1 | 0.32 | 45 | 1 | 0.02 | 0.34 |
 | 2026 | wreck | 23 | 0 | 0 | 764 | 211 | 0.28 | 0.45 |
 | 2026 | boat | 27 | 0 | 0 | 347 | 270 | 0.78 | 0.45 |
-| 2026 | pool | 1020 | 0 | 0 | 394 | 0 | 0 | 0 |
+| 2026 | pool | 1019 | 0 | 0 | 394 | 0 | 0 | 0 |
 | 2026 | home-lantern | 11 | 0 | 0 | 11 | 1 | 0.09 | 0.09 |
 | 2026 | boat-afloat | 84 | 0 | 0 | 0 | 0 | 0 | 0 |
 
@@ -412,7 +407,7 @@ Known findings that did not show in this run (fixed, or outside what was run): Q
 | 1847 | cormorant-flock | 30 | 408059.6 | 19.01 | 30.8 | 0.634 | 0 | 1.4 | 12.4 | 4 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
 | 1847 | dolphin | 30 | 0 | 0 | 15.4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
 | 1847 | butterfly | 30 | 2372.9 | 1.1 | 7 | 0.037 | 0 | 1.1 | 1.5 | 5377 | 54 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
-| 1847 | crab | 30 | 177.8 | 0.27 | 5.6 | 0.009 | 0 | 7.5 | 8.1 | 1031 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 4 | 0.162 |
+| 1847 | crab | 30 | 177.8 | 0.27 | 5.6 | 0.009 | 0 | 7.5 | 8.1 | 1031 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 4 | 0.163 |
 | 1847 | standing-gull | 30 | 216.9 | 32.51 | 22.4 | 1.084 | 0 | 8.2 | 975.2 | 5387 | 3 | 0 | 0 | 0.17 | 0.24 |  | 0 | 0 | 0 | 1 | 0.58 | 0.001 |
 | 1847 | penguin | 30 | 772.5 | 7.1 | 8.4 | 0.237 | 0 | 18 | 204.2 | 386 | 0 | 11.7 | 0 | 0 | 0 |  | 0.39 | 0.35 | 0 | 0.22 | 0 | 0 |
 | 1847 | seal | 30 | 297.2 | 6.32 | 11.2 | 0.211 | 0 | 12.9 | 103.9 | 229 | 0 | 0 | 0 | 0.5 | 0.27 | 0.42 | 0.06 | 1.55 | 0.005 | 0.1 | 0 | 0 |
@@ -437,7 +432,7 @@ Known findings that did not show in this run (fixed, or outside what was run): Q
 | 1 | crab | 60 | 175.5 | 0.26 | 5.6 | 0.004 | 0 | 0 | 15.3 | 2062 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 2.64 | 0.328 |
 | 1 | standing-gull | 60 | 190.3 | 66.16 | 22.4 | 1.103 | 0 | 1.7 | 3969.3 | 9215 | 56 | 0 | 0 | 0.02 | 0.17 |  | 0 | 0 | 0.003 | 0.14 | 0 | 0 |
 | 1 | penguin | 60 | 637.7 | 22.57 | 8.4 | 0.376 | 0 | 24.5 | 2475.9 | 553 | 0 | 29.3 | 0 | 0 | 0 |  | 0.28 | 0.35 | 0 | 0.3 | 0 | 0 |
-| 1 | seal | 60 | 467 | 4.79 | 11.2 | 0.08 | 0 | 15.1 | 224.7 | 229 | 0 | 0.2 | 0 | 0 | 0 | 0.37 | 0.03 | 0.24 | 0.006 | 0.09 | 0 | 0 |
+| 1 | seal | 60 | 465.7 | 4.79 | 11.2 | 0.08 | 0 | 15.1 | 222.6 | 229 | 0 | 0.1 | 0 | 0 | 0 | 0.37 | 0.03 | 0.24 | 0.006 | 0.09 | 0 | 0 |
 | 1 | whale | 60 | 129.4 | 2.23 | 6 | 0.037 | 0 | 1.7 | 80.8 | 0 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
 | 1 | tortoise | 60 | 11.1 | 0.06 | 0.3 | 0.001 | 0 | 0 | 0.2 | 34 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
 | 1 | oystercatcher | 60 | 259.9 | 7.47 | 22.4 | 0.125 | 0 | 12.6 | 104.6 | 286 | 0 | 0.5 | 0 | 0 | 0 |  | 0 | 0 | 0.006 | 0.01 | 2.64 | 0.145 |
@@ -492,10 +487,10 @@ Known findings that did not show in this run (fixed, or outside what was run): Q
 | 2026 | crab | 60 | 180.2 | 1.77 | 5.6 | 0.03 | 0 | 0.1 | 96.5 | 2062 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0.53 | 0.019 |
 | 2026 | standing-gull | 60 | 180.3 | 64.62 | 22.4 | 1.077 | 0 | 1.8 | 3877.2 | 10767 | 46 | 0 | 0 | 0.02 | 0.18 |  | 0 | 0 | 0.002 | 0.03 | 0 | 0 |
 | 2026 | penguin | 60 | 926.2 | 13.8 | 8.4 | 0.23 | 0 | 71.2 | 799 | 419 | 0 | 43.8 | 0 | 0 | 0 | 0.04 | 0.45 | 0.36 | 0.004 | 0.09 | 0 | 0 |
-| 2026 | seal | 60 | 478.8 | 9.91 | 11.2 | 0.165 | 0 | 13.9 | 461.8 | 229 | 0 | 0 | 0 | 0.03 | 0.34 | 0.39 | 0.04 | 0.49 | 0.056 | 0.02 | 0 | 0 |
+| 2026 | seal | 60 | 473.4 | 9.91 | 11.2 | 0.165 | 0 | 13.2 | 461.8 | 229 | 0 | 0 | 0 | 0.03 | 0.34 | 0.39 | 0.04 | 0.49 | 0.055 | 0.03 | 0 | 0 |
 | 2026 | whale | 60 | 107.7 | 2.22 | 6 | 0.037 | 0 | 1.7 | 80.8 | 1 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
 | 2026 | tortoise | 60 | 14.9 | 0.07 | 0.3 | 0.001 | 0 | 0 | 0.2 | 34 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0 | 1 | 0 | 0 |
-| 2026 | oystercatcher | 60 | 290.3 | 7.46 | 22.4 | 0.124 | 0 | 12.1 | 110.6 | 286 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0.001 | 0.01 | 0.66 | 0.046 |
+| 2026 | oystercatcher | 60 | 293 | 7.46 | 22.4 | 0.124 | 0 | 12.2 | 110.6 | 286 | 0 | 0 | 0 | 0 | 0 |  | 0 | 0 | 0.001 | 0.08 | 0.66 | 0.045 |
 
 ### The wisp
 
@@ -509,7 +504,7 @@ Known findings that did not show in this run (fixed, or outside what was run): Q
 | 128 | 60 | 5459 | greet lead answer circle | 12.26 | 0.204 | 0 | 65 | 148.8 | 20 | 0.73 | 0 | 0 |
 | 755 | 60 | 5459 | greet lead answer circle fetch | 12.49 | 0.208 | 0 | 50.4 | 127.1 | 9 | 0.31 | 0 | 0 |
 | 889 | 60 | 5459 | greet lead answer circle | 10.44 | 0.174 | 0 | 53.5 | 286.4 | 11 | 0.37 | 0 | 0 |
-| 2026 | 60 | 5459 | greet lead answer circle | 8.01 | 0.134 | 0 | 57.1 | 245.5 | 16 | 0.65 | 0 | 0 |
+| 2026 | 60 | 5459 | greet lead answer circle | 8.42 | 0.14 | 0 | 65.1 | 224.6 | 25 | 0.44 | 0 | 0 |
 
 ### Gait: travel against stride
 
@@ -528,7 +523,7 @@ Known findings that did not show in this run (fixed, or outside what was run): Q
 | 1847 | tortoise | 120 | 9.5 | 0.001 | 0.114 | 0.27 |
 | 1847 | oystercatcher | 120 | 211.2 | 0.002 | 0.251 | 0.56 |
 | 1 | penguin | 60 | 149 | 0.034 | 0.108 | 0.17 |
-| 1 | seal | 60 | 42.4 | 0.023 | 0.772 | 0.27 |
+| 1 | seal | 60 | 42.4 | 0.024 | 0.772 | 0.27 |
 | 1 | tortoise | 60 | 10.9 | 0 | 0.114 | 0.27 |
 | 1 | oystercatcher | 60 | 179.5 | 0.001 | 0.251 | 0.56 |
 | 42 | penguin | 60 | 114.7 | 0.029 | 0.155 | 0.23 |
@@ -550,7 +545,7 @@ Known findings that did not show in this run (fixed, or outside what was run): Q
 | 2026 | penguin | 60 | 295.5 | 0.077 | 0.141 | 0.23 |
 | 2026 | seal | 60 | 49.1 | 0.025 | 0.817 | 0.32 |
 | 2026 | tortoise | 60 | 14.5 | 0.001 | 0.114 | 0.27 |
-| 2026 | oystercatcher | 60 | 220.6 | 0.002 | 0.251 | 0.56 |
+| 2026 | oystercatcher | 60 | 223.4 | 0.002 | 0.251 | 0.56 |
 
 ### Camera traces
 
@@ -756,8 +751,8 @@ Known findings that did not show in this run (fixed, or outside what was run): Q
 | 889 | round-boat | 60 | 4.3 | 5.3 | 6.2 | 47 | 111 | 164 | 173 | 0 | 0 | 0.1 | 11.07 | 2.9 | 7.5 | 0 | 0 |
 | 889 | round-pool | 60 | 1.5 | 2.9 | 3.1 | 11 | 12 | 80 | 89 | 0 | 0 | 0.05 | 0.28 | 1.5 | 0.3 | 0 | 0 |
 | 889 | through-penguins | 60 | 14.9 | 44.7 | 57.9 | 921 | 1644 | 377 | 413 | 4 | 0 | 0.97 | 9.37 | 6.9 | 15.3 | 0 | 0 |
-| 2026 | walk-beach | 60 | 6.3 | 9 | 9.7 | 41 | 115 | 190 | 195 | 0 | 0 | 0.16 | 7.83 | 3.2 | 0.8 | 0 | 0 |
-| 2026 | run-beach | 60 | 8.7 | 14.5 | 16.2 | 304 | 446 | 160 | 164 | 0 | 0 | 0.27 | 2.13 | 2.7 | 14 | 0 | 0 |
+| 2026 | walk-beach | 60 | 5.1 | 6.4 | 6.6 | 63 | 114 | 165 | 171 | 0 | 0 | 0.11 | 6.52 | 2.8 | 4.1 | 0 | 0 |
+| 2026 | run-beach | 60 | 8.7 | 14.5 | 16.2 | 305 | 446 | 160 | 164 | 0 | 0 | 0.27 | 2.13 | 2.7 | 14 | 0 | 0 |
 | 2026 | reverse | 60 | 5.7 | 7.1 | 7.2 | 23 | 23 | 138 | 139 | 0 | 0 | 0.12 | 2.93 | 2.3 | 0.4 | 0 | 0 |
 | 2026 | strafe-turn | 60 | 6.9 | 7.4 | 7.5 | 30 | 32 | 190 | 192 | 0 | 0 | 0.12 | 2.37 | 3.2 | 0.4 | 0 | 0 |
 | 2026 | stop-start | 60 | 7.2 | 12.1 | 14.2 | 148 | 294 | 142 | 155 | 0 | 0 | 0.24 | 4.95 | 2.6 | 13.3 | 0 | 0 |

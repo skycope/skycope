@@ -1,7 +1,7 @@
 import { band_variance, cascade_size, SEA_TILE } from "./spectrum.wgsl";
 import { lut_uv, overcast_sky } from "./skyview.wgsl";
 import { rock_slots, rock_sea, rock_traces, rock_hides, RockSea, RockHit, RockHits, ROCK_SUPPORT } from "./rocks.wgsl";
-import { cat_near, cat_sea, boat_hull, boat_sea, hull_mirror, hull_radiance, hull_sunk, hull_shade, Hull } from "./wake.wgsl";
+import { cat_near, cat_sea, movers_near, movers_sea, boat_hull, boat_sea, hull_mirror, hull_radiance, hull_sunk, hull_shade, Hull } from "./wake.wgsl";
 import { archipelago_sun, archipelago_radiance } from "./archipelago.wgsl";
 import { SeaPoint, tideglow, lamp_on_sea, waking_on_sea, wave_on_sea, wisp_on_sea, lantern_on_sea } from "./sea-magic.wgsl";
 
@@ -212,6 +212,26 @@ export fn ocean_view(
       rock.bubbles = max(rock.bubbles, cat.bubbles);
       rock.occlusion = max(rock.occlusion, cat.occlusion);
       stir = max(stir, clamp(max(cat.foam, cat.bubbles) + length(cat.slope) * 3.0, 0.0, 1.5));
+    }
+  }
+  // Seals, penguins and the whale: their own gate (wake.wgsl movers_sea).
+  // A big body's calm (a whale's footprint) smooths the sea it has passed.
+  if (movers_near(p.xz, cat_wake)) {
+    let them = movers_sea(p.xz, near_pixel, settings.time, cat_wake);
+    let terms = vec4f(them.height, them.slope, them.variance) + vec4f(them.foam, them.bubbles, them.occlusion, them.shelter);
+    if (all_finite(terms)) {
+      let still = 1.0 - them.shelter;
+      sea.slope = sea.slope * still + them.slope;
+      sea.variance = sea.variance * still + them.variance;
+      sea.height += them.height;
+      if (them.foam > rock.foam) {
+        rock.foam = them.foam;
+        rock.lace = them.lace;
+      }
+      rock.edge = min(rock.edge, them.edge);
+      rock.bubbles = max(rock.bubbles, them.bubbles);
+      rock.occlusion = max(rock.occlusion, them.occlusion);
+      stir = max(stir, clamp(max(them.foam, them.bubbles) + length(them.slope) * 3.0, 0.0, 1.5));
     }
   }
   // Displacement from bodies moves the contact line too. Bound the
