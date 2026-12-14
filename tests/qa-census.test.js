@@ -23,7 +23,7 @@ import { KNOWN, keyOf } from './qa-known.js';
 const RULES = {
   coverage: ['every drawable in the scene belongs to a census class', ['coverage']],
   scale: ['every animal is the size and bulk of the real one, against the cat', ['scale', 'bulk']],
-  grounding: ['no rock, plant or piece of wood floats or is swallowed', ['grounding', 'buried']],
+  grounding: ['no rock, plant or piece of wood floats or is swallowed, and every leaf grows from wood at every level of detail', ['grounding', 'buried', 'anchoring']],
   seam: ['bark and radius carry across every trunk segment join', ['seam']],
   parts: ['no part of a landmark, the boat or the lantern hangs in the air', ['parts', 'under-gap']],
   'pop-in': ['no plant or rock class fills in at a size the eye resolves', ['pop-in']],
@@ -46,7 +46,7 @@ if (process.env.QA_CENSUS) {
   for (const [n, seed] of seeds.entries()) {
     const world = buildWorld(seed);
     for (let i = 0; i < 10; i++) stepWorld(world, 1 / 30);
-    findings.push(...motion.placement(world).findings, ...census.coverage(world).findings, ...census.rockGrounding(world).findings, ...census.vegetationGrounding(world).findings, ...census.barkSeams(world).findings, ...census.assetParts(world).findings);
+    findings.push(...motion.placement(world).findings, ...census.coverage(world).findings, ...census.rockGrounding(world).findings, ...census.vegetationGrounding(world).findings, ...census.lodAnchoring(world).findings, ...census.barkSeams(world).findings, ...census.assetParts(world).findings);
     if (n === 0) findings.push(...census.popIn(world).findings);
     if (!simSeeds.includes(seed)) continue;
     const movers = motion.moverCensus(world, { hz: 60 });

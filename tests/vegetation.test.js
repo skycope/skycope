@@ -62,3 +62,34 @@ test("procedural growth stays finite and within the instancing budget", () => {
     );
   }
 });
+
+// QA-08: every leafy shoot grows from wood. Its petiole (the instance's
+// origin) lies inside a drawn wood segment of the same plant, by
+// construction in colonizeCrown, not within a tolerance (shoots were
+// scattered up to 46 cm off their twigs).
+test("every leaf cluster's petiole lies in the wood it grows from", async () => {
+  const THREE = await import("three");
+  const { wood, clusters } = createVegetation(1847);
+  const byPlant = new Map();
+  const m = new THREE.Matrix4(), a = new THREE.Vector3(), b = new THREE.Vector3(), q = new THREE.Quaternion();
+  for (const w of wood) {
+    const plant = w.id.split(":").slice(0, -2).join(":");
+    m.compose(w.position, q.setFromEuler(w.rotation), w.scale);
+    a.set(0, -0.5, 0).applyMatrix4(m);
+    b.set(0, 0.5, 0).applyMatrix4(m);
+    if (!byPlant.has(plant)) byPlant.set(plant, []);
+    byPlant.get(plant).push([a.clone(), b.clone(), w.scale.x]);
+  }
+  let off = 0, worst = 0;
+  const p = new THREE.Vector3(), d = new THREE.Vector3();
+  for (const c of clusters) {
+    let best = Infinity;
+    for (const [s, e, r] of byPlant.get(c.id.split(":").slice(0, -2).join(":")) ?? []) {
+      d.subVectors(e, s);
+      const t = Math.min(1, Math.max(0, p.subVectors(c.position, s).dot(d) / d.lengthSq()));
+      best = Math.min(best, p.copy(s).addScaledVector(d, t).distanceTo(c.position) - r);
+    }
+    if (best > 0.001) { off++; worst = Math.max(worst, best); }
+  }
+  assert.equal(off, 0, `${off} of ${clusters.length} shoots grow off their wood (worst ${worst.toFixed(3)} m)`);
+});
