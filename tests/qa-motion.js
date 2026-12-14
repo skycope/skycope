@@ -9,7 +9,9 @@
 import * as THREE from 'three';
 import { groundHeight, shoreDistance, islandPoint, HOME_START, HOME_THETA, ISLAND } from '../src/terrain.js';
 import { primitiveDistance } from '../src/blockers.js';
-import { surfaceKind, SWIM_LIMIT } from '../src/walker.js';
+import { landPaw } from '../src/paw-contact.js';
+import { strandWalk } from './qa-paws.js';
+import { SWIM_LIMIT } from '../src/walker.js';
 import { seededRandom } from '../src/random.js';
 import { stepWorld, placeCat } from './qa-world.js';
 import { animalMeshes, REAL } from './qa-census.js';
@@ -20,6 +22,12 @@ const quantile = (sorted, p) => (sorted.length ? sorted[Math.min(sorted.length -
 const _m = new THREE.Matrix4();
 
 // How fast the real animal can go (m/s), for "is that speed possible".
+// qa: QA-04/QA-07 closed by moving every animal on from its last pose:
+// headings turn at a bounded rate, state changes hand over velocity. These
+// hold it: a turn of over SNAP degrees in a 60th of a second, or a change of
+// velocity of over JOLT m/s within one frame, is a finding for any animal.
+export const SNAP = 30;
+export const JOLT = 4;
 const TOP_SPEED = { penguin: 6, seal: 8, whale: 6, tortoise: 0.25, oystercatcher: 16, 'standing-gull': 16, 'gull-flock': 20, 'cormorant-flock': 22, dolphin: 11, butterfly: 5, crab: 4, klipfish: 2, jelly: 0.5, cat: 13 };
 
 // ---------------------------------------------------------------------------
@@ -31,7 +39,7 @@ export function createTracker(world) {
     const size = a.mesh.geometry.boundingBox.getSize(new THREE.Vector3());
     return { ...a, length: Math.max(size.x, size.y, size.z), height: size.y, baseY: a.mesh.geometry.boundingBox.min.y, instances: [], stats: null };
   });
-  const blank = () => ({ frames: 0, moved: 0, maxSpeed: 0, maxStep: 0, teleports: 0, accel: [], yawRate: [], maxYawRate: 0, headingSnaps: 0, reversals: 0, movingSeconds: 0, yawFlips: 0, scalePops: 0, maxScale: [0, 0, 0], floatFrames: 0, groundFrames: 0, buriedFrames: 0, worstFloat: 0, worstBuried: 0, worstFloatAt: null, longestFloat: 0, verticalSnaps: 0, maxVerticalStep: 0, seaFrames: 0, draftFrames: 0, draft: 0, onTopFrames: 0, worstOnTop: 0, onTopAt: null, pairFrames: 0, overlapFrames: 0, worstOverlap: 1, firstTeleport: null, firstSnap: null });
+  const blank = () => ({ frames: 0, moved: 0, maxSpeed: 0, maxStep: 0, teleports: 0, accel: [], yawRate: [], maxYawRate: 0, headingSnaps: 0, reversals: 0, movingSeconds: 0, yawFlips: 0, scalePops: 0, maxScale: [0, 0, 0], floatFrames: 0, groundFrames: 0, buriedFrames: 0, worstFloat: 0, worstBuried: 0, worstFloatAt: null, longestFloat: 0, verticalSnaps: 0, maxVerticalStep: 0, seaFrames: 0, draftFrames: 0, draft: 0, onTopFrames: 0, worstOnTop: 0, onTopAt: null, pairFrames: 0, overlapFrames: 0, worstOverlap: 1, firstTeleport: null, firstSnap: null, jolts: 0, maxJolt: 0, firstJolt: null });
   for (const t of tracks) t.stats = blank();
   return {
     tracks,
@@ -95,8 +103,18 @@ export function createTracker(world) {
             }
             if (speed > stats.maxSpeed) { stats.maxSpeed = speed; stats.fastest = { i, time: +(world.time ?? 0).toFixed(2), from: [+was.x.toFixed(2), +was.y.toFixed(2), +was.z.toFixed(2)], to: [+now.x.toFixed(2), +now.y.toFixed(2), +now.z.toFixed(2)] }; }
             if (was.ok) {
-              const a = Math.hypot(now.vx - was.vx, now.vy - was.vy, now.vz - was.vz) / dt;
+              const dv = Math.hypot(now.vx - was.vx, now.vy - was.vy, now.vz - was.vz);
+              const a = dv / dt;
               stats.accel.push(a);
+              // A jolt: the velocity changes by more than JOLT m/s within one
+              // frame (and the path bends by over 5 cm): a pose set from
+              // another formula than the one it left, a landing set on the
+              // ground, an arc restarted mid-air. Rate-free: gravity, springs
+              // and a launch stay well under it at any frame rate.
+              if (dv > JOLT && dv * dt > 0.05) {
+                stats.jolts++;
+                if (dv > stats.maxJolt) { stats.maxJolt = dv; stats.firstJolt = { i, dv: +dv.toFixed(1), dy: +(now.vy * dt - was.vy * dt).toFixed(2), time: +(world.time ?? 0).toFixed(2), at: [+now.x.toFixed(1), +now.y.toFixed(2), +now.z.toFixed(1)] }; }
+              }
               const speedWas = Math.hypot(was.vx, was.vz), speedNow = Math.hypot(now.vx, now.vz);
               if (speedWas > 0.25 && speedNow > 0.25) {
                 stats.movingSeconds += dt;
@@ -107,8 +125,8 @@ export function createTracker(world) {
                 const rate = Math.abs(now.w) * DEG;
                 stats.yawRate.push(rate);
                 if (rate > stats.maxYawRate) stats.maxYawRate = rate;
-                // A snap: more than 50° in a frame-time of 1/60 s (3000°/s).
-                if (Math.abs(wrap(now.yaw - was.yaw)) * DEG > 50 * Math.max(1, dt * 60)) { stats.headingSnaps++; stats.firstSnap ??= { i, degrees: +(wrap(now.yaw - was.yaw) * DEG).toFixed(0), time: +(world.time ?? 0).toFixed(2), at: [+now.x.toFixed(1), +now.z.toFixed(1)] }; }
+                // A snap: more than SNAP° in a frame-time of 1/60 s (1800°/s).
+                if (Math.abs(wrap(now.yaw - was.yaw)) * DEG > SNAP * Math.max(1, dt * 60)) { stats.headingSnaps++; stats.firstSnap ??= { i, degrees: +(wrap(now.yaw - was.yaw) * DEG).toFixed(0), time: +(world.time ?? 0).toFixed(2), at: [+now.x.toFixed(1), +now.z.toFixed(1)] }; }
                 // A tremor: the turn reversing frame after frame (a gait's sway reverses a few times a second, not every frame).
                 now.flip = now.w * was.w < 0 && Math.abs(now.w) * DEG > 90 && Math.abs(was.w) * DEG > 90 ? (was.flip ?? 0) + 1 : 0;
                 if (now.flip === 3) stats.yawFlips++;
@@ -226,7 +244,7 @@ export function moverCensus(world, { hz = 60, seconds = { watch: 14, approach: 9
     const cap = (TOP_SPEED[t.class] ?? 10) * drawn;
     const row = {
       class: t.class, hz, frames: s.frames, travelled: +s.moved.toFixed(1), maxSpeed: +s.maxSpeed.toFixed(2), speedCap: +cap.toFixed(1), maxStep: +s.maxStep.toFixed(3),
-      teleports: s.teleports, accelP99: +quantile(s.accel, 0.99).toFixed(1), accelMax: +(s.accel.at(-1) ?? 0).toFixed(1),
+      teleports: s.teleports, jolts: s.jolts, maxJolt: +s.maxJolt.toFixed(1), accelP99: +quantile(s.accel, 0.99).toFixed(1), accelMax: +(s.accel.at(-1) ?? 0).toFixed(1),
       yawP99: +quantile(s.yawRate, 0.99).toFixed(0), yawMax: +s.maxYawRate.toFixed(0), headingSnaps: s.headingSnaps, yawFlipsPerMin: +(s.yawFlips / Math.max(0.05, s.frames / hz / 60)).toFixed(1),
       reversalsPerMovingSecond: +(s.reversals / Math.max(1, s.movingSeconds)).toFixed(2), scalePops: s.scalePops,
       floatShare: +(s.floatFrames / Math.max(1, s.groundFrames)).toFixed(3), longestFloat: +s.longestFloat.toFixed(2), worstFloat: +s.worstFloat.toFixed(2), worstBuried: +s.worstBuried.toFixed(2), buriedShare: +(s.buriedFrames / Math.max(1, s.groundFrames)).toFixed(3),
@@ -237,7 +255,8 @@ export function moverCensus(world, { hz = 60, seconds = { watch: 14, approach: 9
     if (s.teleports) F('teleport', 3, `${t.class} jumped ${s.firstTeleport.step} m in one frame ${s.teleports}× at ${hz} Hz (first: instance ${s.firstTeleport.i} at t=${s.firstTeleport.time}s, ${s.firstTeleport.from} → ${s.firstTeleport.to}, ${s.firstTeleport.eye} m from the eye)`, s.firstTeleport.to);
     const small = body < 0.2 ? 1 : 0; // (a butterfly or a crab: seen, but small)
     if (s.maxSpeed > cap * 1.5) F('speed', 2 - small, `${t.class} reached ${s.maxSpeed.toFixed(1)} m/s at ${hz} Hz (instance ${s.fastest.i} at t=${s.fastest.time}s, ${s.fastest.from} → ${s.fastest.to} in one frame); a real one tops out near ${(cap / drawn).toFixed(1)} m/s (${cap.toFixed(1)} drawn)`, s.fastest.to);
-    if (s.headingSnaps) F('heading-snap', (s.headingSnaps > 20 ? 3 : 2) - small, `${t.class} turned more than 50° in a single frame ${s.headingSnaps}× at ${hz} Hz (first: ${s.firstSnap.degrees}° at t=${s.firstSnap.time}s)`, s.firstSnap && [s.firstSnap.at[0], 0, s.firstSnap.at[1]]);
+    if (s.headingSnaps) F('heading-snap', (s.headingSnaps > 20 ? 3 : 2) - small, `${t.class} turned more than ${SNAP}° in a single frame ${s.headingSnaps}× at ${hz} Hz (first: ${s.firstSnap.degrees}° at t=${s.firstSnap.time}s)`, s.firstSnap && [s.firstSnap.at[0], 0, s.firstSnap.at[1]]);
+    if (s.jolts) F('jolt', (s.jolts > 20 ? 3 : 2) - small, `${t.class} changed velocity by over ${JOLT} m/s in a single frame ${s.jolts}× at ${hz} Hz (worst: ${s.firstJolt.dv} m/s, instance ${s.firstJolt.i} at t=${s.firstJolt.time}s): its pose was set, not moved on`, s.firstJolt.at);
     if (row.yawFlipsPerMin > 2) F('jitter', 2 - small, `${t.class} heading trembles (reverses every frame at over 90°/s for 4+ frames) ${row.yawFlipsPerMin}× a minute per animal at ${hz} Hz`);
     if (row.reversalsPerMovingSecond > 1.5) F('jitter', 2, `${t.class} reverses its direction of travel ${row.reversalsPerMovingSecond}× per moving second at ${hz} Hz`);
     if (s.scalePops) F('pop', 2, `${t.class} changed size by over 25% in one frame ${s.scalePops}× within 60 m of the eye`);
@@ -306,7 +325,14 @@ function createGaitMeter(world) {
 // A hitch: an acceleration no spring makes (m/s², °/s²) that also moves the
 // picture (a change of m/s, °/s within the frame).
 const HITCH = { accel: 54, dv: 0.4, alpha: 1680, dw: 14 };
-function traces(world) {
+// The camera's motion bounds (QA-03), on every trace the player does not
+// drive the boom on (orbits and zooms are the player's own): the lens never
+// faster than `speed` m/s, never accelerating harder than `accel` m/s², its
+// jerk's 99th percentile under `jerk` m/s³, at 30, 60 and 120 Hz. (Before the
+// continuous boom: 2,900 m/s², 2.6 million m/s³ at the wreck; after, on seed
+// 1847, under 40 m/s² and 410 m/s³.)
+const BOUND = { speed: 15, accel: 60, jerk: 800 };
+export function traces(world) {
   const { walker } = world;
   const home = HOME_START;
   const inland = Math.atan2(ISLAND.x - home.x, ISLAND.z - home.z);
@@ -326,7 +352,7 @@ function traces(world) {
     { id: 'swim-turn', start: () => { const p = islandPoint(HOME_THETA, -14); placeCat(walker, p.x, p.z, along); }, seconds: 12, input: (t) => ({ move: [t % 6 < 3 ? 0.7 : -0.7, 1], run: false, jump: false }) },
     { id: 'orbit-fast', orbits: true, start: at(home.x, home.z, along), seconds: 6, input: () => ({ move: [0, 0], run: false, jump: false }), each: (t, dt) => { if (t > 1 && t < 2.5) walker.orbit(3.0 * dt, 0); if (t > 3 && t < 3.4) walker.orbit(-6 * dt, 0.5 * dt); } },
     { id: 'orbit-while-running', start: at(home.x, home.z, along), seconds: 8, input: () => walk({ run: true }), each: (t, dt) => { if (t > 1 && t < 5) walker.orbit(1.2 * dt, 0); } },
-    { id: 'zoom', start: at(home.x, home.z, along), seconds: 6, input: () => walk(), each: (t, dt, f, hz) => { if (f % Math.round(hz / 6) === 0 && t > 1 && t < 2) walker.zoom(1.15); if (f % Math.round(hz / 6) === 0 && t > 3 && t < 4) walker.zoom(0.85); } },
+    { id: 'zoom', zooms: true, start: at(home.x, home.z, along), seconds: 6, input: () => walk(), each: (t, dt, f, hz) => { if (f % Math.round(hz / 6) === 0 && t > 1 && t < 2) walker.zoom(1.15); if (f % Math.round(hz / 6) === 0 && t > 3 && t < 4) walker.zoom(0.85); } },
     { id: 'idle-sit', start: at(home.x, home.z, along), seconds: 26, input: () => ({ move: [0, 0], run: false, jump: false }) },
   ];
   // Past trunks: the line through the densest stand near home.
@@ -362,7 +388,7 @@ function traces(world) {
   return list;
 }
 
-export function cameraCensus(world, { hz = 60, only = null } = {}) {
+export function cameraCensus(world, { hz = 60, only = null, onFrame = null } = {}) {
   const dt = 1 / hz;
   const { walker } = world;
   const rows = [], findings = [];
@@ -374,7 +400,7 @@ export function cameraCensus(world, { hz = 60, only = null } = {}) {
     const cam = walker.camera, cat = walker.cat;
     let prev = null, prev2 = null;
     const lin = [], jerk = [], ang = [], wobble = [];
-    let linHitch = 0, angHitch = 0, worstLin = 0, worstAng = 0, worstAt = null, inside = 0, under = 0, worstWobble = 0;
+    let linHitch = 0, angHitch = 0, worstLin = 0, worstAng = 0, worstAt = null, inside = 0, under = 0, worstWobble = 0, topSpeed = 0;
     let angWorstAt = null, worstCat = 0;
     const catWas = [cat.x, cat.z, cat.y];
     const frames = Math.round(trace.seconds * hz);
@@ -385,6 +411,7 @@ export function cameraCensus(world, { hz = 60, only = null } = {}) {
       const now = { x: cam.x, y: cam.y, z: cam.z, az: cam.azimuth, pitch: cam.pitch, off: wrap(Math.atan2(cat.x - cam.x, cat.z - cam.z) - cam.azimuth) };
       if (prev) {
         now.v = [(now.x - prev.x) / dt, (now.y - prev.y) / dt, (now.z - prev.z) / dt];
+        topSpeed = Math.max(topSpeed, Math.hypot(now.v[0], now.v[1], now.v[2]));
         now.w = [wrap(now.az - prev.az) / dt, (now.pitch - prev.pitch) / dt];
         now.woff = wrap(now.off - prev.off) / dt;
         if (prev.v) {
@@ -403,6 +430,7 @@ export function cameraCensus(world, { hz = 60, only = null } = {}) {
           if (dw > worstAng) { worstAng = dw; angWorstAt = +t.toFixed(2); }
         }
       }
+      onFrame?.({ trace: trace.id, f, t, now, prev });
       prev2 = prev; prev = now;
       catWas[0] = cat.x; catWas[1] = cat.z; catWas[2] = cat.y;
       // The lens inside something, or under the ground.
@@ -415,7 +443,7 @@ export function cameraCensus(world, { hz = 60, only = null } = {}) {
       trace: trace.id, hz, accelP50: +quantile(lin, 0.5).toFixed(2), accelP95: +quantile(lin, 0.95).toFixed(1), accelP99: +quantile(lin, 0.99).toFixed(1), accelMax: +(lin.at(-1) ?? 0).toFixed(1),
       jerkP95: +quantile(jerk, 0.95).toFixed(0), jerkP99: +quantile(jerk, 0.99).toFixed(0), jerkMax: +(jerk.at(-1) ?? 0).toFixed(0),
       angAccelP95: +quantile(ang, 0.95).toFixed(0), angAccelP99: +quantile(ang, 0.99).toFixed(0), angAccelMax: +(ang.at(-1) ?? 0).toFixed(0),
-      linearHitches: linHitch, angularHitches: angHitch, worstDv: +worstLin.toFixed(2), worstDvAt: worstAt, catStepThen: worstCat, worstDw: +worstAng.toFixed(1), worstDwAt: angWorstAt, catWobbleP99: +quantile(wobble, 0.99).toFixed(1), insideSolid: inside, underGround: under,
+      lensSpeedMax: +topSpeed.toFixed(1), linearHitches: linHitch, angularHitches: angHitch, worstDv: +worstLin.toFixed(2), worstDvAt: worstAt, catStepThen: worstCat, worstDw: +worstAng.toFixed(1), worstDwAt: angWorstAt, catWobbleP99: +quantile(wobble, 0.99).toFixed(1), insideSolid: inside, underGround: under,
     };
     rows.push(row);
     const F = (rule, severity, message) => findings.push({ rule, class: `camera:${trace.id}`, seed: world.seed, hz, severity, message });
@@ -423,6 +451,11 @@ export function cameraCensus(world, { hz = 60, only = null } = {}) {
     if (angHitch) F('camera-hitch', angHitch > 5 ? 3 : 2, `${trace.id} @${hz} Hz: the view's turn rate jolted (over ${HITCH.alpha}°/s²) ${angHitch}× (worst ${worstAng.toFixed(0)}°/s in one frame at t=${angWorstAt}s)`);
     if (inside) F('camera-inside', 3, `${trace.id} @${hz} Hz: the lens was inside a solid for ${inside} frame(s)`);
     if (under) F('camera-inside', 3, `${trace.id} @${hz} Hz: the lens was under the ground for ${under} frame(s)`);
+    if (!trace.orbits && !trace.zooms) {
+      if (topSpeed > BOUND.speed) F('camera-bound', 3, `${trace.id} @${hz} Hz: the lens moved at ${topSpeed.toFixed(1)} m/s (bound ${BOUND.speed}): a cut`);
+      if (row.accelMax > BOUND.accel) F('camera-bound', row.accelMax > 2 * BOUND.accel ? 3 : 2, `${trace.id} @${hz} Hz: the lens accelerated at ${row.accelMax} m/s² (bound ${BOUND.accel})`);
+      if (row.jerkP99 > BOUND.jerk) F('camera-bound', 2, `${trace.id} @${hz} Hz: the lens's jerk reached ${row.jerkP99} m/s³ at the 99th percentile (bound ${BOUND.jerk})`);
+    }
   }
   return { rows, findings };
 }
@@ -555,6 +588,14 @@ export function interactionMatrix(world, { hz = 30 } = {}) {
   // From the middle (deep enough to swim) out to the margin, where it wades.
   if (pool) legs.push({ x: pool.x, z: pool.z, heading: 0, seconds: 4, move: [0, 1], pool: true });
   legs.push({ x: out.x, z: out.z, heading: Math.atan2(out.x - ISLAND.x, out.z - ISLAND.z), seconds: 55, move: [0, 1] });
+  // A paw and the cat's centre often land in different media. Score sand
+  // separately along the strand so a fast crossing cannot skip the test.
+  let pawCell;
+  const pawState = {walker, wake, pawWet:0, landscape:{addPrint() {}},
+    sound:{step(kind) { if (kind === 5 && pawCell) {
+      pawCell.reached = true;
+      pawCell.channels.add('sound');
+    } }}};
   for (const leg of legs) {
     placeCat(walker, leg.x, leg.z, leg.heading);
     walker.events.length = 0;
@@ -565,13 +606,13 @@ export function interactionMatrix(world, { hz = 30 } = {}) {
       const c = here === 'dry' ? null : cell('cat', here);
       if (c) c.reached = true;
       const before = rings.length;
-      world.cat.update(cat, dt, t, walker.surface, (name, x, z) => {
+      pawState.time = t;
+      world.cat.update(cat, dt, t, walker.surface, (name, x, z, ...args) => {
         steps++;
-        const depth = walker.water(x, z).level - walker.surface(x, z);
-        const kind = surfaceKind(x, z, walker.surface(x, z) > groundHeight(x, z) + 0.03, depth > 0.008);
-        // main.js footstep(): rings and a plip under a wet paw; a print in sand.
-        if (kind === 5) { wetSteps++; wake.ring(x, z, 0.5); c?.channels.add('sound'); }
-        else if (c && here === 'wet sand' && kind === 1) { c.channels.add('print'); c.channels.add('sound'); }
+        const medium = leg.pool ? (Math.hypot(x-pool.x,z-pool.z)<1.5 ? 'tide pool' : 'dry') : mediumAt(world,x,z);
+        pawCell = medium === 'dry' ? null : cell('cat',medium);
+        const kind = landPaw(pawState,name,x,z,...args);
+        if (kind === 5) wetSteps++;
         return kind;
       }, light, wake);
       if (c) {
@@ -592,6 +633,14 @@ export function interactionMatrix(world, { hz = 30 } = {}) {
       cell('cat', 'tide pool').notes.push(`${steps} paw steps, ${wetSteps} in water; the drawn water stands ${(level - floor).toFixed(2)} m over the floor's middle (leg ${(0.2 * 1.4).toFixed(2)} m); ${declared}; walker.water() there ${Number.isFinite(here) ? here.toFixed(2) : 'dry'}${still && Math.abs(here - still.level) > 1e-6 ? ' (NOT the pool: the walker does not see it)' : ''}`);
     }
   }
+
+  const sand = cell('cat','wet sand');
+  const p = strandWalk(world.seed);
+  sand.reached = p.contacts > 0;
+  sand.channels.delete('sound');
+  if (p.contacts && p.prints === p.contacts) sand.channels.add('print');
+  if (p.contacts && p.sounds === p.contacts) sand.channels.add('sound');
+  sand.notes.push('Strand probe at 30 Hz, '+p.contacts+' sand contacts, '+p.prints+' prints, '+p.sounds+' steps, '+p.splashes+' water sounds');
 
   // --- Seals and penguins: sent into the sea by the cat, and watched.
   const watch = (actor, list, afloat, centre, seconds) => {
@@ -640,7 +689,7 @@ export function interactionMatrix(world, { hz = 30 } = {}) {
     return { events: events.length, sprays: sprays.length - s0, rings: rings.length - r0, wake: claims.length - c0 };
   };
   const w = world.wildlife;
-  const seals = watch('seals', w.seals.seals, (s) => s.state === 'swim' || s.state === 'play' || s.state === 'leap', w.seals.rock, 30);
+  const seals = watch('seals', w.seals.seals, (s) => s.state === 'swim' || s.state === 'play' || s.state === 'leap' || s.state === 'climb-swim' || (s.state === 'climb' && s.waterline > -1e3), w.seals.rock, 30); // (a seal swimming in to haul out, or heaving up out of the water, is in it)
   const penguins = watch('penguins', w.penguins.birds, (b) => b.swim > 0.5 || b.mode === 'sea', w.penguins.centre, 40);
 
   // --- The whale, alone (it is 100 m out): its own module stepped on the
@@ -712,8 +761,11 @@ export function interactionMatrix(world, { hz = 30 } = {}) {
 // The wisp (the little light that leads): its mind runs without a browser
 // (wisp-mind.js), so its drawn position is traced like any mover while a
 // cat follows it, stops, runs, sits and calls. Flags a jump, a jolt (an
-// acceleration no light on a spring makes), a tremor (its travel reversing
-// several times a second), and going under the ground or into a trunk.
+// acceleration no light on a spring makes), more speed, acceleration or
+// jerk than a drifting light has (the same bounds at every frame rate), a
+// tremor (its travel reversing several times a second), and going under the
+// ground, into a trunk, a landmark's solid or the cat.
+export const WISP_BOUNDS = { speed: 12, accel: 25, jerkP99: 150, jerkMax: 1000, catClear: 0.35 };
 export async function wispCensus(world, { hz = 60 } = {}) {
   const { createWispMind } = await import('../src/wisp-mind.js');
   const dt = 1 / hz;
@@ -724,7 +776,7 @@ export async function wispCensus(world, { hz = 60 } = {}) {
   const inland = Math.atan2(ISLAND.x - HOME_START.x, ISLAND.z - HOME_START.z);
   placeCat(walker, HOME_START.x, HOME_START.z, inland);
   mind.appear(cat);
-  const stats = { frames: 0, maxStep: 0, maxSpeed: 0, accel: [], jolts: 0, teleports: 0, reversals: 0, movingSeconds: 0, under: 0, worstUnder: 0, inTrunk: 0, modes: new Set(), first: {} };
+  const stats = { frames: 0, maxStep: 0, maxSpeed: 0, accel: [], jerk: [], jolts: 0, teleports: 0, reversals: 0, movingSeconds: 0, under: 0, worstUnder: 0, inTrunk: 0, inSolid: 0, minCat: Infinity, minLens: Infinity, modes: new Set(), first: {} };
   let was = null;
   const phases = [
     ['follow at a walk', 35, () => ({ move: [0, 1], run: false, jump: false }), true],
@@ -754,8 +806,11 @@ export async function wispCensus(world, { hz = 60 } = {}) {
         const note = (kind) => { stats.first[kind] ??= { phase, mode: mind.mode, from: was.mode, t: +(f * dt).toFixed(2), step: +step.toFixed(2), at: [+now.x.toFixed(1), +now.y.toFixed(2), +now.z.toFixed(1)] }; };
         if (step > Math.max(0.35, 9 * Math.max(dt, 1 / 60) * 3)) { stats.teleports++; note('teleport'); now.v = null; }
         if (now.v && was.v) {
-          const a = Math.hypot(now.v[0] - was.v[0], now.v[1] - was.v[1], now.v[2] - was.v[2]) / dt;
+          now.a = [(now.v[0] - was.v[0]) / dt, (now.v[1] - was.v[1]) / dt, (now.v[2] - was.v[2]) / dt];
+          const a = Math.hypot(...now.a);
           stats.accel.push(a);
+          if (was.a) { stats.jerk.push(Math.hypot(now.a[0] - was.a[0], now.a[1] - was.a[1], now.a[2] - was.a[2]) / dt); if (stats.jerk.at(-1) > WISP_BOUNDS.jerkMax) note('jerk'); }
+          if (a > WISP_BOUNDS.accel) note('accel');
           if (a > 90 && a * dt > 0.6) { stats.jolts++; note('jolt'); }
           const s0 = Math.hypot(...was.v), s1 = Math.hypot(...now.v);
           if (s0 > 0.4 && s1 > 0.4) {
@@ -766,6 +821,10 @@ export async function wispCensus(world, { hz = 60 } = {}) {
       }
       const under = walker.surface(now.x, now.z) - now.y;
       if (under > 0.02) { stats.under++; if (under > stats.worstUnder) stats.worstUnder = under; }
+      if (walker.solids.distance(now.x, now.y, now.z, 0.5) < -0.02) { stats.inSolid++; stats.first.solid ??= { phase, mode: mind.mode, from: mind.mode, t: +(f * dt).toFixed(2), step: 0, at: [+now.x.toFixed(1), +now.y.toFixed(2), +now.z.toFixed(1)] }; }
+      stats.minCat = Math.min(stats.minCat, Math.hypot(now.x - cat.x, now.y - (cat.y + 0.2), now.z - cat.z));
+      const lens = walker.camera;
+      if (Number.isFinite(lens?.x)) stats.minLens = Math.min(stats.minLens, Math.hypot(now.x - lens.x, now.y - lens.y, now.z - lens.z));
       for (const t of world.obstacles.trunks) {
         if (Math.abs(t.x - now.x) > t.r || Math.abs(t.z - now.z) > t.r) continue;
         if (Math.hypot(t.x - now.x, t.z - now.z) < t.r - 0.03 && now.y < groundHeight(t.x, t.z) + 2) { stats.inTrunk++; break; }
@@ -774,15 +833,22 @@ export async function wispCensus(world, { hz = 60 } = {}) {
     }
   }
   stats.accel.sort((a, b) => a - b);
-  const row = { class: 'wisp', hz, frames: stats.frames, modes: [...stats.modes].join(' '), maxSpeed: +stats.maxSpeed.toFixed(2), maxStep: +stats.maxStep.toFixed(3), teleports: stats.teleports, accelP99: +quantile(stats.accel, 0.99).toFixed(1), accelMax: +(stats.accel.at(-1) ?? 0).toFixed(1), jolts: stats.jolts, reversalsPerMovingSecond: +(stats.reversals / Math.max(1, stats.movingSeconds)).toFixed(2), underGround: stats.under, worstUnder: +stats.worstUnder.toFixed(2), inTrunk: stats.inTrunk };
+  stats.jerk.sort((a, b) => a - b);
+  const B = WISP_BOUNDS;
+  const row = { class: 'wisp', hz, frames: stats.frames, modes: [...stats.modes].join(' '), maxSpeed: +stats.maxSpeed.toFixed(2), maxStep: +stats.maxStep.toFixed(3), teleports: stats.teleports, accelP99: +quantile(stats.accel, 0.99).toFixed(1), accelMax: +(stats.accel.at(-1) ?? 0).toFixed(1), jerkP99: +quantile(stats.jerk, 0.99).toFixed(0), jerkMax: +(stats.jerk.at(-1) ?? 0).toFixed(0), jolts: stats.jolts, reversalsPerMovingSecond: +(stats.reversals / Math.max(1, stats.movingSeconds)).toFixed(2), underGround: stats.under, worstUnder: +stats.worstUnder.toFixed(2), inTrunk: stats.inTrunk, inSolid: stats.inSolid, minCat: +stats.minCat.toFixed(2), minLens: +stats.minLens.toFixed(2) };
   const findings = [];
   const F = (rule, severity, message, at) => findings.push({ rule, class: 'wisp', seed: world.seed, hz, severity, message, at });
   const say = (k) => { const e = stats.first[k]; return e ? ` (first: ${e.phase}, mode ${e.from}→${e.mode}, t=${e.t}s, step ${e.step} m)` : ''; };
   if (stats.teleports) F('teleport', 3, `the wisp jumped up to ${stats.maxStep.toFixed(2)} m in one frame ${stats.teleports}× at ${hz} Hz${say('teleport')}`, stats.first.teleport?.at);
   if (stats.jolts) F('jolt', stats.jolts > 10 ? 3 : 2, `the wisp's velocity jolted (over 90 m/s², 0.6 m/s in a frame) ${stats.jolts}× at ${hz} Hz${say('jolt')}`, stats.first.jolt?.at);
+  if (row.maxSpeed > B.speed) F('speed', 2, `the wisp moved at ${row.maxSpeed} m/s at ${hz} Hz (a drifting light: at most ${B.speed})`);
+  if (row.accelMax > B.accel) F('accel', 2, `the wisp accelerated at ${row.accelMax} m/s² at ${hz} Hz (at most ${B.accel}, the same at every frame rate)${say('accel')}`, stats.first.accel?.at);
+  if (row.jerkP99 > B.jerkP99 || row.jerkMax > B.jerkMax) F('jerk', 2, `the wisp's acceleration changed at ${row.jerkP99} m/s³ (99th percentile; most ${row.jerkMax}) at ${hz} Hz: its path kinks (at most ${B.jerkP99} and ${B.jerkMax})${say('jerk')}`, stats.first.jerk?.at);
   if (row.reversalsPerMovingSecond > 1.5) F('jitter', 2, `the wisp reverses its travel ${row.reversalsPerMovingSecond}× per moving second at ${hz} Hz: its trail zigzags${say('reversal')}`);
   if (stats.under > 5) F('buried', 2, `the wisp was under the ground or a rock for ${stats.under} frame(s), up to ${stats.worstUnder.toFixed(2)} m`);
   if (stats.inTrunk > 5) F('buried', 2, `the wisp was inside a trunk for ${stats.inTrunk} frame(s)`);
+  if (stats.inSolid > 5) F('penetration', 2, `the wisp was inside a landmark's solid for ${stats.inSolid} frame(s)${say('solid')}`, stats.first.solid?.at);
+  if (stats.minCat < B.catClear) F('penetration', 2, `the wisp came within ${row.minCat} m of the middle of the cat's body (at least ${B.catClear})`);
   return { rows: [row], findings };
 }
 

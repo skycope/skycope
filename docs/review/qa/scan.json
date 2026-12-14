@@ -10,113 +10,6 @@
  ],
  "findings": [
   {
-   "key": "floating/penguin",
-   "rule": "floating",
-   "class": "penguin",
-   "severity": 3,
-   "seeds": [
-    1847,
-    1,
-    42,
-    128,
-    755,
-    889,
-    2026
-   ],
-   "hz": [
-    60,
-    30,
-    120
-   ],
-   "message": "penguin afloat rides on top of the water: its underside is at or above the surface in 39% of its frames at sea (up to 0.35 m clear), so the whole body shows dry",
-   "at": [
-    -17.4,
-    0.2,
-    39.1
-   ],
-   "count": 11,
-   "seed": 1847
-  },
-  {
-   "key": "floating/seal",
-   "rule": "floating",
-   "class": "seal",
-   "severity": 3,
-   "seeds": [
-    1847,
-    1,
-    42,
-    128,
-    755,
-    889,
-    2026
-   ],
-   "hz": [
-    60,
-    30,
-    120
-   ],
-   "message": "seal swims with only 41% of its height under water: it lies on the sea as on a rock, body dry (a swimming seal shows its head and back)",
-   "count": 9,
-   "seed": 1847
-  },
-  {
-   "key": "heading-snap/standing-gull",
-   "rule": "heading-snap",
-   "class": "standing-gull",
-   "severity": 3,
-   "seeds": [
-    1847,
-    1,
-    42,
-    128,
-    755,
-    889,
-    2026
-   ],
-   "hz": [
-    60,
-    30,
-    120
-   ],
-   "message": "standing-gull turned more than 50° in a single frame 61× at 60 Hz (first: -57° at t=5.68s)",
-   "at": [
-    25.5,
-    0,
-    7.6
-   ],
-   "count": 9,
-   "seed": 1847
-  },
-  {
-   "key": "jolt/wisp",
-   "rule": "jolt",
-   "class": "wisp",
-   "severity": 3,
-   "seeds": [
-    1847,
-    1,
-    42,
-    128,
-    755,
-    889,
-    2026
-   ],
-   "hz": [
-    60,
-    30,
-    120
-   ],
-   "message": "the wisp's velocity jolted (over 90 m/s², 0.6 m/s in a frame) 48× at 60 Hz (first: stop, mode lead→lead, t=6.3s, step 0.01 m)",
-   "at": [
-    -9.5,
-    1.71,
-    39.3
-   ],
-   "count": 9,
-   "seed": 1847
-  },
-  {
    "key": "seam/bark-along",
    "rule": "seam",
    "class": "bark-along",
@@ -171,36 +64,15 @@
    "severity": 3,
    "seeds": [
     1847,
-    1,
-    128,
-    889,
-    2026
+    128
    ],
    "hz": [
     60,
     120
    ],
-   "message": "past-trunks @60 Hz: the lens jolted (over 54 m/s²) 6× (worst 1.58 m/s in one frame at t=4.55s, when the cat itself stepped 0.057 m)",
-   "count": 9,
+   "message": "past-trunks @120 Hz: the view's turn rate jolted (over 1680°/s²) 7× (worst 16°/s in one frame at t=4.37s)",
+   "count": 4,
    "seed": 1847
-  },
-  {
-   "key": "camera-hitch/camera:weave-trunks",
-   "rule": "camera-hitch",
-   "class": "camera:weave-trunks",
-   "severity": 3,
-   "seeds": [
-    1,
-    42,
-    128,
-    889
-   ],
-   "hz": [
-    60
-   ],
-   "message": "weave-trunks @60 Hz: the lens jolted (over 54 m/s²) 12× (worst 8.44 m/s in one frame at t=5.67s, when the cat itself stepped 0.014 m)",
-   "count": 6,
-   "seed": 1
   },
   {
    "key": "placement/penguin",
@@ -208,99 +80,22 @@
    "class": "penguin",
    "severity": 3,
    "seeds": [
-    1847,
     755,
-    889,
-    2026
-   ],
-   "hz": [],
-   "message": "the penguins live inside the wreck's zone (their ground overlaps it by 11.7 m): animals stand among its parts and a chase ends in them",
-   "at": [
-    -5.109813992644943,
-    0,
-    36.15699361243085
-   ],
-   "count": 4,
-   "seed": 1847
-  },
-  {
-   "key": "camera-hitch/camera:round-milkwood",
-   "rule": "camera-hitch",
-   "class": "camera:round-milkwood",
-   "severity": 3,
-   "seeds": [
-    42,
-    755,
-    2026
-   ],
-   "hz": [
-    60
-   ],
-   "message": "round-milkwood @60 Hz: the lens jolted (over 54 m/s²) 20× (worst 120.26 m/s in one frame at t=3.62s, when the cat itself stepped 0.016 m)",
-   "count": 5,
-   "seed": 42
-  },
-  {
-   "key": "camera-hitch/camera:through-penguins",
-   "rule": "camera-hitch",
-   "class": "camera:through-penguins",
-   "severity": 3,
-   "seeds": [
-    1847,
     889
    ],
-   "hz": [
-    60,
-    30,
-    120
-   ],
-   "message": "through-penguins @120 Hz: the lens jolted (over 54 m/s²) 36× (worst 112.63 m/s in one frame at t=5.17s, when the cat itself stepped 0.005 m)",
-   "count": 6,
-   "seed": 1847
-  },
-  {
-   "key": "placement/seal",
-   "rule": "placement",
-   "class": "seal",
-   "severity": 3,
-   "seeds": [
-    1,
-    2026
-   ],
    "hz": [],
-   "message": "the seals live inside the pool's zone (their ground overlaps it by 6.5 m): animals stand among its parts and a chase ends in them",
+   "message": "the penguins live inside the boat's zone (their ground overlaps it by 7.8 m): animals stand among its parts and a chase ends in them",
    "at": [
-    128.07035588342316,
+    38.95997838980643,
     0,
-    100.49766036208275
+    15.068643778021098
    ],
    "count": 2,
-   "seed": 1
+   "seed": 755
   },
   {
-   "key": "teleport/penguin",
-   "rule": "teleport",
-   "class": "penguin",
-   "severity": 3,
-   "seeds": [
-    42,
-    755
-   ],
-   "hz": [
-    60
-   ],
-   "message": "penguin jumped 1.51 m in one frame 5× at 60 Hz (first: instance 6 at t=68.82s, -9.4,-0.12,28.6 → -9.4,1.4,28.6, 74 m from the eye)",
-   "at": [
-    -9.4,
-    1.4,
-    28.6
-   ],
-   "count": 2,
-   "seed": 42
-  },
-  {
-   "key": "camera-hitch/camera:orbit-while-running",
-   "rule": "camera-hitch",
+   "key": "camera-bound/camera:orbit-while-running",
+   "rule": "camera-bound",
    "class": "camera:orbit-while-running",
    "severity": 3,
    "seeds": [
@@ -309,14 +104,98 @@
    "hz": [
     60
    ],
-   "message": "orbit-while-running @60 Hz: the lens jolted (over 54 m/s²) 7× (worst 6.82 m/s in one frame at t=2.18s, when the cat itself stepped 0.054 m)",
-   "count": 2,
+   "message": "orbit-while-running @60 Hz: the lens accelerated at 223.5 m/s² (bound 60)",
+   "count": 1,
    "seed": 755
   },
   {
-   "key": "heading-snap/butterfly",
-   "rule": "heading-snap",
-   "class": "butterfly",
+   "key": "camera-bound/camera:past-trunks",
+   "rule": "camera-bound",
+   "class": "camera:past-trunks",
+   "severity": 3,
+   "seeds": [
+    128
+   ],
+   "hz": [
+    60
+   ],
+   "message": "past-trunks @60 Hz: the lens moved at 15.9 m/s (bound 15): a cut",
+   "count": 3,
+   "seed": 128
+  },
+  {
+   "key": "camera-bound/camera:round-milkwood",
+   "rule": "camera-bound",
+   "class": "camera:round-milkwood",
+   "severity": 3,
+   "seeds": [
+    42
+   ],
+   "hz": [
+    60
+   ],
+   "message": "round-milkwood @60 Hz: the lens moved at 51.0 m/s (bound 15): a cut",
+   "count": 3,
+   "seed": 42
+  },
+  {
+   "key": "camera-bound/camera:through-penguins",
+   "rule": "camera-bound",
+   "class": "camera:through-penguins",
+   "severity": 3,
+   "seeds": [
+    889
+   ],
+   "hz": [
+    60
+   ],
+   "message": "through-penguins @60 Hz: the lens accelerated at 241.6 m/s² (bound 60)",
+   "count": 1,
+   "seed": 889
+  },
+  {
+   "key": "pop-in/ground-detail",
+   "rule": "pop-in",
+   "class": "ground-detail",
+   "severity": 3,
+   "seeds": [
+    1847
+   ],
+   "hz": [],
+   "message": "ground-detail: 100% of instances end at 30 m, where one is 25 px across (the largest 40 px): they fill in over 3 m (0.55 s at a run) as the cat approaches, on a screen-door dissolve",
+   "count": 1,
+   "seed": 1847
+  },
+  {
+   "key": "pop-in/shoots",
+   "rule": "pop-in",
+   "class": "shoots",
+   "severity": 3,
+   "seeds": [
+    1847
+   ],
+   "hz": [],
+   "message": "shoots: 17% of instances are dropped at 16 m, where one is 32 px across (the largest 59 px): they fill in over 1.6 m (0.29 s at a run) as the cat approaches, on a screen-door dissolve",
+   "count": 2,
+   "seed": 1847
+  },
+  {
+   "key": "pop-in/wood",
+   "rule": "pop-in",
+   "class": "wood",
+   "severity": 3,
+   "seeds": [
+    1847
+   ],
+   "hz": [],
+   "message": "wood: 26% of instances are dropped at 16 m, where one is 36 px across (the largest 107 px): they fill in over 1.6 m (0.29 s at a run) as the cat approaches, on a screen-door dissolve",
+   "count": 2,
+   "seed": 1847
+  },
+  {
+   "key": "anchoring/shoots",
+   "rule": "anchoring",
+   "class": "shoots",
    "severity": 2,
    "seeds": [
     1847,
@@ -327,18 +206,38 @@
     889,
     2026
    ],
-   "hz": [
-    60,
-    30,
-    120
-   ],
-   "message": "butterfly turned more than 50° in a single frame 51× at 60 Hz (first: -180° at t=6.35s)",
+   "hz": [],
+   "message": "from 16 m, 20952 of 77608 drawn leaf shoots grow from no drawn wood that reaches the ground (worst far from any)",
    "at": [
-    58.6,
-    0,
-    44.9
+    62.07596206665039,
+    14.736023902893066,
+    96.92568969726562
    ],
-   "count": 9,
+   "count": 7,
+   "seed": 1847
+  },
+  {
+   "key": "anchoring/wood",
+   "rule": "anchoring",
+   "class": "wood",
+   "severity": 2,
+   "seeds": [
+    1847,
+    1,
+    42,
+    128,
+    755,
+    889,
+    2026
+   ],
+   "hz": [],
+   "message": "from 16 m, 2420 of 44387 drawn wood pieces hang from wood the level leaves out though it would be 1.5 px wide (thickest loose 2.4 cm across)",
+   "at": [
+    76.02820688858628,
+    12.126457951962948,
+    95.99171429127455
+   ],
+   "count": 7,
    "seed": 1847
   },
   {
@@ -358,12 +257,12 @@
    "hz": [],
    "message": "penguins in wet sand: nothing answers at all (no ripple, wake, spray, wetness or sound)",
    "count": 7,
-   "seed": 42
+   "seed": 1847
   },
   {
-   "key": "scale/oystercatcher",
-   "rule": "scale",
-   "class": "oystercatcher",
+   "key": "interaction/seals × shallows",
+   "rule": "interaction",
+   "class": "seals × shallows",
    "severity": 2,
    "seeds": [
     1847,
@@ -375,152 +274,8 @@
     2026
    ],
    "hz": [],
-   "message": "oystercatcher length is 0.35 m at life size (0.49 m drawn); a real African oystercatcher is 0.42–0.5 m",
+   "message": "seals in shallows: nothing answers at all (no ripple, wake, spray, wetness or sound)",
    "count": 7,
-   "seed": 1847
-  },
-  {
-   "key": "scale/standing-gull",
-   "rule": "scale",
-   "class": "standing-gull",
-   "severity": 2,
-   "seeds": [
-    1847,
-    1,
-    42,
-    128,
-    755,
-    889,
-    2026
-   ],
-   "hz": [],
-   "message": "standing-gull length is 0.46 m at life size (0.64 m drawn); a real kelp gull (standing) is 0.54–0.65 m",
-   "count": 7,
-   "seed": 1847
-  },
-  {
-   "key": "speed/penguin",
-   "rule": "speed",
-   "class": "penguin",
-   "severity": 2,
-   "seeds": [
-    1847,
-    1,
-    42,
-    128,
-    755,
-    889,
-    2026
-   ],
-   "hz": [
-    60,
-    120
-   ],
-   "message": "penguin reached 13.6 m/s at 60 Hz (instance 13 at t=114.13s, -16.8,-0.16,37.14 → -16.8,0.06,37.11 in one frame); a real one tops out near 6.0 m/s (8.4 drawn)",
-   "at": [
-    -16.8,
-    0.06,
-    37.11
-   ],
-   "count": 8,
-   "seed": 1847
-  },
-  {
-   "key": "speed/standing-gull",
-   "rule": "speed",
-   "class": "standing-gull",
-   "severity": 2,
-   "seeds": [
-    1847,
-    1,
-    42,
-    128,
-    755,
-    889,
-    2026
-   ],
-   "hz": [
-    60,
-    120
-   ],
-   "message": "standing-gull reached 64.1 m/s at 60 Hz (instance 3 at t=283.9s, -8.8,1.13,39.29 → -8.81,0.06,39.31 in one frame); a real one tops out near 16.0 m/s (22.4 drawn)",
-   "at": [
-    -8.81,
-    0.06,
-    39.31
-   ],
-   "count": 8,
-   "seed": 1847
-  },
-  {
-   "key": "buried/oystercatcher",
-   "rule": "buried",
-   "class": "oystercatcher",
-   "severity": 2,
-   "seeds": [
-    1847,
-    1,
-    42,
-    755,
-    889,
-    2026
-   ],
-   "hz": [
-    60,
-    30,
-    120
-   ],
-   "message": "oystercatcher was 3.34 m inside the ground or a rock (20.3% of frames): it walks through what the cat walks over",
-   "at": [
-    54.7,
-    0.13,
-    22.9
-   ],
-   "count": 8,
-   "seed": 1847
-  },
-  {
-   "key": "jitter/penguin",
-   "rule": "jitter",
-   "class": "penguin",
-   "severity": 2,
-   "seeds": [
-    1847,
-    1,
-    42,
-    128,
-    755,
-    2026
-   ],
-   "hz": [
-    60,
-    30,
-    120
-   ],
-   "message": "penguin heading trembles (reverses every frame at over 90°/s for 4+ frames) 22.7× a minute per animal at 60 Hz",
-   "count": 10,
-   "seed": 1847
-  },
-  {
-   "key": "placement/tortoise",
-   "rule": "placement",
-   "class": "tortoise",
-   "severity": 2,
-   "seeds": [
-    1847,
-    1,
-    42,
-    755,
-    2026
-   ],
-   "hz": [],
-   "message": "the tortoises live inside the home-lantern's zone (their ground overlaps it by 1.1 m): animals stand among its parts and a chase ends in them",
-   "at": [
-    11.317121907479544,
-    0,
-    15.997072303706373
-   ],
-   "count": 5,
    "seed": 1847
   },
   {
@@ -529,24 +284,49 @@
    "class": "penguin",
    "severity": 2,
    "seeds": [
-    42
+    1847,
+    42,
+    755,
+    2026
+   ],
+   "hz": [
+    30,
+    60
+   ],
+   "message": "penguin was 0.62 m inside the ground or a rock (3.9% of frames): it walks through what the cat walks over",
+   "at": [
+    45.6,
+    -0.3,
+    14.5
+   ],
+   "count": 4,
+   "seed": 1847
+  },
+  {
+   "key": "jolt/penguin",
+   "rule": "jolt",
+   "class": "penguin",
+   "severity": 2,
+   "seeds": [
+    1847,
+    755
    ],
    "hz": [
     60
    ],
-   "message": "penguin was 1.32 m inside the ground or a rock (7.2% of frames): it walks through what the cat walks over",
+   "message": "penguin changed velocity by over 4 m/s in a single frame 1× at 60 Hz (worst: 4.6 m/s, instance 11 at t=89.4s): its pose was set, not moved on",
    "at": [
-    -7.4,
-    -0.03,
-    28.2
+    49.3,
+    0.22,
+    20.6
    ],
-   "count": 1,
-   "seed": 42
+   "count": 2,
+   "seed": 1847
   },
   {
-   "key": "buried/standing-gull",
-   "rule": "buried",
-   "class": "standing-gull",
+   "key": "camera-hitch/camera:orbit-while-running",
+   "rule": "camera-hitch",
+   "class": "camera:orbit-while-running",
    "severity": 2,
    "seeds": [
     755
@@ -554,93 +334,58 @@
    "hz": [
     60
    ],
-   "message": "standing-gull was 1.12 m inside the ground or a rock (3.2% of frames): it walks through what the cat walks over",
-   "at": [
-    37.8,
-    0.37,
-    15.5
-   ],
-   "count": 1,
+   "message": "orbit-while-running @60 Hz: the lens jolted (over 54 m/s²) 3× (worst 3.72 m/s in one frame at t=2.2s, when the cat itself stepped 0.053 m)",
+   "count": 2,
    "seed": 755
   },
   {
-   "key": "camera-hitch/camera:downhill-run",
+   "key": "camera-hitch/camera:round-milkwood",
    "rule": "camera-hitch",
-   "class": "camera:downhill-run",
+   "class": "camera:round-milkwood",
    "severity": 2,
    "seeds": [
-    1847
+    42
    ],
    "hz": [
     60
    ],
-   "message": "downhill-run @60 Hz: the lens jolted (over 54 m/s²) 3× (worst 1.24 m/s in one frame at t=0.23s, when the cat itself stepped 0.029 m)",
+   "message": "round-milkwood @60 Hz: the lens jolted (over 54 m/s²) 4× (worst 50.94 m/s in one frame at t=4.28s, when the cat itself stepped 0.016 m)",
    "count": 2,
-   "seed": 1847
+   "seed": 42
   },
   {
-   "key": "camera-hitch/camera:orbit-fast",
+   "key": "camera-hitch/camera:through-penguins",
    "rule": "camera-hitch",
-   "class": "camera:orbit-fast",
+   "class": "camera:through-penguins",
    "severity": 2,
    "seeds": [
-    1847
+    889
    ],
    "hz": [
     60
    ],
-   "message": "orbit-fast @60 Hz: the view's turn rate jolted (over 1680°/s²) 1× (worst 44°/s in one frame at t=0.03s)",
-   "count": 1,
-   "seed": 1847
-  },
-  {
-   "key": "camera-hitch/camera:round-beacon",
-   "rule": "camera-hitch",
-   "class": "camera:round-beacon",
-   "severity": 2,
-   "seeds": [
-    1847
-   ],
-   "hz": [
-    120
-   ],
-   "message": "round-beacon @120 Hz: the view's turn rate jolted (over 1680°/s²) 1× (worst 19°/s in one frame at t=0.29s)",
-   "count": 1,
-   "seed": 1847
-  },
-  {
-   "key": "camera-hitch/camera:round-pool",
-   "rule": "camera-hitch",
-   "class": "camera:round-pool",
-   "severity": 2,
-   "seeds": [
-    1847
-   ],
-   "hz": [
-    120
-   ],
-   "message": "round-pool @120 Hz: the lens jolted (over 54 m/s²) 2× (worst 5.35 m/s in one frame at t=10.74s, when the cat itself stepped 0.008 m)",
+   "message": "through-penguins @60 Hz: the lens jolted (over 54 m/s²) 2× (worst 4.03 m/s in one frame at t=9.42s, when the cat itself stepped 0.054 m)",
    "count": 2,
-   "seed": 1847
+   "seed": 889
   },
   {
-   "key": "overlap/seal",
-   "rule": "overlap",
-   "class": "seal",
+   "key": "camera-hitch/camera:weave-trunks",
+   "rule": "camera-hitch",
+   "class": "camera:weave-trunks",
    "severity": 2,
    "seeds": [
-    2026
+    1
    ],
    "hz": [
     60
    ],
-   "message": "two seals are within a fifth of a body length of each other, centre to centre, in 6% of frames (closest 0.03 body lengths): one inside another",
+   "message": "weave-trunks @60 Hz: the view's turn rate jolted (over 1680°/s²) 1× (worst 29°/s in one frame at t=5.97s)",
    "count": 1,
-   "seed": 2026
+   "seed": 1
   },
   {
-   "key": "speed/oystercatcher",
-   "rule": "speed",
+   "key": "jolt/oystercatcher",
+   "rule": "jolt",
    "class": "oystercatcher",
    "severity": 2,
    "seeds": [
@@ -649,13 +394,126 @@
    "hz": [
     120
    ],
-   "message": "oystercatcher reached 41.8 m/s at 120 Hz (instance 0 at t=855.98s, -9.27,0.43,41.53 → -9.28,0.08,41.53 in one frame); a real one tops out near 16.0 m/s (22.4 drawn)",
+   "message": "oystercatcher changed velocity by over 4 m/s in a single frame 2× at 120 Hz (worst: 6.1 m/s, instance 1 at t=849.43s): its pose was set, not moved on",
    "at": [
-    -9.28,
-    0.08,
-    41.53
+    -7.9,
+    0.06,
+    36.2
    ],
    "count": 1,
+   "seed": 1847
+  },
+  {
+   "key": "jolt/seal",
+   "rule": "jolt",
+   "class": "seal",
+   "severity": 2,
+   "seeds": [
+    1847
+   ],
+   "hz": [
+    30
+   ],
+   "message": "seal changed velocity by over 4 m/s in a single frame 1× at 30 Hz (worst: 5 m/s, instance 4 at t=555.6s): its pose was set, not moved on",
+   "at": [
+    -17.5,
+    -0.41,
+    49.4
+   ],
+   "count": 1,
+   "seed": 1847
+  },
+  {
+   "key": "overlap/oystercatcher",
+   "rule": "overlap",
+   "class": "oystercatcher",
+   "severity": 2,
+   "seeds": [
+    2026
+   ],
+   "hz": [
+    60
+   ],
+   "message": "two oystercatchers are within a fifth of a body length of each other, centre to centre, in 21% of frames (closest 0.04 body lengths): one inside another",
+   "count": 1,
+   "seed": 2026
+  },
+  {
+   "key": "pop-in/fronds",
+   "rule": "pop-in",
+   "class": "fronds",
+   "severity": 2,
+   "seeds": [
+    1847
+   ],
+   "hz": [],
+   "message": "fronds: 37% of instances are dropped at 50 m, where one is 26 px across (the largest 82 px): they fill in over 4 m (0.74 s at a run) as the cat approaches, on a screen-door dissolve",
+   "count": 2,
+   "seed": 1847
+  },
+  {
+   "key": "pop-in/reeds",
+   "rule": "pop-in",
+   "class": "reeds",
+   "severity": 2,
+   "seeds": [
+    1847
+   ],
+   "hz": [],
+   "message": "reeds: 100% of instances end at 90 m, where one is 15 px across (the largest 28 px): they fill in over 4 m (0.74 s at a run) as the cat approaches, on a screen-door dissolve",
+   "count": 1,
+   "seed": 1847
+  },
+  {
+   "key": "pop-in/rock",
+   "rule": "pop-in",
+   "class": "rock",
+   "severity": 2,
+   "seeds": [
+    1847
+   ],
+   "hz": [],
+   "message": "rock: 80% of instances are dropped at 55 m, where one is 33 px across (the largest 156 px): they fill in over 4 m (0.74 s at a run) as the cat approaches, on a screen-door dissolve",
+   "count": 1,
+   "seed": 1847
+  },
+  {
+   "key": "pop-in/shrubs",
+   "rule": "pop-in",
+   "class": "shrubs",
+   "severity": 2,
+   "seeds": [
+    1847
+   ],
+   "hz": [],
+   "message": "shrubs: 100% of instances end at 75 m, where one is 20 px across (the largest 40 px): they fill in over 4 m (0.74 s at a run) as the cat approaches, on a screen-door dissolve",
+   "count": 1,
+   "seed": 1847
+  },
+  {
+   "key": "pop-in/succulents",
+   "rule": "pop-in",
+   "class": "succulents",
+   "severity": 2,
+   "seeds": [
+    1847
+   ],
+   "hz": [],
+   "message": "succulents: 27% of instances are dropped at 75 m, where one is 13 px across (the largest 22 px): they fill in over 4 m (0.74 s at a run) as the cat approaches, on a screen-door dissolve",
+   "count": 1,
+   "seed": 1847
+  },
+  {
+   "key": "pop-in/turf",
+   "rule": "pop-in",
+   "class": "turf",
+   "severity": 2,
+   "seeds": [
+    1847
+   ],
+   "hz": [],
+   "message": "turf: 75% of instances are dropped at 42 m, where one is 35 px across (the largest 57 px): they fill in over 4 m (0.74 s at a run) as the cat approaches, on a screen-door dissolve",
+   "count": 2,
    "seed": 1847
   },
   {
@@ -675,34 +533,6 @@
    "hz": [],
    "message": "dolphin body is 56.0 litres at life size; a real dusky / common dolphin weighs 70–150 kg: thin (0.89× the least it should displace)",
    "count": 7,
-   "seed": 1847
-  },
-  {
-   "key": "buried/crab",
-   "rule": "buried",
-   "class": "crab",
-   "severity": 1,
-   "seeds": [
-    1847,
-    1,
-    42,
-    128,
-    755,
-    889,
-    2026
-   ],
-   "hz": [
-    60,
-    30,
-    120
-   ],
-   "message": "crab was 3.92 m inside the ground or a rock (18.1% of frames): it walks through what the cat walks over",
-   "at": [
-    127,
-    0.52,
-    69.8
-   ],
-   "count": 9,
    "seed": 1847
   },
   {
@@ -807,44 +637,6 @@
    ],
    "hz": [],
    "message": "penguins in shallows: answers with pose, ripple but not spray, sound",
-   "count": 7,
-   "seed": 1847
-  },
-  {
-   "key": "scale/cormorant-flock",
-   "rule": "scale",
-   "class": "cormorant-flock",
-   "severity": 1,
-   "seeds": [
-    1847,
-    1,
-    42,
-    128,
-    755,
-    889,
-    2026
-   ],
-   "hz": [],
-   "message": "cormorant-flock span is 0.68 m at life size (0.95 m drawn); a real Cape cormorant (flying) is 0.95–1.1 m",
-   "count": 7,
-   "seed": 1847
-  },
-  {
-   "key": "scale/gull-flock",
-   "rule": "scale",
-   "class": "gull-flock",
-   "severity": 1,
-   "seeds": [
-    1847,
-    1,
-    42,
-    128,
-    755,
-    889,
-    2026
-   ],
-   "hz": [],
-   "message": "gull-flock span is 0.89 m at life size (1.25 m drawn); a real kelp gull (soaring) is 1.25–1.42 m",
    "count": 7,
    "seed": 1847
   },
@@ -967,23 +759,6 @@
    "seed": 1847
   },
   {
-   "key": "interaction/cat × wet sand",
-   "rule": "interaction",
-   "class": "cat × wet sand",
-   "severity": 1,
-   "seeds": [
-    1,
-    42,
-    128,
-    755,
-    2026
-   ],
-   "hz": [],
-   "message": "cat never met wet sand in the probe (not measured)",
-   "count": 5,
-   "seed": 1
-  },
-  {
    "key": "buried/blades",
    "rule": "buried",
    "class": "blades",
@@ -1005,22 +780,6 @@
    "seed": 42
   },
   {
-   "key": "interaction/seals × shallows",
-   "rule": "interaction",
-   "class": "seals × shallows",
-   "severity": 1,
-   "seeds": [
-    1847,
-    42,
-    128,
-    755
-   ],
-   "hz": [],
-   "message": "seals never met shallows in the probe (not measured)",
-   "count": 4,
-   "seed": 1847
-  },
-  {
    "key": "buried/succulents",
    "rule": "buried",
    "class": "succulents",
@@ -1039,29 +798,6 @@
    ],
    "count": 3,
    "seed": 42
-  },
-  {
-   "key": "speed/butterfly",
-   "rule": "speed",
-   "class": "butterfly",
-   "severity": 1,
-   "seeds": [
-    1847,
-    1,
-    755
-   ],
-   "hz": [
-    120,
-    60
-   ],
-   "message": "butterfly reached 27.4 m/s at 120 Hz (instance 13 at t=678.9s, 3.56,7.82,15.66 → 3.75,7.82,15.78 in one frame); a real one tops out near 5.0 m/s (7.0 drawn)",
-   "at": [
-    3.75,
-    7.82,
-    15.78
-   ],
-   "count": 3,
-   "seed": 1847
   },
   {
    "key": "buried/turf",
@@ -1101,19 +837,6 @@
    "seed": 128
   },
   {
-   "key": "interaction/seals × surf",
-   "rule": "interaction",
-   "class": "seals × surf",
-   "severity": 1,
-   "seeds": [
-    889
-   ],
-   "hz": [],
-   "message": "seals in surf: answers with pose, wet, wake, ripple but not spray, sound",
-   "count": 1,
-   "seed": 889
-  },
-  {
    "key": "under-gap/milkwood",
    "rule": "under-gap",
    "class": "milkwood",
@@ -1140,18 +863,18 @@
     "real": "kelp gull (soaring)",
     "measure": "span",
     "count": 1,
-    "built": 1.25,
-    "life": 0.893,
+    "built": 1.89,
+    "life": 1.35,
     "realRange": [
      1.25,
      1.42
     ],
-    "ratio": 0.67,
-    "litres": 0.13,
+    "ratio": 1.01,
+    "litres": 0.5,
     "realMass": null,
     "plump": null,
     "drawn": 1.4,
-    "vsCat": 3.57,
+    "vsCat": 5.4,
     "vsCatReal": [
      4.63,
      6.17
@@ -1163,18 +886,18 @@
     "real": "Cape cormorant (flying)",
     "measure": "span",
     "count": 1,
-    "built": 0.95,
-    "life": 0.679,
+    "built": 1.4,
+    "life": 1,
     "realRange": [
      0.95,
      1.1
     ],
-    "ratio": 0.66,
-    "litres": 0.18,
+    "ratio": 0.98,
+    "litres": 0.63,
     "realMass": null,
     "plump": null,
     "drawn": 1.4,
-    "vsCat": 2.71,
+    "vsCat": 4,
     "vsCatReal": [
      3.52,
      4.78
@@ -1248,18 +971,18 @@
     "real": "cabbage white / painted lady",
     "measure": "span",
     "count": 1,
-    "built": 0.068,
-    "life": 0.049,
+    "built": 0.095,
+    "life": 0.068,
     "realRange": [
      0.045,
      0.07
     ],
-    "ratio": 0.84,
+    "ratio": 1.18,
     "litres": 0,
     "realMass": null,
     "plump": null,
     "drawn": 1.4,
-    "vsCat": 0.19,
+    "vsCat": 0.27,
     "vsCatReal": [
      0.17,
      0.3
@@ -1271,18 +994,18 @@
     "real": "ghost crab (legs out)",
     "measure": "span",
     "count": 1,
-    "built": 0.088,
-    "life": 0.063,
+    "built": 0.123,
+    "life": 0.088,
     "realRange": [
      0.06,
      0.12
     ],
-    "ratio": 0.7,
-    "litres": 0.01,
+    "ratio": 0.98,
+    "litres": 0.02,
     "realMass": null,
     "plump": null,
     "drawn": 1.4,
-    "vsCat": 0.25,
+    "vsCat": 0.35,
     "vsCatReal": [
      0.22,
      0.52
@@ -1294,26 +1017,26 @@
     "real": "kelp gull (standing)",
     "measure": "length",
     "count": 1,
-    "built": 0.637,
-    "life": 0.455,
+    "built": 0.846,
+    "life": 0.604,
     "realRange": [
      0.54,
      0.65
     ],
-    "ratio": 0.76,
-    "litres": 2.28,
+    "ratio": 1.02,
+    "litres": 3.3,
     "realMass": [
      0.9,
      1.35
     ],
-    "plump": 2.03,
+    "plump": 2.94,
     "drawn": 1.4,
-    "vsCat": 1.82,
+    "vsCat": 2.42,
     "vsCatReal": [
      2,
      2.83
     ],
-    "massVsCat": 0.42,
+    "massVsCat": 0.6,
     "massVsCatReal": [
      0.16,
      0.38
@@ -1325,14 +1048,14 @@
     "real": "African penguin (standing)",
     "measure": "height",
     "count": 1,
-    "built": 0.664,
+    "built": 0.665,
     "life": 0.475,
     "realRange": [
      0.45,
      0.6
     ],
     "ratio": 0.9,
-    "litres": 5.42,
+    "litres": 5.44,
     "realMass": [
      2.2,
      3.7
@@ -1356,26 +1079,26 @@
     "real": "Cape fur seal",
     "measure": "length",
     "count": 1,
-    "built": 2.762,
-    "life": 1.973,
+    "built": 2.791,
+    "life": 1.994,
     "realRange": [
      1.2,
      2.3
     ],
-    "ratio": 1.13,
-    "litres": 177.89,
+    "ratio": 1.14,
+    "litres": 183.58,
     "realMass": [
      40,
      300
     ],
-    "plump": 1.05,
+    "plump": 1.08,
     "drawn": 1.4,
-    "vsCat": 7.89,
+    "vsCat": 7.97,
     "vsCatReal": [
      4.44,
      10
     ],
-    "massVsCat": 32.4,
+    "massVsCat": 33.44,
     "massVsCatReal": [
      7.27,
      83.33
@@ -1449,26 +1172,26 @@
     "real": "African oystercatcher",
     "measure": "length",
     "count": 1,
-    "built": 0.488,
-    "life": 0.348,
+    "built": 0.621,
+    "life": 0.443,
     "realRange": [
      0.42,
      0.5
     ],
-    "ratio": 0.76,
-    "litres": 1.53,
+    "ratio": 0.96,
+    "litres": 2.03,
     "realMass": [
      0.58,
      0.8
     ],
-    "plump": 2.22,
+    "plump": 2.95,
     "drawn": 1.4,
-    "vsCat": 1.39,
+    "vsCat": 1.77,
     "vsCatReal": [
      1.56,
      2.17
     ],
-    "massVsCat": 0.28,
+    "massVsCat": 0.37,
     "massVsCatReal": [
      0.11,
      0.22
@@ -1480,18 +1203,18 @@
     "real": "kelp gull (soaring)",
     "measure": "span",
     "count": 1,
-    "built": 1.25,
-    "life": 0.893,
+    "built": 1.89,
+    "life": 1.35,
     "realRange": [
      1.25,
      1.42
     ],
-    "ratio": 0.67,
-    "litres": 0.13,
+    "ratio": 1.01,
+    "litres": 0.5,
     "realMass": null,
     "plump": null,
     "drawn": 1.4,
-    "vsCat": 3.57,
+    "vsCat": 5.4,
     "vsCatReal": [
      4.63,
      6.17
@@ -1503,18 +1226,18 @@
     "real": "Cape cormorant (flying)",
     "measure": "span",
     "count": 1,
-    "built": 0.95,
-    "life": 0.679,
+    "built": 1.4,
+    "life": 1,
     "realRange": [
      0.95,
      1.1
     ],
-    "ratio": 0.66,
-    "litres": 0.18,
+    "ratio": 0.98,
+    "litres": 0.63,
     "realMass": null,
     "plump": null,
     "drawn": 1.4,
-    "vsCat": 2.71,
+    "vsCat": 4,
     "vsCatReal": [
      3.52,
      4.78
@@ -1588,18 +1311,18 @@
     "real": "cabbage white / painted lady",
     "measure": "span",
     "count": 1,
-    "built": 0.068,
-    "life": 0.049,
+    "built": 0.095,
+    "life": 0.068,
     "realRange": [
      0.045,
      0.07
     ],
-    "ratio": 0.84,
+    "ratio": 1.18,
     "litres": 0,
     "realMass": null,
     "plump": null,
     "drawn": 1.4,
-    "vsCat": 0.19,
+    "vsCat": 0.27,
     "vsCatReal": [
      0.17,
      0.3
@@ -1611,18 +1334,18 @@
     "real": "ghost crab (legs out)",
     "measure": "span",
     "count": 1,
-    "built": 0.088,
-    "life": 0.063,
+    "built": 0.123,
+    "life": 0.088,
     "realRange": [
      0.06,
      0.12
     ],
-    "ratio": 0.7,
-    "litres": 0.01,
+    "ratio": 0.98,
+    "litres": 0.02,
     "realMass": null,
     "plump": null,
     "drawn": 1.4,
-    "vsCat": 0.25,
+    "vsCat": 0.35,
     "vsCatReal": [
      0.22,
      0.52
@@ -1634,26 +1357,26 @@
     "real": "kelp gull (standing)",
     "measure": "length",
     "count": 1,
-    "built": 0.636,
-    "life": 0.454,
+    "built": 0.855,
+    "life": 0.611,
     "realRange": [
      0.54,
      0.65
     ],
-    "ratio": 0.76,
-    "litres": 2.27,
+    "ratio": 1.03,
+    "litres": 3.42,
     "realMass": [
      0.9,
      1.35
     ],
-    "plump": 2.02,
+    "plump": 3.04,
     "drawn": 1.4,
-    "vsCat": 1.82,
+    "vsCat": 2.44,
     "vsCatReal": [
      2,
      2.83
     ],
-    "massVsCat": 0.41,
+    "massVsCat": 0.62,
     "massVsCatReal": [
      0.16,
      0.38
@@ -1696,26 +1419,26 @@
     "real": "Cape fur seal",
     "measure": "length",
     "count": 1,
-    "built": 2.842,
-    "life": 2.03,
+    "built": 2.777,
+    "life": 1.983,
     "realRange": [
      1.2,
      2.3
     ],
-    "ratio": 1.16,
-    "litres": 193.81,
+    "ratio": 1.13,
+    "litres": 180.72,
     "realMass": [
      40,
      300
     ],
-    "plump": 1.14,
+    "plump": 1.06,
     "drawn": 1.4,
-    "vsCat": 8.12,
+    "vsCat": 7.93,
     "vsCatReal": [
      4.44,
      10
     ],
-    "massVsCat": 35.3,
+    "massVsCat": 32.92,
     "massVsCatReal": [
      7.27,
      83.33
@@ -1789,26 +1512,26 @@
     "real": "African oystercatcher",
     "measure": "length",
     "count": 1,
-    "built": 0.488,
-    "life": 0.348,
+    "built": 0.621,
+    "life": 0.443,
     "realRange": [
      0.42,
      0.5
     ],
-    "ratio": 0.76,
-    "litres": 1.53,
+    "ratio": 0.96,
+    "litres": 2.03,
     "realMass": [
      0.58,
      0.8
     ],
-    "plump": 2.22,
+    "plump": 2.95,
     "drawn": 1.4,
-    "vsCat": 1.39,
+    "vsCat": 1.77,
     "vsCatReal": [
      1.56,
      2.17
     ],
-    "massVsCat": 0.28,
+    "massVsCat": 0.37,
     "massVsCatReal": [
      0.11,
      0.22
@@ -1820,18 +1543,18 @@
     "real": "kelp gull (soaring)",
     "measure": "span",
     "count": 1,
-    "built": 1.25,
-    "life": 0.893,
+    "built": 1.89,
+    "life": 1.35,
     "realRange": [
      1.25,
      1.42
     ],
-    "ratio": 0.67,
-    "litres": 0.13,
+    "ratio": 1.01,
+    "litres": 0.5,
     "realMass": null,
     "plump": null,
     "drawn": 1.4,
-    "vsCat": 3.57,
+    "vsCat": 5.4,
     "vsCatReal": [
      4.63,
      6.17
@@ -1843,18 +1566,18 @@
     "real": "Cape cormorant (flying)",
     "measure": "span",
     "count": 1,
-    "built": 0.95,
-    "life": 0.679,
+    "built": 1.4,
+    "life": 1,
     "realRange": [
      0.95,
      1.1
     ],
-    "ratio": 0.66,
-    "litres": 0.18,
+    "ratio": 0.98,
+    "litres": 0.63,
     "realMass": null,
     "plump": null,
     "drawn": 1.4,
-    "vsCat": 2.71,
+    "vsCat": 4,
     "vsCatReal": [
      3.52,
      4.78
@@ -1928,18 +1651,18 @@
     "real": "cabbage white / painted lady",
     "measure": "span",
     "count": 1,
-    "built": 0.068,
-    "life": 0.049,
+    "built": 0.095,
+    "life": 0.068,
     "realRange": [
      0.045,
      0.07
     ],
-    "ratio": 0.84,
+    "ratio": 1.18,
     "litres": 0,
     "realMass": null,
     "plump": null,
     "drawn": 1.4,
-    "vsCat": 0.19,
+    "vsCat": 0.27,
     "vsCatReal": [
      0.17,
      0.3
@@ -1951,18 +1674,18 @@
     "real": "ghost crab (legs out)",
     "measure": "span",
     "count": 1,
-    "built": 0.088,
-    "life": 0.063,
+    "built": 0.123,
+    "life": 0.088,
     "realRange": [
      0.06,
      0.12
     ],
-    "ratio": 0.7,
-    "litres": 0.01,
+    "ratio": 0.98,
+    "litres": 0.02,
     "realMass": null,
     "plump": null,
     "drawn": 1.4,
-    "vsCat": 0.25,
+    "vsCat": 0.35,
     "vsCatReal": [
      0.22,
      0.52
@@ -1974,26 +1697,26 @@
     "real": "kelp gull (standing)",
     "measure": "length",
     "count": 1,
-    "built": 0.591,
-    "life": 0.422,
+    "built": 0.86,
+    "life": 0.614,
     "realRange": [
      0.54,
      0.65
     ],
-    "ratio": 0.71,
-    "litres": 1.82,
+    "ratio": 1.03,
+    "litres": 3.48,
     "realMass": [
      0.9,
      1.35
     ],
-    "plump": 1.62,
+    "plump": 3.09,
     "drawn": 1.4,
-    "vsCat": 1.69,
+    "vsCat": 2.46,
     "vsCatReal": [
      2,
      2.83
     ],
-    "massVsCat": 0.33,
+    "massVsCat": 0.63,
     "massVsCatReal": [
      0.16,
      0.38
@@ -2036,26 +1759,26 @@
     "real": "Cape fur seal",
     "measure": "length",
     "count": 1,
-    "built": 2.848,
-    "life": 2.034,
+    "built": 2.717,
+    "life": 1.94,
     "realRange": [
      1.2,
      2.3
     ],
-    "ratio": 1.16,
-    "litres": 194.93,
+    "ratio": 1.11,
+    "litres": 169.25,
     "realMass": [
      40,
      300
     ],
-    "plump": 1.15,
+    "plump": 1,
     "drawn": 1.4,
-    "vsCat": 8.14,
+    "vsCat": 7.76,
     "vsCatReal": [
      4.44,
      10
     ],
-    "massVsCat": 35.51,
+    "massVsCat": 30.83,
     "massVsCatReal": [
      7.27,
      83.33
@@ -2129,26 +1852,26 @@
     "real": "African oystercatcher",
     "measure": "length",
     "count": 1,
-    "built": 0.488,
-    "life": 0.348,
+    "built": 0.621,
+    "life": 0.443,
     "realRange": [
      0.42,
      0.5
     ],
-    "ratio": 0.76,
-    "litres": 1.53,
+    "ratio": 0.96,
+    "litres": 2.03,
     "realMass": [
      0.58,
      0.8
     ],
-    "plump": 2.22,
+    "plump": 2.95,
     "drawn": 1.4,
-    "vsCat": 1.39,
+    "vsCat": 1.77,
     "vsCatReal": [
      1.56,
      2.17
     ],
-    "massVsCat": 0.28,
+    "massVsCat": 0.37,
     "massVsCatReal": [
      0.11,
      0.22
@@ -2160,18 +1883,18 @@
     "real": "kelp gull (soaring)",
     "measure": "span",
     "count": 1,
-    "built": 1.25,
-    "life": 0.893,
+    "built": 1.89,
+    "life": 1.35,
     "realRange": [
      1.25,
      1.42
     ],
-    "ratio": 0.67,
-    "litres": 0.13,
+    "ratio": 1.01,
+    "litres": 0.5,
     "realMass": null,
     "plump": null,
     "drawn": 1.4,
-    "vsCat": 3.57,
+    "vsCat": 5.4,
     "vsCatReal": [
      4.63,
      6.17
@@ -2183,18 +1906,18 @@
     "real": "Cape cormorant (flying)",
     "measure": "span",
     "count": 1,
-    "built": 0.95,
-    "life": 0.679,
+    "built": 1.4,
+    "life": 1,
     "realRange": [
      0.95,
      1.1
     ],
-    "ratio": 0.66,
-    "litres": 0.18,
+    "ratio": 0.98,
+    "litres": 0.63,
     "realMass": null,
     "plump": null,
     "drawn": 1.4,
-    "vsCat": 2.71,
+    "vsCat": 4,
     "vsCatReal": [
      3.52,
      4.78
@@ -2268,18 +1991,18 @@
     "real": "cabbage white / painted lady",
     "measure": "span",
     "count": 1,
-    "built": 0.068,
-    "life": 0.049,
+    "built": 0.095,
+    "life": 0.068,
     "realRange": [
      0.045,
      0.07
     ],
-    "ratio": 0.84,
+    "ratio": 1.18,
     "litres": 0,
     "realMass": null,
     "plump": null,
     "drawn": 1.4,
-    "vsCat": 0.19,
+    "vsCat": 0.27,
     "vsCatReal": [
      0.17,
      0.3
@@ -2291,18 +2014,18 @@
     "real": "ghost crab (legs out)",
     "measure": "span",
     "count": 1,
-    "built": 0.088,
-    "life": 0.063,
+    "built": 0.123,
+    "life": 0.088,
     "realRange": [
      0.06,
      0.12
     ],
-    "ratio": 0.7,
-    "litres": 0.01,
+    "ratio": 0.98,
+    "litres": 0.02,
     "realMass": null,
     "plump": null,
     "drawn": 1.4,
-    "vsCat": 0.25,
+    "vsCat": 0.35,
     "vsCatReal": [
      0.22,
      0.52
@@ -2314,26 +2037,26 @@
     "real": "kelp gull (standing)",
     "measure": "length",
     "count": 1,
-    "built": 0.633,
-    "life": 0.452,
+    "built": 0.89,
+    "life": 0.636,
     "realRange": [
      0.54,
      0.65
     ],
-    "ratio": 0.76,
-    "litres": 2.24,
+    "ratio": 1.07,
+    "litres": 3.85,
     "realMass": [
      0.9,
      1.35
     ],
-    "plump": 1.99,
+    "plump": 3.43,
     "drawn": 1.4,
-    "vsCat": 1.81,
+    "vsCat": 2.54,
     "vsCatReal": [
      2,
      2.83
     ],
-    "massVsCat": 0.41,
+    "massVsCat": 0.7,
     "massVsCatReal": [
      0.16,
      0.38
@@ -2376,26 +2099,26 @@
     "real": "Cape fur seal",
     "measure": "length",
     "count": 1,
-    "built": 2.802,
-    "life": 2.002,
+    "built": 2.48,
+    "life": 1.772,
     "realRange": [
      1.2,
      2.3
     ],
-    "ratio": 1.14,
-    "litres": 185.74,
+    "ratio": 1.01,
+    "litres": 128.77,
     "realMass": [
      40,
      300
     ],
-    "plump": 1.09,
+    "plump": 0.76,
     "drawn": 1.4,
-    "vsCat": 8.01,
+    "vsCat": 7.09,
     "vsCatReal": [
      4.44,
      10
     ],
-    "massVsCat": 33.83,
+    "massVsCat": 23.46,
     "massVsCatReal": [
      7.27,
      83.33
@@ -2469,26 +2192,26 @@
     "real": "African oystercatcher",
     "measure": "length",
     "count": 1,
-    "built": 0.488,
-    "life": 0.348,
+    "built": 0.621,
+    "life": 0.443,
     "realRange": [
      0.42,
      0.5
     ],
-    "ratio": 0.76,
-    "litres": 1.53,
+    "ratio": 0.96,
+    "litres": 2.03,
     "realMass": [
      0.58,
      0.8
     ],
-    "plump": 2.22,
+    "plump": 2.95,
     "drawn": 1.4,
-    "vsCat": 1.39,
+    "vsCat": 1.77,
     "vsCatReal": [
      1.56,
      2.17
     ],
-    "massVsCat": 0.28,
+    "massVsCat": 0.37,
     "massVsCatReal": [
      0.11,
      0.22
@@ -2500,18 +2223,18 @@
     "real": "kelp gull (soaring)",
     "measure": "span",
     "count": 1,
-    "built": 1.25,
-    "life": 0.893,
+    "built": 1.89,
+    "life": 1.35,
     "realRange": [
      1.25,
      1.42
     ],
-    "ratio": 0.67,
-    "litres": 0.13,
+    "ratio": 1.01,
+    "litres": 0.5,
     "realMass": null,
     "plump": null,
     "drawn": 1.4,
-    "vsCat": 3.57,
+    "vsCat": 5.4,
     "vsCatReal": [
      4.63,
      6.17
@@ -2523,18 +2246,18 @@
     "real": "Cape cormorant (flying)",
     "measure": "span",
     "count": 1,
-    "built": 0.95,
-    "life": 0.679,
+    "built": 1.4,
+    "life": 1,
     "realRange": [
      0.95,
      1.1
     ],
-    "ratio": 0.66,
-    "litres": 0.18,
+    "ratio": 0.98,
+    "litres": 0.63,
     "realMass": null,
     "plump": null,
     "drawn": 1.4,
-    "vsCat": 2.71,
+    "vsCat": 4,
     "vsCatReal": [
      3.52,
      4.78
@@ -2608,18 +2331,18 @@
     "real": "cabbage white / painted lady",
     "measure": "span",
     "count": 1,
-    "built": 0.068,
-    "life": 0.049,
+    "built": 0.095,
+    "life": 0.068,
     "realRange": [
      0.045,
      0.07
     ],
-    "ratio": 0.84,
+    "ratio": 1.18,
     "litres": 0,
     "realMass": null,
     "plump": null,
     "drawn": 1.4,
-    "vsCat": 0.19,
+    "vsCat": 0.27,
     "vsCatReal": [
      0.17,
      0.3
@@ -2631,18 +2354,18 @@
     "real": "ghost crab (legs out)",
     "measure": "span",
     "count": 1,
-    "built": 0.088,
-    "life": 0.063,
+    "built": 0.123,
+    "life": 0.088,
     "realRange": [
      0.06,
      0.12
     ],
-    "ratio": 0.7,
-    "litres": 0.01,
+    "ratio": 0.98,
+    "litres": 0.02,
     "realMass": null,
     "plump": null,
     "drawn": 1.4,
-    "vsCat": 0.25,
+    "vsCat": 0.35,
     "vsCatReal": [
      0.22,
      0.52
@@ -2654,26 +2377,26 @@
     "real": "kelp gull (standing)",
     "measure": "length",
     "count": 1,
-    "built": 0.634,
-    "life": 0.453,
+    "built": 0.774,
+    "life": 0.553,
     "realRange": [
      0.54,
      0.65
     ],
-    "ratio": 0.76,
-    "litres": 2.25,
+    "ratio": 0.93,
+    "litres": 2.54,
     "realMass": [
      0.9,
      1.35
     ],
-    "plump": 2,
+    "plump": 2.25,
     "drawn": 1.4,
-    "vsCat": 1.81,
+    "vsCat": 2.21,
     "vsCatReal": [
      2,
      2.83
     ],
-    "massVsCat": 0.41,
+    "massVsCat": 0.46,
     "massVsCatReal": [
      0.16,
      0.38
@@ -2716,26 +2439,26 @@
     "real": "Cape fur seal",
     "measure": "length",
     "count": 1,
-    "built": 2.815,
-    "life": 2.011,
+    "built": 2.817,
+    "life": 2.012,
     "realRange": [
      1.2,
      2.3
     ],
     "ratio": 1.15,
-    "litres": 188.28,
+    "litres": 188.65,
     "realMass": [
      40,
      300
     ],
     "plump": 1.11,
     "drawn": 1.4,
-    "vsCat": 8.04,
+    "vsCat": 8.05,
     "vsCatReal": [
      4.44,
      10
     ],
-    "massVsCat": 34.3,
+    "massVsCat": 34.36,
     "massVsCatReal": [
      7.27,
      83.33
@@ -2809,26 +2532,26 @@
     "real": "African oystercatcher",
     "measure": "length",
     "count": 1,
-    "built": 0.488,
-    "life": 0.348,
+    "built": 0.621,
+    "life": 0.443,
     "realRange": [
      0.42,
      0.5
     ],
-    "ratio": 0.76,
-    "litres": 1.53,
+    "ratio": 0.96,
+    "litres": 2.03,
     "realMass": [
      0.58,
      0.8
     ],
-    "plump": 2.22,
+    "plump": 2.95,
     "drawn": 1.4,
-    "vsCat": 1.39,
+    "vsCat": 1.77,
     "vsCatReal": [
      1.56,
      2.17
     ],
-    "massVsCat": 0.28,
+    "massVsCat": 0.37,
     "massVsCatReal": [
      0.11,
      0.22
@@ -2840,18 +2563,18 @@
     "real": "kelp gull (soaring)",
     "measure": "span",
     "count": 1,
-    "built": 1.25,
-    "life": 0.893,
+    "built": 1.89,
+    "life": 1.35,
     "realRange": [
      1.25,
      1.42
     ],
-    "ratio": 0.67,
-    "litres": 0.13,
+    "ratio": 1.01,
+    "litres": 0.5,
     "realMass": null,
     "plump": null,
     "drawn": 1.4,
-    "vsCat": 3.57,
+    "vsCat": 5.4,
     "vsCatReal": [
      4.63,
      6.17
@@ -2863,18 +2586,18 @@
     "real": "Cape cormorant (flying)",
     "measure": "span",
     "count": 1,
-    "built": 0.95,
-    "life": 0.679,
+    "built": 1.4,
+    "life": 1,
     "realRange": [
      0.95,
      1.1
     ],
-    "ratio": 0.66,
-    "litres": 0.18,
+    "ratio": 0.98,
+    "litres": 0.63,
     "realMass": null,
     "plump": null,
     "drawn": 1.4,
-    "vsCat": 2.71,
+    "vsCat": 4,
     "vsCatReal": [
      3.52,
      4.78
@@ -2948,18 +2671,18 @@
     "real": "cabbage white / painted lady",
     "measure": "span",
     "count": 1,
-    "built": 0.068,
-    "life": 0.049,
+    "built": 0.095,
+    "life": 0.068,
     "realRange": [
      0.045,
      0.07
     ],
-    "ratio": 0.84,
+    "ratio": 1.18,
     "litres": 0,
     "realMass": null,
     "plump": null,
     "drawn": 1.4,
-    "vsCat": 0.19,
+    "vsCat": 0.27,
     "vsCatReal": [
      0.17,
      0.3
@@ -2971,18 +2694,18 @@
     "real": "ghost crab (legs out)",
     "measure": "span",
     "count": 1,
-    "built": 0.088,
-    "life": 0.063,
+    "built": 0.123,
+    "life": 0.088,
     "realRange": [
      0.06,
      0.12
     ],
-    "ratio": 0.7,
-    "litres": 0.01,
+    "ratio": 0.98,
+    "litres": 0.02,
     "realMass": null,
     "plump": null,
     "drawn": 1.4,
-    "vsCat": 0.25,
+    "vsCat": 0.35,
     "vsCatReal": [
      0.22,
      0.52
@@ -2994,26 +2717,26 @@
     "real": "kelp gull (standing)",
     "measure": "length",
     "count": 1,
-    "built": 0.606,
-    "life": 0.433,
+    "built": 0.868,
+    "life": 0.62,
     "realRange": [
      0.54,
      0.65
     ],
-    "ratio": 0.73,
-    "litres": 1.97,
+    "ratio": 1.04,
+    "litres": 3.58,
     "realMass": [
      0.9,
      1.35
     ],
-    "plump": 1.75,
+    "plump": 3.18,
     "drawn": 1.4,
-    "vsCat": 1.73,
+    "vsCat": 2.48,
     "vsCatReal": [
      2,
      2.83
     ],
-    "massVsCat": 0.36,
+    "massVsCat": 0.65,
     "massVsCatReal": [
      0.16,
      0.38
@@ -3149,26 +2872,26 @@
     "real": "African oystercatcher",
     "measure": "length",
     "count": 1,
-    "built": 0.488,
-    "life": 0.348,
+    "built": 0.621,
+    "life": 0.443,
     "realRange": [
      0.42,
      0.5
     ],
-    "ratio": 0.76,
-    "litres": 1.63,
+    "ratio": 0.96,
+    "litres": 2.03,
     "realMass": [
      0.58,
      0.8
     ],
-    "plump": 2.36,
+    "plump": 2.95,
     "drawn": 1.4,
-    "vsCat": 1.39,
+    "vsCat": 1.77,
     "vsCatReal": [
      1.56,
      2.17
     ],
-    "massVsCat": 0.3,
+    "massVsCat": 0.37,
     "massVsCatReal": [
      0.11,
      0.22
@@ -3180,18 +2903,18 @@
     "real": "kelp gull (soaring)",
     "measure": "span",
     "count": 1,
-    "built": 1.25,
-    "life": 0.893,
+    "built": 1.89,
+    "life": 1.35,
     "realRange": [
      1.25,
      1.42
     ],
-    "ratio": 0.67,
-    "litres": 0.13,
+    "ratio": 1.01,
+    "litres": 0.5,
     "realMass": null,
     "plump": null,
     "drawn": 1.4,
-    "vsCat": 3.57,
+    "vsCat": 5.4,
     "vsCatReal": [
      4.63,
      6.17
@@ -3203,18 +2926,18 @@
     "real": "Cape cormorant (flying)",
     "measure": "span",
     "count": 1,
-    "built": 0.95,
-    "life": 0.679,
+    "built": 1.4,
+    "life": 1,
     "realRange": [
      0.95,
      1.1
     ],
-    "ratio": 0.66,
-    "litres": 0.18,
+    "ratio": 0.98,
+    "litres": 0.63,
     "realMass": null,
     "plump": null,
     "drawn": 1.4,
-    "vsCat": 2.71,
+    "vsCat": 4,
     "vsCatReal": [
      3.52,
      4.78
@@ -3288,18 +3011,18 @@
     "real": "cabbage white / painted lady",
     "measure": "span",
     "count": 1,
-    "built": 0.068,
-    "life": 0.049,
+    "built": 0.095,
+    "life": 0.068,
     "realRange": [
      0.045,
      0.07
     ],
-    "ratio": 0.84,
+    "ratio": 1.18,
     "litres": 0,
     "realMass": null,
     "plump": null,
     "drawn": 1.4,
-    "vsCat": 0.19,
+    "vsCat": 0.27,
     "vsCatReal": [
      0.17,
      0.3
@@ -3311,18 +3034,18 @@
     "real": "ghost crab (legs out)",
     "measure": "span",
     "count": 1,
-    "built": 0.088,
-    "life": 0.063,
+    "built": 0.123,
+    "life": 0.088,
     "realRange": [
      0.06,
      0.12
     ],
-    "ratio": 0.7,
-    "litres": 0.01,
+    "ratio": 0.98,
+    "litres": 0.02,
     "realMass": null,
     "plump": null,
     "drawn": 1.4,
-    "vsCat": 0.25,
+    "vsCat": 0.35,
     "vsCatReal": [
      0.22,
      0.52
@@ -3334,26 +3057,26 @@
     "real": "kelp gull (standing)",
     "measure": "length",
     "count": 1,
-    "built": 0.637,
-    "life": 0.455,
+    "built": 0.86,
+    "life": 0.614,
     "realRange": [
      0.54,
      0.65
     ],
-    "ratio": 0.76,
-    "litres": 2.28,
+    "ratio": 1.03,
+    "litres": 3.48,
     "realMass": [
      0.9,
      1.35
     ],
-    "plump": 2.03,
+    "plump": 3.09,
     "drawn": 1.4,
-    "vsCat": 1.82,
+    "vsCat": 2.46,
     "vsCatReal": [
      2,
      2.83
     ],
-    "massVsCat": 0.42,
+    "massVsCat": 0.63,
     "massVsCatReal": [
      0.16,
      0.38
@@ -3365,26 +3088,26 @@
     "real": "African penguin (standing)",
     "measure": "height",
     "count": 1,
-    "built": 0.648,
-    "life": 0.463,
+    "built": 0.664,
+    "life": 0.475,
     "realRange": [
      0.45,
      0.6
     ],
-    "ratio": 0.88,
-    "litres": 5.05,
+    "ratio": 0.9,
+    "litres": 5.42,
     "realMass": [
      2.2,
      3.7
     ],
-    "plump": 1.71,
+    "plump": 1.84,
     "drawn": 1.4,
-    "vsCat": 1.85,
+    "vsCat": 1.9,
     "vsCatReal": [
      1.67,
      2.61
     ],
-    "massVsCat": 0.92,
+    "massVsCat": 0.99,
     "massVsCatReal": [
      0.4,
      1.03
@@ -3396,26 +3119,26 @@
     "real": "Cape fur seal",
     "measure": "length",
     "count": 1,
-    "built": 2.624,
-    "life": 1.874,
+    "built": 2.668,
+    "life": 1.905,
     "realRange": [
      1.2,
      2.3
     ],
-    "ratio": 1.07,
-    "litres": 152.49,
+    "ratio": 1.09,
+    "litres": 160.23,
     "realMass": [
      40,
      300
     ],
-    "plump": 0.9,
+    "plump": 0.94,
     "drawn": 1.4,
-    "vsCat": 7.5,
+    "vsCat": 7.62,
     "vsCatReal": [
      4.44,
      10
     ],
-    "massVsCat": 27.78,
+    "massVsCat": 29.19,
     "massVsCatReal": [
      7.27,
      83.33
@@ -3489,26 +3212,26 @@
     "real": "African oystercatcher",
     "measure": "length",
     "count": 1,
-    "built": 0.488,
-    "life": 0.348,
+    "built": 0.621,
+    "life": 0.443,
     "realRange": [
      0.42,
      0.5
     ],
-    "ratio": 0.76,
-    "litres": 1.53,
+    "ratio": 0.96,
+    "litres": 2.03,
     "realMass": [
      0.58,
      0.8
     ],
-    "plump": 2.22,
+    "plump": 2.95,
     "drawn": 1.4,
-    "vsCat": 1.39,
+    "vsCat": 1.77,
     "vsCatReal": [
      1.56,
      2.17
     ],
-    "massVsCat": 0.28,
+    "massVsCat": 0.37,
     "massVsCatReal": [
      0.11,
      0.22
@@ -3530,7 +3253,7 @@
     "actor": "cat",
     "medium": "shallows",
     "reached": true,
-    "responds": "pose spray sound ripple",
+    "responds": "sound pose spray ripple",
     "missing": "",
     "notes": ""
    },
@@ -3539,7 +3262,7 @@
     "actor": "cat",
     "medium": "surf",
     "reached": true,
-    "responds": "pose spray sound ripple wake wet",
+    "responds": "sound ripple pose spray wake wet",
     "missing": "",
     "notes": ""
    },
@@ -3548,7 +3271,7 @@
     "actor": "cat",
     "medium": "deep water",
     "reached": true,
-    "responds": "pose spray wake wet ripple",
+    "responds": "ripple pose spray wake wet",
     "missing": "",
     "notes": ""
    },
@@ -3557,18 +3280,18 @@
     "actor": "cat",
     "medium": "wet sand",
     "reached": true,
-    "responds": "print sound ripple",
+    "responds": "ripple print sound",
     "missing": "",
-    "notes": ""
+    "notes": "Strand probe at 30 Hz, 52 sand contacts, 52 prints, 52 steps, 131 water sounds"
    },
    {
     "seed": 1847,
     "actor": "seals",
     "medium": "shallows",
-    "reached": false,
-    "responds": "—",
+    "reached": true,
+    "responds": "pose",
     "missing": "ripple spray sound",
-    "notes": ""
+    "notes": "events here: none; spray bursts 0; rings 0; wake frames 0"
    },
    {
     "seed": 1847,
@@ -3577,7 +3300,7 @@
     "reached": true,
     "responds": "pose wet sound spray ripple wake",
     "missing": "",
-    "notes": "events here: splash; spray bursts 4; rings 6; wake frames 70"
+    "notes": "events here: splash; spray bursts 5; rings 7; wake frames 842"
    },
    {
     "seed": 1847,
@@ -3586,16 +3309,16 @@
     "reached": true,
     "responds": "pose wet sound spray ripple wake",
     "missing": "",
-    "notes": "events here: splash; spray bursts 6; rings 10; wake frames 2770"
+    "notes": "events here: splash; spray bursts 8; rings 16; wake frames 1696"
    },
    {
     "seed": 1847,
     "actor": "penguins",
     "medium": "wet sand",
     "reached": true,
-    "responds": "pose ripple",
+    "responds": "pose",
     "missing": "print sound",
-    "notes": "events here: honk; spray bursts 0; rings 1; wake frames 0"
+    "notes": "events here: none; spray bursts 0; rings 0; wake frames 0"
    },
    {
     "seed": 1847,
@@ -3604,7 +3327,7 @@
     "reached": true,
     "responds": "pose ripple",
     "missing": "spray sound",
-    "notes": "events here: honk; spray bursts 0; rings 26; wake frames 0"
+    "notes": "events here: honk; spray bursts 0; rings 86; wake frames 0"
    },
    {
     "seed": 1847,
@@ -3613,7 +3336,7 @@
     "reached": true,
     "responds": "pose wet sound spray ripple wake",
     "missing": "",
-    "notes": "events here: splash; spray bursts 10; rings 44; wake frames 2964"
+    "notes": "events here: splash, honk; spray bursts 20; rings 106; wake frames 2786"
    },
    {
     "seed": 1847,
@@ -3622,7 +3345,7 @@
     "reached": true,
     "responds": "pose wet sound spray ripple wake",
     "missing": "",
-    "notes": "events here: splash; spray bursts 7; rings 13; wake frames 515"
+    "notes": "events here: splash; spray bursts 21; rings 42; wake frames 1073"
    },
    {
     "seed": 1847,
@@ -3631,7 +3354,7 @@
     "reached": true,
     "responds": "pose spray sound wake ripple",
     "missing": "",
-    "notes": "29 s at the surface; events blow, fluke; spray bursts 21; rings 0; wake frames 1240"
+    "notes": "29 s at the surface; events blow, fluke; spray bursts 21; rings 0; wake frames 800"
    },
    {
     "seed": 1847,
@@ -3676,14 +3399,14 @@
     "reached": true,
     "responds": "sound ripple pose spray wet",
     "missing": "",
-    "notes": "7 paw steps, 7 in water; the drawn water stands 0.29 m over the floor's middle (leg 0.28 m); declared still body pool, level 0.75; walker.water() there 0.75"
+    "notes": "15 paw steps, 9 in water; the drawn water stands 0.29 m over the floor's middle (leg 0.28 m); declared still body pool, level 0.75; walker.water() there 0.75"
    },
    {
     "seed": 1,
     "actor": "cat",
     "medium": "shallows",
     "reached": true,
-    "responds": "pose spray sound ripple",
+    "responds": "sound pose spray ripple",
     "missing": "",
     "notes": ""
    },
@@ -3692,7 +3415,7 @@
     "actor": "cat",
     "medium": "surf",
     "reached": true,
-    "responds": "pose spray sound ripple wake wet",
+    "responds": "sound pose spray ripple wake wet",
     "missing": "",
     "notes": ""
    },
@@ -3701,7 +3424,7 @@
     "actor": "cat",
     "medium": "deep water",
     "reached": true,
-    "responds": "pose spray wake wet ripple",
+    "responds": "sound pose spray wake wet ripple",
     "missing": "",
     "notes": ""
    },
@@ -3709,19 +3432,19 @@
     "seed": 1,
     "actor": "cat",
     "medium": "wet sand",
-    "reached": false,
-    "responds": "—",
-    "missing": "print sound",
-    "notes": ""
+    "reached": true,
+    "responds": "print sound",
+    "missing": "",
+    "notes": "Strand probe at 30 Hz, 35 sand contacts, 35 prints, 35 steps, 148 water sounds"
    },
    {
     "seed": 1,
     "actor": "seals",
     "medium": "shallows",
-    "reached": true,
-    "responds": "pose sound spray ripple",
-    "missing": "",
-    "notes": "events here: splash; spray bursts 1; rings 1; wake frames 0"
+    "reached": false,
+    "responds": "—",
+    "missing": "ripple spray sound",
+    "notes": ""
    },
    {
     "seed": 1,
@@ -3730,7 +3453,7 @@
     "reached": true,
     "responds": "pose wet sound spray ripple wake",
     "missing": "",
-    "notes": "events here: splash; spray bursts 5; rings 6; wake frames 640"
+    "notes": "events here: splash; spray bursts 4; rings 4; wake frames 1005"
    },
    {
     "seed": 1,
@@ -3739,7 +3462,7 @@
     "reached": true,
     "responds": "pose wet sound spray ripple wake",
     "missing": "",
-    "notes": "events here: splash; spray bursts 3; rings 6; wake frames 2556"
+    "notes": "events here: splash; spray bursts 1; rings 2; wake frames 1850"
    },
    {
     "seed": 1,
@@ -3748,7 +3471,7 @@
     "reached": true,
     "responds": "pose ripple",
     "missing": "print sound",
-    "notes": "events here: honk; spray bursts 0; rings 2; wake frames 0"
+    "notes": "events here: honk; spray bursts 0; rings 3; wake frames 0"
    },
    {
     "seed": 1,
@@ -3757,7 +3480,7 @@
     "reached": true,
     "responds": "pose ripple",
     "missing": "spray sound",
-    "notes": "events here: honk; spray bursts 0; rings 58; wake frames 0"
+    "notes": "events here: honk; spray bursts 0; rings 64; wake frames 0"
    },
    {
     "seed": 1,
@@ -3766,7 +3489,7 @@
     "reached": true,
     "responds": "pose wet sound spray ripple wake",
     "missing": "",
-    "notes": "events here: splash; spray bursts 15; rings 84; wake frames 2624"
+    "notes": "events here: splash; spray bursts 14; rings 95; wake frames 2943"
    },
    {
     "seed": 1,
@@ -3775,7 +3498,7 @@
     "reached": true,
     "responds": "pose wet sound spray ripple wake",
     "missing": "",
-    "notes": "events here: splash; spray bursts 15; rings 30; wake frames 457"
+    "notes": "events here: splash; spray bursts 22; rings 43; wake frames 853"
    },
    {
     "seed": 1,
@@ -3836,7 +3559,7 @@
     "actor": "cat",
     "medium": "shallows",
     "reached": true,
-    "responds": "pose spray sound ripple",
+    "responds": "sound pose spray ripple",
     "missing": "",
     "notes": ""
    },
@@ -3854,7 +3577,7 @@
     "actor": "cat",
     "medium": "deep water",
     "reached": true,
-    "responds": "ripple pose spray wake wet sound",
+    "responds": "sound ripple pose spray wake wet",
     "missing": "",
     "notes": ""
    },
@@ -3862,10 +3585,10 @@
     "seed": 42,
     "actor": "cat",
     "medium": "wet sand",
-    "reached": false,
-    "responds": "—",
-    "missing": "print sound",
-    "notes": ""
+    "reached": true,
+    "responds": "print sound",
+    "missing": "",
+    "notes": "Strand probe at 30 Hz, 36 sand contacts, 36 prints, 36 steps, 147 water sounds"
    },
    {
     "seed": 42,
@@ -3883,25 +3606,25 @@
     "reached": true,
     "responds": "pose wet sound spray ripple wake",
     "missing": "",
-    "notes": "events here: splash; spray bursts 4; rings 4; wake frames 557"
+    "notes": "events here: splash; spray bursts 5; rings 5; wake frames 690"
    },
    {
     "seed": 42,
     "actor": "seals",
     "medium": "deep water",
     "reached": true,
-    "responds": "pose wet wake ripple",
+    "responds": "pose wet sound spray ripple wake",
     "missing": "",
-    "notes": "events here: none; spray bursts 0; rings 0; wake frames 2590"
+    "notes": "events here: splash; spray bursts 2; rings 5; wake frames 2293"
    },
    {
     "seed": 42,
     "actor": "penguins",
     "medium": "wet sand",
     "reached": true,
-    "responds": "pose",
+    "responds": "pose ripple",
     "missing": "print sound",
-    "notes": "events here: none; spray bursts 0; rings 0; wake frames 0"
+    "notes": "events here: none; spray bursts 0; rings 2; wake frames 0"
    },
    {
     "seed": 42,
@@ -3910,7 +3633,7 @@
     "reached": true,
     "responds": "pose ripple",
     "missing": "spray sound",
-    "notes": "events here: none; spray bursts 0; rings 18; wake frames 0"
+    "notes": "events here: none; spray bursts 0; rings 40; wake frames 0"
    },
    {
     "seed": 42,
@@ -3919,7 +3642,7 @@
     "reached": true,
     "responds": "pose wet sound spray ripple wake",
     "missing": "",
-    "notes": "events here: splash; spray bursts 13; rings 53; wake frames 1903"
+    "notes": "events here: splash; spray bursts 10; rings 37; wake frames 2384"
    },
    {
     "seed": 42,
@@ -3928,7 +3651,7 @@
     "reached": true,
     "responds": "pose wet sound spray ripple wake",
     "missing": "",
-    "notes": "events here: splash; spray bursts 4; rings 9; wake frames 651"
+    "notes": "events here: splash; spray bursts 22; rings 42; wake frames 1035"
    },
    {
     "seed": 42,
@@ -4015,10 +3738,10 @@
     "seed": 128,
     "actor": "cat",
     "medium": "wet sand",
-    "reached": false,
-    "responds": "—",
-    "missing": "print sound",
-    "notes": ""
+    "reached": true,
+    "responds": "print sound",
+    "missing": "",
+    "notes": "Strand probe at 30 Hz, 36 sand contacts, 36 prints, 36 steps, 147 water sounds"
    },
    {
     "seed": 128,
@@ -4036,7 +3759,7 @@
     "reached": true,
     "responds": "pose wet sound spray ripple wake",
     "missing": "",
-    "notes": "events here: splash; spray bursts 4; rings 7; wake frames 348"
+    "notes": "events here: splash; spray bursts 4; rings 4; wake frames 304"
    },
    {
     "seed": 128,
@@ -4045,7 +3768,7 @@
     "reached": true,
     "responds": "pose wet sound spray ripple wake",
     "missing": "",
-    "notes": "events here: splash; spray bursts 7; rings 11; wake frames 2894"
+    "notes": "events here: splash; spray bursts 6; rings 11; wake frames 2462"
    },
    {
     "seed": 128,
@@ -4054,7 +3777,7 @@
     "reached": true,
     "responds": "pose",
     "missing": "print sound",
-    "notes": "events here: none; spray bursts 0; rings 0; wake frames 0"
+    "notes": "events here: bray; spray bursts 0; rings 0; wake frames 0"
    },
    {
     "seed": 128,
@@ -4063,7 +3786,7 @@
     "reached": true,
     "responds": "pose ripple",
     "missing": "spray sound",
-    "notes": "events here: bray, honk; spray bursts 0; rings 19; wake frames 0"
+    "notes": "events here: honk; spray bursts 0; rings 60; wake frames 0"
    },
    {
     "seed": 128,
@@ -4072,7 +3795,7 @@
     "reached": true,
     "responds": "pose wet sound spray ripple wake",
     "missing": "",
-    "notes": "events here: splash; spray bursts 3; rings 25; wake frames 811"
+    "notes": "events here: splash; spray bursts 12; rings 89; wake frames 1188"
    },
    {
     "seed": 128,
@@ -4081,7 +3804,7 @@
     "reached": true,
     "responds": "pose wet sound spray ripple wake",
     "missing": "",
-    "notes": "events here: splash; spray bursts 8; rings 15; wake frames 972"
+    "notes": "events here: splash; spray bursts 21; rings 41; wake frames 1702"
    },
    {
     "seed": 128,
@@ -4090,7 +3813,7 @@
     "reached": true,
     "responds": "pose spray sound wake ripple",
     "missing": "",
-    "notes": "29 s at the surface; events blow, fluke; spray bursts 21; rings 0; wake frames 471"
+    "notes": "29 s at the surface; events blow, fluke; spray bursts 21; rings 0; wake frames 516"
    },
    {
     "seed": 128,
@@ -4151,7 +3874,7 @@
     "actor": "cat",
     "medium": "surf",
     "reached": true,
-    "responds": "pose spray sound ripple wake wet",
+    "responds": "sound pose spray ripple wake wet",
     "missing": "",
     "notes": ""
    },
@@ -4168,10 +3891,10 @@
     "seed": 755,
     "actor": "cat",
     "medium": "wet sand",
-    "reached": false,
-    "responds": "—",
-    "missing": "print sound",
-    "notes": ""
+    "reached": true,
+    "responds": "print sound",
+    "missing": "",
+    "notes": "Strand probe at 30 Hz, 41 sand contacts, 41 prints, 41 steps, 142 water sounds"
    },
    {
     "seed": 755,
@@ -4189,7 +3912,7 @@
     "reached": true,
     "responds": "pose wet sound spray ripple wake",
     "missing": "",
-    "notes": "events here: splash; spray bursts 4; rings 4; wake frames 519"
+    "notes": "events here: splash; spray bursts 6; rings 9; wake frames 1251"
    },
    {
     "seed": 755,
@@ -4198,7 +3921,7 @@
     "reached": true,
     "responds": "pose wet sound spray ripple wake",
     "missing": "",
-    "notes": "events here: splash; spray bursts 8; rings 16; wake frames 2673"
+    "notes": "events here: splash; spray bursts 6; rings 12; wake frames 1612"
    },
    {
     "seed": 755,
@@ -4216,7 +3939,7 @@
     "reached": true,
     "responds": "pose ripple",
     "missing": "spray sound",
-    "notes": "events here: none; spray bursts 0; rings 44; wake frames 0"
+    "notes": "events here: bray; spray bursts 0; rings 51; wake frames 0"
    },
    {
     "seed": 755,
@@ -4225,7 +3948,7 @@
     "reached": true,
     "responds": "pose wet sound spray ripple wake",
     "missing": "",
-    "notes": "events here: splash; spray bursts 11; rings 72; wake frames 2019"
+    "notes": "events here: splash; spray bursts 16; rings 98; wake frames 2146"
    },
    {
     "seed": 755,
@@ -4234,7 +3957,7 @@
     "reached": true,
     "responds": "pose wet sound spray ripple wake",
     "missing": "",
-    "notes": "events here: splash; spray bursts 7; rings 13; wake frames 1319"
+    "notes": "events here: splash; spray bursts 25; rings 48; wake frames 1171"
    },
    {
     "seed": 755,
@@ -4295,7 +4018,7 @@
     "actor": "cat",
     "medium": "shallows",
     "reached": true,
-    "responds": "pose spray sound ripple",
+    "responds": "sound pose spray ripple",
     "missing": "",
     "notes": ""
    },
@@ -4322,27 +4045,27 @@
     "actor": "cat",
     "medium": "wet sand",
     "reached": true,
-    "responds": "print sound ripple",
+    "responds": "ripple print sound",
     "missing": "",
-    "notes": ""
+    "notes": "Strand probe at 30 Hz, 43 sand contacts, 43 prints, 43 steps, 140 water sounds"
    },
    {
     "seed": 889,
     "actor": "seals",
     "medium": "shallows",
     "reached": true,
-    "responds": "pose sound spray ripple wake",
-    "missing": "",
-    "notes": "events here: bark, splash; spray bursts 1; rings 1; wake frames 73"
+    "responds": "pose wake ripple",
+    "missing": "spray sound",
+    "notes": "events here: bark; spray bursts 0; rings 0; wake frames 83"
    },
    {
     "seed": 889,
     "actor": "seals",
     "medium": "surf",
     "reached": true,
-    "responds": "pose wet wake ripple",
-    "missing": "spray sound",
-    "notes": "events here: none; spray bursts 0; rings 0; wake frames 1193"
+    "responds": "pose wet sound spray ripple wake",
+    "missing": "",
+    "notes": "events here: splash; spray bursts 2; rings 3; wake frames 1185"
    },
    {
     "seed": 889,
@@ -4351,7 +4074,7 @@
     "reached": true,
     "responds": "pose wet sound spray ripple wake",
     "missing": "",
-    "notes": "events here: splash; spray bursts 6; rings 12; wake frames 2250"
+    "notes": "events here: splash; spray bursts 7; rings 16; wake frames 1849"
    },
    {
     "seed": 889,
@@ -4369,7 +4092,7 @@
     "reached": true,
     "responds": "pose ripple",
     "missing": "spray sound",
-    "notes": "events here: none; spray bursts 0; rings 26; wake frames 0"
+    "notes": "events here: none; spray bursts 0; rings 18; wake frames 0"
    },
    {
     "seed": 889,
@@ -4378,7 +4101,7 @@
     "reached": true,
     "responds": "pose wet sound spray ripple wake",
     "missing": "",
-    "notes": "events here: splash; spray bursts 12; rings 60; wake frames 719"
+    "notes": "events here: splash; spray bursts 13; rings 64; wake frames 440"
    },
    {
     "seed": 889,
@@ -4387,7 +4110,7 @@
     "reached": true,
     "responds": "pose wet sound spray ripple wake",
     "missing": "",
-    "notes": "events here: splash; spray bursts 10; rings 19; wake frames 563"
+    "notes": "events here: splash; spray bursts 16; rings 31; wake frames 1415"
    },
    {
     "seed": 889,
@@ -4441,14 +4164,14 @@
     "reached": true,
     "responds": "sound ripple pose spray wet",
     "missing": "",
-    "notes": "13 paw steps, 8 in water; the drawn water stands 0.29 m over the floor's middle (leg 0.28 m); declared still body pool, level 0.77; walker.water() there 0.77"
+    "notes": "15 paw steps, 9 in water; the drawn water stands 0.29 m over the floor's middle (leg 0.28 m); declared still body pool, level 0.77; walker.water() there 0.77"
    },
    {
     "seed": 2026,
     "actor": "cat",
     "medium": "shallows",
     "reached": true,
-    "responds": "ripple pose spray sound",
+    "responds": "pose spray sound ripple",
     "missing": "",
     "notes": ""
    },
@@ -4457,7 +4180,7 @@
     "actor": "cat",
     "medium": "surf",
     "reached": true,
-    "responds": "pose spray sound ripple wake wet",
+    "responds": "sound pose spray ripple wake wet",
     "missing": "",
     "notes": ""
    },
@@ -4466,7 +4189,7 @@
     "actor": "cat",
     "medium": "deep water",
     "reached": true,
-    "responds": "pose spray wake sound ripple wet",
+    "responds": "sound pose spray wake ripple wet",
     "missing": "",
     "notes": ""
    },
@@ -4475,18 +4198,18 @@
     "actor": "cat",
     "medium": "wet sand",
     "reached": true,
-    "responds": "sound ripple",
-    "missing": "print",
-    "notes": ""
+    "responds": "ripple print sound",
+    "missing": "",
+    "notes": "Strand probe at 30 Hz, 54 sand contacts, 54 prints, 54 steps, 129 water sounds"
    },
    {
     "seed": 2026,
     "actor": "seals",
     "medium": "shallows",
-    "reached": true,
-    "responds": "pose sound spray ripple",
-    "missing": "",
-    "notes": "events here: bark, splash; spray bursts 1; rings 1; wake frames 0"
+    "reached": false,
+    "responds": "—",
+    "missing": "ripple spray sound",
+    "notes": ""
    },
    {
     "seed": 2026,
@@ -4495,7 +4218,7 @@
     "reached": true,
     "responds": "pose wet sound spray ripple wake",
     "missing": "",
-    "notes": "events here: splash; spray bursts 4; rings 5; wake frames 645"
+    "notes": "events here: splash; spray bursts 2; rings 2; wake frames 15"
    },
    {
     "seed": 2026,
@@ -4504,16 +4227,16 @@
     "reached": true,
     "responds": "pose wet sound spray ripple wake",
     "missing": "",
-    "notes": "events here: splash; spray bursts 2; rings 3; wake frames 2545"
+    "notes": "events here: splash, blow; spray bursts 11; rings 20; wake frames 2443"
    },
    {
     "seed": 2026,
     "actor": "penguins",
     "medium": "wet sand",
     "reached": true,
-    "responds": "pose",
+    "responds": "pose ripple",
     "missing": "print sound",
-    "notes": "events here: none; spray bursts 0; rings 0; wake frames 0"
+    "notes": "events here: none; spray bursts 0; rings 7; wake frames 0"
    },
    {
     "seed": 2026,
@@ -4522,7 +4245,7 @@
     "reached": true,
     "responds": "pose ripple",
     "missing": "spray sound",
-    "notes": "events here: bray, honk; spray bursts 0; rings 79; wake frames 0"
+    "notes": "events here: honk; spray bursts 0; rings 33; wake frames 0"
    },
    {
     "seed": 2026,
@@ -4531,7 +4254,7 @@
     "reached": true,
     "responds": "pose wet sound spray ripple wake",
     "missing": "",
-    "notes": "events here: splash; spray bursts 11; rings 112; wake frames 1341"
+    "notes": "events here: splash; spray bursts 4; rings 39; wake frames 1191"
    },
    {
     "seed": 2026,
@@ -4540,7 +4263,7 @@
     "reached": true,
     "responds": "pose wet sound spray ripple wake",
     "missing": "",
-    "notes": "events here: splash; spray bursts 22; rings 41; wake frames 1257"
+    "notes": "events here: splash; spray bursts 9; rings 16; wake frames 1238"
    },
    {
     "seed": 2026,
@@ -6158,8 +5881,8 @@
    },
    {
     "seed": 1847,
-    "distance": 2,
-    "woodDrawn": 50057,
+    "distance": 8,
+    "woodDrawn": 50116,
     "woodLoose": 0,
     "thickestLoose": 0,
     "shootsDrawn": 93075,
@@ -6168,213 +5891,73 @@
    },
    {
     "seed": 1847,
-    "distance": 2.5,
-    "woodDrawn": 49939,
+    "distance": 16,
+    "woodDrawn": 44387,
+    "woodLoose": 2420,
+    "thickestLoose": 0.012,
+    "shootsDrawn": 77608,
+    "shootsLoose": 20952,
+    "worstGap": "no wood"
+   },
+   {
+    "seed": 1847,
+    "distance": 18,
+    "woodDrawn": 37077,
+    "woodLoose": 2014,
+    "thickestLoose": 0.012,
+    "shootsDrawn": 77608,
+    "shootsLoose": 20952,
+    "worstGap": "no wood"
+   },
+   {
+    "seed": 1847,
+    "distance": 29,
+    "woodDrawn": 37077,
+    "woodLoose": 1086,
+    "thickestLoose": 0.012,
+    "shootsDrawn": 77608,
+    "shootsLoose": 12153,
+    "worstGap": 1.47
+   },
+   {
+    "seed": 1847,
+    "distance": 36,
+    "woodDrawn": 30099,
     "woodLoose": 0,
     "thickestLoose": 0,
-    "shootsDrawn": 93075,
+    "shootsDrawn": 77608,
     "shootsLoose": 0,
     "worstGap": 0
    },
    {
     "seed": 1847,
-    "distance": 3.1,
-    "woodDrawn": 49539,
+    "distance": 48,
+    "woodDrawn": 30099,
     "woodLoose": 0,
     "thickestLoose": 0,
-    "shootsDrawn": 93075,
+    "shootsDrawn": 39663,
     "shootsLoose": 0,
     "worstGap": 0
    },
    {
     "seed": 1847,
-    "distance": 3.9,
-    "woodDrawn": 48913,
+    "distance": 90,
+    "woodDrawn": 4939,
     "woodLoose": 0,
     "thickestLoose": 0,
-    "shootsDrawn": 93075,
-    "shootsLoose": 0,
-    "worstGap": 0
+    "shootsDrawn": 39663,
+    "shootsLoose": 15370,
+    "worstGap": "no wood"
    },
    {
     "seed": 1847,
-    "distance": 4.9,
-    "woodDrawn": 48037,
+    "distance": 100,
+    "woodDrawn": 4939,
     "woodLoose": 0,
     "thickestLoose": 0,
-    "shootsDrawn": 93075,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 1847,
-    "distance": 6.1,
-    "woodDrawn": 47375,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 93075,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 1847,
-    "distance": 7.6,
-    "woodDrawn": 46881,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 93075,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 1847,
-    "distance": 9.5,
-    "woodDrawn": 43714,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 93075,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 1847,
-    "distance": 11.9,
-    "woodDrawn": 42735,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 93075,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 1847,
-    "distance": 14.9,
-    "woodDrawn": 41719,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 93075,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 1847,
-    "distance": 18.6,
-    "woodDrawn": 37869,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 93075,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 1847,
-    "distance": 23.3,
-    "woodDrawn": 35844,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 93075,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 1847,
-    "distance": 29.1,
-    "woodDrawn": 33025,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 93075,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 1847,
-    "distance": 36.4,
-    "woodDrawn": 29638,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 93075,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 1847,
-    "distance": 45.5,
-    "woodDrawn": 24913,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 93075,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 1847,
-    "distance": 56.8,
-    "woodDrawn": 20004,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 93075,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 1847,
-    "distance": 71.1,
-    "woodDrawn": 14626,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 93075,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 1847,
-    "distance": 88.8,
-    "woodDrawn": 10595,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 93075,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 1847,
-    "distance": 111,
-    "woodDrawn": 7306,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 93075,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 1847,
-    "distance": 138.8,
-    "woodDrawn": 4782,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 93075,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 1847,
-    "distance": 173.5,
-    "woodDrawn": 3169,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 93075,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 1847,
-    "distance": 216.8,
-    "woodDrawn": 1983,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 93075,
-    "shootsLoose": 0,
-    "worstGap": 0
+    "shootsDrawn": 26662,
+    "shootsLoose": 6855,
+    "worstGap": "no wood"
    },
    {
     "seed": 1,
@@ -6388,8 +5971,8 @@
    },
    {
     "seed": 1,
-    "distance": 2,
-    "woodDrawn": 41913,
+    "distance": 8,
+    "woodDrawn": 42017,
     "woodLoose": 0,
     "thickestLoose": 0,
     "shootsDrawn": 78760,
@@ -6398,213 +5981,73 @@
    },
    {
     "seed": 1,
-    "distance": 2.5,
-    "woodDrawn": 41671,
+    "distance": 16,
+    "woodDrawn": 35752,
+    "woodLoose": 2591,
+    "thickestLoose": 0.012,
+    "shootsDrawn": 66281,
+    "shootsLoose": 23110,
+    "worstGap": "no wood"
+   },
+   {
+    "seed": 1,
+    "distance": 18,
+    "woodDrawn": 29126,
+    "woodLoose": 2234,
+    "thickestLoose": 0.012,
+    "shootsDrawn": 66281,
+    "shootsLoose": 23110,
+    "worstGap": "no wood"
+   },
+   {
+    "seed": 1,
+    "distance": 29,
+    "woodDrawn": 29126,
+    "woodLoose": 1143,
+    "thickestLoose": 0.012,
+    "shootsDrawn": 66281,
+    "shootsLoose": 13419,
+    "worstGap": 1.8
+   },
+   {
+    "seed": 1,
+    "distance": 36,
+    "woodDrawn": 20815,
     "woodLoose": 0,
     "thickestLoose": 0,
-    "shootsDrawn": 78760,
+    "shootsDrawn": 66281,
     "shootsLoose": 0,
     "worstGap": 0
    },
    {
     "seed": 1,
-    "distance": 3.1,
-    "woodDrawn": 41321,
+    "distance": 48,
+    "woodDrawn": 20815,
     "woodLoose": 0,
     "thickestLoose": 0,
-    "shootsDrawn": 78760,
+    "shootsDrawn": 33077,
     "shootsLoose": 0,
     "worstGap": 0
    },
    {
     "seed": 1,
-    "distance": 3.9,
-    "woodDrawn": 40583,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 78760,
-    "shootsLoose": 0,
-    "worstGap": 0
+    "distance": 90,
+    "woodDrawn": 2808,
+    "woodLoose": 1,
+    "thickestLoose": 0.07,
+    "shootsDrawn": 33077,
+    "shootsLoose": 10698,
+    "worstGap": "no wood"
    },
    {
     "seed": 1,
-    "distance": 4.9,
-    "woodDrawn": 39939,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 78760,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 1,
-    "distance": 6.1,
-    "woodDrawn": 39494,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 78760,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 1,
-    "distance": 7.6,
-    "woodDrawn": 39093,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 78760,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 1,
-    "distance": 9.5,
-    "woodDrawn": 35743,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 78760,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 1,
-    "distance": 11.9,
-    "woodDrawn": 35324,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 78760,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 1,
-    "distance": 14.9,
-    "woodDrawn": 34144,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 78760,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 1,
-    "distance": 18.6,
-    "woodDrawn": 29690,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 78760,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 1,
-    "distance": 23.3,
-    "woodDrawn": 27105,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 78760,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 1,
-    "distance": 29.1,
-    "woodDrawn": 24059,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 78760,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 1,
-    "distance": 36.4,
-    "woodDrawn": 20369,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 78760,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 1,
-    "distance": 45.5,
-    "woodDrawn": 16103,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 78760,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 1,
-    "distance": 56.8,
-    "woodDrawn": 11917,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 78760,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 1,
-    "distance": 71.1,
-    "woodDrawn": 8489,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 78760,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 1,
-    "distance": 88.8,
-    "woodDrawn": 6035,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 78760,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 1,
-    "distance": 111,
-    "woodDrawn": 3994,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 78760,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 1,
-    "distance": 138.8,
-    "woodDrawn": 2732,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 78760,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 1,
-    "distance": 173.5,
-    "woodDrawn": 1761,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 78760,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 1,
-    "distance": 216.8,
-    "woodDrawn": 1051,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 78760,
-    "shootsLoose": 0,
-    "worstGap": 0
+    "distance": 100,
+    "woodDrawn": 2808,
+    "woodLoose": 1,
+    "thickestLoose": 0.07,
+    "shootsDrawn": 22060,
+    "shootsLoose": 4520,
+    "worstGap": "no wood"
    },
    {
     "seed": 42,
@@ -6618,8 +6061,8 @@
    },
    {
     "seed": 42,
-    "distance": 2,
-    "woodDrawn": 41864,
+    "distance": 8,
+    "woodDrawn": 41889,
     "woodLoose": 0,
     "thickestLoose": 0,
     "shootsDrawn": 77921,
@@ -6628,213 +6071,73 @@
    },
    {
     "seed": 42,
-    "distance": 2.5,
-    "woodDrawn": 41753,
+    "distance": 16,
+    "woodDrawn": 38346,
+    "woodLoose": 2029,
+    "thickestLoose": 0.012,
+    "shootsDrawn": 65237,
+    "shootsLoose": 15377,
+    "worstGap": "no wood"
+   },
+   {
+    "seed": 42,
+    "distance": 18,
+    "woodDrawn": 32146,
+    "woodLoose": 1734,
+    "thickestLoose": 0.012,
+    "shootsDrawn": 65237,
+    "shootsLoose": 15377,
+    "worstGap": "no wood"
+   },
+   {
+    "seed": 42,
+    "distance": 29,
+    "woodDrawn": 32146,
+    "woodLoose": 913,
+    "thickestLoose": 0.012,
+    "shootsDrawn": 65237,
+    "shootsLoose": 8738,
+    "worstGap": "no wood"
+   },
+   {
+    "seed": 42,
+    "distance": 36,
+    "woodDrawn": 25764,
     "woodLoose": 0,
     "thickestLoose": 0,
-    "shootsDrawn": 77921,
+    "shootsDrawn": 65237,
     "shootsLoose": 0,
     "worstGap": 0
    },
    {
     "seed": 42,
-    "distance": 3.1,
-    "woodDrawn": 41550,
+    "distance": 48,
+    "woodDrawn": 25764,
     "woodLoose": 0,
     "thickestLoose": 0,
-    "shootsDrawn": 77921,
+    "shootsDrawn": 32617,
     "shootsLoose": 0,
     "worstGap": 0
    },
    {
     "seed": 42,
-    "distance": 3.9,
-    "woodDrawn": 41254,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 77921,
-    "shootsLoose": 0,
-    "worstGap": 0
+    "distance": 90,
+    "woodDrawn": 4945,
+    "woodLoose": 2,
+    "thickestLoose": 0.073,
+    "shootsDrawn": 32617,
+    "shootsLoose": 14161,
+    "worstGap": "no wood"
    },
    {
     "seed": 42,
-    "distance": 4.9,
-    "woodDrawn": 40783,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 77921,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 42,
-    "distance": 6.1,
-    "woodDrawn": 40266,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 77921,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 42,
-    "distance": 7.6,
-    "woodDrawn": 39660,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 77921,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 42,
-    "distance": 9.5,
-    "woodDrawn": 36030,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 77921,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 42,
-    "distance": 11.9,
-    "woodDrawn": 35641,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 77921,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 42,
-    "distance": 14.9,
-    "woodDrawn": 34909,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 77921,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 42,
-    "distance": 18.6,
-    "woodDrawn": 30718,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 77921,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 42,
-    "distance": 23.3,
-    "woodDrawn": 29327,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 77921,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 42,
-    "distance": 29.1,
-    "woodDrawn": 27523,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 77921,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 42,
-    "distance": 36.4,
-    "woodDrawn": 25180,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 77921,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 42,
-    "distance": 45.5,
-    "woodDrawn": 21974,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 77921,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 42,
-    "distance": 56.8,
-    "woodDrawn": 18085,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 77921,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 42,
-    "distance": 71.1,
-    "woodDrawn": 13556,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 77921,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 42,
-    "distance": 88.8,
-    "woodDrawn": 9794,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 77921,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 42,
-    "distance": 111,
-    "woodDrawn": 6897,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 77921,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 42,
-    "distance": 138.8,
-    "woodDrawn": 4827,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 77921,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 42,
-    "distance": 173.5,
-    "woodDrawn": 3322,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 77921,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 42,
-    "distance": 216.8,
-    "woodDrawn": 2108,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 77921,
-    "shootsLoose": 0,
-    "worstGap": 0
+    "distance": 100,
+    "woodDrawn": 4945,
+    "woodLoose": 2,
+    "thickestLoose": 0.073,
+    "shootsDrawn": 22664,
+    "shootsLoose": 7320,
+    "worstGap": "no wood"
    },
    {
     "seed": 128,
@@ -6848,8 +6151,8 @@
    },
    {
     "seed": 128,
-    "distance": 2,
-    "woodDrawn": 48977,
+    "distance": 8,
+    "woodDrawn": 49246,
     "woodLoose": 0,
     "thickestLoose": 0,
     "shootsDrawn": 88067,
@@ -6858,213 +6161,73 @@
    },
    {
     "seed": 128,
-    "distance": 2.5,
-    "woodDrawn": 48390,
+    "distance": 16,
+    "woodDrawn": 42049,
+    "woodLoose": 2980,
+    "thickestLoose": 0.012,
+    "shootsDrawn": 74128,
+    "shootsLoose": 25067,
+    "worstGap": "no wood"
+   },
+   {
+    "seed": 128,
+    "distance": 18,
+    "woodDrawn": 33936,
+    "woodLoose": 2513,
+    "thickestLoose": 0.012,
+    "shootsDrawn": 74128,
+    "shootsLoose": 25067,
+    "worstGap": "no wood"
+   },
+   {
+    "seed": 128,
+    "distance": 29,
+    "woodDrawn": 33936,
+    "woodLoose": 1271,
+    "thickestLoose": 0.012,
+    "shootsDrawn": 74128,
+    "shootsLoose": 13771,
+    "worstGap": 0.9
+   },
+   {
+    "seed": 128,
+    "distance": 36,
+    "woodDrawn": 25386,
     "woodLoose": 0,
     "thickestLoose": 0,
-    "shootsDrawn": 88067,
+    "shootsDrawn": 74128,
     "shootsLoose": 0,
     "worstGap": 0
    },
    {
     "seed": 128,
-    "distance": 3.1,
-    "woodDrawn": 47883,
+    "distance": 48,
+    "woodDrawn": 25386,
     "woodLoose": 0,
     "thickestLoose": 0,
-    "shootsDrawn": 88067,
+    "shootsDrawn": 37462,
     "shootsLoose": 0,
     "worstGap": 0
    },
    {
     "seed": 128,
-    "distance": 3.9,
-    "woodDrawn": 47137,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 88067,
-    "shootsLoose": 0,
-    "worstGap": 0
+    "distance": 90,
+    "woodDrawn": 4174,
+    "woodLoose": 5,
+    "thickestLoose": 0.074,
+    "shootsDrawn": 37462,
+    "shootsLoose": 11969,
+    "worstGap": "no wood"
    },
    {
     "seed": 128,
-    "distance": 4.9,
-    "woodDrawn": 46640,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 88067,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 128,
-    "distance": 6.1,
-    "woodDrawn": 45999,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 88067,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 128,
-    "distance": 7.6,
-    "woodDrawn": 45470,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 88067,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 128,
-    "distance": 9.5,
-    "woodDrawn": 41728,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 88067,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 128,
-    "distance": 11.9,
-    "woodDrawn": 41084,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 88067,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 128,
-    "distance": 14.9,
-    "woodDrawn": 40236,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 88067,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 128,
-    "distance": 18.6,
-    "woodDrawn": 34886,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 88067,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 128,
-    "distance": 23.3,
-    "woodDrawn": 32640,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 88067,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 128,
-    "distance": 29.1,
-    "woodDrawn": 28726,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 88067,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 128,
-    "distance": 36.4,
-    "woodDrawn": 24710,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 88067,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 128,
-    "distance": 45.5,
-    "woodDrawn": 20359,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 88067,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 128,
-    "distance": 56.8,
-    "woodDrawn": 15983,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 88067,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 128,
-    "distance": 71.1,
-    "woodDrawn": 11568,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 88067,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 128,
-    "distance": 88.8,
-    "woodDrawn": 8611,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 88067,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 128,
-    "distance": 111,
-    "woodDrawn": 6156,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 88067,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 128,
-    "distance": 138.8,
-    "woodDrawn": 4036,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 88067,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 128,
-    "distance": 173.5,
-    "woodDrawn": 2736,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 88067,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 128,
-    "distance": 216.8,
-    "woodDrawn": 1815,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 88067,
-    "shootsLoose": 0,
-    "worstGap": 0
+    "distance": 100,
+    "woodDrawn": 4174,
+    "woodLoose": 5,
+    "thickestLoose": 0.074,
+    "shootsDrawn": 24746,
+    "shootsLoose": 5390,
+    "worstGap": "no wood"
    },
    {
     "seed": 755,
@@ -7078,8 +6241,8 @@
    },
    {
     "seed": 755,
-    "distance": 2,
-    "woodDrawn": 29718,
+    "distance": 8,
+    "woodDrawn": 29762,
     "woodLoose": 0,
     "thickestLoose": 0,
     "shootsDrawn": 50020,
@@ -7088,213 +6251,73 @@
    },
    {
     "seed": 755,
-    "distance": 2.5,
-    "woodDrawn": 29668,
+    "distance": 16,
+    "woodDrawn": 26722,
+    "woodLoose": 1923,
+    "thickestLoose": 0.012,
+    "shootsDrawn": 42744,
+    "shootsLoose": 13562,
+    "worstGap": "no wood"
+   },
+   {
+    "seed": 755,
+    "distance": 18,
+    "woodDrawn": 21321,
+    "woodLoose": 1627,
+    "thickestLoose": 0.012,
+    "shootsDrawn": 42744,
+    "shootsLoose": 13562,
+    "worstGap": "no wood"
+   },
+   {
+    "seed": 755,
+    "distance": 29,
+    "woodDrawn": 21321,
+    "woodLoose": 640,
+    "thickestLoose": 0.012,
+    "shootsDrawn": 42744,
+    "shootsLoose": 6444,
+    "worstGap": 1.09
+   },
+   {
+    "seed": 755,
+    "distance": 36,
+    "woodDrawn": 16053,
     "woodLoose": 0,
     "thickestLoose": 0,
-    "shootsDrawn": 50020,
+    "shootsDrawn": 42744,
     "shootsLoose": 0,
     "worstGap": 0
    },
    {
     "seed": 755,
-    "distance": 3.1,
-    "woodDrawn": 29563,
+    "distance": 48,
+    "woodDrawn": 16053,
     "woodLoose": 0,
     "thickestLoose": 0,
-    "shootsDrawn": 50020,
+    "shootsDrawn": 21367,
     "shootsLoose": 0,
     "worstGap": 0
    },
    {
     "seed": 755,
-    "distance": 3.9,
-    "woodDrawn": 29361,
+    "distance": 90,
+    "woodDrawn": 3664,
     "woodLoose": 0,
     "thickestLoose": 0,
-    "shootsDrawn": 50020,
-    "shootsLoose": 0,
-    "worstGap": 0
+    "shootsDrawn": 21367,
+    "shootsLoose": 7020,
+    "worstGap": "no wood"
    },
    {
     "seed": 755,
-    "distance": 4.9,
-    "woodDrawn": 29027,
+    "distance": 100,
+    "woodDrawn": 3664,
     "woodLoose": 0,
     "thickestLoose": 0,
-    "shootsDrawn": 50020,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 755,
-    "distance": 6.1,
-    "woodDrawn": 28552,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 50020,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 755,
-    "distance": 7.6,
-    "woodDrawn": 27828,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 50020,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 755,
-    "distance": 9.5,
-    "woodDrawn": 24736,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 50020,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 755,
-    "distance": 11.9,
-    "woodDrawn": 24325,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 50020,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 755,
-    "distance": 14.9,
-    "woodDrawn": 23655,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 50020,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 755,
-    "distance": 18.6,
-    "woodDrawn": 20190,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 50020,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 755,
-    "distance": 23.3,
-    "woodDrawn": 19093,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 50020,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 755,
-    "distance": 29.1,
-    "woodDrawn": 17449,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 50020,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 755,
-    "distance": 36.4,
-    "woodDrawn": 15632,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 50020,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 755,
-    "distance": 45.5,
-    "woodDrawn": 13277,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 50020,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 755,
-    "distance": 56.8,
-    "woodDrawn": 11042,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 50020,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 755,
-    "distance": 71.1,
-    "woodDrawn": 8651,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 50020,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 755,
-    "distance": 88.8,
-    "woodDrawn": 6383,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 50020,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 755,
-    "distance": 111,
-    "woodDrawn": 4804,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 50020,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 755,
-    "distance": 138.8,
-    "woodDrawn": 3587,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 50020,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 755,
-    "distance": 173.5,
-    "woodDrawn": 2588,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 50020,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 755,
-    "distance": 216.8,
-    "woodDrawn": 1718,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 50020,
-    "shootsLoose": 0,
-    "worstGap": 0
+    "shootsDrawn": 14273,
+    "shootsLoose": 3265,
+    "worstGap": "no wood"
    },
    {
     "seed": 889,
@@ -7308,7 +6331,7 @@
    },
    {
     "seed": 889,
-    "distance": 2,
+    "distance": 8,
     "woodDrawn": 30792,
     "woodLoose": 0,
     "thickestLoose": 0,
@@ -7318,213 +6341,73 @@
    },
    {
     "seed": 889,
-    "distance": 2.5,
-    "woodDrawn": 30759,
+    "distance": 16,
+    "woodDrawn": 28020,
+    "woodLoose": 1838,
+    "thickestLoose": 0.012,
+    "shootsDrawn": 46520,
+    "shootsLoose": 13101,
+    "worstGap": 1.91
+   },
+   {
+    "seed": 889,
+    "distance": 18,
+    "woodDrawn": 22314,
+    "woodLoose": 1629,
+    "thickestLoose": 0.012,
+    "shootsDrawn": 46520,
+    "shootsLoose": 13101,
+    "worstGap": 1.91
+   },
+   {
+    "seed": 889,
+    "distance": 29,
+    "woodDrawn": 22314,
+    "woodLoose": 823,
+    "thickestLoose": 0.012,
+    "shootsDrawn": 46520,
+    "shootsLoose": 7152,
+    "worstGap": 0.75
+   },
+   {
+    "seed": 889,
+    "distance": 36,
+    "woodDrawn": 16743,
     "woodLoose": 0,
     "thickestLoose": 0,
-    "shootsDrawn": 53589,
+    "shootsDrawn": 46520,
     "shootsLoose": 0,
     "worstGap": 0
    },
    {
     "seed": 889,
-    "distance": 3.1,
-    "woodDrawn": 30682,
+    "distance": 48,
+    "woodDrawn": 16743,
     "woodLoose": 0,
     "thickestLoose": 0,
-    "shootsDrawn": 53589,
+    "shootsDrawn": 23213,
     "shootsLoose": 0,
     "worstGap": 0
    },
    {
     "seed": 889,
-    "distance": 3.9,
-    "woodDrawn": 30488,
+    "distance": 90,
+    "woodDrawn": 3955,
     "woodLoose": 0,
     "thickestLoose": 0,
-    "shootsDrawn": 53589,
-    "shootsLoose": 0,
-    "worstGap": 0
+    "shootsDrawn": 23213,
+    "shootsLoose": 8876,
+    "worstGap": "no wood"
    },
    {
     "seed": 889,
-    "distance": 4.9,
-    "woodDrawn": 30090,
+    "distance": 100,
+    "woodDrawn": 3955,
     "woodLoose": 0,
     "thickestLoose": 0,
-    "shootsDrawn": 53589,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 889,
-    "distance": 6.1,
-    "woodDrawn": 29516,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 53589,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 889,
-    "distance": 7.6,
-    "woodDrawn": 28760,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 53589,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 889,
-    "distance": 9.5,
-    "woodDrawn": 25418,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 53589,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 889,
-    "distance": 11.9,
-    "woodDrawn": 25072,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 53589,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 889,
-    "distance": 14.9,
-    "woodDrawn": 24367,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 53589,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 889,
-    "distance": 18.6,
-    "woodDrawn": 20770,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 53589,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 889,
-    "distance": 23.3,
-    "woodDrawn": 19520,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 53589,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 889,
-    "distance": 29.1,
-    "woodDrawn": 18019,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 53589,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 889,
-    "distance": 36.4,
-    "woodDrawn": 16546,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 53589,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 889,
-    "distance": 45.5,
-    "woodDrawn": 14477,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 53589,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 889,
-    "distance": 56.8,
-    "woodDrawn": 12487,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 53589,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 889,
-    "distance": 71.1,
-    "woodDrawn": 9810,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 53589,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 889,
-    "distance": 88.8,
-    "woodDrawn": 7672,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 53589,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 889,
-    "distance": 111,
-    "woodDrawn": 5685,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 53589,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 889,
-    "distance": 138.8,
-    "woodDrawn": 3807,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 53589,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 889,
-    "distance": 173.5,
-    "woodDrawn": 2615,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 53589,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 889,
-    "distance": 216.8,
-    "woodDrawn": 1719,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 53589,
-    "shootsLoose": 0,
-    "worstGap": 0
+    "shootsDrawn": 16078,
+    "shootsLoose": 4603,
+    "worstGap": "no wood"
    },
    {
     "seed": 2026,
@@ -7538,8 +6421,8 @@
    },
    {
     "seed": 2026,
-    "distance": 2,
-    "woodDrawn": 31862,
+    "distance": 8,
+    "woodDrawn": 31954,
     "woodLoose": 0,
     "thickestLoose": 0,
     "shootsDrawn": 55685,
@@ -7548,1052 +6431,450 @@
    },
    {
     "seed": 2026,
-    "distance": 2.5,
-    "woodDrawn": 31826,
+    "distance": 16,
+    "woodDrawn": 28526,
+    "woodLoose": 2335,
+    "thickestLoose": 0.012,
+    "shootsDrawn": 48474,
+    "shootsLoose": 15920,
+    "worstGap": "no wood"
+   },
+   {
+    "seed": 2026,
+    "distance": 18,
+    "woodDrawn": 22019,
+    "woodLoose": 1888,
+    "thickestLoose": 0.012,
+    "shootsDrawn": 48474,
+    "shootsLoose": 15920,
+    "worstGap": "no wood"
+   },
+   {
+    "seed": 2026,
+    "distance": 29,
+    "woodDrawn": 22019,
+    "woodLoose": 1047,
+    "thickestLoose": 0.012,
+    "shootsDrawn": 48474,
+    "shootsLoose": 9533,
+    "worstGap": 1.16
+   },
+   {
+    "seed": 2026,
+    "distance": 36,
+    "woodDrawn": 15471,
     "woodLoose": 0,
     "thickestLoose": 0,
-    "shootsDrawn": 55685,
+    "shootsDrawn": 48474,
     "shootsLoose": 0,
     "worstGap": 0
    },
    {
     "seed": 2026,
-    "distance": 3.1,
-    "woodDrawn": 31580,
+    "distance": 48,
+    "woodDrawn": 15471,
     "woodLoose": 0,
     "thickestLoose": 0,
-    "shootsDrawn": 55685,
+    "shootsDrawn": 23847,
     "shootsLoose": 0,
     "worstGap": 0
    },
    {
     "seed": 2026,
-    "distance": 3.9,
-    "woodDrawn": 30963,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 55685,
-    "shootsLoose": 0,
-    "worstGap": 0
+    "distance": 90,
+    "woodDrawn": 3690,
+    "woodLoose": 2,
+    "thickestLoose": 0.075,
+    "shootsDrawn": 23847,
+    "shootsLoose": 7837,
+    "worstGap": "no wood"
    },
    {
     "seed": 2026,
-    "distance": 4.9,
-    "woodDrawn": 30424,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 55685,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 2026,
-    "distance": 6.1,
-    "woodDrawn": 29645,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 55685,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 2026,
-    "distance": 7.6,
-    "woodDrawn": 29178,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 55685,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 2026,
-    "distance": 9.5,
-    "woodDrawn": 26317,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 55685,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 2026,
-    "distance": 11.9,
-    "woodDrawn": 25413,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 55685,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 2026,
-    "distance": 14.9,
-    "woodDrawn": 24255,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 55685,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 2026,
-    "distance": 18.6,
-    "woodDrawn": 20485,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 55685,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 2026,
-    "distance": 23.3,
-    "woodDrawn": 18910,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 55685,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 2026,
-    "distance": 29.1,
-    "woodDrawn": 17259,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 55685,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 2026,
-    "distance": 36.4,
-    "woodDrawn": 15084,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 55685,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 2026,
-    "distance": 45.5,
-    "woodDrawn": 12960,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 55685,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 2026,
-    "distance": 56.8,
-    "woodDrawn": 10946,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 55685,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 2026,
-    "distance": 71.1,
-    "woodDrawn": 8830,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 55685,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 2026,
-    "distance": 88.8,
-    "woodDrawn": 7050,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 55685,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 2026,
-    "distance": 111,
-    "woodDrawn": 5342,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 55685,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 2026,
-    "distance": 138.8,
-    "woodDrawn": 3549,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 55685,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 2026,
-    "distance": 173.5,
-    "woodDrawn": 2377,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 55685,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 2026,
-    "distance": 216.8,
-    "woodDrawn": 1595,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 55685,
-    "shootsLoose": 0,
-    "worstGap": 0
+    "distance": 100,
+    "woodDrawn": 3690,
+    "woodLoose": 2,
+    "thickestLoose": 0.075,
+    "shootsDrawn": 15879,
+    "shootsLoose": 4133,
+    "worstGap": "no wood"
    }
   ],
   "pop-in": [
    {
     "seed": 1847,
-    "class": "boulders",
+    "class": "rock",
     "level": 1,
-    "px": 800,
-    "start": 9.5,
+    "start": 10,
     "grow": 1,
     "dropped": 0,
     "ends": false,
-    "repaid": true,
-    "droppedPx": 0,
-    "fadeMetres": 1.2,
-    "fadeSeconds": 0.22,
-    "swaps": true
-   },
-   {
-    "seed": 1847,
-    "class": "boulders",
-    "level": 2,
-    "px": 310,
-    "start": 24.6,
-    "grow": 1,
-    "dropped": 0,
-    "ends": false,
-    "repaid": true,
-    "droppedPx": 0,
-    "fadeMetres": 3.1,
-    "fadeSeconds": 0.57,
-    "swaps": true
-   },
-   {
-    "seed": 1847,
-    "class": "boulders",
-    "level": 3,
-    "px": 150,
-    "start": 50.9,
-    "grow": 1,
-    "dropped": 0,
-    "ends": false,
-    "repaid": true,
-    "droppedPx": 0,
-    "fadeMetres": 6.4,
-    "fadeSeconds": 1.17,
-    "swaps": true
-   },
-   {
-    "seed": 1847,
-    "class": "stones",
-    "level": 1,
-    "px": 135,
-    "start": 13,
-    "grow": 1,
-    "dropped": 0,
-    "ends": false,
-    "repaid": true,
-    "droppedPx": 0,
-    "fadeMetres": 1.6,
-    "fadeSeconds": 0.3,
-    "swaps": true
-   },
-   {
-    "seed": 1847,
-    "class": "stones",
-    "level": 2,
-    "px": 55,
-    "start": 32,
-    "grow": 1,
-    "dropped": 0,
-    "ends": false,
-    "repaid": true,
-    "droppedPx": 0,
-    "fadeMetres": 4,
-    "fadeSeconds": 0.73,
-    "swaps": true
-   },
-   {
-    "seed": 1847,
-    "class": "boulders",
-    "level": 1,
-    "px": 800,
-    "start": 8,
-    "grow": 1,
-    "dropped": 0,
-    "ends": false,
-    "repaid": true,
-    "droppedPx": 0,
+    "pixels": 179.9,
+    "pixelsBig": 855.6,
     "fadeMetres": 1,
     "fadeSeconds": 0.18,
     "swaps": true
    },
    {
     "seed": 1847,
-    "class": "boulders",
+    "class": "rock",
     "level": 2,
-    "px": 310,
-    "start": 20.6,
+    "start": 26,
     "grow": 1,
     "dropped": 0,
     "ends": false,
-    "repaid": true,
-    "droppedPx": 0,
-    "fadeMetres": 2.6,
-    "fadeSeconds": 0.47,
-    "swaps": true
-   },
-   {
-    "seed": 1847,
-    "class": "boulders",
-    "level": 3,
-    "px": 150,
-    "start": 42.5,
-    "grow": 1,
-    "dropped": 0,
-    "ends": false,
-    "repaid": true,
-    "droppedPx": 0,
-    "fadeMetres": 5.3,
-    "fadeSeconds": 0.98,
-    "swaps": true
-   },
-   {
-    "seed": 1847,
-    "class": "stones",
-    "level": 1,
-    "px": 135,
-    "start": 17.2,
-    "grow": 1,
-    "dropped": 0,
-    "ends": false,
-    "repaid": true,
-    "droppedPx": 0,
-    "fadeMetres": 2.1,
-    "fadeSeconds": 0.4,
-    "swaps": true
-   },
-   {
-    "seed": 1847,
-    "class": "stones",
-    "level": 2,
-    "px": 55,
-    "start": 42.2,
-    "grow": 1,
-    "dropped": 0,
-    "ends": false,
-    "repaid": true,
-    "droppedPx": 0,
-    "fadeMetres": 5.3,
-    "fadeSeconds": 0.97,
-    "swaps": true
-   },
-   {
-    "seed": 1847,
-    "class": "boulders",
-    "level": 1,
-    "px": 800,
-    "start": 10.7,
-    "grow": 1,
-    "dropped": 0,
-    "ends": false,
-    "repaid": true,
-    "droppedPx": 0,
-    "fadeMetres": 1.3,
-    "fadeSeconds": 0.25,
-    "swaps": true
-   },
-   {
-    "seed": 1847,
-    "class": "boulders",
-    "level": 2,
-    "px": 310,
-    "start": 27.7,
-    "grow": 1,
-    "dropped": 0,
-    "ends": false,
-    "repaid": true,
-    "droppedPx": 0,
-    "fadeMetres": 3.5,
-    "fadeSeconds": 0.64,
-    "swaps": true
-   },
-   {
-    "seed": 1847,
-    "class": "boulders",
-    "level": 3,
-    "px": 150,
-    "start": 57.2,
-    "grow": 1,
-    "dropped": 0,
-    "ends": false,
-    "repaid": true,
-    "droppedPx": 0,
-    "fadeMetres": 7.1,
-    "fadeSeconds": 1.31,
-    "swaps": true
-   },
-   {
-    "seed": 1847,
-    "class": "stones",
-    "level": 1,
-    "px": 135,
-    "start": 18.3,
-    "grow": 1,
-    "dropped": 0,
-    "ends": false,
-    "repaid": true,
-    "droppedPx": 0,
-    "fadeMetres": 2.3,
-    "fadeSeconds": 0.42,
-    "swaps": true
-   },
-   {
-    "seed": 1847,
-    "class": "stones",
-    "level": 2,
-    "px": 55,
-    "start": 44.9,
-    "grow": 1,
-    "dropped": 0,
-    "ends": false,
-    "repaid": true,
-    "droppedPx": 0,
-    "fadeMetres": 5.6,
-    "fadeSeconds": 1.03,
-    "swaps": true
-   },
-   {
-    "seed": 1847,
-    "class": "boulders",
-    "level": 1,
-    "px": 800,
-    "start": 10.8,
-    "grow": 1,
-    "dropped": 0,
-    "ends": false,
-    "repaid": true,
-    "droppedPx": 0,
-    "fadeMetres": 1.3,
-    "fadeSeconds": 0.25,
-    "swaps": true
-   },
-   {
-    "seed": 1847,
-    "class": "boulders",
-    "level": 2,
-    "px": 310,
-    "start": 27.8,
-    "grow": 1,
-    "dropped": 0,
-    "ends": false,
-    "repaid": true,
-    "droppedPx": 0,
-    "fadeMetres": 3.5,
-    "fadeSeconds": 0.64,
-    "swaps": true
-   },
-   {
-    "seed": 1847,
-    "class": "boulders",
-    "level": 3,
-    "px": 150,
-    "start": 57.5,
-    "grow": 1,
-    "dropped": 0,
-    "ends": false,
-    "repaid": true,
-    "droppedPx": 0,
-    "fadeMetres": 7.2,
-    "fadeSeconds": 1.32,
-    "swaps": true
-   },
-   {
-    "seed": 1847,
-    "class": "stones",
-    "level": 1,
-    "px": 135,
-    "start": 20.3,
-    "grow": 1,
-    "dropped": 0,
-    "ends": false,
-    "repaid": true,
-    "droppedPx": 0,
-    "fadeMetres": 2.5,
-    "fadeSeconds": 0.47,
-    "swaps": true
-   },
-   {
-    "seed": 1847,
-    "class": "stones",
-    "level": 2,
-    "px": 55,
-    "start": 49.9,
-    "grow": 1,
-    "dropped": 0,
-    "ends": false,
-    "repaid": true,
-    "droppedPx": 0,
-    "fadeMetres": 6.2,
-    "fadeSeconds": 1.15,
-    "swaps": true
-   },
-   {
-    "seed": 1847,
-    "class": "boulders",
-    "level": 1,
-    "px": 800,
-    "start": 11.9,
-    "grow": 1,
-    "dropped": 0,
-    "ends": false,
-    "repaid": true,
-    "droppedPx": 0,
-    "fadeMetres": 1.5,
-    "fadeSeconds": 0.27,
-    "swaps": true
-   },
-   {
-    "seed": 1847,
-    "class": "boulders",
-    "level": 2,
-    "px": 310,
-    "start": 30.6,
-    "grow": 1,
-    "dropped": 0,
-    "ends": false,
-    "repaid": true,
-    "droppedPx": 0,
-    "fadeMetres": 3.8,
-    "fadeSeconds": 0.7,
-    "swaps": true
-   },
-   {
-    "seed": 1847,
-    "class": "boulders",
-    "level": 3,
-    "px": 150,
-    "start": 63.2,
-    "grow": 1,
-    "dropped": 0,
-    "ends": false,
-    "repaid": true,
-    "droppedPx": 0,
-    "fadeMetres": 7.9,
-    "fadeSeconds": 1.45,
-    "swaps": true
-   },
-   {
-    "seed": 1847,
-    "class": "stones",
-    "level": 1,
-    "px": 135,
-    "start": 21.1,
-    "grow": 1,
-    "dropped": 0,
-    "ends": false,
-    "repaid": true,
-    "droppedPx": 0,
-    "fadeMetres": 2.6,
-    "fadeSeconds": 0.49,
-    "swaps": true
-   },
-   {
-    "seed": 1847,
-    "class": "stones",
-    "level": 2,
-    "px": 55,
-    "start": 51.9,
-    "grow": 1,
-    "dropped": 0,
-    "ends": false,
-    "repaid": true,
-    "droppedPx": 0,
-    "fadeMetres": 6.5,
-    "fadeSeconds": 1.19,
-    "swaps": true
-   },
-   {
-    "seed": 1847,
-    "class": "litter-twigs",
-    "level": 1,
-    "px": 1,
-    "start": 18.8,
-    "grow": 1,
-    "dropped": 1,
-    "ends": true,
-    "repaid": false,
-    "droppedPx": 1,
-    "fadeMetres": 2.4,
-    "fadeSeconds": 0.43,
-    "swaps": false
-   },
-   {
-    "seed": 1847,
-    "class": "litter-roots",
-    "level": 1,
-    "px": 1,
-    "start": 37.7,
-    "grow": 1,
-    "dropped": 1,
-    "ends": true,
-    "repaid": false,
-    "droppedPx": 1.2,
-    "fadeMetres": 4.7,
-    "fadeSeconds": 0.87,
-    "swaps": false
-   },
-   {
-    "seed": 1847,
-    "class": "litter-stones",
-    "level": 1,
-    "px": 1.5,
-    "start": 96.1,
-    "grow": 1,
-    "dropped": 1,
-    "ends": true,
-    "repaid": false,
-    "droppedPx": 1.9,
-    "fadeMetres": 12,
-    "fadeSeconds": 2.21,
-    "swaps": false
-   },
-   {
-    "seed": 1847,
-    "class": "wood",
-    "level": 1,
-    "px": 20,
-    "start": 3.1,
-    "grow": 1,
-    "dropped": 0,
-    "ends": false,
-    "repaid": true,
-    "droppedPx": 0,
-    "fadeMetres": 1,
-    "fadeSeconds": 0.18,
-    "swaps": true
-   },
-   {
-    "seed": 1847,
-    "class": "wood",
-    "level": 2,
-    "px": 6,
-    "start": 10.2,
-    "grow": 1,
-    "dropped": 0,
-    "ends": false,
-    "repaid": true,
-    "droppedPx": 0,
-    "fadeMetres": 1.3,
-    "fadeSeconds": 0.23,
-    "swaps": true
-   },
-   {
-    "seed": 1847,
-    "class": "wood",
-    "level": 3,
-    "px": 1,
-    "start": 61.2,
-    "grow": 1,
-    "dropped": 1,
-    "ends": true,
-    "repaid": false,
-    "droppedPx": 1,
-    "fadeMetres": 7.7,
-    "fadeSeconds": 1.41,
-    "swaps": true
-   },
-   {
-    "seed": 1847,
-    "class": "twigs",
-    "level": 1,
-    "px": 6,
-    "start": 1.9,
-    "grow": 1,
-    "dropped": 0,
-    "ends": false,
-    "repaid": true,
-    "droppedPx": 0,
-    "fadeMetres": 1,
-    "fadeSeconds": 0.18,
-    "swaps": true
-   },
-   {
-    "seed": 1847,
-    "class": "twigs",
-    "level": 2,
-    "px": 1,
-    "start": 11.2,
-    "grow": 1,
-    "dropped": 1,
-    "ends": true,
-    "repaid": false,
-    "droppedPx": 1,
-    "fadeMetres": 1.4,
-    "fadeSeconds": 0.26,
-    "swaps": true
-   },
-   {
-    "seed": 1847,
-    "class": "shoots",
-    "level": 1,
-    "px": 117,
-    "start": 8,
-    "grow": 1.12,
-    "dropped": 0,
-    "ends": false,
-    "repaid": true,
-    "droppedPx": 0,
-    "fadeMetres": 1,
-    "fadeSeconds": 0.18,
-    "swaps": true
-   },
-   {
-    "seed": 1847,
-    "class": "shoots",
-    "level": 2,
-    "px": 58.6,
-    "start": 16,
-    "grow": 1.2,
-    "dropped": 0,
-    "ends": false,
-    "repaid": true,
-    "droppedPx": 0,
-    "fadeMetres": 2,
-    "fadeSeconds": 0.37,
-    "swaps": true
-   },
-   {
-    "seed": 1847,
-    "class": "shoots",
-    "level": 3,
-    "px": 45,
-    "start": 20.9,
-    "grow": 1.35,
-    "dropped": 0,
-    "ends": false,
-    "repaid": true,
-    "droppedPx": 0,
+    "pixels": 69.2,
+    "pixelsBig": 329.1,
     "fadeMetres": 2.6,
     "fadeSeconds": 0.48,
     "swaps": true
    },
    {
     "seed": 1847,
+    "class": "rock",
+    "level": 3,
+    "start": 55,
+    "grow": 1,
+    "dropped": 0.8,
+    "ends": false,
+    "pixels": 32.7,
+    "pixelsBig": 155.6,
+    "fadeMetres": 4,
+    "fadeSeconds": 0.74,
+    "swaps": true
+   },
+   {
+    "seed": 1847,
+    "class": "ground-detail",
+    "level": 1,
+    "start": 30,
+    "grow": 1,
+    "dropped": 1,
+    "ends": true,
+    "pixels": 25,
+    "pixelsBig": 40,
+    "fadeMetres": 3,
+    "fadeSeconds": 0.55,
+    "swaps": false
+   },
+   {
+    "seed": 1847,
+    "class": "wood",
+    "level": 1,
+    "start": 16,
+    "grow": 1,
+    "dropped": 0.26,
+    "ends": false,
+    "pixels": 35.7,
+    "pixelsBig": 107.2,
+    "fadeMetres": 1.6,
+    "fadeSeconds": 0.29,
+    "swaps": true
+   },
+   {
+    "seed": 1847,
+    "class": "wood",
+    "level": 2,
+    "start": 90,
+    "grow": 1,
+    "dropped": 0.87,
+    "ends": false,
+    "pixels": 6.4,
+    "pixelsBig": 19.1,
+    "fadeMetres": 4,
+    "fadeSeconds": 0.74,
+    "swaps": true
+   },
+   {
+    "seed": 1847,
     "class": "shoots",
-    "level": 4,
-    "px": 30,
-    "start": 31.3,
+    "level": 1,
+    "start": 8,
+    "grow": 1.12,
+    "dropped": 0,
+    "ends": false,
+    "pixels": 64.2,
+    "pixelsBig": 117.7,
+    "fadeMetres": 1,
+    "fadeSeconds": 0.18,
+    "swaps": true
+   },
+   {
+    "seed": 1847,
+    "class": "shoots",
+    "level": 2,
+    "start": 16,
+    "grow": 1.2,
+    "dropped": 0.17,
+    "ends": false,
+    "pixels": 32.1,
+    "pixelsBig": 58.9,
+    "fadeMetres": 1.6,
+    "fadeSeconds": 0.29,
+    "swaps": true
+   },
+   {
+    "seed": 1847,
+    "class": "shoots",
+    "level": 3,
+    "start": 29,
     "grow": 1.35,
     "dropped": 0,
     "ends": false,
-    "repaid": true,
-    "droppedPx": 0,
-    "fadeMetres": 3.9,
-    "fadeSeconds": 0.72,
+    "pixels": 17.7,
+    "pixelsBig": 32.5,
+    "fadeMetres": 2.9,
+    "fadeSeconds": 0.53,
+    "swaps": true
+   },
+   {
+    "seed": 1847,
+    "class": "shoots",
+    "level": 4,
+    "start": 48,
+    "grow": 1.9091883092036785,
+    "dropped": 0.49,
+    "ends": false,
+    "pixels": 10.7,
+    "pixelsBig": 19.6,
+    "fadeMetres": 4,
+    "fadeSeconds": 0.74,
     "swaps": true
    },
    {
     "seed": 1847,
     "class": "shoots",
     "level": 5,
-    "px": 16,
-    "start": 58.7,
-    "grow": 1.9,
-    "dropped": 0,
+    "start": 100,
+    "grow": 3.2908965343808667,
+    "dropped": 0.33,
     "ends": false,
-    "repaid": true,
-    "droppedPx": 0,
-    "fadeMetres": 7.3,
-    "fadeSeconds": 1.35,
-    "swaps": true
-   },
-   {
-    "seed": 1847,
-    "class": "shoots",
-    "level": 6,
-    "px": 3.5,
-    "start": 268.5,
-    "grow": 2.91,
-    "dropped": 0.57,
-    "ends": false,
-    "repaid": true,
-    "droppedPx": 4.4,
-    "fadeMetres": 33.6,
-    "fadeSeconds": 6.17,
-    "swaps": false
-   },
-   {
-    "seed": 1847,
-    "class": "shoots",
-    "level": 7,
-    "px": 1.8,
-    "start": 537.1,
-    "grow": 4.12,
-    "dropped": 0.51,
-    "ends": false,
-    "repaid": true,
-    "droppedPx": 2.1,
-    "fadeMetres": 67.1,
-    "fadeSeconds": 12.34,
-    "swaps": false
-   },
-   {
-    "seed": 1847,
-    "class": "blades",
-    "level": 1,
-    "px": 4.2,
-    "start": 26.6,
-    "grow": 1,
-    "dropped": 0,
-    "ends": false,
-    "repaid": true,
-    "droppedPx": 0,
-    "fadeMetres": 3.3,
-    "fadeSeconds": 0.61,
+    "pixels": 5.1,
+    "pixelsBig": 9.4,
+    "fadeMetres": 4,
+    "fadeSeconds": 0.74,
     "swaps": true
    },
    {
     "seed": 1847,
     "class": "blades",
-    "level": 2,
-    "px": 1.5,
-    "start": 74.5,
-    "grow": 1,
-    "dropped": 1,
-    "ends": true,
-    "repaid": false,
-    "droppedPx": 1.5,
-    "fadeMetres": 9.3,
-    "fadeSeconds": 1.71,
-    "swaps": true
-   },
-   {
-    "seed": 1847,
-    "class": "turf",
     "level": 1,
-    "px": 259,
-    "start": 9,
+    "start": 28,
     "grow": 1,
-    "dropped": 0,
+    "dropped": 0.9,
     "ends": false,
-    "repaid": true,
-    "droppedPx": 0,
-    "fadeMetres": 1.1,
-    "fadeSeconds": 0.21,
-    "swaps": true
-   },
-   {
-    "seed": 1847,
-    "class": "turf",
-    "level": 2,
-    "px": 106,
-    "start": 22,
-    "grow": 1.15,
-    "dropped": 0,
-    "ends": false,
-    "repaid": true,
-    "droppedPx": 0,
+    "pixels": 4.1,
+    "pixelsBig": 61.3,
     "fadeMetres": 2.8,
     "fadeSeconds": 0.51,
     "swaps": true
    },
    {
     "seed": 1847,
-    "class": "turf",
-    "level": 3,
-    "px": 50,
-    "start": 46.7,
-    "grow": 1.2,
-    "dropped": 0,
-    "ends": false,
-    "repaid": true,
-    "droppedPx": 0,
-    "fadeMetres": 5.8,
-    "fadeSeconds": 1.07,
-    "swaps": true
-   },
-   {
-    "seed": 1847,
-    "class": "turf",
-    "level": 4,
-    "px": 1.5,
-    "start": 1555.6,
-    "grow": 1,
-    "dropped": 1,
-    "ends": true,
-    "repaid": false,
-    "droppedPx": 2,
-    "fadeMetres": 194.5,
-    "fadeSeconds": 35.75,
-    "swaps": true
-   },
-   {
-    "seed": 1847,
-    "class": "reeds",
-    "level": 1,
-    "px": 132,
-    "start": 18.1,
-    "grow": 1,
-    "dropped": 0,
-    "ends": false,
-    "repaid": true,
-    "droppedPx": 0,
-    "fadeMetres": 2.3,
-    "fadeSeconds": 0.41,
-    "swaps": true
-   },
-   {
-    "seed": 1847,
-    "class": "reeds",
+    "class": "blades",
     "level": 2,
-    "px": 1.5,
-    "start": 1588.9,
+    "start": 60,
     "grow": 1,
-    "dropped": 1,
-    "ends": true,
-    "repaid": false,
-    "droppedPx": 1.6,
-    "fadeMetres": 198.6,
-    "fadeSeconds": 36.51,
-    "swaps": true
-   },
-   {
-    "seed": 1847,
-    "class": "fronds",
-    "level": 1,
-    "px": 102,
-    "start": 13,
-    "grow": 1,
-    "dropped": 0,
+    "dropped": 0.29,
     "ends": false,
-    "repaid": true,
-    "droppedPx": 0,
-    "fadeMetres": 1.6,
-    "fadeSeconds": 0.3,
+    "pixels": 1.9,
+    "pixelsBig": 28.6,
+    "fadeMetres": 4,
+    "fadeSeconds": 0.74,
     "swaps": true
    },
    {
     "seed": 1847,
-    "class": "fronds",
-    "level": 2,
-    "px": 26.5,
-    "start": 49.9,
-    "grow": 1,
-    "dropped": 0,
-    "ends": false,
-    "repaid": true,
-    "droppedPx": 0,
-    "fadeMetres": 6.2,
-    "fadeSeconds": 1.15,
-    "swaps": true
-   },
-   {
-    "seed": 1847,
-    "class": "fronds",
+    "class": "blades",
     "level": 3,
-    "px": 14,
-    "start": 94.5,
+    "start": 95,
+    "grow": 1,
+    "dropped": 0.81,
+    "ends": false,
+    "pixels": 1.2,
+    "pixelsBig": 18.1,
+    "fadeMetres": 4,
+    "fadeSeconds": 0.74,
+    "swaps": true
+   },
+   {
+    "seed": 1847,
+    "class": "turf",
+    "level": 1,
+    "start": 9,
     "grow": 1,
     "dropped": 0,
     "ends": false,
-    "repaid": true,
-    "droppedPx": 0,
-    "fadeMetres": 11.8,
-    "fadeSeconds": 2.17,
+    "pixels": 164.2,
+    "pixelsBig": 266.4,
+    "fadeMetres": 1,
+    "fadeSeconds": 0.18,
     "swaps": true
    },
    {
     "seed": 1847,
-    "class": "fronds",
-    "level": 4,
-    "px": 1.5,
-    "start": 882.1,
-    "grow": 1,
-    "dropped": 1,
-    "ends": true,
-    "repaid": false,
-    "droppedPx": 1.5,
-    "fadeMetres": 110.3,
-    "fadeSeconds": 20.27,
-    "swaps": true
-   },
-   {
-    "seed": 1847,
-    "class": "needles",
-    "level": 1,
-    "px": 30.7,
-    "start": 14.5,
+    "class": "turf",
+    "level": 2,
+    "start": 22,
     "grow": 1.15,
     "dropped": 0,
     "ends": false,
-    "repaid": true,
-    "droppedPx": 0,
+    "pixels": 67.2,
+    "pixelsBig": 109,
+    "fadeMetres": 2.2,
+    "fadeSeconds": 0.4,
+    "swaps": true
+   },
+   {
+    "seed": 1847,
+    "class": "turf",
+    "level": 3,
+    "start": 42,
+    "grow": 1.3,
+    "dropped": 0.75,
+    "ends": false,
+    "pixels": 35.2,
+    "pixelsBig": 57.1,
+    "fadeMetres": 4,
+    "fadeSeconds": 0.74,
+    "swaps": true
+   },
+   {
+    "seed": 1847,
+    "class": "turf",
+    "level": 4,
+    "start": 75,
+    "grow": 1,
+    "dropped": 1,
+    "ends": true,
+    "pixels": 19.7,
+    "pixelsBig": 32,
+    "fadeMetres": 4,
+    "fadeSeconds": 0.74,
+    "swaps": true
+   },
+   {
+    "seed": 1847,
+    "class": "reeds",
+    "level": 1,
+    "start": 18,
+    "grow": 1,
+    "dropped": 0,
+    "ends": false,
+    "pixels": 76.6,
+    "pixelsBig": 138.1,
     "fadeMetres": 1.8,
     "fadeSeconds": 0.33,
     "swaps": true
    },
    {
     "seed": 1847,
+    "class": "reeds",
+    "level": 2,
+    "start": 90,
+    "grow": 1,
+    "dropped": 1,
+    "ends": true,
+    "pixels": 15.3,
+    "pixelsBig": 27.6,
+    "fadeMetres": 4,
+    "fadeSeconds": 0.74,
+    "swaps": true
+   },
+   {
+    "seed": 1847,
+    "class": "fronds",
+    "level": 1,
+    "start": 13,
+    "grow": 1,
+    "dropped": 0,
+    "ends": false,
+    "pixels": 99.2,
+    "pixelsBig": 316.6,
+    "fadeMetres": 1.3,
+    "fadeSeconds": 0.24,
+    "swaps": true
+   },
+   {
+    "seed": 1847,
+    "class": "fronds",
+    "level": 2,
+    "start": 50,
+    "grow": 1,
+    "dropped": 0.37,
+    "ends": false,
+    "pixels": 25.8,
+    "pixelsBig": 82.3,
+    "fadeMetres": 4,
+    "fadeSeconds": 0.74,
+    "swaps": true
+   },
+   {
+    "seed": 1847,
+    "class": "fronds",
+    "level": 3,
+    "start": 95,
+    "grow": 1,
+    "dropped": 0.88,
+    "ends": false,
+    "pixels": 13.6,
+    "pixelsBig": 43.3,
+    "fadeMetres": 4,
+    "fadeSeconds": 0.74,
+    "swaps": true
+   },
+   {
+    "seed": 1847,
+    "class": "needles",
+    "level": 1,
+    "start": 14.5,
+    "grow": 1.15,
+    "dropped": 0,
+    "ends": false,
+    "pixels": 20.3,
+    "pixelsBig": 30.7,
+    "fadeMetres": 1.5,
+    "fadeSeconds": 0.27,
+    "swaps": true
+   },
+   {
+    "seed": 1847,
     "class": "needles",
     "level": 2,
-    "px": 16.5,
     "start": 27,
     "grow": 1.3,
     "dropped": 0,
     "ends": false,
-    "repaid": true,
-    "droppedPx": 0,
-    "fadeMetres": 3.4,
-    "fadeSeconds": 0.62,
+    "pixels": 10.9,
+    "pixelsBig": 16.5,
+    "fadeMetres": 2.7,
+    "fadeSeconds": 0.5,
     "swaps": true
    },
    {
     "seed": 1847,
     "class": "needles",
     "level": 3,
-    "px": 3.5,
-    "start": 127.4,
-    "grow": 1.84,
+    "start": 60,
+    "grow": 1.5,
     "dropped": 0.53,
     "ends": false,
-    "repaid": true,
-    "droppedPx": 3.8,
-    "fadeMetres": 15.9,
-    "fadeSeconds": 2.93,
-    "swaps": false
+    "pixels": 4.9,
+    "pixelsBig": 7.4,
+    "fadeMetres": 4,
+    "fadeSeconds": 0.74,
+    "swaps": true
    },
    {
     "seed": 1847,
     "class": "shrubs",
     "level": 1,
-    "px": 613,
     "start": 4.8,
     "grow": 1,
     "dropped": 0,
     "ends": false,
-    "repaid": true,
-    "droppedPx": 0,
+    "pixels": 316.6,
+    "pixelsBig": 629.6,
     "fadeMetres": 1,
     "fadeSeconds": 0.18,
     "swaps": true
@@ -8602,225 +6883,112 @@
     "seed": 1847,
     "class": "shrubs",
     "level": 2,
-    "px": 294,
     "start": 10,
     "grow": 1,
     "dropped": 0,
     "ends": false,
-    "repaid": true,
-    "droppedPx": 0,
-    "fadeMetres": 1.3,
-    "fadeSeconds": 0.23,
+    "pixels": 152,
+    "pixelsBig": 302.2,
+    "fadeMetres": 1,
+    "fadeSeconds": 0.18,
     "swaps": true
    },
    {
     "seed": 1847,
     "class": "shrubs",
     "level": 3,
-    "px": 140,
     "start": 21,
     "grow": 1,
     "dropped": 0,
     "ends": false,
-    "repaid": true,
-    "droppedPx": 0,
-    "fadeMetres": 2.6,
-    "fadeSeconds": 0.48,
+    "pixels": 72.4,
+    "pixelsBig": 143.9,
+    "fadeMetres": 2.1,
+    "fadeSeconds": 0.39,
     "swaps": true
    },
    {
     "seed": 1847,
     "class": "shrubs",
     "level": 4,
-    "px": 1.5,
-    "start": 1962.4,
+    "start": 45,
+    "grow": 1,
+    "dropped": 0.05,
+    "ends": false,
+    "pixels": 33.8,
+    "pixelsBig": 67.2,
+    "fadeMetres": 4,
+    "fadeSeconds": 0.74,
+    "swaps": true
+   },
+   {
+    "seed": 1847,
+    "class": "shrubs",
+    "level": 5,
+    "start": 75,
     "grow": 1,
     "dropped": 1,
     "ends": true,
-    "repaid": false,
-    "droppedPx": 1.9,
-    "fadeMetres": 245.3,
-    "fadeSeconds": 45.09,
+    "pixels": 20.3,
+    "pixelsBig": 40.3,
+    "fadeMetres": 4,
+    "fadeSeconds": 0.74,
     "swaps": true
    },
    {
     "seed": 1847,
     "class": "succulents",
     "level": 1,
-    "px": 91.6,
     "start": 18,
     "grow": 1,
     "dropped": 0,
     "ends": false,
-    "repaid": true,
-    "droppedPx": 0,
-    "fadeMetres": 2.3,
-    "fadeSeconds": 0.41,
+    "pixels": 54.4,
+    "pixelsBig": 90.2,
+    "fadeMetres": 1.8,
+    "fadeSeconds": 0.33,
     "swaps": true
    },
    {
     "seed": 1847,
     "class": "succulents",
     "level": 2,
-    "px": 1.5,
-    "start": 1099.3,
+    "start": 75,
     "grow": 1,
-    "dropped": 1,
-    "ends": true,
-    "repaid": false,
-    "droppedPx": 1.7,
-    "fadeMetres": 137.4,
-    "fadeSeconds": 25.26,
+    "dropped": 0.27,
+    "ends": false,
+    "pixels": 13,
+    "pixelsBig": 21.7,
+    "fadeMetres": 4,
+    "fadeSeconds": 0.74,
     "swaps": true
    },
    {
     "seed": 1847,
-    "class": "daisy",
+    "class": "flowers",
     "level": 1,
-    "px": 12,
-    "start": 12.1,
-    "grow": 1,
-    "dropped": 0,
+    "start": 22,
+    "grow": 1.4142135623730951,
+    "dropped": 0.47,
     "ends": false,
-    "repaid": true,
-    "droppedPx": 0,
-    "fadeMetres": 1.5,
-    "fadeSeconds": 0.28,
-    "swaps": true
-   },
-   {
-    "seed": 1847,
-    "class": "daisy",
-    "level": 2,
-    "px": 3.5,
-    "start": 41.5,
-    "grow": 1.41,
-    "dropped": 0.5,
-    "ends": false,
-    "repaid": true,
-    "droppedPx": 3.6,
-    "fadeMetres": 5.2,
-    "fadeSeconds": 0.95,
+    "pixels": 1.4,
+    "pixelsBig": 10.3,
+    "fadeMetres": 2.2,
+    "fadeSeconds": 0.4,
     "swaps": false
    },
    {
     "seed": 1847,
-    "class": "daisy",
-    "level": 3,
-    "px": 1.5,
-    "start": 96.9,
-    "grow": 1,
-    "dropped": 1,
-    "ends": true,
-    "repaid": false,
-    "droppedPx": 1.5,
-    "fadeMetres": 12.1,
-    "fadeSeconds": 2.23,
-    "swaps": true
-   },
-   {
-    "seed": 1847,
-    "class": "protea",
-    "level": 1,
-    "px": 20.2,
-    "start": 20,
-    "grow": 1,
-    "dropped": 0,
-    "ends": false,
-    "repaid": true,
-    "droppedPx": 0,
-    "fadeMetres": 2.5,
-    "fadeSeconds": 0.46,
-    "swaps": true
-   },
-   {
-    "seed": 1847,
-    "class": "protea",
+    "class": "flowers",
     "level": 2,
-    "px": 1.5,
-    "start": 269.1,
-    "grow": 1,
-    "dropped": 1,
-    "ends": true,
-    "repaid": false,
-    "droppedPx": 1.6,
-    "fadeMetres": 33.6,
-    "fadeSeconds": 6.18,
-    "swaps": true
-   },
-   {
-    "seed": 1847,
-    "class": "pincushion",
-    "level": 1,
-    "px": 19.9,
-    "start": 20,
-    "grow": 1,
-    "dropped": 0,
-    "ends": false,
-    "repaid": true,
-    "droppedPx": 0,
-    "fadeMetres": 2.5,
-    "fadeSeconds": 0.46,
-    "swaps": true
-   },
-   {
-    "seed": 1847,
-    "class": "pincushion",
-    "level": 2,
-    "px": 1.5,
-    "start": 265,
-    "grow": 1,
-    "dropped": 1,
-    "ends": true,
-    "repaid": false,
-    "droppedPx": 1.6,
-    "fadeMetres": 33.1,
-    "fadeSeconds": 6.09,
-    "swaps": true
-   },
-   {
-    "seed": 1847,
-    "class": "spike",
-    "level": 1,
-    "px": 19.3,
     "start": 45,
     "grow": 1,
-    "dropped": 0,
-    "ends": false,
-    "repaid": true,
-    "droppedPx": 0,
-    "fadeMetres": 5.6,
-    "fadeSeconds": 1.03,
-    "swaps": true
-   },
-   {
-    "seed": 1847,
-    "class": "spike",
-    "level": 2,
-    "px": 1.5,
-    "start": 579.2,
-    "grow": 1,
     "dropped": 1,
     "ends": true,
-    "repaid": false,
-    "droppedPx": 1.5,
-    "fadeMetres": 72.4,
-    "fadeSeconds": 13.31,
-    "swaps": true
-   },
-   {
-    "seed": 1847,
-    "class": "bell",
-    "level": 1,
-    "px": 1.5,
-    "start": 23.9,
-    "grow": 1,
-    "dropped": 1,
-    "ends": true,
-    "repaid": false,
-    "droppedPx": 1.6,
-    "fadeMetres": 3,
-    "fadeSeconds": 0.55,
+    "pixels": 0.7,
+    "pixelsBig": 5,
+    "fadeMetres": 4,
+    "fadeSeconds": 0.74,
     "swaps": false
    }
   ],
@@ -8829,133 +6997,133 @@
     "seed": 1847,
     "class": "penguin",
     "hz": 60,
-    "travelled": 158.6,
-    "glideShare": 0.026,
-    "stride": 0.161,
+    "travelled": 188.7,
+    "glideShare": 0.069,
+    "stride": 0.174,
+    "strideOverBody": 0.25
+   },
+   {
+    "seed": 1847,
+    "class": "seal",
+    "hz": 60,
+    "travelled": 24,
+    "glideShare": 0.025,
+    "stride": 0.784,
+    "strideOverBody": 0.33
+   },
+   {
+    "seed": 1847,
+    "class": "tortoise",
+    "hz": 60,
+    "travelled": 12.3,
+    "glideShare": 0.001,
+    "stride": 0.114,
+    "strideOverBody": 0.27
+   },
+   {
+    "seed": 1847,
+    "class": "oystercatcher",
+    "hz": 60,
+    "travelled": 133.1,
+    "glideShare": 0.002,
+    "stride": 0.318,
+    "strideOverBody": 0.71
+   },
+   {
+    "seed": 1847,
+    "class": "penguin",
+    "hz": 30,
+    "travelled": 169,
+    "glideShare": 0.067,
+    "stride": 0.166,
+    "strideOverBody": 0.24
+   },
+   {
+    "seed": 1847,
+    "class": "seal",
+    "hz": 30,
+    "travelled": 27.8,
+    "glideShare": 0.039,
+    "stride": 0.827,
+    "strideOverBody": 0.35
+   },
+   {
+    "seed": 1847,
+    "class": "tortoise",
+    "hz": 30,
+    "travelled": 13.7,
+    "glideShare": 0,
+    "stride": 0.114,
+    "strideOverBody": 0.27
+   },
+   {
+    "seed": 1847,
+    "class": "oystercatcher",
+    "hz": 30,
+    "travelled": 146.8,
+    "glideShare": 0.001,
+    "stride": 0.318,
+    "strideOverBody": 0.71
+   },
+   {
+    "seed": 1847,
+    "class": "penguin",
+    "hz": 120,
+    "travelled": 177.7,
+    "glideShare": 0.063,
+    "stride": 0.174,
+    "strideOverBody": 0.25
+   },
+   {
+    "seed": 1847,
+    "class": "seal",
+    "hz": 120,
+    "travelled": 30.7,
+    "glideShare": 0.033,
+    "stride": 0.79,
+    "strideOverBody": 0.34
+   },
+   {
+    "seed": 1847,
+    "class": "tortoise",
+    "hz": 120,
+    "travelled": 13.7,
+    "glideShare": 0,
+    "stride": 0.114,
+    "strideOverBody": 0.27
+   },
+   {
+    "seed": 1847,
+    "class": "oystercatcher",
+    "hz": 120,
+    "travelled": 126.8,
+    "glideShare": 0.008,
+    "stride": 0.318,
+    "strideOverBody": 0.71
+   },
+   {
+    "seed": 1,
+    "class": "penguin",
+    "hz": 60,
+    "travelled": 202.2,
+    "glideShare": 0.038,
+    "stride": 0.168,
     "strideOverBody": 0.26
    },
    {
-    "seed": 1847,
-    "class": "seal",
-    "hz": 60,
-    "travelled": 21.4,
-    "glideShare": 0.023,
-    "stride": 0.839,
-    "strideOverBody": 0.33
-   },
-   {
-    "seed": 1847,
-    "class": "tortoise",
-    "hz": 60,
-    "travelled": 9.8,
-    "glideShare": 0.001,
-    "stride": 0.114,
-    "strideOverBody": 0.27
-   },
-   {
-    "seed": 1847,
-    "class": "oystercatcher",
-    "hz": 60,
-    "travelled": 203.3,
-    "glideShare": 0.002,
-    "stride": 0.251,
-    "strideOverBody": 0.56
-   },
-   {
-    "seed": 1847,
-    "class": "penguin",
-    "hz": 30,
-    "travelled": 197.6,
-    "glideShare": 0.036,
-    "stride": 0.15,
-    "strideOverBody": 0.24
-   },
-   {
-    "seed": 1847,
-    "class": "seal",
-    "hz": 30,
-    "travelled": 23.9,
-    "glideShare": 0.016,
-    "stride": 0.839,
-    "strideOverBody": 0.33
-   },
-   {
-    "seed": 1847,
-    "class": "tortoise",
-    "hz": 30,
-    "travelled": 12.2,
-    "glideShare": 0,
-    "stride": 0.114,
-    "strideOverBody": 0.27
-   },
-   {
-    "seed": 1847,
-    "class": "oystercatcher",
-    "hz": 30,
-    "travelled": 151.3,
-    "glideShare": 0.001,
-    "stride": 0.251,
-    "strideOverBody": 0.56
-   },
-   {
-    "seed": 1847,
-    "class": "penguin",
-    "hz": 120,
-    "travelled": 136.8,
-    "glideShare": 0.031,
-    "stride": 0.153,
-    "strideOverBody": 0.24
-   },
-   {
-    "seed": 1847,
-    "class": "seal",
-    "hz": 120,
-    "travelled": 22.2,
-    "glideShare": 0.016,
-    "stride": 0.808,
-    "strideOverBody": 0.32
-   },
-   {
-    "seed": 1847,
-    "class": "tortoise",
-    "hz": 120,
-    "travelled": 9.5,
-    "glideShare": 0.001,
-    "stride": 0.114,
-    "strideOverBody": 0.27
-   },
-   {
-    "seed": 1847,
-    "class": "oystercatcher",
-    "hz": 120,
-    "travelled": 211.2,
-    "glideShare": 0.002,
-    "stride": 0.251,
-    "strideOverBody": 0.56
-   },
-   {
-    "seed": 1,
-    "class": "penguin",
-    "hz": 60,
-    "travelled": 149,
-    "glideShare": 0.034,
-    "stride": 0.108,
-    "strideOverBody": 0.17
-   },
-   {
     "seed": 1,
     "class": "seal",
     "hz": 60,
-    "travelled": 42.4,
-    "glideShare": 0.024,
-    "stride": 0.772,
-    "strideOverBody": 0.27
+    "travelled": 17.9,
+    "glideShare": 0.017,
+    "stride": 0.718,
+    "strideOverBody": 0.29
    },
    {
     "seed": 1,
     "class": "tortoise",
     "hz": 60,
-    "travelled": 10.9,
+    "travelled": 10.7,
     "glideShare": 0,
     "stride": 0.114,
     "strideOverBody": 0.27
@@ -8964,34 +7132,34 @@
     "seed": 1,
     "class": "oystercatcher",
     "hz": 60,
-    "travelled": 179.5,
-    "glideShare": 0.001,
-    "stride": 0.251,
-    "strideOverBody": 0.56
+    "travelled": 115.3,
+    "glideShare": 0.005,
+    "stride": 0.318,
+    "strideOverBody": 0.71
    },
    {
     "seed": 42,
     "class": "penguin",
     "hz": 60,
-    "travelled": 114.7,
-    "glideShare": 0.029,
-    "stride": 0.155,
-    "strideOverBody": 0.23
+    "travelled": 141.2,
+    "glideShare": 0.024,
+    "stride": 0.121,
+    "strideOverBody": 0.18
    },
    {
     "seed": 42,
     "class": "seal",
     "hz": 60,
     "travelled": 13.9,
-    "glideShare": 0.015,
-    "stride": 0.725,
-    "strideOverBody": 0.29
+    "glideShare": 0.025,
+    "stride": 0.787,
+    "strideOverBody": 0.31
    },
    {
     "seed": 42,
     "class": "tortoise",
     "hz": 60,
-    "travelled": 12.6,
+    "travelled": 11.2,
     "glideShare": 0.001,
     "stride": 0.114,
     "strideOverBody": 0.27
@@ -9000,28 +7168,28 @@
     "seed": 42,
     "class": "oystercatcher",
     "hz": 60,
-    "travelled": 213.1,
-    "glideShare": 0.001,
-    "stride": 0.251,
-    "strideOverBody": 0.56
+    "travelled": 241.7,
+    "glideShare": 0.004,
+    "stride": 0.315,
+    "strideOverBody": 0.7
    },
    {
     "seed": 128,
     "class": "penguin",
     "hz": 60,
-    "travelled": 114.6,
-    "glideShare": 0.025,
-    "stride": 0.158,
-    "strideOverBody": 0.23
+    "travelled": 140.8,
+    "glideShare": 0.013,
+    "stride": 0.169,
+    "strideOverBody": 0.24
    },
    {
     "seed": 128,
     "class": "seal",
     "hz": 60,
-    "travelled": 13.4,
-    "glideShare": 0.024,
-    "stride": 0.73,
-    "strideOverBody": 0.31
+    "travelled": 15.2,
+    "glideShare": 0.02,
+    "stride": 0.791,
+    "strideOverBody": 0.34
    },
    {
     "seed": 128,
@@ -9036,31 +7204,103 @@
     "seed": 128,
     "class": "oystercatcher",
     "hz": 60,
-    "travelled": 233.1,
-    "glideShare": 0.001,
-    "stride": 0.251,
-    "strideOverBody": 0.56
+    "travelled": 191.8,
+    "glideShare": 0.002,
+    "stride": 0.319,
+    "strideOverBody": 0.71
    },
    {
     "seed": 755,
     "class": "penguin",
     "hz": 60,
-    "travelled": 185.9,
-    "glideShare": 0.036,
-    "stride": 0.114,
-    "strideOverBody": 0.19
+    "travelled": 211.1,
+    "glideShare": 0.022,
+    "stride": 0.167,
+    "strideOverBody": 0.27
    },
    {
     "seed": 755,
     "class": "seal",
     "hz": 60,
-    "travelled": 18.6,
-    "glideShare": 0.032,
-    "stride": 0.784,
+    "travelled": 23.7,
+    "glideShare": 0.018,
+    "stride": 0.787,
     "strideOverBody": 0.3
    },
    {
     "seed": 755,
+    "class": "tortoise",
+    "hz": 60,
+    "travelled": 10.9,
+    "glideShare": 0.001,
+    "stride": 0.114,
+    "strideOverBody": 0.27
+   },
+   {
+    "seed": 755,
+    "class": "oystercatcher",
+    "hz": 60,
+    "travelled": 166.7,
+    "glideShare": 0.004,
+    "stride": 0.317,
+    "strideOverBody": 0.71
+   },
+   {
+    "seed": 889,
+    "class": "penguin",
+    "hz": 60,
+    "travelled": 187.2,
+    "glideShare": 0.026,
+    "stride": 0.171,
+    "strideOverBody": 0.27
+   },
+   {
+    "seed": 889,
+    "class": "seal",
+    "hz": 60,
+    "travelled": 24.5,
+    "glideShare": 0.006,
+    "stride": 0.737,
+    "strideOverBody": 0.27
+   },
+   {
+    "seed": 889,
+    "class": "tortoise",
+    "hz": 60,
+    "travelled": 15.3,
+    "glideShare": 0,
+    "stride": 0.114,
+    "strideOverBody": 0.27
+   },
+   {
+    "seed": 889,
+    "class": "oystercatcher",
+    "hz": 60,
+    "travelled": 175,
+    "glideShare": 0.002,
+    "stride": 0.319,
+    "strideOverBody": 0.71
+   },
+   {
+    "seed": 2026,
+    "class": "penguin",
+    "hz": 60,
+    "travelled": 171.6,
+    "glideShare": 0.04,
+    "stride": 0.174,
+    "strideOverBody": 0.26
+   },
+   {
+    "seed": 2026,
+    "class": "seal",
+    "hz": 60,
+    "travelled": 12.2,
+    "glideShare": 0.034,
+    "stride": 0.765,
+    "strideOverBody": 0.3
+   },
+   {
+    "seed": 2026,
     "class": "tortoise",
     "hz": 60,
     "travelled": 10.8,
@@ -9069,85 +7309,13 @@
     "strideOverBody": 0.27
    },
    {
-    "seed": 755,
+    "seed": 2026,
     "class": "oystercatcher",
     "hz": 60,
     "travelled": 180.4,
-    "glideShare": 0.001,
-    "stride": 0.251,
-    "strideOverBody": 0.56
-   },
-   {
-    "seed": 889,
-    "class": "penguin",
-    "hz": 60,
-    "travelled": 203.5,
-    "glideShare": 0.035,
-    "stride": 0.167,
-    "strideOverBody": 0.26
-   },
-   {
-    "seed": 889,
-    "class": "seal",
-    "hz": 60,
-    "travelled": 25.8,
-    "glideShare": 0.007,
-    "stride": 0.777,
-    "strideOverBody": 0.29
-   },
-   {
-    "seed": 889,
-    "class": "tortoise",
-    "hz": 60,
-    "travelled": 14.6,
-    "glideShare": 0.001,
-    "stride": 0.114,
-    "strideOverBody": 0.27
-   },
-   {
-    "seed": 889,
-    "class": "oystercatcher",
-    "hz": 60,
-    "travelled": 246.2,
-    "glideShare": 0.001,
-    "stride": 0.251,
-    "strideOverBody": 0.56
-   },
-   {
-    "seed": 2026,
-    "class": "penguin",
-    "hz": 60,
-    "travelled": 295.5,
-    "glideShare": 0.077,
-    "stride": 0.141,
-    "strideOverBody": 0.23
-   },
-   {
-    "seed": 2026,
-    "class": "seal",
-    "hz": 60,
-    "travelled": 49.1,
-    "glideShare": 0.025,
-    "stride": 0.817,
-    "strideOverBody": 0.32
-   },
-   {
-    "seed": 2026,
-    "class": "tortoise",
-    "hz": 60,
-    "travelled": 14.5,
-    "glideShare": 0.001,
-    "stride": 0.114,
-    "strideOverBody": 0.27
-   },
-   {
-    "seed": 2026,
-    "class": "oystercatcher",
-    "hz": 60,
-    "travelled": 223.4,
-    "glideShare": 0.002,
-    "stride": 0.251,
-    "strideOverBody": 0.56
+    "glideShare": 0.006,
+    "stride": 0.316,
+    "strideOverBody": 0.71
    }
   ],
   "wisp": [
@@ -9157,16 +7325,21 @@
     "hz": 60,
     "frames": 5459,
     "modes": "greet lead answer circle",
-    "maxSpeed": 12.02,
-    "maxStep": 0.2,
+    "maxSpeed": 9.98,
+    "maxStep": 0.166,
     "teleports": 0,
-    "accelP99": 77.1,
-    "accelMax": 192.2,
-    "jolts": 48,
-    "reversalsPerMovingSecond": 0.81,
+    "accelP99": 12.2,
+    "accelMax": 14,
+    "jerkP99": 65,
+    "jerkMax": 297,
+    "jolts": 0,
+    "reversalsPerMovingSecond": 0,
     "underGround": 0,
     "worstUnder": 0,
-    "inTrunk": 0
+    "inTrunk": 0,
+    "inSolid": 0,
+    "minCat": 0.62,
+    "minLens": 1.54
    },
    {
     "seed": 1847,
@@ -9174,16 +7347,21 @@
     "hz": 30,
     "frames": 2729,
     "modes": "greet lead answer circle",
-    "maxSpeed": 12.05,
-    "maxStep": 0.402,
+    "maxSpeed": 9.56,
+    "maxStep": 0.319,
     "teleports": 0,
-    "accelP99": 71.3,
-    "accelMax": 130.6,
-    "jolts": 6,
-    "reversalsPerMovingSecond": 0.82,
+    "accelP99": 12.7,
+    "accelMax": 14,
+    "jerkP99": 62,
+    "jerkMax": 141,
+    "jolts": 0,
+    "reversalsPerMovingSecond": 0,
     "underGround": 0,
     "worstUnder": 0,
-    "inTrunk": 0
+    "inTrunk": 0,
+    "inSolid": 0,
+    "minCat": 0.66,
+    "minLens": 1.53
    },
    {
     "seed": 1847,
@@ -9191,16 +7369,21 @@
     "hz": 120,
     "frames": 10919,
     "modes": "greet lead answer circle",
-    "maxSpeed": 11.97,
-    "maxStep": 0.1,
+    "maxSpeed": 9.98,
+    "maxStep": 0.083,
     "teleports": 0,
-    "accelP99": 123.9,
-    "accelMax": 376,
-    "jolts": 180,
-    "reversalsPerMovingSecond": 1.4,
+    "accelP99": 12.2,
+    "accelMax": 14,
+    "jerkP99": 65,
+    "jerkMax": 411,
+    "jolts": 0,
+    "reversalsPerMovingSecond": 0,
     "underGround": 0,
     "worstUnder": 0,
-    "inTrunk": 0
+    "inTrunk": 0,
+    "inSolid": 0,
+    "minCat": 0.61,
+    "minLens": 1.56
    },
    {
     "seed": 1,
@@ -9208,16 +7391,21 @@
     "hz": 60,
     "frames": 5459,
     "modes": "greet lead answer",
-    "maxSpeed": 12.09,
-    "maxStep": 0.202,
+    "maxSpeed": 9.8,
+    "maxStep": 0.163,
     "teleports": 0,
-    "accelP99": 83.2,
-    "accelMax": 249.8,
-    "jolts": 42,
-    "reversalsPerMovingSecond": 1.08,
+    "accelP99": 12.7,
+    "accelMax": 14,
+    "jerkP99": 60,
+    "jerkMax": 296,
+    "jolts": 0,
+    "reversalsPerMovingSecond": 0,
     "underGround": 0,
     "worstUnder": 0,
-    "inTrunk": 0
+    "inTrunk": 0,
+    "inSolid": 0,
+    "minCat": 0.77,
+    "minLens": 2.37
    },
    {
     "seed": 42,
@@ -9225,16 +7413,21 @@
     "hz": 60,
     "frames": 5459,
     "modes": "greet lead answer circle",
-    "maxSpeed": 12.81,
-    "maxStep": 0.213,
+    "maxSpeed": 9.53,
+    "maxStep": 0.159,
     "teleports": 0,
-    "accelP99": 66.8,
-    "accelMax": 764.6,
-    "jolts": 21,
-    "reversalsPerMovingSecond": 0.59,
+    "accelP99": 12.7,
+    "accelMax": 14,
+    "jerkP99": 69,
+    "jerkMax": 169,
+    "jolts": 0,
+    "reversalsPerMovingSecond": 0,
     "underGround": 0,
     "worstUnder": 0,
-    "inTrunk": 0
+    "inTrunk": 0,
+    "inSolid": 0,
+    "minCat": 0.6,
+    "minLens": 1.46
    },
    {
     "seed": 128,
@@ -9242,16 +7435,21 @@
     "hz": 60,
     "frames": 5459,
     "modes": "greet lead answer circle",
-    "maxSpeed": 12.26,
-    "maxStep": 0.204,
+    "maxSpeed": 9.91,
+    "maxStep": 0.165,
     "teleports": 0,
-    "accelP99": 65,
-    "accelMax": 148.8,
-    "jolts": 20,
-    "reversalsPerMovingSecond": 0.73,
+    "accelP99": 12,
+    "accelMax": 14.3,
+    "jerkP99": 59,
+    "jerkMax": 356,
+    "jolts": 0,
+    "reversalsPerMovingSecond": 0,
     "underGround": 0,
     "worstUnder": 0,
-    "inTrunk": 0
+    "inTrunk": 0,
+    "inSolid": 0,
+    "minCat": 0.62,
+    "minLens": 2.2
    },
    {
     "seed": 755,
@@ -9259,16 +7457,21 @@
     "hz": 60,
     "frames": 5459,
     "modes": "greet lead answer circle fetch",
-    "maxSpeed": 12.49,
-    "maxStep": 0.208,
+    "maxSpeed": 9.97,
+    "maxStep": 0.166,
     "teleports": 0,
-    "accelP99": 50.4,
-    "accelMax": 127.1,
-    "jolts": 9,
-    "reversalsPerMovingSecond": 0.31,
+    "accelP99": 12.3,
+    "accelMax": 14,
+    "jerkP99": 59,
+    "jerkMax": 370,
+    "jolts": 0,
+    "reversalsPerMovingSecond": 0,
     "underGround": 0,
     "worstUnder": 0,
-    "inTrunk": 0
+    "inTrunk": 0,
+    "inSolid": 0,
+    "minCat": 0.69,
+    "minLens": 2.11
    },
    {
     "seed": 889,
@@ -9276,33 +7479,43 @@
     "hz": 60,
     "frames": 5459,
     "modes": "greet lead answer circle",
-    "maxSpeed": 10.44,
-    "maxStep": 0.174,
+    "maxSpeed": 6.05,
+    "maxStep": 0.101,
     "teleports": 0,
-    "accelP99": 53.5,
-    "accelMax": 286.4,
-    "jolts": 11,
-    "reversalsPerMovingSecond": 0.37,
+    "accelP99": 8.8,
+    "accelMax": 16.4,
+    "jerkP99": 61,
+    "jerkMax": 351,
+    "jolts": 0,
+    "reversalsPerMovingSecond": 0,
     "underGround": 0,
     "worstUnder": 0,
-    "inTrunk": 0
+    "inTrunk": 0,
+    "inSolid": 0,
+    "minCat": 0.67,
+    "minLens": 1.61
    },
    {
     "seed": 2026,
     "class": "wisp",
     "hz": 60,
     "frames": 5459,
-    "modes": "greet lead answer circle",
-    "maxSpeed": 8.42,
-    "maxStep": 0.14,
+    "modes": "greet lead answer",
+    "maxSpeed": 5.95,
+    "maxStep": 0.099,
     "teleports": 0,
-    "accelP99": 65.1,
-    "accelMax": 224.6,
-    "jolts": 25,
-    "reversalsPerMovingSecond": 0.44,
+    "accelP99": 8,
+    "accelMax": 8,
+    "jerkP99": 39,
+    "jerkMax": 120,
+    "jolts": 0,
+    "reversalsPerMovingSecond": 0,
     "underGround": 0,
     "worstUnder": 0,
-    "inTrunk": 0
+    "inTrunk": 0,
+    "inSolid": 0,
+    "minCat": 0.65,
+    "minLens": 0.93
    }
   ],
   "fuzz": [

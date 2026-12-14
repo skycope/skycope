@@ -76,31 +76,46 @@ export function landFieldData(shoots) {
   // reflected ray meets. Store material albedo: receiver lighting and sky
   // visibility belong to the water shader, not this reflectance field.
   for (const s of shoots) {
-    const r = Math.max(cell * 0.75, Math.max(s.scale.x, s.scale.z) * 0.55);
-    const top = s.position.y + s.scale.y * 0.35;
-    const ci = (s.position.x - x0) / cell - 0.5;
-    const cj = (s.position.z - z0) / cell - 0.5;
-    const reach = Math.ceil(r / cell);
     const [tint, lum] = s.color ? tintOf([s.color.r, s.color.g, s.color.b]) : [1, 0.06];
-    for (let dj = -reach; dj <= reach; dj++) {
-      for (let di = -reach; di <= reach; di++) {
-        const i = Math.round(ci) + di;
-        const j = Math.round(cj) + dj;
-        if (i < 0 || j < 0 || i >= size || j >= size) continue;
-        const dx = (i - ci) * cell;
-        const dz = (j - cj) * cell;
-        const d2 = (dx * dx + dz * dz) / (r * r);
-        if (d2 >= 1) continue;
-        const h = top - r * 0.5 * d2;
-        const k = (j * size + i) * 4;
-        if (h <= data[k]) continue;
-        data[k] = h;
-        data[k + 1] = tint;
-        data[k + 2] = lum;
-      }
+    splatDome(data, s.position.x, s.position.z, s.position.y + s.scale.y * 0.35,
+      Math.max(cell * 0.75, Math.max(s.scale.x, s.scale.z) * 0.55), tint, lum);
+  }
+  landFieldDistance(data);
+  return data;
+}
+
+// A crown as a low dome (height top at the middle, half its radius lower
+// at the rim), kept wherever it stands above what is there.
+function splatDome(data, x, z, top, r, tint, lum) {
+  const { size, span, x0, z0 } = LAND_FIELD;
+  const cell = span / size;
+  const ci = (x - x0) / cell - 0.5;
+  const cj = (z - z0) / cell - 0.5;
+  const reach = Math.ceil(r / cell);
+  for (let dj = -reach; dj <= reach; dj++) {
+    for (let di = -reach; di <= reach; di++) {
+      const i = Math.round(ci) + di;
+      const j = Math.round(cj) + dj;
+      if (i < 0 || j < 0 || i >= size || j >= size) continue;
+      const dx = (i - ci) * cell;
+      const dz = (j - cj) * cell;
+      const d2 = (dx * dx + dz * dz) / (r * r);
+      if (d2 >= 1) continue;
+      const h = top - r * 0.5 * d2;
+      const k = (j * size + i) * 4;
+      if (h <= data[k]) continue;
+      data[k] = h;
+      data[k + 1] = tint;
+      data[k + 2] = lum;
     }
   }
-  // Distance to land (two-pass chamfer, 1 and √2 steps), in metres.
+}
+
+// The fourth channel: horizontal distance to the nearest land texel, in
+// metres (two-pass chamfer, 1 and √2 steps, capped at 60).
+function landFieldDistance(data) {
+  const { size, span } = LAND_FIELD;
+  const cell = span / size;
   const far = 1e6;
   const d = new Float32Array(size * size);
   for (let i = 0; i < size * size; i++) d[i] = data[i * 4] > -0.5 ? 0 : far;
@@ -124,6 +139,50 @@ export function landFieldData(shoots) {
   pass(0, size, 1, 0, size, 1);
   pass(size - 1, -1, -1, size - 1, -1, -1);
   for (let i = 0; i < size * size; i++) data[i * 4 + 3] = Math.min(d[i] * cell, 60);
+}
+
+// Weathered granite, linear: the mean of the boulders' own colours
+// (rocks.js, HSL 0.08–0.10, 6% saturation, 27–39% lightness).
+export const GRANITE_LINEAR = [0.105, 0.095, 0.083];
+
+// Boulders, landmark tops and shrubs raised into the field: `domes` are the
+// walker's (forest.js rockSurfaces, places), each a height grid of its
+// mesh's top. The sea then mirrors a boulder like the hill, whole and from
+// any distance, instead of only the few metres round its waterline the
+// rock lists reach (a tall boulder's top mirrors 10–15 m in front of it
+// seen from a swimmer). Each texel takes the highest of four points across
+// it. Rebuilds the distance channel: a rock standing in the sea is land.
+export function addLandFieldDomes(data, domes, { shrubs = [], colour = GRANITE_LINEAR, leaf = MATERIAL_LINEAR.leaf } = {}) {
+  const { size, span, x0, z0 } = LAND_FIELD;
+  const cell = span / size;
+  // Shrub crowns (the walker's canopies that are not trees: the fynbos
+  // over the hill). Without them the hillside mirrored as bare litter,
+  // brown where the land layer shows green.
+  const [leafTint, leafLum] = tintOf(leaf);
+  for (const c of shrubs) splatDome(data, c.x, c.z, c.y + c.r * 0.7, Math.max(cell * 0.75, c.r), leafTint, leafLum);
+  const [tint, lum] = tintOf(colour);
+  for (const d of domes) {
+    if (!d.heights || !d.nx) continue;
+    const x1 = d.x0 + (d.nx - 1) * d.cell, z1 = d.z0 + (d.nz - 1) * d.cell;
+    const i0 = Math.max(0, Math.floor((d.x0 - x0) / cell)), i1 = Math.min(size - 1, Math.floor((x1 - x0) / cell));
+    const j0 = Math.max(0, Math.floor((d.z0 - z0) / cell)), j1 = Math.min(size - 1, Math.floor((z1 - z0) / cell));
+    for (let j = j0; j <= j1; j++)
+      for (let i = i0; i <= i1; i++) {
+        let top = -Infinity;
+        for (const [u, v] of [[0.25, 0.25], [0.75, 0.25], [0.25, 0.75], [0.75, 0.75]]) {
+          const gi = Math.round((x0 + (i + u) * cell - d.x0) / d.cell);
+          const gj = Math.round((z0 + (j + v) * cell - d.z0) / d.cell);
+          if (gi < 0 || gj < 0 || gi >= d.nx || gj >= d.nz) continue;
+          top = Math.max(top, d.heights[gj * d.nx + gi]);
+        }
+        const k = (j * size + i) * 4;
+        if (!(top > data[k] + 0.02)) continue;
+        data[k] = Math.min(top, 22.5);
+        data[k + 1] = tint;
+        data[k + 2] = lum;
+      }
+  }
+  landFieldDistance(data);
   return data;
 }
 

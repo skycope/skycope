@@ -215,3 +215,33 @@ Available next: about 2.3 ms in sea views from far water at lower resolution; 1.
 What that buys on land: halving land pixels saves 1.5 ms in the forest, so native-resolution land (2.67× the pixels) would cost roughly 5 to 7 ms. That fits the forest's headroom alone and nothing at sea. A third more land pixels costs about 1 ms and fits everywhere except the sea-back view.
 
 **The one thing to fund:** far-water radiance at half linear resolution with the coastline, wake and glitter at full rate. It is the only idea whose ceiling (about 2.3 ms) lands where frames are actually missed.
+
+## Stationary light arc · 15 December 2026
+
+The idle check looked at the cat and input. It reduced the target to 30
+while a timed light or camera sequence was moving. Keep the active target
+during a ceremony, a non-frozen waking or a wisp fall, rise or dive. Normal
+hovering can still idle. The quality budget can still impose a lower cap.
+This may draw more power for up to 16 seconds per waking.
+
+Run the commands in [pulse-page.mjs](../../scripts/hw/pulse-page.mjs) on
+each build. The test sets clear night, seed 1847 and Q0, places the cat by
+the wreck, waits for idle and plays the tideglow wave twice. It uses the
+real light effect without the quest's camera choreography. These are render
+callback intervals, not display presentation timestamps. Background browser
+on Apple Metal, sky canvas 1633 × 919. No validation errors. Six seconds
+per trial. One matched run per build, candidate first.
+
+| Build | Wave | Target | Frames | Median interval | p95 | Worst |
+|---|---|---:|---:|---:|---:|---:|
+| f405db0 | first | 30 | 180 | 33.3 ms | 36.2 ms | 42.0 ms |
+| f405db0 | repeat | 30 | 180 | 33.8 ms | 48.8 ms | 56.3 ms |
+| motion-aware idle | first | 60 | 360 | 16.7 ms | 17.2 ms | 23.7 ms |
+| motion-aware idle | repeat | 60 | 341 | 16.7 ms | 27.1 ms | 36.5 ms |
+
+The second fixed run still had 35 gaps over 25 ms. Next, replay the full
+quest with camera input and adaptive quality. Correlate long intervals with
+water, shadows and program linking, including the first transition after
+loading. Do not attribute all stutters to the idle check. The experimental
+wave grid is absent from both builds. Its measurements live on the
+[lab branch](https://github.com/skycope/skycope/blob/3a636c7/docs/review/ocean-cache.md).

@@ -1,4 +1,4 @@
-import { faunaKinds } from "./animal-forms.js";
+import { faunaKinds, WORLD_SCALE } from "./animal-forms.js";
 import * as THREE from "three";
 import { seededRandom } from "./random.js";
 import { ISLAND } from "./terrain.js";
@@ -16,8 +16,9 @@ export function createFauna(group, seed) {
   const shared = { time: { value: 0 } };
   const gulls = flock(group, shared, {
     count: 26,
-    body: 0.45,
-    span: 1.25,
+    // A kelp gull: ~0.6 m long, 1.3–1.4 m across (life size).
+    body: 0.5,
+    span: 1.35,
     colour: [0.86, 0.87, 0.86],
     wing: [0.62, 0.64, 0.66],
     tip: [0.05, 0.05, 0.06],
@@ -25,8 +26,9 @@ export function createFauna(group, seed) {
   });
   const cormorants = flock(group, shared, {
     count: 96,
-    body: 0.5,
-    span: 0.95,
+    // A Cape cormorant: ~0.63 m long, about a metre across.
+    body: 0.54,
+    span: 1.0,
     colour: [0.03, 0.03, 0.035],
     wing: [0.04, 0.04, 0.045],
     tip: [0.02, 0.02, 0.02],
@@ -80,7 +82,12 @@ export function createFauna(group, seed) {
   const matrix = new THREE.Matrix4();
   const position = new THREE.Vector3();
   const quaternion = new THREE.Quaternion();
+  // The birds are modelled at life size (span, body) and drawn at the
+  // island's scale, like every animal (QA-07: they were drawn at life size,
+  // a third small). The dolphins keep their own (their arc is cut to the
+  // sea plane at this size).
   const scale = new THREE.Vector3(1, 1, 1);
+  const birdScale = new THREE.Vector3(WORLD_SCALE, WORLD_SCALE, WORLD_SCALE);
   const euler = new THREE.Euler(0, 0, 0, "YXZ");
   // Hoisted: no allocation per bird or dolphin per frame.
   const drift = new THREE.Vector2();
@@ -90,10 +97,10 @@ export function createFauna(group, seed) {
   // and the clock it last updated on.
   const bow = { w: 0, last: 0 };
 
-  function place(mesh, index, x, y, z, rotation) {
+  function place(mesh, index, x, y, z, rotation, size = scale) {
     position.set(x, y, z);
     quaternion.setFromEuler(rotation);
-    matrix.compose(position, quaternion, scale);
+    matrix.compose(position, quaternion, size);
     mesh.setMatrixAt(index, matrix);
   }
   return {
@@ -120,7 +127,7 @@ export function createFauna(group, seed) {
           // Bank towards the centre at the turn's centripetal acceleration.
           const bank = Math.atan(g.speed * Math.abs(g.speed) * g.radius / 9.81);
           euler.set(Math.sin(time * 0.3 + g.drift) * 0.08, heading, bank);
-          place(gulls.mesh, i, x, y, z, euler);
+          place(gulls.mesh, i, x, y, z, euler, birdScale);
           // Mostly soaring: flap in short bursts.
           const burst = THREE.MathUtils.smoothstep(Math.sin(time * 0.35 + g.drift * 7) + g.flapBias * 0.2, 0.65, 0.79);
           gulls.flap.setX(i, burst);
@@ -143,7 +150,7 @@ export function createFauna(group, seed) {
             const tx = -Math.sin(a) * dir;
             const tz = Math.cos(a) * dir;
             euler.set(0, Math.atan2(tx, tz), Math.sin(time * 0.5 + b.along) * 0.06);
-            place(cormorants.mesh, skein.first + k, x, y, z, euler);
+            place(cormorants.mesh, skein.first + k, x, y, z, euler, birdScale);
             // Steady beats, with the odd short glide.
             cormorants.flap.setX(skein.first + k, 1 - THREE.MathUtils.smoothstep(Math.sin(time * 0.4 + b.glide * 40), 0.9, 0.96));
           }

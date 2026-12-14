@@ -22,7 +22,7 @@ import { createFireflies } from "./fireflies.js"; // land-magic:
 import { groundHeight } from "./terrain.js"; // land-magic:
 import { createBoat } from "./boat.js"; // boat: the fisherman's boat afloat
 import { horizonRadiance, skyDomeRatio, skyDomeMean, skyEnvironmentKey } from "./sunlight.js";
-import { LAND_FIELD, SAND_TINT, LEAF_TINT } from "./land-field.js";
+import { LAND_FIELD, SAND_TINT, LEAF_TINT, addLandFieldDomes } from "./land-field.js";
 import toneSource from "./shaders/tone.wgsl?raw";
 import { customToneMapping, toneAdapt } from "./tone-glsl.js";
 import { note } from "./stability-log.js"; // stability: `?perf` event log
@@ -112,6 +112,12 @@ export function createLandscape(canvas, seed, { light = false, worldFactory = nu
   const places = createPlaces(land, seed, { light, shared: land.userData.forestShared });
   forest.obstacles.trunks.push(...places.obstacles.trunks);
   forest.obstacles.domes.push(...places.obstacles.domes);
+  // The sea's mirror of the island holds the boulders and landmark tops too.
+  {
+    const trunks = new Set(forest.obstacles.trunks.map((t) => `${t.x},${t.z}`));
+    const shrubs = (forest.obstacles.canopies ?? []).filter((c) => !trunks.has(`${c.x},${c.z}`));
+    addLandFieldDomes(forest.landField, forest.obstacles.domes, { shrubs });
+  }
   forest.obstacles.blockers = places.blockers; // solid: camera and body solids (blockers.js)
   forest.obstacles.waters = places.obstacles.waters; // still water: the pool (walker.js waterAt, wake.js still)
   // story: the home lantern on the beach, the first light (place-home.js).
@@ -142,10 +148,10 @@ export function createLandscape(canvas, seed, { light = false, worldFactory = nu
   const landMagic = createLandMagic({ shared: land.userData.forestShared, lamps: places.lamps, practicals, beacon: places.beacon, light });
   const fauna = createFauna(land, seed);
   const cat = createCat(land, { light });
-  const critters = createCritters(land, seed, forest.obstacles.flowers, forest.rocks); // solid: one rock list
+  const critters = createCritters(land, seed, forest.obstacles.flowers, forest.obstacles); // solid: the ground the cat walks (footing.js)
   // wildlife: encounters round the shore (see wildlife.js).
   const boatPlace = places.layout.find((p) => p.id === "boat");
-  const wildlife = createWildlife(land, seed, { obstacles: forest.obstacles, light, boatPlace });
+  const wildlife = createWildlife(land, seed, { obstacles: forest.obstacles, light, boatPlace, lantern: homeSite });
   forest.obstacles.bodies = wildlife.bodies; // solid: the animals, solid to the cat and the camera
   const wildEye = { x: 0, y: 0, z: 0 };
   const wisp = createWisp(land, { light }); // wisp: drawn from magic.wisp (thread.js follows it)
