@@ -548,7 +548,9 @@ function toLiveClock() {
 }
 
 // Now on the clock the world runs on: the real one, or the arrival's.
-const clockNow = () => arrivalNow({ offset: state.clockOffset });
+function clockNow() {
+  return arrivalNow({ offset: state.clockOffset });
+}
 
 function updateTime() {
   const running = state.debugMinutes === null;
