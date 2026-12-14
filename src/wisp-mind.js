@@ -1,28 +1,40 @@
 // The wisp's mind: a small star that has fallen onto the island and cannot
 // climb home alone (story-and-wow.md). It falls in the first seconds, tries
 // to rise and sinks back, and then leads the cat to the island's old
-// lights by behaviour, never by arrow: it flits ahead and waits where it
-// can be seen, loops back when the cat dawdles, circles the cat when it
-// sits (and sits with it at sunset), comes when it is meowed at, peeks at
-// animals, looks up at a falling star, and dives into a light when it is
-// lit. After each light it tries to rise again and gets a little higher
-// (`reach`); after the last it stays up, over the summit. Pure (no
-// three.js, no DOM): thread.js drives it each frame and wisp.js draws it.
+// lights by behaviour, never by arrow: it eases ahead and waits where it
+// can be seen, drifts back toward the cat when it dawdles, comes back for a
+// cat that wanders off, circles the cat when it sits (and sits with it at
+// sunset), comes when it is meowed at, peeks at animals, looks up at a
+// falling star, and dives into a light when it is lit. After each light it
+// tries to rise again and gets a little higher (`reach`); after the last it
+// stays up, over the summit. Pure (no three.js, no DOM): journey.js drives
+// it each frame and wisp.js draws it.
 //
-// Coast metres throughout. It keeps out of trunks (walker.js obstacle
-// circles), floats over boulders (via `surface`, walker.surface), and over
-// the sea only goes where the cat can swim (inside SWIM_LIMIT).
+// One body. Whatever its mind is doing, the light is a single point with a
+// continuous position and velocity: each mode only says where it would like
+// to be (`goal`) and how it moves there (MOTION: pace, acceleration,
+// response). The goal is eased into an `aim`, the body pursues the aim with
+// bounded speed and acceleration (critically damped as it arrives), and its
+// idle life is a slow drift laid on the aim, never on the drawn point. The
+// integration runs in fixed substeps of at most 1/120 s, so it moves the
+// same at 30, 60 and 120 Hz. Ground, water, trunks, the landmarks' solids
+// and the cat push on it as smooth fields, with a hard stop behind them.
+// Only the fall and scripted flights place it, and they hand over their
+// velocity when they end.
+//
+// Coast metres throughout. Over the sea it only goes where the cat can swim
+// (inside SWIM_LIMIT).
 import { groundHeight, shoreDistance, ISLAND } from "./terrain.js";
 import { seededRandom } from "./random.js";
 import { createRoutes } from "./wisp-route.js";
+import { createBlockers, primitiveDistance } from "./blockers.js";
 
 export const WISP = {
-  // How high it floats above the ground (metres), and how high it waits.
-  float: 0.9,
+  // How high it waits while leading (inland, over the scrub, higher).
   wait: 1.25,
   waitHigh: 1.95,
   // How far ahead it waits for a walking / running cat, how near the cat
-  // comes before it flits on, and how far the cat strays before it comes back.
+  // comes before it moves on, and how far the cat strays before it comes back.
   hop: 7,
   hopRun: 11,
   near: 4.5,
@@ -41,49 +53,92 @@ export const WISP = {
   landed: 1.0,
 };
 
+// How it moves, by what it is doing: top speed (m/s), the most it
+// accelerates (m/s²), how quickly it closes on its aim near the end (1/s;
+// critically damped), how quickly the aim swings onto a new goal (rad/s;
+// critically damped too), and how far it drifts about the aim (m).
+const MOTION = {
+  greet: { pace: 4.5, accel: 8, response: 2, aim: 6, drift: 0.12 },
+  lead: { pace: 6, accel: 6, response: 1.4, aim: 4, drift: 0.12 },
+  leadRun: { pace: 9, accel: 8, response: 1.5, aim: 4.5, drift: 0.1 },
+  pinned: { pace: 3, accel: 5, response: 1.6, aim: 4.5, drift: 0.03 },
+  fetch: { pace: 8, accel: 9, response: 1.8, aim: 6, drift: 0.1 },
+  company: { pace: 4, accel: 6, response: 1.4, aim: 4.5, drift: 0.3 },
+  tug: { pace: 5, accel: 6, response: 1.6, aim: 4.5, drift: 0.15 },
+  circle: { pace: 3, accel: 5, response: 2, aim: 6, drift: 0.06 },
+  sunset: { pace: 1.5, accel: 3, response: 1.4, aim: 4.5, drift: 0.03 },
+  rise: { pace: 9, accel: 14, response: 3, aim: 12, drift: 0.05 },
+  aloft: { pace: 1, accel: 2, response: 1, aim: 3, drift: 0.4 },
+  answer: { pace: 10, accel: 14, response: 2.4, aim: 9, drift: 0.05 },
+  peek: { pace: 5, accel: 6, response: 1.6, aim: 4.5, drift: 0.15 },
+  gaze: { pace: 2, accel: 4, response: 1.4, aim: 4.5, drift: 0.05 },
+  approach: { pace: 12, accel: 20, response: 3, aim: 12, drift: 0.03 },
+  plunge: { pace: 10, accel: 30, response: 4.5, aim: 18, drift: 0 },
+  gone: { pace: 2, accel: 20, response: 4, aim: 18, drift: 0 },
+  emerge: { pace: 3, accel: 6, response: 1.6, aim: 6, drift: 0.05 },
+};
+// The integrator's step (s): every frame is cut into steps no longer.
+const STEP = 1 / 120;
+// The fields that keep it out of things: how far out each starts pushing
+// (m), and how hard each pushes (m/s² at its band's inner edge).
+const BAND = { ground: 0.15, trunk: 0.5, solid: 0.45, cat: 0.3 };
+const PUSH = { ground: 48, trunk: 24, solid: 24, cat: 24 };
+// The cat's body, as the light keeps clear of it: a sphere this far above
+// its feet, this big.
+const CAT = { y: 0.2, r: 0.42 };
+
 const TAU = Math.PI * 2;
 const NONE = [];
 // Modes nothing interrupts (a meow, a meteor, an animal).
 const BUSY = new Set(["dive", "fall", "landed", "rise", "reach", "aloft", "script"]);
+// Modes that place it rather than steer it.
+const PLACED = new Set(["hidden", "fall", "landed", "script"]);
 
-// obstacles: { trunks: [{ x, z, r }], domes: [{ x, z, r, … }] } (walker.js).
+// obstacles: { trunks: [{ x, z, r }], domes: [{ x, z, r, … }], blockers } (walker.js).
 export function createWispMind({ seed = 1, obstacles = null, surface = groundHeight, swimLimit = 24 } = {}) {
   const random = seededRandom((seed ^ 0x3157a1) >>> 0);
-  const grid = obstacleGrid(obstacles ?? { trunks: [], domes: [] });
+  const world = obstacles ?? { trunks: [], domes: [] };
+  const grid = obstacleGrid(world);
+  // The landmarks' walls, timbers and towers (not the milkwood's leafy
+  // crown: a light may go among leaves).
+  const solids = createBlockers((world.blockers ?? []).filter((p) => p.k !== 3), []);
   const reach = swimLimit - WISP.sea;
-  // The body (it steers), its velocity, and the flutter laid over it.
+  // The body: where it is drawn, and its velocity. The goal its mind wants,
+  // and the aim it is steering for (the goal, eased).
   const body = { x: 0, y: -100, z: 0 };
   const vel = { x: 0, y: 0, z: 0 };
   const goal = { x: 0, y: 0, z: 0 };
-  const out = { x: 0, y: -100, z: 0 };
-  // Where it waits while leading; where it is curious about right now.
+  const aim = { x: 0, y: 0, z: 0 };
+  const aimVel = { x: 0, y: 0, z: 0 };
+  // How it moves now (MOTION, eased from one mode's to the next).
+  const feel = { ...MOTION.greet };
+  // Where it waits while leading.
   const perch = { x: 0, z: 0, set: false };
   const scratch = { x: 0, z: 0 };
   const phase = [random() * TAU, random() * TAU, random() * TAU, random() * TAU];
   let mode = "hidden";
   let modeAt = 0;
+  // The mode just entered, until its case has seen it.
+  let fresh = null;
   let clock = 0;
   let glow = 0;
   let flare = 0;
   let visible = false;
-  let speedCap = 6;
   // Leading: the best distance the cat has been from the target, and when.
   let best = Infinity;
   let bestAt = 0;
   let target = null;
   let lastTug = 0;
-  let nextFidget = 0;
   // The fall (from, to, start clock) and the climb after a light (`reach`):
   // where it climbs from, how high, and what it goes back to after.
   const fallen = { from: { x: 0, y: 0, z: 0 }, to: { x: 0, y: 0, z: 0 }, seconds: WISP.fall, speed: 1, eye: null };
   const climb = { x: 0, z: 0, height: 0, stay: false, from: 0 };
   // A scripted flight (the ending's rise, a call down): fn(dt, clock) →
-  // { x, y, z, glow } each frame, or null when it is over.
+  // { x, y, z, glow, calm } each frame, or null when it is over.
   let script = null;
   let scriptThen = "lead";
   // Landed: the light it makes on landing (the embers), for the land layer.
   let landedAt = -Infinity;
-  const fidget = { x: 0, y: 0, z: 0 };
   let orbit = random() * TAU;
   let lastPeek = -Infinity;
   let sitFor = 0;
@@ -91,19 +146,29 @@ export function createWispMind({ seed = 1, obstacles = null, surface = groundHei
   let perchBestAt = 0;
   let reroute = 0;
   let tryingAt = -Infinity;
-  let beckon = 0;
+  // Waiting at the perch (0 on the way … 1 settled there), and how far it
+  // has drifted back toward a cat that stands still (0 … 1).
+  let settled = 0;
+  let still = 0;
+  let lookBack = 0;
   // Pinned: pressing on and going nowhere (a trunk, a keel), since when.
   const pinAt = { x: 0, z: 0 };
   let pinned = 0;
   const tugFrom = { x: 0, z: 0 };
+  // Somewhere else placing it frame after frame (the boat's tow): when.
+  let placedAt = -Infinity;
+  const placedTo = { x: 0, y: 0, z: 0 };
+  let lastDt = 1 / 60;
+  // Gazing at a falling star: where it holds.
+  const gazeAt = { x: 0, y: 0, z: 0 };
   // The way to the current target (routes.find), and how far along the cat is.
-  const routes = createRoutes({ obstacles: obstacles ?? { trunks: [], domes: [] }, surface, reach });
+  const routes = createRoutes({ obstacles: world, surface, reach });
   let route = null;
   let routeFor = null;
   let routeAt = 0;
   let previous = "lead";
   // A ceremony's dive ({ x, y, z } of the keepsake) while one plays.
-  const dive = { x: 0, y: 0, z: 0, at: 0, active: false };
+  const dive = { x: 0, y: 0, z: 0, at: 0 };
   let stage = "";
   let stageAt = 0;
   const setStage = (next) => {
@@ -116,12 +181,27 @@ export function createWispMind({ seed = 1, obstacles = null, surface = groundHei
     if (mode !== "answer" && mode !== "peek" && mode !== "gaze") previous = mode;
     mode = next;
     modeAt = clock;
+    fresh = next;
   };
   const since = () => clock - modeAt;
+  // Put the body (and its aim) at (x, y, z) moving at k × (x, y, z) − from:
+  // placed by a scripted flight or the boat, steering carries on from there.
+  const put = (x, y, z, from = body, k = 0) => {
+    vel.x = aimVel.x = (x - from.x) * k;
+    vel.y = aimVel.y = (y - from.y) * k;
+    vel.z = aimVel.z = (z - from.z) * k;
+    body.x = aim.x = x;
+    body.y = aim.y = y;
+    body.z = aim.z = z;
+  };
+  // Outright, at rest (it was not drawn, or moved a long way).
+  const jump = (x, y, z) => put(x, y, z);
 
   const mind = {
-    // Rendered position (body + flutter), glow (0 hidden … ~1.6 flaring).
-    position: out,
+    // Where it is drawn, and its glow (0 hidden … ~1.6 flaring).
+    position: body,
+    // (The same point: there is nothing laid over the body.)
+    body,
     get glow() {
       return glow;
     },
@@ -136,19 +216,12 @@ export function createWispMind({ seed = 1, obstacles = null, surface = groundHei
     get stage() {
       return mode === "dive" ? stage : "";
     },
-    // Its steered body (no flutter), for tests.
-    body,
     // Appear: rises out of the sand a few metres ahead of the cat.
     appear(cat) {
       if (mode !== "hidden") return;
       const ahead = 5.5;
-      let x = cat.x + Math.sin(cat.heading) * ahead;
-      let z = cat.z + Math.cos(cat.heading) * ahead;
-      ({ x, z } = keepInside(x, z));
-      body.x = x;
-      body.z = z;
-      body.y = surface(x, z) + 0.12;
-      vel.x = vel.z = 0;
+      const p = keepInside(cat.x + Math.sin(cat.heading) * ahead, cat.z + Math.cos(cat.heading) * ahead);
+      jump(p.x, surface(p.x, p.z) + 0.12, p.z);
       vel.y = 1.6;
       visible = true;
       flare = 0.35;
@@ -166,16 +239,13 @@ export function createWispMind({ seed = 1, obstacles = null, surface = groundHei
     fall(from, to, { seconds = WISP.fall, speed = 1, eye = null } = {}) {
       const p = keepInside(to.x, to.z);
       fallen.eye = eye ? { x: eye.x, y: eye.y, z: eye.z } : null;
-      fallen.from.x = from.x;
-      fallen.from.y = from.y;
-      fallen.from.z = from.z;
+      Object.assign(fallen.from, { x: from.x, y: from.y, z: from.z });
       fallen.to.x = p.x;
       fallen.to.z = p.z;
       fallen.to.y = surface(p.x, p.z) + (speed < 1 ? 0.7 : 0.12);
       fallen.seconds = seconds / Math.max(speed, 0.05);
       fallen.speed = speed;
-      Object.assign(body, fallen.from);
-      vel.x = vel.y = vel.z = 0;
+      jump(from.x, from.y, from.z);
       visible = true;
       script = null;
       flare = 0;
@@ -200,7 +270,6 @@ export function createWispMind({ seed = 1, obstacles = null, surface = groundHei
       climb.from = body.y - surface(body.x, body.z);
       climb.height = WISP.reach[n];
       climb.stay = n >= WISP.reach.length - 1;
-      dive.active = false;
       set("reach");
     },
     // Where it hovers once every light is lit: over (x, z), high.
@@ -222,18 +291,13 @@ export function createWispMind({ seed = 1, obstacles = null, surface = groundHei
     // The ceremony: dive into the keepsake at (x, y, z); `end()` lets it go.
     dive(x, y, z) {
       // Not met yet: it comes down out of the sky to do it.
-      if (mode === "hidden") Object.assign(body, { x, y: y + 6, z });
-      dive.x = x;
-      dive.y = y;
-      dive.z = z;
-      dive.at = clock;
-      dive.active = true;
+      if (mode === "hidden") jump(x, y + 6, z);
+      Object.assign(dive, { x, y, z, at: clock });
       visible = true;
       setStage("approach");
       set("dive");
     },
     end() {
-      dive.active = false;
       best = Infinity;
       bestAt = clock;
       perch.set = false;
@@ -241,19 +305,19 @@ export function createWispMind({ seed = 1, obstacles = null, surface = groundHei
     },
     // Somewhere else moved it (the boat tows it while the cat is aboard):
     // carry on from there, so it does not slide back across the bay after.
+    // Placed frame after frame, it carries the velocity it was moved with.
     place(x, y, z) {
-      body.x = x;
-      body.y = y;
-      body.z = z;
-      vel.x = vel.y = vel.z = 0;
+      const steady = clock - placedAt < 0.15 && Math.hypot(x - placedTo.x, y - placedTo.y, z - placedTo.z) < 1;
+      put(x, y, z, placedTo, steady ? 1 / lastDt : 0);
+      Object.assign(placedTo, body);
+      placedAt = clock;
     },
     // Back to before it met the cat (begin again).
     reset() {
       visible = false;
       glow = 0;
-      body.y = out.y = -100;
+      jump(0, -100, 0);
       perch.set = false;
-      dive.active = false;
       set("hidden");
     },
     // dt: seconds (wall clock). ctx:
@@ -265,9 +329,11 @@ export function createWispMind({ seed = 1, obstacles = null, surface = groundHei
     //   meteor      true while a falling star is in the sky
     //   sunset      the sun is going down (sit together)
     //   gifts       how many gifts are awake (it grows a little brighter)
+    //   trying      the player is pressing to move
     update(dt, ctx) {
       dt = Math.min(Math.max(dt, 0), 0.1);
       clock += dt;
+      if (dt > 0) lastDt = dt;
       const cat = ctx.cat;
       if (mode === "hidden" || !cat) {
         glow += (0 - glow) * Math.min(1, dt * 4);
@@ -279,6 +345,7 @@ export function createWispMind({ seed = 1, obstacles = null, surface = groundHei
         bestAt = clock;
         perch.set = false;
       }
+      if (PLACED.has(mode)) return placed(dt, ctx);
       const catY = Number.isFinite(cat.y) ? cat.y : surface(cat.x, cat.z);
       const sitting = cat.sit > 0.85;
       sitFor = sitting ? sitFor + dt : 0;
@@ -288,12 +355,14 @@ export function createWispMind({ seed = 1, obstacles = null, surface = groundHei
         pinAt.z = cat.z;
         pinned = 0;
       } else pinned += dt;
+      still = Math.abs(cat.speed) < 0.15 ? still + dt : 0;
       // A cat that has sat a while (not one that has only just stopped).
-      const settled = sitFor > (ctx.sunset ? 3 : 10);
-      let hover = WISP.float;
+      const longSit = sitFor > (ctx.sunset ? 3 : 10);
       let rest = 0.6 + 0.4 * (ctx.night ?? 0);
-      speedCap = 6;
-      let stiff = 1;
+      let style = MOTION[mode] ?? MOTION.greet;
+      // Drawn back toward the cat while leading (0 … 1), and settled at the perch.
+      let back = 0;
+      let waiting = 0;
 
       // Things that interrupt whatever it is doing.
       const free = !BUSY.has(mode);
@@ -317,15 +386,14 @@ export function createWispMind({ seed = 1, obstacles = null, surface = groundHei
       }
       const ignored = target && clock - bestAt > WISP.patience;
 
+      const ran = mode;
       switch (mode) {
         case "greet": {
           // Comes to the cat, loops round it once, then sets off.
           orbit += dt * 2.4;
-          const r = 1.3;
-          goal.x = cat.x + Math.sin(orbit) * r;
-          goal.z = cat.z + Math.cos(orbit) * r;
+          goal.x = cat.x + Math.sin(orbit) * 1.3;
+          goal.z = cat.z + Math.cos(orbit) * 1.3;
           goal.y = catY + 0.7;
-          speedCap = 5;
           if (since() > 2.4) set(target ? "lead" : "company");
           break;
         }
@@ -334,7 +402,7 @@ export function createWispMind({ seed = 1, obstacles = null, surface = groundHei
             set("company");
             break;
           }
-          if (settled) {
+          if (longSit) {
             set(ctx.sunset ? "sunset" : "circle");
             break;
           }
@@ -351,7 +419,7 @@ export function createWispMind({ seed = 1, obstacles = null, surface = groundHei
             goal.x = cat.x - Math.sin(cat.heading) * 1.1 + Math.cos(cat.heading) * 0.5;
             goal.z = cat.z - Math.cos(cat.heading) * 1.1 - Math.sin(cat.heading) * 0.5;
             goal.y = catY + 0.45;
-            speedCap = 3;
+            style = MOTION.pinned;
             perch.set = false;
             break;
           }
@@ -361,16 +429,16 @@ export function createWispMind({ seed = 1, obstacles = null, surface = groundHei
           const toPerch = perch.set ? Math.hypot(perch.x - cat.x, perch.z - cat.z) : Infinity;
           // (With a route, the perch may stand off the straight line on purpose.)
           const perchToTarget = perch.set && !route ? Math.hypot(target.x - perch.x, target.z - perch.z) : -Infinity;
-          // Nearly there (or as near as the way goes): wait over the keepsake.
           const routeEnd = route ? Math.hypot(route[route.length - 2] - cat.x, route[route.length - 1] - cat.z) : Infinity;
+          let high = 0;
           if (toTarget < 9 || (routeEnd < 3 && toTarget < 16)) {
-            // Nearly there: wait over the keepsake itself.
+            // Nearly there (or as near as the way goes): wait over the keepsake itself.
             perch.x = target.x;
             perch.z = target.z;
             perch.set = true;
-            hover = WISP.wait + 0.6;
+            high = WISP.wait + 0.6;
           } else if (!perch.set || toPerch < WISP.near + (hopLength - WISP.hop) * 0.4 || (running && toPerch < WISP.near + 3) || perchToTarget > toTarget + 2) {
-            // The cat has caught up (or the perch is behind it): flit on.
+            // The cat has caught up (or the perch is behind it): on to the next.
             choosePerch(cat, target, hopLength, 0);
             flare = Math.max(flare, 0.12);
           } else if (clock - perchBestAt > 6 && clock - tryingAt < 2 && toPerch > WISP.near) {
@@ -387,48 +455,35 @@ export function createWispMind({ seed = 1, obstacles = null, surface = groundHei
             perchBest = nowToPerch;
             perchBestAt = clock;
           }
-          // Waiting: bob, fidget, sometimes hide in the grass and pop out.
-          const waiting = Math.hypot(body.x - perch.x, body.z - perch.z) < 1.2;
           goal.x = perch.x;
           goal.z = perch.z;
           // Over the scrub and bushes inland it waits higher, where it shows.
-          goal.y = surface(perch.x, perch.z) + (hover === WISP.float ? (shoreDistance(perch.x, perch.z) > 7 ? WISP.waitHigh : WISP.wait) : hover);
+          goal.y = surface(perch.x, perch.z) + (high || (shoreDistance(perch.x, perch.z) > 7 ? WISP.waitHigh : WISP.wait));
           // (It keeps ahead of a running cat, but does not dart about: it
           // is leading, not playing.)
-          speedCap = running ? 10 : 7;
-          if (waiting) {
-            fidgetAround(dt, 0.7);
-            goal.x += fidget.x;
-            goal.y += fidget.y;
-            goal.z += fidget.z;
-            // "Come on": while the cat stands still, now and then a quick
-            // swoop toward it and back again.
-            beckon = Math.abs(cat.speed) < 0.15 ? beckon + dt : 0;
-            if (beckon > 4) {
-              const swoop = Math.max(0, Math.sin((beckon - 4) * 0.8)) ** 6;
-              const bx = cat.x - perch.x;
-              const bz = cat.z - perch.z;
-              const bd = Math.hypot(bx, bz) || 1;
-              goal.x += (bx / bd) * swoop * Math.min(2.2, bd * 0.4);
-              goal.z += (bz / bd) * swoop * Math.min(2.2, bd * 0.4);
-              goal.y += swoop * 0.5;
-              if (swoop > 0.5) stiff = 2.2;
-            }
-            // Far off, a slow brightening now and then, so it can be found.
-            if (nowToPerch > 6) flare = Math.max(flare, 0.3 * Math.max(0, Math.sin(clock * 1.1 + phase[2])) ** 14);
+          style = running ? MOTION.leadRun : MOTION.lead;
+          // Settled at the perch: it drifts about there. A cat that stands
+          // still a while: it drifts back toward it, slowly, hangs a moment
+          // and goes back ("come on"), every nine seconds.
+          const there = Math.hypot(body.x - perch.x, body.z - perch.z);
+          waiting = there < 1.6 ? 1 : there > 3 ? 0 : -1;
+          if (still > 4) {
+            const s = ((still - 4) % 9) / 5;
+            back = s < 1 ? Math.sin(Math.PI * s) ** 2 : 0;
           }
+          // Far off, a slow brightening now and then, so it can be found.
+          if (settled > 0.5 && nowToPerch > 6) flare = Math.max(flare, 0.3 * Math.max(0, Math.sin(clock * 1.1 + phase[2])) ** 14);
           break;
         }
         case "fetch": {
           // Back to the cat, a loop round it, then lead again.
           orbit += dt * 2.6;
           const d = Math.hypot(body.x - cat.x, body.z - cat.z);
-          const r = d < 2.2 ? 1.1 : 0;
+          const r = 1.1 * smooth(3.2, 1.8, d);
           goal.x = cat.x + Math.sin(orbit) * r;
           goal.z = cat.z + Math.cos(orbit) * r;
           goal.y = catY + 0.75;
-          speedCap = 9;
-          if ((r > 0 && since() > 2.2) || since() > 8) {
+          if ((d < 2.2 && since() > 2.2) || since() > 8) {
             perch.set = false;
             set(target ? "lead" : "company");
           }
@@ -438,20 +493,15 @@ export function createWispMind({ seed = 1, obstacles = null, surface = groundHei
           // Nothing to lead to, or the cat would rather wander: stays near,
           // a little to one side and ahead, and now and then tugs toward
           // where it wants to go.
-          if (settled) {
+          if (longSit) {
             set(ctx.sunset ? "sunset" : "circle");
             break;
           }
-          const side = Math.sin(clock * 0.21 + phase[1]) > 0 ? 1 : -1;
-          const a = cat.heading + side * 0.9;
+          // (It changes sides now and then, gliding round, not jumping.)
+          const a = cat.heading + 0.9 * Math.tanh(4 * Math.sin(clock * 0.21 + phase[1]));
           goal.x = cat.x + Math.sin(a) * 1.8;
           goal.z = cat.z + Math.cos(a) * 1.8;
           goal.y = catY + 0.85;
-          fidgetAround(dt, 0.5);
-          goal.x += fidget.x;
-          goal.y += fidget.y;
-          goal.z += fidget.z;
-          speedCap = 5;
           rest *= target ? 0.75 : 0.85;
           if (target && clock - lastTug > 22) {
             lastTug = clock;
@@ -467,7 +517,7 @@ export function createWispMind({ seed = 1, obstacles = null, surface = groundHei
         case "tug": {
           // A few metres along the way to the keepsake and a pause there;
           // if the cat comes too, lead on from there, else back to it.
-          if (since() < 0.05 && target) {
+          if (fresh === "tug" && target) {
             choosePerch(cat, target, 4.5, 0);
             tugFrom.x = cat.x;
             tugFrom.z = cat.z;
@@ -476,7 +526,6 @@ export function createWispMind({ seed = 1, obstacles = null, surface = groundHei
           goal.x = out ? perch.x : cat.x + Math.sin(cat.heading + 0.9) * 1.6;
           goal.z = out ? perch.z : cat.z + Math.cos(cat.heading + 0.9) * 1.6;
           goal.y = surface(goal.x, goal.z) + (out ? WISP.wait : 0.85);
-          speedCap = 6;
           const followed = target && Math.hypot(cat.x - tugFrom.x, cat.z - tugFrom.z) > 2 && Math.hypot(perch.x - cat.x, perch.z - cat.z) < Math.hypot(perch.x - tugFrom.x, perch.z - tugFrom.z);
           if (followed) {
             best = toTarget;
@@ -500,7 +549,6 @@ export function createWispMind({ seed = 1, obstacles = null, surface = groundHei
           goal.x = cat.x + Math.sin(orbit) * 0.85;
           goal.z = cat.z + Math.cos(orbit) * 0.85;
           goal.y = catY + 0.5 + Math.sin(orbit * 2) * 0.08;
-          speedCap = 3;
           // Now and then, a gentle "this way" while the cat sits on.
           if (target && since() > 9 && clock - lastTug > 24) {
             lastTug = clock;
@@ -515,51 +563,11 @@ export function createWispMind({ seed = 1, obstacles = null, surface = groundHei
             break;
           }
           const a = cat.heading + 1.4;
-          goal.x = cat.x + Math.sin(a) * 0.55;
-          goal.z = cat.z + Math.cos(a) * 0.55;
-          goal.y = catY + 0.22 + Math.sin(clock * 0.8) * 0.03;
-          speedCap = 1.5;
+          goal.x = cat.x + Math.sin(a) * 0.62;
+          goal.z = cat.z + Math.cos(a) * 0.62;
+          goal.y = catY + 0.24 + Math.sin(clock * 0.8) * 0.03;
           rest *= 0.8;
           break;
-        }
-        case "fall": {
-          // Out of the sky, faster and faster (placed, not steered: a
-          // falling star does not wander), bright, and into the sand.
-          const f = Math.min(1, since() / fallen.seconds);
-          const e = fallen.speed < 1 ? f * f * (3 - 2 * f) : fallen.eye ? f : f * f;
-          if (fallen.eye) alongSight(fallen.eye, fallen.from, fallen.to, e, body);
-          else {
-            body.x = fallen.from.x + (fallen.to.x - fallen.from.x) * e;
-            body.y = fallen.from.y + (fallen.to.y - fallen.from.y) * e;
-            body.z = fallen.from.z + (fallen.to.z - fallen.from.z) * e;
-          }
-          vel.x = vel.y = vel.z = 0;
-          flare = fallen.speed < 1 ? 0.3 : 1.6 + 1.6 * f;
-          if (f >= 1) {
-            if (fallen.speed < 1) set("company");
-            else {
-              landedAt = clock;
-              visible = false;
-              glow = 0;
-              flare = 0;
-              set("landed");
-            }
-          }
-          return finish(dt, ctx, rest, true);
-        }
-        case "landed": {
-          // A moment of nothing but the sea; then it lifts out of the sand.
-          if (since() > WISP.landed) {
-            visible = true;
-            body.y = surface(body.x, body.z) + 0.05;
-            climb.x = body.x;
-            climb.z = body.z;
-            climb.from = 0.05;
-            climb.height = WISP.reach[0];
-            climb.stay = false;
-            set("rise");
-          }
-          return finish(dt, ctx, 0, true);
         }
         case "rise":
         case "reach": {
@@ -569,18 +577,16 @@ export function createWispMind({ seed = 1, obstacles = null, surface = groundHei
           const up = mode === "rise" ? 1.6 : 2.2;
           const hang = 0.6;
           const sink = 2.5;
-          const ground = surface(climb.x, climb.z);
           const top = climb.height;
-          const low = Math.max(WISP.wait, 0.9);
           let h;
           if (t < up) h = climb.from + (top - climb.from) * easeOut(t / up);
           else if (t < up + hang || climb.stay) h = top;
-          else h = top + (low - top) * easeInOut(Math.min(1, (t - up - hang) / sink));
-          goal.x = climb.x + Math.sin(t * 7.3) * 0.08 * (1 - Math.min(1, t / up));
-          goal.z = climb.z + Math.cos(t * 6.1) * 0.08 * (1 - Math.min(1, t / up));
-          goal.y = ground + h;
-          speedCap = 9;
-          stiff = 3;
+          else h = top + (WISP.wait - top) * easeInOut(Math.min(1, (t - up - hang) / sink));
+          const wobble = 0.1 * (1 - Math.min(1, t / up));
+          goal.x = climb.x + Math.sin(t * 4.3) * wobble;
+          goal.z = climb.z + Math.cos(t * 3.7) * wobble;
+          goal.y = surface(climb.x, climb.z) + h;
+          style = MOTION.rise;
           rest = 0.75 + 0.35 * Math.min(1, h / 12);
           if (climb.stay && t > up + hang) set("aloft");
           else if (!climb.stay && t > up + hang + sink) set(target ? "lead" : "company");
@@ -590,47 +596,24 @@ export function createWispMind({ seed = 1, obstacles = null, surface = groundHei
           // Every light lit: it stays up, high over the island, drifting to
           // the summit where it will go home from. Seen from anywhere.
           const s = mind.summit ?? target;
-          if (s) {
-            const dx = s.x - body.x;
-            const dz = s.z - body.z;
-            const d = Math.hypot(dx, dz);
-            const step = d > 1 ? 1 / d : 0;
-            goal.x = body.x + dx * step * 1.5;
-            goal.z = body.z + dz * step * 1.5;
-          } else {
-            goal.x = body.x;
-            goal.z = body.z;
-          }
+          const dx = s ? s.x - body.x : 0;
+          const dz = s ? s.z - body.z : 0;
+          const d = Math.hypot(dx, dz);
+          const step = d > 1 ? 1.5 / d : 0;
+          goal.x = body.x + dx * step;
+          goal.z = body.z + dz * step;
           goal.y = Math.max(surface(goal.x, goal.z), 0) + WISP.reach[WISP.reach.length - 1];
-          speedCap = 1;
           rest = 1.15;
           break;
-        }
-        case "script": {
-          const p = script?.(dt, clock);
-          if (!p) {
-            script = null;
-            set(scriptThen);
-            break;
-          }
-          body.x = p.x;
-          body.y = p.y;
-          body.z = p.z;
-          vel.x = vel.y = vel.z = 0;
-          if (Number.isFinite(p.flare)) flare = p.flare;
-          return finish(dt, ctx, p.glow ?? 1, true, p.calm ?? 0.4);
         }
         case "answer": {
           // Meowed at: comes straight to the cat's face, brightens, loops
           // round its head, and goes back to what it was doing.
           orbit += dt * 4;
-          const near = Math.hypot(body.x - cat.x, body.z - cat.z) < 1.6;
-          const r = near ? 0.7 : 0;
+          const r = 0.7 * smooth(2.4, 1.2, Math.hypot(body.x - cat.x, body.z - cat.z));
           goal.x = cat.x + Math.sin(orbit) * r;
           goal.z = cat.z + Math.cos(orbit) * r;
           goal.y = catY + 0.6;
-          speedCap = 12;
-          stiff = 2;
           if (since() > 2.6) set(previous === "hidden" ? "lead" : previous);
           break;
         }
@@ -644,7 +627,6 @@ export function createWispMind({ seed = 1, obstacles = null, surface = groundHei
           goal.x = it.x;
           goal.z = it.z;
           goal.y = (Number.isFinite(it.y) ? it.y : surface(it.x, it.z)) + 1.4;
-          speedCap = 6;
           break;
         }
         case "gaze": {
@@ -653,106 +635,334 @@ export function createWispMind({ seed = 1, obstacles = null, surface = groundHei
             set(previous);
             break;
           }
-          if (since() < 0.05) {
-            goal.x = body.x;
-            goal.z = body.z;
-            goal.y = body.y + 1.1;
-          }
-          speedCap = 2;
+          if (fresh === "gaze") Object.assign(gazeAt, { x: body.x, y: body.y + 1.1, z: body.z });
+          Object.assign(goal, gazeAt);
           rest *= 1.25;
           break;
         }
         case "dive": {
           // Up over the keepsake, then a plunge into it; gone a moment, then
-          // out again carrying its gift (thread.js times the rest by `stage`).
+          // out again carrying its gift (journey.js times the rest by `stage`).
           const t = clock - dive.at;
           goal.x = dive.x;
           goal.z = dive.z;
           if (stage === "approach") {
             goal.y = dive.y + 2.6;
-            speedCap = 30;
-            stiff = 3;
             rest = 1.1;
             if ((t > 0.6 && Math.hypot(body.x - goal.x, body.y - goal.y, body.z - goal.z) < 0.8) || t > 3) setStage("plunge");
           } else if (stage === "plunge") {
             goal.y = dive.y;
-            speedCap = 14;
-            stiff = 4;
             rest = 1.6;
             if (clock - stageAt > 0.45) setStage("gone");
           } else if (stage === "gone") {
             goal.y = dive.y;
             rest = 0;
-            speedCap = 1;
             if (clock - stageAt > 2.1) {
               setStage("emerge");
               flare = 1.2;
             }
           } else {
             goal.y = dive.y + 1.8;
-            speedCap = 3;
             rest = 1.4;
           }
+          style = MOTION[stage];
           break;
         }
         default:
           break;
       }
-
-      // Steer: a velocity toward the goal, capped, approached smoothly (it
-      // turns in arcs, overshoots a little, and settles).
-      const gx = goal.x - body.x;
-      const gy = goal.y - body.y;
-      const gz = goal.z - body.z;
-      const gd = Math.hypot(gx, gy, gz);
-      const want = Math.min(speedCap, gd * 2.2 * stiff);
-      const k = gd > 1e-5 ? want / gd : 0;
-      const accel = Math.min(1, dt * 5 * stiff);
-      vel.x += (gx * k - vel.x) * accel;
-      vel.y += (gy * k - vel.y) * accel;
-      vel.z += (gz * k - vel.z) * accel;
-      body.x += vel.x * dt;
-      body.y += vel.y * dt;
-      body.z += vel.z * dt;
-      if (mode !== "aloft") collide();
-      return finish(dt, ctx, rest, false, mode === "sunset" ? 0.25 : mode === "dive" ? 0.4 : 1);
+      if (fresh === ran) fresh = null;
+      // Settling and looking back ease in and out (never a step).
+      if (waiting >= 0) settled += (waiting - settled) * (1 - Math.exp(-dt * 1.5));
+      lookBack += (back * settled - lookBack) * (1 - Math.exp(-dt * 2));
+      if (lookBack > 1e-3) {
+        const bx = cat.x - goal.x;
+        const bz = cat.z - goal.z;
+        const bd = Math.hypot(bx, bz) || 1;
+        const reachBack = Math.min(1.8, bd * 0.3) * lookBack;
+        goal.x += (bx / bd) * reachBack;
+        goal.z += (bz / bd) * reachBack;
+        goal.y += 0.25 * lookBack;
+      }
+      steer(dt, cat, catY, style, settled * 0.35);
+      return glowing(dt, ctx, rest, false);
     },
     // Distance from the wisp to (x, z), for tests and the thread.
     distanceTo(x, z) {
-      return Math.hypot(out.x - x, out.z - z);
+      return Math.hypot(body.x - x, body.z - z);
     },
-    // Line of sight from (x, y, z) to the wisp, past trunks.
+    // Line of sight from (x, z) to the wisp, past trunks.
     seenFrom(x, z) {
-      return grid.clearLine(x, z, out.x, out.z);
+      return grid.clearLine(x, z, body.x, body.z);
     },
   };
 
-  // The rendered point and its glow, after the body has moved (steered, or
-  // `placed` by a scripted flight): flutter, small, uneven, alive (`calm`
-  // scales it); glow steady by day, more at night, a little brighter with
-  // each light lit; flares decay.
-  function finish(dt, ctx, rest, placed, calm = 1) {
-    const speed = placed ? 0 : Math.hypot(vel.x, vel.z);
-    const amp = (0.09 + Math.min(0.08, speed * 0.012)) * calm;
-    out.x = body.x + (Math.sin(clock * 1.31 + phase[0]) + 0.5 * Math.sin(clock * 3.7 + phase[2])) * amp;
-    out.y = body.y + (Math.sin(clock * 1.73 + phase[1]) + 0.4 * Math.sin(clock * 5.3 + phase[3])) * amp * 0.8;
-    out.z = body.z + (Math.cos(clock * 1.13 + phase[2]) + 0.5 * Math.sin(clock * 4.1 + phase[0])) * amp;
-    if (!placed) {
-      const floor = surface(out.x, out.z) + 0.12;
-      if (out.y < floor) out.y = floor;
+  // The placed modes: the fall, the beat after it, a scripted flight. The
+  // body goes where it is put; its velocity is what that move implies (so
+  // steering, when it takes over, carries on from it).
+  function placed(dt, ctx) {
+    let rest = 0;
+    let calm = 0;
+    let x = body.x;
+    let y = body.y;
+    let z = body.z;
+    if (mode === "fall") {
+      // Out of the sky, faster and faster (a falling star does not
+      // wander), bright, and into the sand.
+      const f = Math.min(1, since() / fallen.seconds);
+      const e = fallen.speed < 1 ? f * f * (3 - 2 * f) : fallen.eye ? f : f * f;
+      const p = { x: 0, y: 0, z: 0 };
+      if (fallen.eye) alongSight(fallen.eye, fallen.from, fallen.to, e, p);
+      else for (const k of ["x", "y", "z"]) p[k] = fallen.from[k] + (fallen.to[k] - fallen.from[k]) * e;
+      ({ x, y, z } = p);
+      rest = 0.6 + 0.4 * (ctx.night ?? 0);
+      flare = fallen.speed < 1 ? 0.3 : 1.6 + 1.6 * f;
+      if (f >= 1) {
+        if (fallen.speed < 1) set("company");
+        else {
+          landedAt = clock;
+          visible = false;
+          glow = 0;
+          flare = 0;
+          set("landed");
+        }
+      }
+    } else if (mode === "landed") {
+      // A moment of nothing but the sea; then it lifts out of the sand.
+      if (since() > WISP.landed) {
+        visible = true;
+        jump(body.x, surface(body.x, body.z) + 0.05, body.z);
+        Object.assign(climb, { x: body.x, z: body.z, from: 0.05, height: WISP.reach[0], stay: false });
+        set("rise");
+      }
+      return glowing(dt, ctx, 0, true);
+    } else if (mode === "script") {
+      const p = script?.(dt, clock);
+      if (!p) {
+        script = null;
+        set(scriptThen);
+        return glowing(dt, ctx, glow, true);
+      }
+      ({ x, y, z } = p);
+      if (Number.isFinite(p.flare)) flare = p.flare;
+      rest = p.glow ?? 1;
+      calm = p.calm ?? 0.4;
     }
+    // A scripted light still drifts a little (`calm`, 0 … 1).
+    const d = drift(clock);
+    x += d.x * 0.09 * calm;
+    y += d.y * 0.09 * calm;
+    z += d.z * 0.09 * calm;
+    // (Its velocity is what the move implies, unless it was a leap.)
+    const step = Math.hypot(x - body.x, y - body.y, z - body.z);
+    put(x, y, z, body, dt > 0 && step < 3 ? 1 / dt : 0);
+    return glowing(dt, ctx, rest, true);
+  }
+
+  // The one integrator. `style` (MOTION) is eased into `feel`; the goal is
+  // eased into the aim with the drift laid on; the body is pursued toward
+  // the aim (its desired velocity the most that can still stop in time,
+  // its acceleration bounded); the fields push it out of things.
+  function steer(dt, cat, catY, style, extraDrift) {
+    const ease = 1 - Math.exp(-dt * 4);
+    for (const key in style) feel[key] += (style[key] - feel[key]) * ease;
+    const life = feel.drift + extraDrift;
+    // Never a goal inside the cat.
+    keepOffCat(goal, cat, catY, CAT.r + BAND.cat);
+    const fields = mode !== "aloft";
+    const into = mode === "dive";
+    // Over a boulder on the way, not through it.
+    if (fields && !into)
+      for (let f = 0.2; f < 0.9; f += 0.2) goal.y = Math.max(goal.y, floorAt(body.x + (goal.x - body.x) * f, body.z + (goal.z - body.z) * f) + 0.3);
+    const steps = Math.max(1, Math.ceil(dt / STEP - 1e-6));
+    const h = dt / steps;
+    const w = feel.aim;
+    const gain = 4 * feel.response;
+    for (let s = 1; s <= steps; s++) {
+      const d = drift(clock - dt + s * h);
+      // The aim: critically damped onto the goal, so a goal that jumps (a
+      // new perch, a new mode) bends its path, never kinks it.
+      aimVel.x += (w * w * (goal.x + d.x * life - aim.x) - 2 * w * aimVel.x) * h;
+      aimVel.y += (w * w * (goal.y + d.y * life * 0.6 - aim.y) - 2 * w * aimVel.y) * h;
+      aimVel.z += (w * w * (goal.z + d.z * life - aim.z) - 2 * w * aimVel.z) * h;
+      aim.x += aimVel.x * h;
+      aim.y += aimVel.y * h;
+      aim.z += aimVel.z * h;
+      const dx = aim.x - body.x;
+      const dy = aim.y - body.y;
+      const dz = aim.z - body.z;
+      const dist = Math.hypot(dx, dy, dz);
+      const want = Math.min(feel.pace, Math.sqrt(1.6 * feel.accel * dist), feel.response * dist);
+      const k = dist > 1e-6 ? want / dist : 0;
+      let ax = (dx * k - vel.x) * gain;
+      let ay = (dy * k - vel.y) * gain;
+      let az = (dz * k - vel.z) * gain;
+      const a = Math.hypot(ax, ay, az);
+      if (a > feel.accel) {
+        const c = feel.accel / a;
+        ax *= c;
+        ay *= c;
+        az *= c;
+      }
+      push.x = ax;
+      push.y = ay;
+      push.z = az;
+      if (fields) {
+        groundField(into, h);
+        if (!into) {
+          trunkField();
+          solidField();
+        }
+        catField(cat, catY);
+      }
+      vel.x += push.x * h;
+      vel.y += push.y * h;
+      vel.z += push.z * h;
+      body.x += vel.x * h;
+      body.y += vel.y * h;
+      body.z += vel.z * h;
+      if (fields) stops(into);
+    }
+  }
+
+  // Each field adds to `push` (m/s²): a spring pressing outward in its
+  // band, and a damper taking out the speed into it.
+  const push = { x: 0, y: 0, z: 0 };
+  function field(nx, ny, nz, depth, band, strength) {
+    if (depth <= 0) return;
+    const w = Math.min(1.5, depth / band);
+    const into = Math.min(0, vel.x * nx + vel.y * ny + vel.z * nz);
+    const p = strength * w - into * 8 * Math.min(1, w);
+    push.x += nx * p;
+    push.y += ny * p;
+    push.z += nz * p;
+  }
+  // The ground, the rocks and the sea (a little ahead too, where it is
+  // going), felt over a tenth of a second: a boulder's edge is a step in
+  // the surface, and must not be a step in the push.
+  let floorFelt = NaN;
+  function groundField(into, h) {
+    const lift = into ? 0.06 : 0.1;
+    const ahead = Math.max(floorAt(body.x, body.z), floorAt(body.x + vel.x * 0.25, body.z + vel.z * 0.25));
+    floorFelt = Number.isFinite(floorFelt) && Math.abs(ahead - floorFelt) < 3 ? floorFelt + (ahead - floorFelt) * (1 - Math.exp(-h * 10)) : ahead;
+    field(0, 1, 0, floorFelt + lift + BAND.ground - body.y, BAND.ground, PUSH.ground);
+  }
+  // A trunk is solid up to its top, rounded over it: the distance from the
+  // body to its axis (and the way out, in `normal`), less its clearance.
+  function trunkGap(t) {
+    const dx = body.x - t.x;
+    const dy = Math.max(0, body.y - t.top);
+    const dz = body.z - t.z;
+    const d = Math.hypot(dx, dy, dz);
+    if (d > 1e-4) Object.assign(normal, { x: dx / d, y: dy / d, z: dz / d });
+    else Object.assign(normal, { x: 1, y: 0, z: 0 });
+    return d - t.r - WISP.clear;
+  }
+  function trunkField() {
+    for (const t of grid.trunksAt(body.x, body.z)) {
+      const gap = trunkGap(t);
+      field(normal.x, normal.y, normal.z, BAND.trunk - gap, BAND.trunk, PUSH.trunk);
+    }
+  }
+  function solidField() {
+    const d = solids.distance(body.x, body.y, body.z, BAND.solid + 0.2);
+    if (d >= BAND.solid) return;
+    const n = solidNormal();
+    field(n.x, n.y, n.z, BAND.solid - d, BAND.solid, PUSH.solid);
+  }
+  const normal = { x: 0, y: 1, z: 0 };
+  // Out along n by `depth`, losing the speed into it.
+  function shove(n, depth) {
+    body.x += n.x * depth;
+    body.y += n.y * depth;
+    body.z += n.z * depth;
+    const along = vel.x * n.x + vel.y * n.y + vel.z * n.z;
+    if (along < 0) {
+      vel.x -= n.x * along;
+      vel.y -= n.y * along;
+      vel.z -= n.z * along;
+    }
+  }
+  function solidNormal() {
+    const p = solids.hit.prim;
+    const e = 0.04;
+    const nx = primitiveDistance(p, body.x + e, body.y, body.z) - primitiveDistance(p, body.x - e, body.y, body.z);
+    const ny = primitiveDistance(p, body.x, body.y + e, body.z) - primitiveDistance(p, body.x, body.y - e, body.z);
+    const nz = primitiveDistance(p, body.x, body.y, body.z + e) - primitiveDistance(p, body.x, body.y, body.z - e);
+    const l = Math.hypot(nx, ny, nz);
+    if (l > 1e-6) Object.assign(normal, { x: nx / l, y: ny / l, z: nz / l });
+    else Object.assign(normal, { x: 0, y: 1, z: 0 });
+    return normal;
+  }
+  // The cat stands on the ground: a column rounded over its back, so the
+  // light goes round it or over it, never under it.
+  function catField(cat, catY) {
+    const dx = body.x - cat.x;
+    const dy = Math.max(0, body.y - (catY + CAT.y));
+    const dz = body.z - cat.z;
+    const d = Math.hypot(dx, dy, dz) || 1e-4;
+    field(dx / d, dy / d, dz / d, CAT.r + BAND.cat - d, BAND.cat, PUSH.cat);
+  }
+  // Behind the fields, hard stops: never inside a trunk, a solid, below the
+  // ground or past the swim limit.
+  function stops(into) {
+    if (!into) {
+      for (const t of grid.trunksAt(body.x, body.z)) {
+        const gap = trunkGap(t);
+        if (gap < 0) shove(normal, -gap);
+      }
+      const d = solids.distance(body.x, body.y, body.z, 0.3);
+      if (d < 0.05) shove(solidNormal(), 0.05 - d);
+    }
+    const p = keepInside(body.x, body.z);
+    body.x = p.x;
+    body.z = p.z;
+    const floor = floorAt(body.x, body.z) + (into ? 0.03 : 0.05);
+    if (body.y < floor) {
+      body.y = floor;
+      if (vel.y < 0) vel.y = 0;
+    }
+  }
+  // The ground, a boulder's top, or a little over the sea.
+  function floorAt(x, z) {
+    return Math.max(surface(x, z), shoreDistance(x, z) < 0 ? 0.35 : -Infinity);
+  }
+  function keepOffCat(p, cat, catY, r) {
+    const dx = p.x - cat.x;
+    const dy = Math.max(0, p.y - (catY + CAT.y));
+    const dz = p.z - cat.z;
+    const d = Math.hypot(dx, dy, dz);
+    if (d >= r) return;
+    // (Right on it: over its head.)
+    const k = d > 1e-3 ? r / d : 0;
+    p.x = cat.x + dx * k;
+    p.y = catY + CAT.y + (d > 1e-3 ? dy * k : r);
+    p.z = cat.z + dz * k;
+  }
+
+  // Its idle life: a slow wander about the aim (unit-ish, under 0.3 Hz).
+  const wander = { x: 0, y: 0, z: 0 };
+  function drift(t) {
+    wander.x = 0.6 * Math.sin(t * 1.31 + phase[0]) + 0.4 * Math.sin(t * 0.53 + phase[2]);
+    wander.y = 0.5 * Math.sin(t * 1.73 + phase[1]) + 0.5 * Math.sin(t * 0.71 + phase[3]);
+    wander.z = 0.6 * Math.cos(t * 1.13 + phase[2]) + 0.4 * Math.sin(t * 0.47 + phase[0]);
+    return wander;
+  }
+
+  // Its glow: steady by day, more at night, a little brighter with each
+  // light lit; flares decay.
+  function glowing(dt, ctx, rest, isPlaced) {
     flare *= Math.exp(-dt * 1.6);
     const breathe = 1 + 0.06 * Math.sin(clock * 2.1 + phase[3]);
-    const aim = visible ? rest * (1 + 0.03 * (ctx.gifts ?? 0)) * breathe + flare : 0;
-    glow += (aim - glow) * Math.min(1, dt * (rest < 0.2 || placed ? 6 : 3));
+    const want = visible ? rest * (1 + 0.03 * (ctx.gifts ?? 0)) * breathe + flare : 0;
+    glow += (want - glow) * (1 - Math.exp(-dt * (rest < 0.2 || isPlaced ? 6 : 3)));
     return mind;
   }
 
   // A spot hopLength further on from the cat toward the target, clear of
   // trunks and boulders, inside the swim limit, and with nothing between it
-  // and the cat (so it can be seen waiting). Tries a fan of bearings.
-  // Bearings to try, straight on first; a reroute starts wider, on
-  // alternating sides.
+  // and the cat (so it can be seen waiting). Tries a fan of bearings,
+  // straight on first; a reroute starts wider, on alternating sides.
   const FANS = [
     [0, 0.3, -0.3, 0.6, -0.6, 0.9, -0.9],
     [0.7, -0.7, 1.1, -1.1, 1.5, -1.5, 0],
@@ -778,9 +988,7 @@ export function createWispMind({ seed = 1, obstacles = null, surface = groundHei
     for (let pass = 0; pass < 2 && !chosen; pass++)
       for (const turn of fan) {
         const a = base + turn;
-        let x = cat.x + Math.sin(a) * length;
-        let z = cat.z + Math.cos(a) * length;
-        ({ x, z } = keepInside(x, z));
+        let { x, z } = keepInside(cat.x + Math.sin(a) * length, cat.z + Math.cos(a) * length);
         ({ x, z } = clearOf(x, z, 0.6));
         if (!grid.clearLine(cat.x, cat.z, x, z)) continue;
         // The first pass also wants a way a cat can walk.
@@ -817,8 +1025,7 @@ export function createWispMind({ seed = 1, obstacles = null, surface = groundHei
   // The perch: hopLength along the route from the cat, drawn back until the
   // cat can see it. False if there is no such point.
   function perchAlong(cat, hopLength) {
-    const near = nearestOnRoute(cat);
-    routeAt = near.index;
+    routeAt = nearestOnRoute(cat).index;
     const n = route.length / 2;
     let left = hopLength;
     let x = route[routeAt * 2];
@@ -869,26 +1076,12 @@ export function createWispMind({ seed = 1, obstacles = null, surface = groundHei
     return true;
   }
 
-  function fidgetAround(dt, size) {
-    nextFidget -= dt;
-    if (nextFidget <= 0) {
-      nextFidget = 0.9 + random() * 2.2;
-      const a = random() * TAU;
-      const r = size * (0.3 + random() * 0.7);
-      fidget.x = Math.sin(a) * r;
-      fidget.z = Math.cos(a) * r;
-      fidget.y = (random() - 0.35) * size * 0.6;
-    }
-  }
-
   // Inside the swim limit (pulled back toward the island).
   function keepInside(x, z) {
     const inland = shoreDistance(x, z);
-    if (inland >= -reach) {
-      scratch.x = x;
-      scratch.z = z;
-      return scratch;
-    }
+    scratch.x = x;
+    scratch.z = z;
+    if (inland >= -reach) return scratch;
     const dx = ISLAND.x - x;
     const dz = ISLAND.z - z;
     const r = Math.hypot(dx, dz) || 1;
@@ -898,7 +1091,7 @@ export function createWispMind({ seed = 1, obstacles = null, surface = groundHei
     return scratch;
   }
 
-  // Out of any trunk (and, for a place to wait, boulder) circle.
+  // Out of any trunk and boulder circle, for a place to wait.
   function clearOf(x, z, margin) {
     for (let pass = 0; pass < 3; pass++) {
       let moved = false;
@@ -920,40 +1113,16 @@ export function createWispMind({ seed = 1, obstacles = null, surface = groundHei
     return scratch;
   }
 
-  // The body never inside a trunk, below the ground or a boulder's top, or
-  // past the swim limit.
-  function collide() {
-    // (Diving into its keepsake, it goes in.)
-    for (const t of mode === "dive" ? NONE : grid.trunksAt(body.x, body.z)) {
-      const r = t.r + WISP.clear;
-      const dx = body.x - t.x;
-      const dz = body.z - t.z;
-      const d = Math.hypot(dx, dz);
-      if (d >= r || body.y > t.top) continue;
-      const n = d > 1e-4 ? 1 / d : 1;
-      body.x = t.x + (d > 1e-4 ? dx : 1) * n * r;
-      body.z = t.z + (d > 1e-4 ? dz : 0) * n * r;
-      // Slide round it rather than stopping dead.
-      const along = (vel.x * dx + vel.z * dz) * n;
-      if (along < 0) {
-        vel.x -= dx * n * along;
-        vel.z -= dz * n * along;
-      }
-    }
-    const p = keepInside(body.x, body.z);
-    body.x = p.x;
-    body.z = p.z;
-    const floor = Math.max(surface(body.x, body.z), shoreDistance(body.x, body.z) < 0 ? 0.35 : -Infinity) + (mode === "hide" || mode === "dive" ? 0.06 : 0.18);
-    if (body.y < floor) {
-      body.y = floor;
-      if (vel.y < 0) vel.y = 0;
-    }
-  }
-
   return mind;
 }
 
 const easeOut = (t) => 1 - (1 - t) * (1 - t) * (1 - t);
+const easeInOut = (t) => t * t * (3 - 2 * t);
+// 0 at a, 1 at b (either way round), smooth between.
+function smooth(a, b, x) {
+  const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+}
 
 // The point at fraction f from a to b as seen from `eye`: its direction
 // turning evenly (a great circle, as a meteor's head moves) and its
@@ -975,7 +1144,6 @@ function alongSight(eye, a, b, f, out) {
   out.z = eye.z + (ua[2] * ka + ub[2] * kb) * r;
   return out;
 }
-const easeInOut = (t) => t * t * (3 - 2 * t);
 
 function isAnimal(kind) {
   return kind === "penguin" || kind === "seal" || kind === "whale" || kind === "tortoise" || kind === "dassie" || kind === "gull";
