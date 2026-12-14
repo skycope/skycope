@@ -332,7 +332,11 @@ fn ocean(
       + vec3f(0.004, 0.007, 0.014) * night;
     let clear = overcast_sky(table, settings.overcast, settings.rain);
     let grey = dot(clear, vec3f(0.2126, 0.7152, 0.0722));
-    reflection = mix(clear, vec3f(grey) * vec3f(0.95, 0.98, 1.02), settings.overcast * 0.5);
+    // The rain-dark deck the sky pass draws is dimmer than the table's
+    // greyed clear sky: without this the off-screen reflection showed as
+    // pale wedges on the far sea at the frame's edges.
+    reflection = mix(clear, vec3f(grey) * vec3f(0.95, 0.98, 1.02), settings.overcast * 0.5)
+      * (1.0 - 0.42 * settings.overcast * smoothstep(0.3, 8.0, settings.rain));
   }
   if (seen > 0.0) {
     // Blur grows with sub-pixel roughness: a calm sea mirrors clouds sharply,

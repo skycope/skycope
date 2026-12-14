@@ -87,7 +87,7 @@ export const BUDGET = {
 // Every layer's render size, decided here and nowhere else. `viewport` is
 // the CSS size and device pixel ratio; `reveal` (a fraction) renders every
 // layer on one coarse grid; `photo` ([w, h]) is a still's size.
-export function renderSizes({ unified = false, width, height, dpr = 1, light = false, reveal = 1, photo = null }, settings) {
+export function renderSizes({ unified = false, width, height, dpr = 1, light = false, reveal = 1, photo = null, grid = null }, settings) {
   const budget = light ? BUDGET.light : BUDGET.desktop;
   const css = Math.max(1, width * height);
   const size = (scale) => [Math.max(1, Math.round(width * scale)), Math.max(1, Math.round(height * scale))];
@@ -107,6 +107,9 @@ export function renderSizes({ unified = false, width, height, dpr = 1, light = f
   // Four samples per desktop pixel. Treat seaScale as an area fraction
   // here to limit shifts in silhouette sharpness when under load.
   if (unified) {
+    // Experiment (`grid=land`): the shared grid at classic's land size, so
+    // land sharpness matches classic; the sea steps do not move it.
+    if (grid === "land") return { land, sea: land, sky, cloud: half(sky) };
     const shared = size(Math.min(fit, Math.sqrt(budget.seaPixels / css)) * Math.sqrt(settings.seaScale));
     return { land: shared, sea: shared, sky, cloud: half(sky) };
   }
@@ -124,7 +127,16 @@ function half([w, h]) {
 // `still` is true while the camera is at rest. Separate thresholds shed
 // and restore, so it never sits on a boundary flipping.
 export const TUNING = {
-  gpu: { shed: 0.9, restore: 0.6 },
+  // `restoreOnTime`: the restore threshold while delivery intervals are
+  // known and on time. GPU timers read high under vsync (a GPU that is not
+  // pressed clocks down, and other apps' work counts). Measured on an M4:
+  // timers summed to 17 ms on a route whose frames all arrived on time and
+  // whose whole frame cost 11.6 ms unthrottled.
+  gpu: { shed: 0.9, restore: 0.6, restoreOnTime: 0.75 },
+  // A frame this far over its period is late; this share of late frames is
+  // the evidence that the timers are right about an overload.
+  lateFrame: 1.25,
+  lateShare: 0.1,
   // Intervals never fall below the frame period, so restoring can only be
   // tried, with growing patience, while frames are on time.
   interval: { shed: 1.22, restore: 1.06 },
@@ -173,7 +185,7 @@ export function createQualityState(ladder) {
 // One measurement in; the (new) state out. `now` is seconds; `cost` ms;
 // `source` "gpu" or "interval"; `still` the camera at rest. Never mutates
 // `state`.
-export function stepQuality(state, { now, cost, source, still = false, frameMs = 0 }) {
+export function stepQuality(state, { now, cost, source, still = false, frameMs }) {
   if (state.pinned || !(cost > 0) || !Number.isFinite(cost)) return state;
   const s = { ...state };
   if (source !== s.source) {
@@ -197,21 +209,29 @@ export function stepQuality(state, { now, cost, source, still = false, frameMs =
     const water = frameMs >= period * 2.5 ? s.ladder.findIndex(l => l.seaScale < 1) : -1;
     return change(s, Math.max(s.level + 1, water), now);
   }
+  // Where delivery intervals are known (`frameMs`; 0 while pacing is
+  // deliberately idle), a GPU timer alone does not shed: frames must also be
+  // arriving late. Shedding on the timer alone walked a Mac that never
+  // missed a frame down the whole ladder within a minute.
+  const paced = source === "gpu" && frameMs !== undefined;
+  if (paced && frameMs > 0) s.late = (s.late ?? 0) + ((frameMs > period * TUNING.lateFrame ? 1 : 0) - (s.late ?? 0)) * k;
+  const onTime = paced && (frameMs === 0 || (s.late ?? 0) < TUNING.lateShare);
   const severe = s.cost > TUNING.severe * period * (source === "interval" ? tune.shed : 1);
-  const over = s.level < s.ladder.length - 1 && s.cost > tune.shed * period;
+  const over = s.level < s.ladder.length - 1 && s.cost > tune.shed * period && !onTime;
   s.over = over ? s.over + dt : 0;
   const since = now - s.changed;
   const patience = severe ? TUNING.shedAfterSevere : still ? TUNING.shedAfterStill : TUNING.shedAfter;
   if (over && s.over >= patience && since >= (severe ? TUNING.dwellSevere : TUNING.dwell)) return change(s, s.level + 1, now);
   const up = s.level - 1;
-  const roomy = s.missed === 0 && up >= 0 && s.cost < tune.restore * (1000 / s.ladder[up].fps);
+  const clean = paced && frameMs > 0 && (s.late ?? 0) < TUNING.lateShare / 5;
+  const roomy = s.missed === 0 && up >= 0 && s.cost < (clean ? tune.restoreOnTime : tune.restore) * (1000 / s.ladder[up].fps);
   s.under = roomy ? s.under + dt : 0;
   if (roomy && !still && s.under >= TUNING.restoreAfter && since >= TUNING.restoreDwell && now >= s.notBefore[up]) return change(s, up, now);
   return s;
 }
 
 function change(s, level, now) {
-  const next = { ...s, level, changed: now, missed: 0, over: 0, under: 0, cost: null, lastSample: undefined };
+  const next = { ...s, level, changed: now, missed: 0, late: 0, over: 0, under: 0, cost: null, lastSample: undefined };
   if (level > s.level && now - s.restoredAt < TUNING.failWindow) {
     // The level just restored could not hold: back off before retrying it.
     const failed = s.level;

@@ -624,7 +624,10 @@ function growTree(root, plant, traits, crowns, random, wood, clusters, fronds) {
   // ending at a line, and a few buttress roots run out and dive under.
   if (!snag || random() < 0.5) {
     const flareTop = root.clone().lerp(spine[1],0.54);
-    branch(wood, root.clone().add(new THREE.Vector3(0, -0.15, 0)), flareTop, trunkRadius * 1.9, bark, trunkRadius);
+    // The flare ends inside the trunk (0.8 of its radius), not flush with
+    // it, so it dives under the bark instead of standing proud as a collar
+    // where its overlap runs on up the stem.
+    branch(wood, root.clone().add(new THREE.Vector3(0, -0.15, 0)), flareTop, trunkRadius * 1.9, bark, trunkRadius * 0.8);
     const roots = 4 + Math.floor(random() * 3);
     for (let r = 0; r < roots; r++) {
       const angle = (r / roots) * Math.PI * 2 + random() * 0.6;

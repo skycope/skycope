@@ -502,9 +502,12 @@ export function animalMesh(parent, geometry, material, count, attributes = {}) {
   mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   mesh.frustumCulled = false;
   mesh.userData.girth = GIRTH[material.userData.faunaKind] ?? 1;
-  // No sun shadows: the map re-renders only when the light or the cat's
+  // No cast sun shadow: the map re-renders only when the light or the cat's
   // anchor moves (landscape.js), so a moving animal's shadow would stay
-  // behind. Contact shadows come from createBlobs.
+  // behind. Contact shadows come from createBlobs. Receiving is free of
+  // that: an animal under a tree or behind a boulder stands in its shade
+  // instead of glowing sunlit there.
+  mesh.receiveShadow = true;
   parent.add(mesh);
   return { mesh, attrs };
 }
@@ -594,7 +597,7 @@ export const WORLD_SCALE = 1.4; // the island is drawn 1.4x life (the cat is CAT
 // and the per-fragment paint, which works in the rest pose, are untouched).
 // The penguin's sculpt displaced 17 litres at life size for a 2–4 kg bird
 // (tests/qa-census.js scaleTable, rule "bulk"): slimmed to a real one's build.
-export const GIRTH = { [faunaKinds.penguin]: 0.78 };
+export const GIRTH = { [faunaKinds.penguin]: 0.74 };
 // One placement helper for every module (no allocation per call).
 const _position = new THREE.Vector3();
 const _quaternion = new THREE.Quaternion();

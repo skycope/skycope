@@ -103,7 +103,7 @@ export function createInstanceWriter(queue) {
 
 // Rasterize into a sampleable HDR target on the same GPUDevice and queue
 // as the sky/ocean graph. No CPU readback or copy between canvas contexts.
-export function createGpuWorld(device, {scene, camera, sun, archipelago, cat, shared, light}, noiseVolume) {
+export function createGpuWorld(device, {scene, camera, sun, archipelago, cat, shared, light, samples: wanted = null}, noiseVolume) {
   const U=GPUBufferUsage, T=GPUTextureUsage;
   const resources=new Set();
   const own=r=>{resources.add(r);return r;};
@@ -117,7 +117,8 @@ export function createGpuWorld(device, {scene, camera, sun, archipelago, cat, sh
   const uniforms=buffer(frame.byteLength,U.UNIFORM);
   const skeleton=buffer(256*64,U.STORAGE);
   const single=buffer(stride*4,U.VERTEX);
-  const samples = light ? 1 : 4;
+  // WebGPU offers 1 or 4 samples only. `wanted` (`?perf&msaa=1`) overrides.
+  const samples = wanted === 1 || wanted === 4 ? wanted : light ? 1 : 4;
   const shadowSize=light?1024:2048;
   const shadow=own(device.createTexture({size:[shadowSize,shadowSize],format:"depth32float",usage:T.RENDER_ATTACHMENT|T.TEXTURE_BINDING})).createView();
   const catShadow = own(device.createTexture({size:[light ? 192 : 384,light ? 192 : 384],format:"depth32float",usage:T.RENDER_ATTACHMENT|T.TEXTURE_BINDING})).createView();
