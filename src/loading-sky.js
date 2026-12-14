@@ -54,7 +54,7 @@ export function driftAfter(stage, reach = 0.85) {
 // terrain is not seeded, so it is the same every visit). Coast metres, and
 // the renderer's azimuth / pitch (tests/loading-screen.test.js holds it to
 // the walker's). main.js passes the real one when the walker exists.
-export const HOME_VIEW = { x: 15.006, y: 1.548, z: 7.373, azimuth: -1.6143121484013354, pitch: -0.19 };
+export const HOME_VIEW = { x: 14.726, y: 1.422, z: 7.629, azimuth: -1.6143121484013354, pitch: -0.19 };
 
 // view.wgsl's lens: forward weighted 0.9 against a unit-high screen.
 const LENS = 0.9;

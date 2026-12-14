@@ -49,11 +49,12 @@ const SWIM_SPRINT = 0.78;
 export const SWIM_LIMIT = 24;
 
 // The follow camera's boom: distance (m) and elevation (rad) the player
-// starts from, and the range the wheel zooms through. (Closer and lower than
-// it was, 3.0 m and 0.32: the cat was a fifth of the screen's height, a small
-// shape in the middle of the landscape; the shot frames its own breadth
-// round that, see FRAMING.)
-export const CAMERA = { distance: 2.6, elevation: 0.27, min: 1.1, max: 8 };
+// starts from, and the range the wheel zooms through. (Closer than it was,
+// 3.0 m: the cat was a fifth of the screen's height, a small shape in the
+// middle of the landscape; the shot frames its own breadth round that, see
+// FRAMING. Not lower: at 0.27 the horizon left the upper third of the frame,
+// tests/loading-screen.test.js.)
+export const CAMERA = { distance: 2.6, elevation: 0.32, min: 1.1, max: 8 };
 // boat: the follow camera's range afloat (distance m, elevation rad).
 export const BOAT_VIEW = { distance: 7.2, elevation: 0.2, min: 4.5, max: 14, low: 0.07, high: 0.7 };
 // Photo mode frees the camera further round, lower, higher and wider.
