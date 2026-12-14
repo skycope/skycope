@@ -117,9 +117,6 @@ export const STEPS = {
 // so that, walking, wet and dry sand land level, grass 2 dB under, rock 6
 // dB under, timber and the deck 1–2 dB over, the boiler 4 dB over.
 
-// The longest a footstep may last (s), for the tests.
-export const STEP_MAX_SECONDS = { default: 0.25, [SURFACE.metal]: 1.4, [SURFACE.timber]: 0.4, [SURFACE.deck]: 0.45 };
-
 const pick = (core, x) => (Array.isArray(x) ? core.rand(x[0], x[1]) : x);
 const pickInt = (core, x) => (Array.isArray(x) ? Math.floor(core.rand(x[0], x[1] + 0.999)) : x ?? 1);
 
@@ -156,24 +153,3 @@ export function playLayers(core, v, layers, { scale = 1, shorten = 1, running = 
   return end;
 }
 
-// A rough spectral centroid of a patch from its layers alone (Hz): each
-// layer's centre weighted by its gain² × length. Good enough to check that
-// surfaces differ before rendering anything.
-export function estimateCentroid(patch) {
-  let a = 0, b = 0;
-  for (const l of patch.layers) {
-    const mid = (x) => (Array.isArray(x) ? (x[0] + x[1]) / 2 : x);
-    let hz;
-    if (l.noise) {
-      const fc = mid(l.f) * (l.to ? Math.sqrt(l.to / mid(l.f)) : 1);
-      hz = l.type === "lowpass" ? fc * 0.55 : l.type === "highpass" ? fc * 1.5 : fc;
-      if (l.noise === "brown" && l.type === "lowpass") hz = fc * 0.35;
-    } else if (l.tone) hz = l.hz;
-    else if (l.modes) hz = l.modes.reduce((s, m) => s + m[0] * m[2], 0) / l.modes.reduce((s, m) => s + m[2], 0);
-    else if (l.bubble) hz = mid(l.bubble) * 1.3;
-    const w = (l.gain ?? 0.01) ** 2 * mid(l.tail ?? 0.05) * (l.chance ?? 1) * mid(l.count ?? 1);
-    a += hz * w;
-    b += w;
-  }
-  return b ? a / b : 0;
-}

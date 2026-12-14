@@ -55,7 +55,6 @@ export const TIDEGLOW = { colour: [0.08, 0.62, 1.0], sandSeconds: 2.5 };
 // magicVariant(source, false) compiles every gift's code out; main.js runs
 // that per pass while magicPasses() says the pass shows no gift, and
 // render-sky.mjs while magicActive() is false.
-export const MAGIC_OVERRIDE_ID = 7301;
 const OVERRIDE = /(@id\(\s*7301\s*\)\s*override\s+\w+\s*:\s*bool\s*=\s*)(true|false)/;
 export function magicVariant(source, awake) {
   const wgsl = typeof source === "string" ? source : source.wgsl;

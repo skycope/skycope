@@ -502,7 +502,6 @@ export function createLapse({ preview, onStart = () => {}, onEnd = () => {} }) {
     stop,
   };
 }
-export const createDawnLapse = createLapse;
 
 function safeStorage() {
   try {
