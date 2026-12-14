@@ -1,3 +1,4 @@
+import { passReport } from "./island-timer.js";
 import {
   clock,
   effect,
@@ -193,7 +194,10 @@ const state = {
 state.sound = createSound({ seed: state.seed, perf: PERF });
 
 // `?perf` QA exposes live state, e.g. to aim the camera at the sun.
-if (PERF) window.skycope = state;
+if (PERF) {
+  window.skycope = state;
+  state.passReport = () => passReport(state.landscape?.native?.timings, state.atmosphereTimings);
+}
 if (PERF) state.stability = stabilityLog;
 // waking: `?perf` QA, skycope.waking.freeze(gift, age) / play(gift) / clear().
 if (PERF) state.waking = createWakingQA(state);
@@ -829,6 +833,11 @@ async function startAtmosphere() {
     let total = 0;
     for (const name in results) total += results[name];
     state.gpuMs = total;
+    if (PERF) {
+      const samples = state.atmosphereTimings ??= [];
+      if (samples.length >= 240) samples.shift();
+      samples.push({ ...results });
+    }
   });
   const timedPass = (name, output) => (spans ? { target: output, timer: spans[name] } : output);
   // The scattering table is in world directions. Only the astronomical

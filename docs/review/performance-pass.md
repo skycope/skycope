@@ -49,3 +49,16 @@ Halving width saves 12.4% of triangles while adding 72.4% more calls. Doubling w
 ### Ready-to-run branch
 
 `perf/wake-bounds-14` at `9ac5510` builds on `eae6945`. Run `WAKE_COST=1 node --test tests/wake-perf.test.js tests/coastal.test.js`. Seven boxes cost 112 bytes per active upload. The steady-swim model evaluated 132,188 of 479,976 and 157,212 of 797,580 segment visits at 0.5 and 0.78 m/s. Shader branch divergence and the added lookups remain unmeasured. 414 data tests including the optional launch sweep and this experiment passed. Vite built with and without it. The strict shader check failed to acquire a Dawn device before validating sky-table. Validate all six entries on hardware, compare water GPU time, and film turns, standing water, enter/exit and aging trails before merging.
+
+### New diagnostic · get numbers from a real GPU
+
+Open `/?renderer=unified&perf&seed=1847&weather=clear&minutes=750` in a browser exposing WebGPU timestamp queries. Once the game is moving, hold each shot for 20 seconds. In DevTools run the following after each shot.
+
+```js
+console.table(window.skycope.passReport())
+console.log(window.skycope.landscape.native.timings)
+```
+
+The first table groups independently sampled passes by renderer stage with sample count, median, p95 and worst duration in ms. Surface includes spray and the archipelago. Sun and cat shadows count only scheduled passes. The second result contains the raw island history, skipped busy reads and failed reads. A null timer or empty table is unavailable data. Existing classic GL timing stays separate.
+
+The island sampler attempts every fourth render and drops a sample if the previous readback is still outstanding. Periodic refreshes can alias with this cadence. Compare multiple moving runs. Each history holds 240 results and spans different time windows. Do not add the percentiles. High busy counts bias sampling towards cheaper frames. Use a frame interval trace alongside this report. No timestamps feed back into unified quality selection from this diagnostic. The ordinary path creates no new query resources. Hardware verification is outstanding.

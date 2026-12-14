@@ -1,3 +1,4 @@
+import { createIslandTimer } from "./island-timer.js";
 import { packFaunaVertex, packFaunaInstance } from "./gpu-fauna.js";
 import { leafMipmaps } from "./gpu-plants.js";
 import { createSprayPass } from "./gpu-spray.js";
@@ -294,9 +295,11 @@ export function createGpuWorld(device, {scene, camera, sun, archipelago, cat, sh
     draws[offset+25]=(m.emissive?.g??0)*e;
     draws[offset+26]=(m.emissive?.b??0)*e;
   }
+  const timing = new URLSearchParams(location.search).has("perf") ? createIslandTimer(device) : null;
   const dynamic=new Uint32Array(1);
   function draw(encoder,shadowPass,catPass=false){
     const pass=encoder.beginRenderPass({
+      timestampWrites:timing?.writes(catPass?"cat":shadowPass?"sun":"surface"),
       colorAttachments:shadowPass ? [] : attachments,
       depthStencilAttachment:{view:catPass?catShadow:shadowPass?shadow:depth,depthLoadOp:"clear",depthClearValue:1,depthStoreOp:shadowPass?"store":"discard"},
     });
@@ -397,12 +400,15 @@ export function createGpuWorld(device, {scene, camera, sun, archipelago, cat, sh
     device.queue.writeBuffer(uniforms,0,frame);
     if(count)device.queue.writeBuffer(objects,0,draws,0,count*64);
     const encoder=device.createCommandEncoder({label:"island"});
+    timing?.begin();
     if(refresh)draw(encoder,true);
     if(frame[119]) draw(encoder,true,true);
     draw(encoder,false);
+    timing?.encode(encoder);
     device.queue.submit([encoder.finish()]);
+    timing?.submitted();
     refresh=false;
   }
-  return {ready,resize,render,info,get view(){return view;},get coverage(){return coverage;},get height(){return height;},
-    dispose(){releaseTargets();for(const r of resources)r.destroy();resources.clear();}};
+  return {ready,resize,render,info,timings:timing?.stats ?? null,get view(){return view;},get coverage(){return coverage;},get height(){return height;},
+    dispose(){timing?.dispose();releaseTargets();for(const r of resources)r.destroy();resources.clear();}};
 }
