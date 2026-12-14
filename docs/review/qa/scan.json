@@ -10,34 +10,6 @@
  ],
  "findings": [
   {
-   "key": "jolt/wisp",
-   "rule": "jolt",
-   "class": "wisp",
-   "severity": 3,
-   "seeds": [
-    1847,
-    1,
-    42,
-    128,
-    755,
-    889,
-    2026
-   ],
-   "hz": [
-    60,
-    30,
-    120
-   ],
-   "message": "the wisp's velocity jolted (over 90 m/s², 0.6 m/s in a frame) 47× at 60 Hz (first: stop, mode lead→lead, t=6.3s, step 0.01 m)",
-   "at": [
-    -9.5,
-    1.71,
-    39.3
-   ],
-   "count": 9,
-   "seed": 1847
-  },
-  {
    "key": "seam/bark-along",
    "rule": "seam",
    "class": "bark-along",
@@ -285,7 +257,7 @@
    "hz": [],
    "message": "penguins in wet sand: nothing answers at all (no ripple, wake, spray, wetness or sound)",
    "count": 7,
-   "seed": 755
+   "seed": 1847
   },
   {
    "key": "interaction/seals × shallows",
@@ -298,11 +270,12 @@
     42,
     128,
     755,
+    889,
     2026
    ],
    "hz": [],
    "message": "seals in shallows: nothing answers at all (no ripple, wake, spray, wetness or sound)",
-   "count": 6,
+   "count": 7,
    "seed": 1847
   },
   {
@@ -807,22 +780,6 @@
    "seed": 42
   },
   {
-   "key": "interaction/cat × wet sand",
-   "rule": "interaction",
-   "class": "cat × wet sand",
-   "severity": 1,
-   "seeds": [
-    1,
-    42,
-    128,
-    755
-   ],
-   "hz": [],
-   "message": "cat never met wet sand in the probe (not measured)",
-   "count": 4,
-   "seed": 1
-  },
-  {
    "key": "buried/succulents",
    "rule": "buried",
    "class": "succulents",
@@ -878,19 +835,6 @@
    ],
    "count": 1,
    "seed": 128
-  },
-  {
-   "key": "interaction/seals × surf",
-   "rule": "interaction",
-   "class": "seals × surf",
-   "severity": 1,
-   "seeds": [
-    889
-   ],
-   "hz": [],
-   "message": "seals in surf: answers with pose, wet, wake, ripple but not spray, sound",
-   "count": 1,
-   "seed": 889
   },
   {
    "key": "under-gap/milkwood",
@@ -3309,7 +3253,7 @@
     "actor": "cat",
     "medium": "shallows",
     "reached": true,
-    "responds": "pose spray sound ripple",
+    "responds": "sound pose spray ripple",
     "missing": "",
     "notes": ""
    },
@@ -3318,7 +3262,7 @@
     "actor": "cat",
     "medium": "surf",
     "reached": true,
-    "responds": "pose spray sound ripple wake wet",
+    "responds": "sound ripple pose spray wake wet",
     "missing": "",
     "notes": ""
    },
@@ -3327,7 +3271,7 @@
     "actor": "cat",
     "medium": "deep water",
     "reached": true,
-    "responds": "pose spray wake wet ripple",
+    "responds": "ripple pose spray wake wet",
     "missing": "",
     "notes": ""
    },
@@ -3336,9 +3280,9 @@
     "actor": "cat",
     "medium": "wet sand",
     "reached": true,
-    "responds": "print sound ripple",
+    "responds": "ripple print sound",
     "missing": "",
-    "notes": ""
+    "notes": "Strand probe at 30 Hz, 52 sand contacts, 52 prints, 52 steps, 131 water sounds"
    },
    {
     "seed": 1847,
@@ -3356,7 +3300,7 @@
     "reached": true,
     "responds": "pose wet sound spray ripple wake",
     "missing": "",
-    "notes": "events here: splash; spray bursts 4; rings 6; wake frames 1087"
+    "notes": "events here: splash; spray bursts 5; rings 7; wake frames 842"
    },
    {
     "seed": 1847,
@@ -3365,16 +3309,16 @@
     "reached": true,
     "responds": "pose wet sound spray ripple wake",
     "missing": "",
-    "notes": "events here: splash; spray bursts 3; rings 6; wake frames 1596"
+    "notes": "events here: splash; spray bursts 8; rings 16; wake frames 1696"
    },
    {
     "seed": 1847,
     "actor": "penguins",
     "medium": "wet sand",
     "reached": true,
-    "responds": "pose ripple wake",
+    "responds": "pose",
     "missing": "print sound",
-    "notes": "events here: honk; spray bursts 0; rings 3; wake frames 2"
+    "notes": "events here: none; spray bursts 0; rings 0; wake frames 0"
    },
    {
     "seed": 1847,
@@ -3383,7 +3327,7 @@
     "reached": true,
     "responds": "pose ripple",
     "missing": "spray sound",
-    "notes": "events here: honk; spray bursts 0; rings 38; wake frames 0"
+    "notes": "events here: honk; spray bursts 0; rings 86; wake frames 0"
    },
    {
     "seed": 1847,
@@ -3392,7 +3336,7 @@
     "reached": true,
     "responds": "pose wet sound spray ripple wake",
     "missing": "",
-    "notes": "events here: splash, honk; spray bursts 20; rings 111; wake frames 2954"
+    "notes": "events here: splash, honk; spray bursts 20; rings 106; wake frames 2786"
    },
    {
     "seed": 1847,
@@ -3401,7 +3345,7 @@
     "reached": true,
     "responds": "pose wet sound spray ripple wake",
     "missing": "",
-    "notes": "events here: splash; spray bursts 29; rings 58; wake frames 1157"
+    "notes": "events here: splash; spray bursts 21; rings 42; wake frames 1073"
    },
    {
     "seed": 1847,
@@ -3410,7 +3354,7 @@
     "reached": true,
     "responds": "pose spray sound wake ripple",
     "missing": "",
-    "notes": "29 s at the surface; events blow, fluke; spray bursts 21; rings 0; wake frames 935"
+    "notes": "29 s at the surface; events blow, fluke; spray bursts 21; rings 0; wake frames 800"
    },
    {
     "seed": 1847,
@@ -3462,7 +3406,7 @@
     "actor": "cat",
     "medium": "shallows",
     "reached": true,
-    "responds": "pose spray sound ripple",
+    "responds": "sound pose spray ripple",
     "missing": "",
     "notes": ""
    },
@@ -3471,7 +3415,7 @@
     "actor": "cat",
     "medium": "surf",
     "reached": true,
-    "responds": "pose spray sound ripple wake wet",
+    "responds": "sound pose spray ripple wake wet",
     "missing": "",
     "notes": ""
    },
@@ -3480,7 +3424,7 @@
     "actor": "cat",
     "medium": "deep water",
     "reached": true,
-    "responds": "pose spray wake wet sound ripple",
+    "responds": "sound pose spray wake wet ripple",
     "missing": "",
     "notes": ""
    },
@@ -3488,10 +3432,10 @@
     "seed": 1,
     "actor": "cat",
     "medium": "wet sand",
-    "reached": false,
-    "responds": "—",
-    "missing": "print sound",
-    "notes": ""
+    "reached": true,
+    "responds": "print sound",
+    "missing": "",
+    "notes": "Strand probe at 30 Hz, 35 sand contacts, 35 prints, 35 steps, 148 water sounds"
    },
    {
     "seed": 1,
@@ -3527,7 +3471,7 @@
     "reached": true,
     "responds": "pose ripple",
     "missing": "print sound",
-    "notes": "events here: honk; spray bursts 0; rings 1; wake frames 0"
+    "notes": "events here: honk; spray bursts 0; rings 3; wake frames 0"
    },
    {
     "seed": 1,
@@ -3536,7 +3480,7 @@
     "reached": true,
     "responds": "pose ripple",
     "missing": "spray sound",
-    "notes": "events here: honk; spray bursts 0; rings 67; wake frames 0"
+    "notes": "events here: honk; spray bursts 0; rings 64; wake frames 0"
    },
    {
     "seed": 1,
@@ -3545,7 +3489,7 @@
     "reached": true,
     "responds": "pose wet sound spray ripple wake",
     "missing": "",
-    "notes": "events here: splash; spray bursts 23; rings 107; wake frames 2824"
+    "notes": "events here: splash; spray bursts 14; rings 95; wake frames 2943"
    },
    {
     "seed": 1,
@@ -3554,7 +3498,7 @@
     "reached": true,
     "responds": "pose wet sound spray ripple wake",
     "missing": "",
-    "notes": "events here: splash; spray bursts 21; rings 43; wake frames 353"
+    "notes": "events here: splash; spray bursts 22; rings 43; wake frames 853"
    },
    {
     "seed": 1,
@@ -3615,7 +3559,7 @@
     "actor": "cat",
     "medium": "shallows",
     "reached": true,
-    "responds": "pose spray sound ripple",
+    "responds": "sound pose spray ripple",
     "missing": "",
     "notes": ""
    },
@@ -3633,7 +3577,7 @@
     "actor": "cat",
     "medium": "deep water",
     "reached": true,
-    "responds": "ripple pose spray wake wet sound",
+    "responds": "sound ripple pose spray wake wet",
     "missing": "",
     "notes": ""
    },
@@ -3641,10 +3585,10 @@
     "seed": 42,
     "actor": "cat",
     "medium": "wet sand",
-    "reached": false,
-    "responds": "—",
-    "missing": "print sound",
-    "notes": ""
+    "reached": true,
+    "responds": "print sound",
+    "missing": "",
+    "notes": "Strand probe at 30 Hz, 36 sand contacts, 36 prints, 36 steps, 147 water sounds"
    },
    {
     "seed": 42,
@@ -3662,7 +3606,7 @@
     "reached": true,
     "responds": "pose wet sound spray ripple wake",
     "missing": "",
-    "notes": "events here: splash; spray bursts 5; rings 5; wake frames 705"
+    "notes": "events here: splash; spray bursts 5; rings 5; wake frames 690"
    },
    {
     "seed": 42,
@@ -3671,16 +3615,16 @@
     "reached": true,
     "responds": "pose wet sound spray ripple wake",
     "missing": "",
-    "notes": "events here: splash; spray bursts 5; rings 11; wake frames 2317"
+    "notes": "events here: splash; spray bursts 2; rings 5; wake frames 2293"
    },
    {
     "seed": 42,
     "actor": "penguins",
     "medium": "wet sand",
     "reached": true,
-    "responds": "pose ripple wake",
+    "responds": "pose ripple",
     "missing": "print sound",
-    "notes": "events here: none; spray bursts 0; rings 3; wake frames 2"
+    "notes": "events here: none; spray bursts 0; rings 2; wake frames 0"
    },
    {
     "seed": 42,
@@ -3689,7 +3633,7 @@
     "reached": true,
     "responds": "pose ripple",
     "missing": "spray sound",
-    "notes": "events here: none; spray bursts 0; rings 38; wake frames 0"
+    "notes": "events here: none; spray bursts 0; rings 40; wake frames 0"
    },
    {
     "seed": 42,
@@ -3698,7 +3642,7 @@
     "reached": true,
     "responds": "pose wet sound spray ripple wake",
     "missing": "",
-    "notes": "events here: splash; spray bursts 11; rings 41; wake frames 1877"
+    "notes": "events here: splash; spray bursts 10; rings 37; wake frames 2384"
    },
    {
     "seed": 42,
@@ -3707,7 +3651,7 @@
     "reached": true,
     "responds": "pose wet sound spray ripple wake",
     "missing": "",
-    "notes": "events here: splash; spray bursts 14; rings 28; wake frames 1320"
+    "notes": "events here: splash; spray bursts 22; rings 42; wake frames 1035"
    },
    {
     "seed": 42,
@@ -3794,10 +3738,10 @@
     "seed": 128,
     "actor": "cat",
     "medium": "wet sand",
-    "reached": false,
-    "responds": "—",
-    "missing": "print sound",
-    "notes": ""
+    "reached": true,
+    "responds": "print sound",
+    "missing": "",
+    "notes": "Strand probe at 30 Hz, 36 sand contacts, 36 prints, 36 steps, 147 water sounds"
    },
    {
     "seed": 128,
@@ -3831,9 +3775,9 @@
     "actor": "penguins",
     "medium": "wet sand",
     "reached": true,
-    "responds": "pose ripple",
+    "responds": "pose",
     "missing": "print sound",
-    "notes": "events here: bray; spray bursts 0; rings 1; wake frames 0"
+    "notes": "events here: bray; spray bursts 0; rings 0; wake frames 0"
    },
    {
     "seed": 128,
@@ -3842,7 +3786,7 @@
     "reached": true,
     "responds": "pose ripple",
     "missing": "spray sound",
-    "notes": "events here: honk, bray; spray bursts 0; rings 67; wake frames 0"
+    "notes": "events here: honk; spray bursts 0; rings 60; wake frames 0"
    },
    {
     "seed": 128,
@@ -3851,7 +3795,7 @@
     "reached": true,
     "responds": "pose wet sound spray ripple wake",
     "missing": "",
-    "notes": "events here: splash; spray bursts 11; rings 103; wake frames 1298"
+    "notes": "events here: splash; spray bursts 12; rings 89; wake frames 1188"
    },
    {
     "seed": 128,
@@ -3860,7 +3804,7 @@
     "reached": true,
     "responds": "pose wet sound spray ripple wake",
     "missing": "",
-    "notes": "events here: splash; spray bursts 16; rings 31; wake frames 1677"
+    "notes": "events here: splash; spray bursts 21; rings 41; wake frames 1702"
    },
    {
     "seed": 128,
@@ -3930,7 +3874,7 @@
     "actor": "cat",
     "medium": "surf",
     "reached": true,
-    "responds": "pose spray sound ripple wake wet",
+    "responds": "sound pose spray ripple wake wet",
     "missing": "",
     "notes": ""
    },
@@ -3947,10 +3891,10 @@
     "seed": 755,
     "actor": "cat",
     "medium": "wet sand",
-    "reached": false,
-    "responds": "—",
-    "missing": "print sound",
-    "notes": ""
+    "reached": true,
+    "responds": "print sound",
+    "missing": "",
+    "notes": "Strand probe at 30 Hz, 41 sand contacts, 41 prints, 41 steps, 142 water sounds"
    },
    {
     "seed": 755,
@@ -3995,7 +3939,7 @@
     "reached": true,
     "responds": "pose ripple",
     "missing": "spray sound",
-    "notes": "events here: bray; spray bursts 0; rings 49; wake frames 0"
+    "notes": "events here: bray; spray bursts 0; rings 51; wake frames 0"
    },
    {
     "seed": 755,
@@ -4004,7 +3948,7 @@
     "reached": true,
     "responds": "pose wet sound spray ripple wake",
     "missing": "",
-    "notes": "events here: splash; spray bursts 16; rings 100; wake frames 2146"
+    "notes": "events here: splash; spray bursts 16; rings 98; wake frames 2146"
    },
    {
     "seed": 755,
@@ -4074,7 +4018,7 @@
     "actor": "cat",
     "medium": "shallows",
     "reached": true,
-    "responds": "pose spray sound ripple",
+    "responds": "sound pose spray ripple",
     "missing": "",
     "notes": ""
    },
@@ -4101,27 +4045,27 @@
     "actor": "cat",
     "medium": "wet sand",
     "reached": true,
-    "responds": "print sound ripple",
+    "responds": "ripple print sound",
     "missing": "",
-    "notes": ""
+    "notes": "Strand probe at 30 Hz, 43 sand contacts, 43 prints, 43 steps, 140 water sounds"
    },
    {
     "seed": 889,
     "actor": "seals",
     "medium": "shallows",
     "reached": true,
-    "responds": "pose sound spray ripple wake",
-    "missing": "",
-    "notes": "events here: bark, splash; spray bursts 1; rings 2; wake frames 74"
+    "responds": "pose wake ripple",
+    "missing": "spray sound",
+    "notes": "events here: bark; spray bursts 0; rings 0; wake frames 83"
    },
    {
     "seed": 889,
     "actor": "seals",
     "medium": "surf",
     "reached": true,
-    "responds": "pose wet wake ripple",
-    "missing": "spray sound",
-    "notes": "events here: none; spray bursts 0; rings 0; wake frames 1745"
+    "responds": "pose wet sound spray ripple wake",
+    "missing": "",
+    "notes": "events here: splash; spray bursts 2; rings 3; wake frames 1185"
    },
    {
     "seed": 889,
@@ -4130,7 +4074,7 @@
     "reached": true,
     "responds": "pose wet sound spray ripple wake",
     "missing": "",
-    "notes": "events here: splash; spray bursts 9; rings 18; wake frames 1315"
+    "notes": "events here: splash; spray bursts 7; rings 16; wake frames 1849"
    },
    {
     "seed": 889,
@@ -4148,7 +4092,7 @@
     "reached": true,
     "responds": "pose ripple",
     "missing": "spray sound",
-    "notes": "events here: bray; spray bursts 0; rings 29; wake frames 0"
+    "notes": "events here: none; spray bursts 0; rings 18; wake frames 0"
    },
    {
     "seed": 889,
@@ -4157,7 +4101,7 @@
     "reached": true,
     "responds": "pose wet sound spray ripple wake",
     "missing": "",
-    "notes": "events here: splash; spray bursts 22; rings 96; wake frames 1119"
+    "notes": "events here: splash; spray bursts 13; rings 64; wake frames 440"
    },
    {
     "seed": 889,
@@ -4166,7 +4110,7 @@
     "reached": true,
     "responds": "pose wet sound spray ripple wake",
     "missing": "",
-    "notes": "events here: splash; spray bursts 17; rings 32; wake frames 1463"
+    "notes": "events here: splash; spray bursts 16; rings 31; wake frames 1415"
    },
    {
     "seed": 889,
@@ -4236,7 +4180,7 @@
     "actor": "cat",
     "medium": "surf",
     "reached": true,
-    "responds": "pose spray sound ripple wake wet",
+    "responds": "sound pose spray ripple wake wet",
     "missing": "",
     "notes": ""
    },
@@ -4245,7 +4189,7 @@
     "actor": "cat",
     "medium": "deep water",
     "reached": true,
-    "responds": "pose spray wake ripple sound wet",
+    "responds": "sound pose spray wake ripple wet",
     "missing": "",
     "notes": ""
    },
@@ -4254,9 +4198,9 @@
     "actor": "cat",
     "medium": "wet sand",
     "reached": true,
-    "responds": "print sound ripple",
+    "responds": "ripple print sound",
     "missing": "",
-    "notes": ""
+    "notes": "Strand probe at 30 Hz, 54 sand contacts, 54 prints, 54 steps, 129 water sounds"
    },
    {
     "seed": 2026,
@@ -4274,7 +4218,7 @@
     "reached": true,
     "responds": "pose wet sound spray ripple wake",
     "missing": "",
-    "notes": "events here: splash; spray bursts 1; rings 2; wake frames 430"
+    "notes": "events here: splash; spray bursts 2; rings 2; wake frames 15"
    },
    {
     "seed": 2026,
@@ -4283,7 +4227,7 @@
     "reached": true,
     "responds": "pose wet sound spray ripple wake",
     "missing": "",
-    "notes": "events here: splash, blow; spray bursts 5; rings 6; wake frames 2557"
+    "notes": "events here: splash, blow; spray bursts 11; rings 20; wake frames 2443"
    },
    {
     "seed": 2026,
@@ -7381,16 +7325,21 @@
     "hz": 60,
     "frames": 5459,
     "modes": "greet lead answer circle",
-    "maxSpeed": 11.99,
-    "maxStep": 0.2,
+    "maxSpeed": 9.98,
+    "maxStep": 0.166,
     "teleports": 0,
-    "accelP99": 76.6,
-    "accelMax": 192.2,
-    "jolts": 47,
-    "reversalsPerMovingSecond": 0.78,
+    "accelP99": 12.2,
+    "accelMax": 14,
+    "jerkP99": 65,
+    "jerkMax": 297,
+    "jolts": 0,
+    "reversalsPerMovingSecond": 0,
     "underGround": 0,
     "worstUnder": 0,
-    "inTrunk": 0
+    "inTrunk": 0,
+    "inSolid": 0,
+    "minCat": 0.62,
+    "minLens": 1.54
    },
    {
     "seed": 1847,
@@ -7398,16 +7347,21 @@
     "hz": 30,
     "frames": 2729,
     "modes": "greet lead answer circle",
-    "maxSpeed": 12.03,
-    "maxStep": 0.401,
+    "maxSpeed": 9.56,
+    "maxStep": 0.319,
     "teleports": 0,
-    "accelP99": 71.3,
-    "accelMax": 130.7,
-    "jolts": 6,
-    "reversalsPerMovingSecond": 0.82,
+    "accelP99": 12.7,
+    "accelMax": 14,
+    "jerkP99": 62,
+    "jerkMax": 141,
+    "jolts": 0,
+    "reversalsPerMovingSecond": 0,
     "underGround": 0,
     "worstUnder": 0,
-    "inTrunk": 0
+    "inTrunk": 0,
+    "inSolid": 0,
+    "minCat": 0.66,
+    "minLens": 1.53
    },
    {
     "seed": 1847,
@@ -7415,16 +7369,21 @@
     "hz": 120,
     "frames": 10919,
     "modes": "greet lead answer circle",
-    "maxSpeed": 11.97,
-    "maxStep": 0.1,
+    "maxSpeed": 9.98,
+    "maxStep": 0.083,
     "teleports": 0,
-    "accelP99": 123.9,
-    "accelMax": 376,
-    "jolts": 180,
-    "reversalsPerMovingSecond": 1.4,
+    "accelP99": 12.2,
+    "accelMax": 14,
+    "jerkP99": 65,
+    "jerkMax": 411,
+    "jolts": 0,
+    "reversalsPerMovingSecond": 0,
     "underGround": 0,
     "worstUnder": 0,
-    "inTrunk": 0
+    "inTrunk": 0,
+    "inSolid": 0,
+    "minCat": 0.61,
+    "minLens": 1.56
    },
    {
     "seed": 1,
@@ -7432,16 +7391,21 @@
     "hz": 60,
     "frames": 5459,
     "modes": "greet lead answer",
-    "maxSpeed": 12.09,
-    "maxStep": 0.202,
+    "maxSpeed": 9.8,
+    "maxStep": 0.163,
     "teleports": 0,
-    "accelP99": 83.2,
-    "accelMax": 249.8,
-    "jolts": 42,
-    "reversalsPerMovingSecond": 1.08,
+    "accelP99": 12.7,
+    "accelMax": 14,
+    "jerkP99": 60,
+    "jerkMax": 296,
+    "jolts": 0,
+    "reversalsPerMovingSecond": 0,
     "underGround": 0,
     "worstUnder": 0,
-    "inTrunk": 0
+    "inTrunk": 0,
+    "inSolid": 0,
+    "minCat": 0.77,
+    "minLens": 2.37
    },
    {
     "seed": 42,
@@ -7449,16 +7413,21 @@
     "hz": 60,
     "frames": 5459,
     "modes": "greet lead answer circle",
-    "maxSpeed": 12.81,
-    "maxStep": 0.213,
+    "maxSpeed": 9.53,
+    "maxStep": 0.159,
     "teleports": 0,
-    "accelP99": 66.6,
-    "accelMax": 764.6,
-    "jolts": 21,
-    "reversalsPerMovingSecond": 0.59,
+    "accelP99": 12.7,
+    "accelMax": 14,
+    "jerkP99": 69,
+    "jerkMax": 169,
+    "jolts": 0,
+    "reversalsPerMovingSecond": 0,
     "underGround": 0,
     "worstUnder": 0,
-    "inTrunk": 0
+    "inTrunk": 0,
+    "inSolid": 0,
+    "minCat": 0.6,
+    "minLens": 1.46
    },
    {
     "seed": 128,
@@ -7466,16 +7435,21 @@
     "hz": 60,
     "frames": 5459,
     "modes": "greet lead answer circle",
-    "maxSpeed": 12.24,
-    "maxStep": 0.204,
+    "maxSpeed": 9.91,
+    "maxStep": 0.165,
     "teleports": 0,
-    "accelP99": 69.6,
-    "accelMax": 167.9,
-    "jolts": 29,
-    "reversalsPerMovingSecond": 0.75,
+    "accelP99": 12,
+    "accelMax": 14.3,
+    "jerkP99": 59,
+    "jerkMax": 356,
+    "jolts": 0,
+    "reversalsPerMovingSecond": 0,
     "underGround": 0,
     "worstUnder": 0,
-    "inTrunk": 0
+    "inTrunk": 0,
+    "inSolid": 0,
+    "minCat": 0.62,
+    "minLens": 2.2
    },
    {
     "seed": 755,
@@ -7483,16 +7457,21 @@
     "hz": 60,
     "frames": 5459,
     "modes": "greet lead answer circle fetch",
-    "maxSpeed": 12.46,
-    "maxStep": 0.208,
+    "maxSpeed": 9.97,
+    "maxStep": 0.166,
     "teleports": 0,
-    "accelP99": 49.6,
-    "accelMax": 127.1,
-    "jolts": 9,
-    "reversalsPerMovingSecond": 0.18,
+    "accelP99": 12.3,
+    "accelMax": 14,
+    "jerkP99": 59,
+    "jerkMax": 370,
+    "jolts": 0,
+    "reversalsPerMovingSecond": 0,
     "underGround": 0,
     "worstUnder": 0,
-    "inTrunk": 0
+    "inTrunk": 0,
+    "inSolid": 0,
+    "minCat": 0.69,
+    "minLens": 2.11
    },
    {
     "seed": 889,
@@ -7500,33 +7479,43 @@
     "hz": 60,
     "frames": 5459,
     "modes": "greet lead answer circle",
-    "maxSpeed": 10.44,
-    "maxStep": 0.174,
+    "maxSpeed": 6.05,
+    "maxStep": 0.101,
     "teleports": 0,
-    "accelP99": 53.5,
-    "accelMax": 286.4,
-    "jolts": 11,
-    "reversalsPerMovingSecond": 0.37,
+    "accelP99": 8.8,
+    "accelMax": 16.4,
+    "jerkP99": 61,
+    "jerkMax": 351,
+    "jolts": 0,
+    "reversalsPerMovingSecond": 0,
     "underGround": 0,
     "worstUnder": 0,
-    "inTrunk": 0
+    "inTrunk": 0,
+    "inSolid": 0,
+    "minCat": 0.67,
+    "minLens": 1.61
    },
    {
     "seed": 2026,
     "class": "wisp",
     "hz": 60,
     "frames": 5459,
-    "modes": "greet lead answer circle",
-    "maxSpeed": 8.42,
-    "maxStep": 0.14,
+    "modes": "greet lead answer",
+    "maxSpeed": 5.95,
+    "maxStep": 0.099,
     "teleports": 0,
-    "accelP99": 65.1,
-    "accelMax": 224.6,
-    "jolts": 25,
-    "reversalsPerMovingSecond": 0.44,
+    "accelP99": 8,
+    "accelMax": 8,
+    "jerkP99": 39,
+    "jerkMax": 120,
+    "jolts": 0,
+    "reversalsPerMovingSecond": 0,
     "underGround": 0,
     "worstUnder": 0,
-    "inTrunk": 0
+    "inTrunk": 0,
+    "inSolid": 0,
+    "minCat": 0.65,
+    "minLens": 0.93
    }
   ],
   "fuzz": [

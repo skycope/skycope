@@ -201,3 +201,19 @@ Each batch touches files no other batch touches.
 - The boat's launch and boarding, lighting and colour, renderer cost, rock shore-grid seams and the species and skin inventory: other lanes own these and the census does not duplicate them.
 - Hovering bases on slopes: the under-gap measure flags overhangs too, so it reports at severity 1 until the sheets say which are real.
 - The ceremony cameras. The existing `tests/movement.test.js` checks that each ends on a clear view; their motion is not traced here.
+
+### 15 December · integrated wildlife and wisp retest
+
+The first suite on f405db0 read the wildlife branch's old scan and still
+reported 47 wisp jolts at 60 Hz. A full scan of the merged tree counted
+zero in each of nine runs (seven seeds at 60 Hz, also 30 and 120 on 1847).
+The 46 remaining distinct findings include 11 severity-three items. None
+are unregistered. See [the current measurements](qa/scan.md). A clean
+motion trace cannot rule out a dropped render frame.
+
+The reported five-seed sand failure mixed four unmeasured crossings with
+one crossing where the cat's centre touched the strip but the paw was in
+water. The new test drives the actual landing handler on an independent
+shoreline track at six wave phases. All 297 exposed sand contacts invoked
+a positive-strength print and a sand step. This measures calls, not visible
+imprints or audible output. It isolates the paw from animals and obstacles.

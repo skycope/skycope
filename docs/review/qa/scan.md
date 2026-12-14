@@ -1,12 +1,11 @@
 # QA scan
 
-Seeds 1847, 1, 42, 128, 755, 889, 2026. 49 distinct findings (12 severity 3, 19 severity 2), 4 not in the known list. Regenerate: `node scripts/qa-scan.mjs`.
+Seeds 1847, 1, 42, 128, 755, 889, 2026. 46 distinct findings (11 severity 3, 19 severity 2), 0 not in the known list. Regenerate: `node scripts/qa-scan.mjs`.
 
 ## Findings, worst first
 
 | S | rule / class | seeds | register | what |
 |---|---|---|---|---|
-| 3 | jolt/wisp | 7/7 @30,60,120Hz | QA-16 | the wisp's velocity jolted (over 90 m/s², 0.6 m/s in a frame) 47× at 60 Hz (first: stop, mode lead→lead, t=6.3s, step 0.01 m) (seed 1847 at -9.5, 1.7, 39.3) |
 | 3 | seam/bark-along | 7/7 | QA-22 | the bark pattern slips along the trunk at 1599 of 1608 segment joins (99%), by up to 74.0 m of pattern: each segment measures "along" on its own axis from the world origin, so any bend restarts the bark (seed 1847 at 90.6, 16.0, 79.9) |
 | 3 | seam/bark-round | 7/7 | QA-22 | the bark pattern jumps round the trunk at 1198 of 1608 joins (75%), by up to 45.7 cm: each segment scales its circle by its own base radius and its own roll, and the taper is left out (seed 1847 at 90.6, 16.0, 79.9) |
 | 3 | camera-hitch/camera:past-trunks | 2/7 @60,120Hz | QA-03 | past-trunks @120 Hz: the view's turn rate jolted (over 1680°/s²) 7× (worst 16°/s in one frame at t=4.37s) |
@@ -21,16 +20,16 @@ Seeds 1847, 1, 42, 128, 755, 889, 2026. 49 distinct findings (12 severity 3, 19 
 | 2 | anchoring/shoots | 7/7 | QA-24 | from 16 m, 20952 of 77608 drawn leaf shoots grow from no drawn wood that reaches the ground (worst far from any) (seed 1847 at 62.1, 14.7, 96.9) |
 | 2 | anchoring/wood | 7/7 | QA-24 | from 16 m, 2420 of 44387 drawn wood pieces hang from wood the level leaves out though it would be 1.5 px wide (thickest loose 2.4 cm across) (seed 1847 at 76.0, 12.1, 96.0) |
 | 2 | interaction/penguins × wet sand | 7/7 | QA-02 | penguins in wet sand: nothing answers at all (no ripple, wake, spray, wetness or sound) |
-| 2 | interaction/seals × shallows | 6/7 | **NEW** | seals in shallows: nothing answers at all (no ripple, wake, spray, wetness or sound) |
+| 2 | interaction/seals × shallows | 7/7 | QA-18 | seals in shallows: nothing answers at all (no ripple, wake, spray, wetness or sound) |
 | 2 | buried/penguin | 4/7 @30,60Hz | QA-05 | penguin was 0.62 m inside the ground or a rock (3.9% of frames): it walks through what the cat walks over (seed 1847 at 45.6, -0.3, 14.5) |
 | 2 | jolt/penguin | 2/7 @60Hz | QA-05 | penguin changed velocity by over 4 m/s in a single frame 1× at 60 Hz (worst: 4.6 m/s, instance 11 at t=89.4s): its pose was set, not moved on (seed 1847 at 49.3, 0.2, 20.6) |
 | 2 | camera-hitch/camera:orbit-while-running | 1/7 @60Hz | QA-03 | orbit-while-running @60 Hz: the lens jolted (over 54 m/s²) 3× (worst 3.72 m/s in one frame at t=2.2s, when the cat itself stepped 0.053 m) |
 | 2 | camera-hitch/camera:round-milkwood | 1/7 @60Hz | QA-03 | round-milkwood @60 Hz: the lens jolted (over 54 m/s²) 4× (worst 50.94 m/s in one frame at t=4.28s, when the cat itself stepped 0.016 m) |
 | 2 | camera-hitch/camera:through-penguins | 1/7 @60Hz | QA-03 | through-penguins @60 Hz: the lens jolted (over 54 m/s²) 2× (worst 4.03 m/s in one frame at t=9.42s, when the cat itself stepped 0.054 m) |
 | 2 | camera-hitch/camera:weave-trunks | 1/7 @60Hz | QA-03 | weave-trunks @60 Hz: the view's turn rate jolted (over 1680°/s²) 1× (worst 29°/s in one frame at t=5.97s) |
-| 2 | jolt/oystercatcher | 1/7 @120Hz | **NEW** | oystercatcher changed velocity by over 4 m/s in a single frame 2× at 120 Hz (worst: 6.1 m/s, instance 1 at t=849.43s): its pose was set, not moved on (seed 1847 at -7.9, 0.1, 36.2) |
-| 2 | jolt/seal | 1/7 @30Hz | **NEW** | seal changed velocity by over 4 m/s in a single frame 1× at 30 Hz (worst: 5 m/s, instance 4 at t=555.6s): its pose was set, not moved on (seed 1847 at -17.5, -0.4, 49.4) |
-| 2 | overlap/oystercatcher | 1/7 @60Hz | **NEW** | two oystercatchers are within a fifth of a body length of each other, centre to centre, in 21% of frames (closest 0.04 body lengths): one inside another |
+| 2 | jolt/oystercatcher | 1/7 @120Hz | QA-07 | oystercatcher changed velocity by over 4 m/s in a single frame 2× at 120 Hz (worst: 6.1 m/s, instance 1 at t=849.43s): its pose was set, not moved on (seed 1847 at -7.9, 0.1, 36.2) |
+| 2 | jolt/seal | 1/7 @30Hz | QA-04 | seal changed velocity by over 4 m/s in a single frame 1× at 30 Hz (worst: 5 m/s, instance 4 at t=555.6s): its pose was set, not moved on (seed 1847 at -17.5, -0.4, 49.4) |
+| 2 | overlap/oystercatcher | 1/7 @60Hz | QA-07 | two oystercatchers are within a fifth of a body length of each other, centre to centre, in 21% of frames (closest 0.04 body lengths): one inside another |
 | 2 | pop-in/fronds | 1/7 | QA-10 | fronds: 37% of instances are dropped at 50 m, where one is 26 px across (the largest 82 px): they fill in over 4 m (0.74 s at a run) as the cat approaches, on a screen-door dissolve |
 | 2 | pop-in/reeds | 1/7 | QA-10 | reeds: 100% of instances end at 90 m, where one is 15 px across (the largest 28 px): they fill in over 4 m (0.74 s at a run) as the cat approaches, on a screen-door dissolve |
 | 2 | pop-in/rock | 1/7 | QA-10 | rock: 80% of instances are dropped at 55 m, where one is 33 px across (the largest 156 px): they fill in over 4 m (0.74 s at a run) as the cat approaches, on a screen-door dissolve |
@@ -49,11 +48,9 @@ Seeds 1847, 1, 42, 128, 755, 889, 2026. 49 distinct findings (12 severity 3, 19 
 | 1 | buried/needles | 6/7 |  | 3 of 7878 needles instances lie wholly under a walkable surface (deepest 0.11 m): swallowed by a rock or a landmark's tile (seed 1847 at 81.8, 0.0, 46.5) |
 | 1 | parts/milkwood | 6/7 |  | milkwood: a 0.32 m part (1 piece(s), places-foliage) touches nothing: 5 cm from the rest, 4.10 m above the ground (seed 1847 at 21.0, 12.5, 67.1) |
 | 1 | buried/blades | 4/7 |  | 1 of 11047 blades instances lie wholly under a walkable surface (deepest 0.42 m): swallowed by a rock or a landmark's tile (seed 42 at 24.3, 0.0, 67.3) |
-| 1 | interaction/cat × wet sand | 4/7 |  | cat never met wet sand in the probe (not measured) |
 | 1 | buried/succulents | 3/7 |  | 1 of 2869 succulents instances lie wholly under a walkable surface (deepest 0.02 m): swallowed by a rock or a landmark's tile (seed 42 at 64.7, 0.0, 118.3) |
 | 1 | buried/turf | 2/7 |  | 2 of 12607 turf instances lie wholly under a walkable surface (deepest 1.02 m): swallowed by a rock or a landmark's tile (seed 1847 at 17.9, 0.0, 74.2) |
 | 1 | buried/shrubs | 1/7 |  | 1 of 6555 shrubs instances lie wholly under a walkable surface (deepest 0.04 m): swallowed by a rock or a landmark's tile (seed 128 at 76.1, 0.0, 115.0) |
-| 1 | interaction/seals × surf | 1/7 |  | seals in surf: answers with pose, wet, wake, ripple but not spray, sound |
 | 1 | under-gap/milkwood | 1/7 |  | milkwood: 18% of its base outline (9 of 51 columns) hangs above the terrain, worst 0.43 m (a candidate: an overhang reads the same; look at the sheet) (seed 889 at 56.4, 0.0, 96.0) |
 
 ### Scale (seed 1847; the island is drawn 1.4× life)
@@ -78,18 +75,18 @@ Seeds 1847, 1, 42, 128, 755, 889, 2026. 49 distinct findings (12 severity 3, 19 
 | actor | medium | reached | responds | missing | notes |
 |---|---|---|---|---|---|
 | cat | tide pool | true | sound ripple pose spray wet |  | 15 paw steps, 9 in water; the drawn water stands 0.29 m over the floor's middle (leg 0.28 m); declared still body pool, level 0.76; walker.water() there 0.76 |
-| cat | shallows | true | pose spray sound ripple |  |  |
-| cat | surf | true | pose spray sound ripple wake wet |  |  |
-| cat | deep water | true | pose spray wake wet ripple |  |  |
-| cat | wet sand | true | print sound ripple |  |  |
+| cat | shallows | true | sound pose spray ripple |  |  |
+| cat | surf | true | sound ripple pose spray wake wet |  |  |
+| cat | deep water | true | ripple pose spray wake wet |  |  |
+| cat | wet sand | true | ripple print sound |  | Strand probe at 30 Hz, 52 sand contacts, 52 prints, 52 steps, 131 water sounds |
 | seals | shallows | true | pose | ripple spray sound | events here: none; spray bursts 0; rings 0; wake frames 0 |
-| seals | surf | true | pose wet sound spray ripple wake |  | events here: splash; spray bursts 4; rings 6; wake frames 1087 |
-| seals | deep water | true | pose wet sound spray ripple wake |  | events here: splash; spray bursts 3; rings 6; wake frames 1596 |
-| penguins | wet sand | true | pose ripple wake | print sound | events here: honk; spray bursts 0; rings 3; wake frames 2 |
-| penguins | shallows | true | pose ripple | spray sound | events here: honk; spray bursts 0; rings 38; wake frames 0 |
-| penguins | surf | true | pose wet sound spray ripple wake |  | events here: splash, honk; spray bursts 20; rings 111; wake frames 2954 |
-| penguins | deep water | true | pose wet sound spray ripple wake |  | events here: splash; spray bursts 29; rings 58; wake frames 1157 |
-| whale | deep water | true | pose spray sound wake ripple |  | 29 s at the surface; events blow, fluke; spray bursts 21; rings 0; wake frames 935 |
+| seals | surf | true | pose wet sound spray ripple wake |  | events here: splash; spray bursts 5; rings 7; wake frames 842 |
+| seals | deep water | true | pose wet sound spray ripple wake |  | events here: splash; spray bursts 8; rings 16; wake frames 1696 |
+| penguins | wet sand | true | pose | print sound | events here: none; spray bursts 0; rings 0; wake frames 0 |
+| penguins | shallows | true | pose ripple | spray sound | events here: honk; spray bursts 0; rings 86; wake frames 0 |
+| penguins | surf | true | pose wet sound spray ripple wake |  | events here: splash, honk; spray bursts 20; rings 106; wake frames 2786 |
+| penguins | deep water | true | pose wet sound spray ripple wake |  | events here: splash; spray bursts 21; rings 42; wake frames 1073 |
+| whale | deep water | true | pose spray sound wake ripple |  | 29 s at the surface; events blow, fluke; spray bursts 21; rings 0; wake frames 800 |
 | boat | wet sand | true | sound pose | print | launch slides on the logs (boat-launch.js); no keel groove or wet trail in the sand |
 | boat | shallows | true | wake ripple sound pose |  | boat.js: wake.boat() each frame afloat; wake.ring on launch (boat.js:245) |
 | boat | surf | true | wake sound pose | spray | boat-dynamics.js rides the drawn swell; wake.boat() trail; no bow spray |
@@ -476,17 +473,17 @@ Seeds 1847, 1, 42, 128, 755, 889, 2026. 49 distinct findings (12 severity 3, 19 
 
 ### The wisp
 
-| seed | hz | frames | modes | maxSpeed | maxStep | teleports | accelP99 | accelMax | jolts | reversalsPerMovingSecond | underGround | inTrunk |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| 1847 | 60 | 5459 | greet lead answer circle | 11.99 | 0.2 | 0 | 76.6 | 192.2 | 47 | 0.78 | 0 | 0 |
-| 1847 | 30 | 2729 | greet lead answer circle | 12.03 | 0.401 | 0 | 71.3 | 130.7 | 6 | 0.82 | 0 | 0 |
-| 1847 | 120 | 10919 | greet lead answer circle | 11.97 | 0.1 | 0 | 123.9 | 376 | 180 | 1.4 | 0 | 0 |
-| 1 | 60 | 5459 | greet lead answer | 12.09 | 0.202 | 0 | 83.2 | 249.8 | 42 | 1.08 | 0 | 0 |
-| 42 | 60 | 5459 | greet lead answer circle | 12.81 | 0.213 | 0 | 66.6 | 764.6 | 21 | 0.59 | 0 | 0 |
-| 128 | 60 | 5459 | greet lead answer circle | 12.24 | 0.204 | 0 | 69.6 | 167.9 | 29 | 0.75 | 0 | 0 |
-| 755 | 60 | 5459 | greet lead answer circle fetch | 12.46 | 0.208 | 0 | 49.6 | 127.1 | 9 | 0.18 | 0 | 0 |
-| 889 | 60 | 5459 | greet lead answer circle | 10.44 | 0.174 | 0 | 53.5 | 286.4 | 11 | 0.37 | 0 | 0 |
-| 2026 | 60 | 5459 | greet lead answer circle | 8.42 | 0.14 | 0 | 65.1 | 224.6 | 25 | 0.44 | 0 | 0 |
+| seed | hz | frames | modes | maxSpeed | maxStep | teleports | accelP99 | accelMax | jerkP99 | jerkMax | jolts | reversalsPerMovingSecond | underGround | inTrunk | inSolid | minCat | minLens |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 1847 | 60 | 5459 | greet lead answer circle | 9.98 | 0.166 | 0 | 12.2 | 14 | 65 | 297 | 0 | 0 | 0 | 0 | 0 | 0.62 | 1.54 |
+| 1847 | 30 | 2729 | greet lead answer circle | 9.56 | 0.319 | 0 | 12.7 | 14 | 62 | 141 | 0 | 0 | 0 | 0 | 0 | 0.66 | 1.53 |
+| 1847 | 120 | 10919 | greet lead answer circle | 9.98 | 0.083 | 0 | 12.2 | 14 | 65 | 411 | 0 | 0 | 0 | 0 | 0 | 0.61 | 1.56 |
+| 1 | 60 | 5459 | greet lead answer | 9.8 | 0.163 | 0 | 12.7 | 14 | 60 | 296 | 0 | 0 | 0 | 0 | 0 | 0.77 | 2.37 |
+| 42 | 60 | 5459 | greet lead answer circle | 9.53 | 0.159 | 0 | 12.7 | 14 | 69 | 169 | 0 | 0 | 0 | 0 | 0 | 0.6 | 1.46 |
+| 128 | 60 | 5459 | greet lead answer circle | 9.91 | 0.165 | 0 | 12 | 14.3 | 59 | 356 | 0 | 0 | 0 | 0 | 0 | 0.62 | 2.2 |
+| 755 | 60 | 5459 | greet lead answer circle fetch | 9.97 | 0.166 | 0 | 12.3 | 14 | 59 | 370 | 0 | 0 | 0 | 0 | 0 | 0.69 | 2.11 |
+| 889 | 60 | 5459 | greet lead answer circle | 6.05 | 0.101 | 0 | 8.8 | 16.4 | 61 | 351 | 0 | 0 | 0 | 0 | 0 | 0.67 | 1.61 |
+| 2026 | 60 | 5459 | greet lead answer | 5.95 | 0.099 | 0 | 8 | 8 | 39 | 120 | 0 | 0 | 0 | 0 | 0 | 0.65 | 0.93 |
 
 ### Gait: travel against stride
 
@@ -608,7 +605,7 @@ Seeds 1847, 1, 42, 128, 755, 889, 2026. 49 distinct findings (12 severity 3, 19 
 | 1847 | round-boat | 120 | 0.8 | 2 | 2.1 | 5 | 13 | 81 | 88 | 0 | 0 | 0.02 | 0.19 | 0.7 | 0.3 | 0 | 0 |
 | 1847 | round-pool | 120 | 4.3 | 6.7 | 7.5 | 37 | 84 | 480 | 651 | 0 | 0 | 0.06 | 10.54 | 5.4 | 1.2 | 0 | 0 |
 | 1847 | through-penguins | 120 | 7.2 | 15 | 17.3 | 254 | 499 | 281 | 296 | 0 | 0 | 0.14 | 2.24 | 2.5 | 24 | 0 | 0 |
-| 1 | walk-beach | 60 | 3.1 | 3.5 | 4.1 | 16 | 25 | 107 | 110 | 0 | 0 | 0.07 | 0.03 | 1.8 | 0.4 | 0 | 0 |
+| 1 | walk-beach | 60 | 3.1 | 3.5 | 4.1 | 17 | 25 | 107 | 110 | 0 | 0 | 0.07 | 0.03 | 1.8 | 0.4 | 0 | 0 |
 | 1 | run-beach | 60 | 4.9 | 7.3 | 7.5 | 31 | 47 | 28 | 30 | 0 | 0 | 0.12 | 0.33 | 0.5 | 0.2 | 0 | 0 |
 | 1 | reverse | 60 | 4.9 | 6.3 | 6.3 | 20 | 21 | 138 | 139 | 0 | 0 | 0.11 | 2.93 | 2.3 | 0.5 | 0 | 0 |
 | 1 | strafe-turn | 60 | 5.8 | 6.2 | 6.2 | 30 | 33 | 191 | 192 | 0 | 0 | 0.1 | 2.37 | 3.2 | 0.4 | 0 | 0 |
@@ -632,8 +629,8 @@ Seeds 1847, 1, 42, 128, 755, 889, 2026. 49 distinct findings (12 severity 3, 19 
 | 1 | round-wreck | 60 | 1.7 | 11.5 | 17 | 39 | 52 | 80 | 89 | 0 | 0 | 0.28 | 0.03 | 1.5 | 0.3 | 0 | 0 |
 | 1 | round-boat | 60 | 6 | 9 | 11.3 | 52 | 206 | 399 | 477 | 0 | 0 | 0.19 | 0.03 | 8 | 0.7 | 0 | 0 |
 | 1 | round-pool | 60 | 5 | 10 | 15 | 87 | 151 | 183 | 202 | 0 | 0 | 0.25 | 0.03 | 3.4 | 16.5 | 0 | 0 |
-| 1 | through-penguins | 60 | 6.8 | 13.8 | 16.8 | 265 | 404 | 335 | 579 | 0 | 0 | 0.28 | 4.72 | 9.6 | 23.6 | 0 | 0 |
-| 42 | walk-beach | 60 | 1 | 2.2 | 2.3 | 12 | 20 | 0 | 0 | 0 | 0 | 0.04 | 0.18 | 0 | 0 | 0 | 0 |
+| 1 | through-penguins | 60 | 4.3 | 6.6 | 7.5 | 77 | 230 | 181 | 579 | 0 | 0 | 0.13 | 1.58 | 9.6 | 1.4 | 0 | 0 |
+| 42 | walk-beach | 60 | 1.3 | 2.6 | 2.6 | 7 | 8 | 0 | 0 | 0 | 0 | 0.04 | 0.17 | 0 | 0 | 0 | 0 |
 | 42 | run-beach | 60 | 5.1 | 6.4 | 6.5 | 43 | 51 | 105 | 108 | 0 | 0 | 0.11 | 1.58 | 1.8 | 0.9 | 0 | 0 |
 | 42 | reverse | 60 | 4.9 | 6.3 | 6.3 | 20 | 21 | 138 | 139 | 0 | 0 | 0.11 | 2.93 | 2.3 | 0.5 | 0 | 0 |
 | 42 | strafe-turn | 60 | 5.8 | 6.2 | 6.2 | 24 | 26 | 191 | 192 | 0 | 0 | 0.1 | 2.37 | 3.2 | 0.4 | 0 | 0 |
@@ -657,15 +654,15 @@ Seeds 1847, 1, 42, 128, 755, 889, 2026. 49 distinct findings (12 severity 3, 19 
 | 42 | round-wreck | 60 | 3 | 12.3 | 18.5 | 45 | 59 | 84 | 89 | 0 | 0 | 0.31 | 0.03 | 1.5 | 0.3 | 0 | 0 |
 | 42 | round-boat | 60 | 1.3 | 3.1 | 3.2 | 8 | 9 | 80 | 89 | 0 | 0 | 0.05 | 0.03 | 1.5 | 0.3 | 0 | 0 |
 | 42 | round-pool | 60 | 1.4 | 8.6 | 12.6 | 28 | 39 | 80 | 89 | 0 | 0 | 0.21 | 0.03 | 1.5 | 0.3 | 0 | 0 |
-| 42 | through-penguins | 60 | 7.3 | 11 | 12.7 | 206 | 309 | 325 | 339 | 0 | 0 | 0.21 | 1.07 | 5.7 | 27.6 | 0 | 0 |
-| 128 | walk-beach | 60 | 1.3 | 2.5 | 2.6 | 7 | 8 | 0 | 0 | 0 | 0 | 0.04 | 0.17 | 0 | 0 | 0 | 0 |
-| 128 | run-beach | 60 | 5.1 | 6.4 | 6.5 | 43 | 51 | 105 | 108 | 0 | 0 | 0.11 | 1.58 | 1.8 | 0.9 | 0 | 0 |
+| 42 | through-penguins | 60 | 7.5 | 10 | 11.5 | 179 | 290 | 283 | 305 | 0 | 0 | 0.19 | 1.23 | 5.1 | 25.4 | 0 | 0 |
+| 128 | walk-beach | 60 | 1.2 | 2.4 | 2.4 | 13 | 20 | 8 | 8 | 0 | 0 | 0.04 | 0.2 | 0.1 | 0 | 0 | 0 |
+| 128 | run-beach | 60 | 5.1 | 6.4 | 6.5 | 52 | 89 | 105 | 108 | 0 | 0 | 0.11 | 1.58 | 1.8 | 0.9 | 0 | 0 |
 | 128 | reverse | 60 | 4.9 | 6.3 | 6.3 | 20 | 21 | 138 | 139 | 0 | 0 | 0.11 | 2.93 | 2.3 | 0.5 | 0 | 0 |
 | 128 | strafe-turn | 60 | 5.8 | 6.1 | 6.2 | 24 | 26 | 191 | 192 | 0 | 0 | 0.1 | 2.37 | 3.2 | 0.4 | 0 | 0 |
 | 128 | stop-start | 60 | 6.2 | 6.5 | 6.6 | 39 | 43 | 40 | 70 | 0 | 0 | 0.11 | 2.32 | 1.2 | 0 | 0 | 0 |
 | 128 | hop | 60 | 10.1 | 10.3 | 10.4 | 133 | 134 | 115 | 115 | 0 | 0 | 0.17 | 2.2 | 1.9 | 0.3 | 0 | 0 |
-| 128 | uphill-run | 60 | 5.6 | 8.4 | 11.2 | 138 | 229 | 139 | 162 | 0 | 0 | 0.19 | 12 | 2.7 | 1 | 0 | 0 |
-| 128 | downhill-run | 60 | 4.1 | 6.7 | 10.2 | 95 | 217 | 75 | 96 | 0 | 0 | 0.17 | 2.02 | 1.6 | 0.1 | 0 | 0 |
+| 128 | uphill-run | 60 | 6.2 | 11.7 | 15.2 | 175 | 359 | 161 | 325 | 0 | 0 | 0.25 | 11.13 | 5.4 | 1.8 | 0 | 0 |
+| 128 | downhill-run | 60 | 4.1 | 6.6 | 10.2 | 95 | 217 | 75 | 96 | 0 | 0 | 0.17 | 2.02 | 1.6 | 0.1 | 0 | 0 |
 | 128 | into-water | 60 | 2.3 | 3.3 | 3.7 | 14 | 50 | 109 | 160 | 0 | 0 | 0.06 | 2.1 | 2.7 | 0.2 | 0 | 0 |
 | 128 | swim-turn | 60 | 1.8 | 2 | 2.1 | 7 | 7 | 60 | 60 | 0 | 0 | 0.04 | 0.4 | 1 | 0.1 | 0 | 0 |
 | 128 | orbit-fast | 60 | 62.4 | 76.2 | 80.5 | 627 | 1407 | 1449 | 1524 | 0 | 0 | 1.34 | 3.43 | 25.4 | 0 | 0 | 0 |
@@ -683,7 +680,7 @@ Seeds 1847, 1, 42, 128, 755, 889, 2026. 49 distinct findings (12 severity 3, 19 
 | 128 | round-boat | 60 | 2.2 | 2.7 | 3.5 | 20 | 42 | 83 | 89 | 0 | 0 | 0.06 | 2.42 | 1.5 | 0.3 | 0 | 0 |
 | 128 | round-pool | 60 | 5 | 8.3 | 13.9 | 98 | 240 | 344 | 345 | 0 | 0 | 0.23 | 11.4 | 5.7 | 6 | 0 | 0 |
 | 128 | through-penguins | 60 | 6.1 | 7.7 | 9.6 | 48 | 68 | 73 | 88 | 0 | 0 | 0.16 | 0.03 | 1.5 | 0 | 0 | 0 |
-| 755 | walk-beach | 60 | 5.9 | 22.4 | 28.2 | 80 | 91 | 0 | 0 | 0 | 0 | 0.47 | 0.03 | 0 | 0 | 0 | 0 |
+| 755 | walk-beach | 60 | 5.8 | 22.2 | 27.9 | 79 | 90 | 0 | 0 | 0 | 0 | 0.47 | 0.03 | 0 | 0 | 0 | 0 |
 | 755 | run-beach | 60 | 5 | 6.5 | 15.1 | 164 | 496 | 47 | 255 | 0 | 0 | 0.25 | 2.43 | 4.2 | 0.3 | 0 | 0 |
 | 755 | reverse | 60 | 4.9 | 6.3 | 6.3 | 20 | 21 | 138 | 139 | 0 | 0 | 0.11 | 2.93 | 2.3 | 0.5 | 0 | 0 |
 | 755 | strafe-turn | 60 | 6 | 9.4 | 11.5 | 119 | 241 | 205 | 269 | 0 | 0 | 0.19 | 4.53 | 4.5 | 0.4 | 0 | 0 |
@@ -708,7 +705,7 @@ Seeds 1847, 1, 42, 128, 755, 889, 2026. 49 distinct findings (12 severity 3, 19 
 | 755 | round-boat | 60 | 1.3 | 5.1 | 7.1 | 13 | 21 | 80 | 89 | 0 | 0 | 0.12 | 0.03 | 1.5 | 0.3 | 0 | 0 |
 | 755 | round-pool | 60 | 2.6 | 4.1 | 4.7 | 67 | 101 | 96 | 101 | 0 | 0 | 0.08 | 6.63 | 1.7 | 10.2 | 0 | 0 |
 | 755 | through-penguins | 60 | 7.5 | 13.5 | 19.9 | 277 | 393 | 305 | 345 | 0 | 0 | 0.33 | 3.7 | 5.8 | 36.5 | 0 | 0 |
-| 889 | walk-beach | 60 | 1 | 2.2 | 2.3 | 12 | 20 | 0 | 0 | 0 | 0 | 0.04 | 0.18 | 0 | 0 | 0 | 0 |
+| 889 | walk-beach | 60 | 1.1 | 2.3 | 2.4 | 10 | 15 | 0 | 0 | 0 | 0 | 0.04 | 0.18 | 0 | 0 | 0 | 0 |
 | 889 | run-beach | 60 | 5.1 | 7.5 | 7.6 | 27 | 32 | 33 | 43 | 0 | 0 | 0.13 | 0.33 | 0.7 | 0.3 | 0 | 0 |
 | 889 | reverse | 60 | 4.9 | 6.3 | 6.3 | 20 | 21 | 138 | 139 | 0 | 0 | 0.11 | 2.93 | 2.3 | 0.5 | 0 | 0 |
 | 889 | strafe-turn | 60 | 5.8 | 6.1 | 6.2 | 24 | 26 | 191 | 192 | 0 | 0 | 0.1 | 2.37 | 3.2 | 0.4 | 0 | 0 |
@@ -733,8 +730,8 @@ Seeds 1847, 1, 42, 128, 755, 889, 2026. 49 distinct findings (12 severity 3, 19 
 | 889 | round-boat | 60 | 3.8 | 4.4 | 5.8 | 47 | 108 | 164 | 173 | 0 | 0 | 0.1 | 11.07 | 2.9 | 8.7 | 0 | 0 |
 | 889 | round-pool | 60 | 1.6 | 2.8 | 2.8 | 5 | 12 | 83 | 91 | 0 | 0 | 0.05 | 0.27 | 1.5 | 0.4 | 0 | 0 |
 | 889 | through-penguins | 60 | 16.6 | 30.1 | 241.6 | 744 | 13799 | 797 | 8973 | 2 | 2 | 4.03 | 9.42 | 149.5 | 29.2 | 0 | 0 |
-| 2026 | walk-beach | 60 | 4.8 | 5.5 | 6.1 | 71 | 114 | 165 | 171 | 0 | 0 | 0.1 | 0.03 | 2.8 | 4.7 | 0 | 0 |
-| 2026 | run-beach | 60 | 8.4 | 14.6 | 15.7 | 305 | 447 | 160 | 164 | 0 | 0 | 0.26 | 2.13 | 2.7 | 15.4 | 0 | 0 |
+| 2026 | walk-beach | 60 | 5.7 | 8.1 | 9 | 36 | 115 | 190 | 195 | 0 | 0 | 0.15 | 7.82 | 3.2 | 0.9 | 0 | 0 |
+| 2026 | run-beach | 60 | 8.4 | 14.6 | 15.8 | 305 | 447 | 160 | 164 | 0 | 0 | 0.26 | 2.13 | 2.7 | 15.3 | 0 | 0 |
 | 2026 | reverse | 60 | 4.9 | 6.3 | 6.3 | 20 | 21 | 138 | 139 | 0 | 0 | 0.11 | 2.93 | 2.3 | 0.5 | 0 | 0 |
 | 2026 | strafe-turn | 60 | 5.7 | 6.1 | 6.2 | 24 | 26 | 190 | 192 | 0 | 0 | 0.1 | 2.37 | 3.2 | 0.4 | 0 | 0 |
 | 2026 | stop-start | 60 | 7 | 12 | 14 | 145 | 295 | 142 | 155 | 0 | 0 | 0.23 | 4.95 | 2.6 | 14.6 | 0 | 0 |
