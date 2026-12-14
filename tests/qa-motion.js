@@ -20,6 +20,12 @@ const quantile = (sorted, p) => (sorted.length ? sorted[Math.min(sorted.length -
 const _m = new THREE.Matrix4();
 
 // How fast the real animal can go (m/s), for "is that speed possible".
+// qa: QA-04/QA-07 closed by moving every animal on from its last pose:
+// headings turn at a bounded rate, state changes hand over velocity. These
+// hold it: a turn of over SNAP degrees in a 60th of a second, or a change of
+// velocity of over JOLT m/s within one frame, is a finding for any animal.
+export const SNAP = 30;
+export const JOLT = 4;
 const TOP_SPEED = { penguin: 6, seal: 8, whale: 6, tortoise: 0.25, oystercatcher: 16, 'standing-gull': 16, 'gull-flock': 20, 'cormorant-flock': 22, dolphin: 11, butterfly: 5, crab: 4, klipfish: 2, jelly: 0.5, cat: 13 };
 
 // ---------------------------------------------------------------------------
@@ -31,7 +37,7 @@ export function createTracker(world) {
     const size = a.mesh.geometry.boundingBox.getSize(new THREE.Vector3());
     return { ...a, length: Math.max(size.x, size.y, size.z), baseY: a.mesh.geometry.boundingBox.min.y, instances: [], stats: null };
   });
-  const blank = () => ({ frames: 0, moved: 0, maxSpeed: 0, maxStep: 0, teleports: 0, accel: [], yawRate: [], maxYawRate: 0, headingSnaps: 0, reversals: 0, movingSeconds: 0, yawFlips: 0, scalePops: 0, maxScale: [0, 0, 0], floatFrames: 0, groundFrames: 0, buriedFrames: 0, worstFloat: 0, worstBuried: 0, worstFloatAt: null, longestFloat: 0, verticalSnaps: 0, maxVerticalStep: 0, firstTeleport: null, firstSnap: null });
+  const blank = () => ({ frames: 0, moved: 0, maxSpeed: 0, maxStep: 0, teleports: 0, accel: [], yawRate: [], maxYawRate: 0, headingSnaps: 0, reversals: 0, movingSeconds: 0, yawFlips: 0, scalePops: 0, maxScale: [0, 0, 0], floatFrames: 0, groundFrames: 0, buriedFrames: 0, worstFloat: 0, worstBuried: 0, worstFloatAt: null, longestFloat: 0, verticalSnaps: 0, maxVerticalStep: 0, firstTeleport: null, firstSnap: null, jolts: 0, maxJolt: 0, firstJolt: null });
   for (const t of tracks) t.stats = blank();
   return {
     tracks,
@@ -80,8 +86,18 @@ export function createTracker(world) {
             }
             if (speed > stats.maxSpeed) { stats.maxSpeed = speed; stats.fastest = { i, time: +(world.time ?? 0).toFixed(2), from: [+was.x.toFixed(2), +was.y.toFixed(2), +was.z.toFixed(2)], to: [+now.x.toFixed(2), +now.y.toFixed(2), +now.z.toFixed(2)] }; }
             if (was.ok) {
-              const a = Math.hypot(now.vx - was.vx, now.vy - was.vy, now.vz - was.vz) / dt;
+              const dv = Math.hypot(now.vx - was.vx, now.vy - was.vy, now.vz - was.vz);
+              const a = dv / dt;
               stats.accel.push(a);
+              // A jolt: the velocity changes by more than JOLT m/s within one
+              // frame (and the path bends by over 5 cm): a pose set from
+              // another formula than the one it left, a landing set on the
+              // ground, an arc restarted mid-air. Rate-free: gravity, springs
+              // and a launch stay well under it at any frame rate.
+              if (dv > JOLT && dv * dt > 0.05) {
+                stats.jolts++;
+                if (dv > stats.maxJolt) { stats.maxJolt = dv; stats.firstJolt = { i, dv: +dv.toFixed(1), dy: +(now.vy * dt - was.vy * dt).toFixed(2), time: +(world.time ?? 0).toFixed(2), at: [+now.x.toFixed(1), +now.y.toFixed(2), +now.z.toFixed(1)] }; }
+              }
               const speedWas = Math.hypot(was.vx, was.vz), speedNow = Math.hypot(now.vx, now.vz);
               if (speedWas > 0.25 && speedNow > 0.25) {
                 stats.movingSeconds += dt;
@@ -92,8 +108,8 @@ export function createTracker(world) {
                 const rate = Math.abs(now.w) * DEG;
                 stats.yawRate.push(rate);
                 if (rate > stats.maxYawRate) stats.maxYawRate = rate;
-                // A snap: more than 50° in a frame-time of 1/60 s (3000°/s).
-                if (Math.abs(wrap(now.yaw - was.yaw)) * DEG > 50 * Math.max(1, dt * 60)) { stats.headingSnaps++; stats.firstSnap ??= { i, degrees: +(wrap(now.yaw - was.yaw) * DEG).toFixed(0), time: +(world.time ?? 0).toFixed(2), at: [+now.x.toFixed(1), +now.z.toFixed(1)] }; }
+                // A snap: more than SNAP° in a frame-time of 1/60 s (1800°/s).
+                if (Math.abs(wrap(now.yaw - was.yaw)) * DEG > SNAP * Math.max(1, dt * 60)) { stats.headingSnaps++; stats.firstSnap ??= { i, degrees: +(wrap(now.yaw - was.yaw) * DEG).toFixed(0), time: +(world.time ?? 0).toFixed(2), at: [+now.x.toFixed(1), +now.z.toFixed(1)] }; }
                 // A tremor: the turn reversing frame after frame (a gait's sway reverses a few times a second, not every frame).
                 now.flip = now.w * was.w < 0 && Math.abs(now.w) * DEG > 90 && Math.abs(was.w) * DEG > 90 ? (was.flip ?? 0) + 1 : 0;
                 if (now.flip === 3) stats.yawFlips++;
@@ -203,7 +219,7 @@ export function moverCensus(world, { hz = 60, seconds = { watch: 14, approach: 9
     const cap = (TOP_SPEED[t.class] ?? 10) * drawn;
     const row = {
       class: t.class, hz, frames: s.frames, travelled: +s.moved.toFixed(1), maxSpeed: +s.maxSpeed.toFixed(2), speedCap: +cap.toFixed(1), maxStep: +s.maxStep.toFixed(3),
-      teleports: s.teleports, accelP99: +quantile(s.accel, 0.99).toFixed(1), accelMax: +(s.accel.at(-1) ?? 0).toFixed(1),
+      teleports: s.teleports, jolts: s.jolts, maxJolt: +s.maxJolt.toFixed(1), accelP99: +quantile(s.accel, 0.99).toFixed(1), accelMax: +(s.accel.at(-1) ?? 0).toFixed(1),
       yawP99: +quantile(s.yawRate, 0.99).toFixed(0), yawMax: +s.maxYawRate.toFixed(0), headingSnaps: s.headingSnaps, yawFlipsPerMin: +(s.yawFlips / Math.max(0.05, s.frames / hz / 60)).toFixed(1),
       reversalsPerMovingSecond: +(s.reversals / Math.max(1, s.movingSeconds)).toFixed(2), scalePops: s.scalePops,
       floatShare: +(s.floatFrames / Math.max(1, s.groundFrames)).toFixed(3), longestFloat: +s.longestFloat.toFixed(2), worstFloat: +s.worstFloat.toFixed(2), worstBuried: +s.worstBuried.toFixed(2), buriedShare: +(s.buriedFrames / Math.max(1, s.groundFrames)).toFixed(3),
@@ -214,7 +230,8 @@ export function moverCensus(world, { hz = 60, seconds = { watch: 14, approach: 9
     if (s.teleports) F('teleport', 3, `${t.class} jumped ${s.firstTeleport.step} m in one frame ${s.teleports}× at ${hz} Hz (first: instance ${s.firstTeleport.i} at t=${s.firstTeleport.time}s, ${s.firstTeleport.from} → ${s.firstTeleport.to}, ${s.firstTeleport.eye} m from the eye)`, s.firstTeleport.to);
     const small = body < 0.2 ? 1 : 0; // (a butterfly or a crab: seen, but small)
     if (s.maxSpeed > cap * 1.5) F('speed', 2 - small, `${t.class} reached ${s.maxSpeed.toFixed(1)} m/s at ${hz} Hz (instance ${s.fastest.i} at t=${s.fastest.time}s, ${s.fastest.from} → ${s.fastest.to} in one frame); a real one tops out near ${(cap / drawn).toFixed(1)} m/s (${cap.toFixed(1)} drawn)`, s.fastest.to);
-    if (s.headingSnaps) F('heading-snap', (s.headingSnaps > 20 ? 3 : 2) - small, `${t.class} turned more than 50° in a single frame ${s.headingSnaps}× at ${hz} Hz (first: ${s.firstSnap.degrees}° at t=${s.firstSnap.time}s)`, s.firstSnap && [s.firstSnap.at[0], 0, s.firstSnap.at[1]]);
+    if (s.headingSnaps) F('heading-snap', (s.headingSnaps > 20 ? 3 : 2) - small, `${t.class} turned more than ${SNAP}° in a single frame ${s.headingSnaps}× at ${hz} Hz (first: ${s.firstSnap.degrees}° at t=${s.firstSnap.time}s)`, s.firstSnap && [s.firstSnap.at[0], 0, s.firstSnap.at[1]]);
+    if (s.jolts) F('jolt', (s.jolts > 20 ? 3 : 2) - small, `${t.class} changed velocity by over ${JOLT} m/s in a single frame ${s.jolts}× at ${hz} Hz (worst: ${s.firstJolt.dv} m/s, instance ${s.firstJolt.i} at t=${s.firstJolt.time}s): its pose was set, not moved on`, s.firstJolt.at);
     if (row.yawFlipsPerMin > 2) F('jitter', 2 - small, `${t.class} heading trembles (reverses every frame at over 90°/s for 4+ frames) ${row.yawFlipsPerMin}× a minute per animal at ${hz} Hz`);
     if (row.reversalsPerMovingSecond > 1.5) F('jitter', 2, `${t.class} reverses its direction of travel ${row.reversalsPerMovingSecond}× per moving second at ${hz} Hz`);
     if (s.scalePops) F('pop', 2, `${t.class} changed size by over 25% in one frame ${s.scalePops}× within 60 m of the eye`);

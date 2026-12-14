@@ -104,7 +104,7 @@ print('Grounding: vegetation, all seeds', all.tables.vegetation, ['seed', 'class
 print('Grounding: rocks', all.tables.rocks, ['seed', 'class', 'count', 'floating', 'worstGap', 'buried']);
 print('Parts: detached pieces and hanging bases', all.tables.parts, ['seed', 'asset', 'pieces', 'detached', 'largest', 'baseColumns', 'hanging', 'hangShare', 'worstHang']);
 print(`Pop-in: lod transitions (seed ${seeds[0]}; 1080 px view)`, all.tables['pop-in'], ['class', 'level', 'start', 'grow', 'dropped', 'ends', 'pixels', 'pixelsBig', 'fadeMetres', 'fadeSeconds']);
-print('Movers', all.tables.movers, ['seed', 'class', 'hz', 'travelled', 'maxSpeed', 'speedCap', 'maxStep', 'teleports', 'accelP99', 'accelMax', 'yawMax', 'headingSnaps', 'yawFlipsPerMin', 'scalePops', 'longestFloat', 'worstFloat', 'worstBuried', 'buriedShare']);
+print('Movers', all.tables.movers, ['seed', 'class', 'hz', 'travelled', 'maxSpeed', 'speedCap', 'maxStep', 'teleports', 'jolts', 'maxJolt', 'accelP99', 'accelMax', 'yawMax', 'headingSnaps', 'yawFlipsPerMin', 'scalePops', 'longestFloat', 'worstFloat', 'worstBuried', 'buriedShare']);
 print('Gait: travel against stride', all.tables.gait, ['seed', 'class', 'hz', 'travelled', 'glideShare', 'stride', 'strideOverBody']);
 print('Camera traces', all.tables.camera, ['seed', 'trace', 'hz', 'accelP95', 'accelP99', 'accelMax', 'jerkP99', 'jerkMax', 'angAccelP99', 'angAccelMax', 'linearHitches', 'angularHitches', 'worstDv', 'worstDvAt', 'worstDw', 'catWobbleP99', 'insideSolid', 'underGround']);
 print('Solidity fuzz', all.tables.fuzz, ['seed', 'starts', 'frames', 'traps']);
