@@ -22,7 +22,7 @@ import { createFireflies } from "./fireflies.js"; // land-magic:
 import { groundHeight } from "./terrain.js"; // land-magic:
 import { createBoat } from "./boat.js"; // boat: the fisherman's boat afloat
 import { horizonRadiance, skyDomeRatio, skyDomeMean, skyEnvironmentKey } from "./sunlight.js";
-import { LAND_FIELD, SAND_TINT, LEAF_TINT } from "./land-field.js";
+import { LAND_FIELD, SAND_TINT, LEAF_TINT, addLandFieldDomes } from "./land-field.js";
 import toneSource from "./shaders/tone.wgsl?raw";
 import { customToneMapping, toneAdapt } from "./tone-glsl.js";
 import { note } from "./stability-log.js"; // stability: `?perf` event log
@@ -111,6 +111,12 @@ export function createLandscape(canvas, seed, { light = false, worldFactory = nu
   const places = createPlaces(land, seed, { light, shared: land.userData.forestShared });
   forest.obstacles.trunks.push(...places.obstacles.trunks);
   forest.obstacles.domes.push(...places.obstacles.domes);
+  // The sea's mirror of the island holds the boulders and landmark tops too.
+  {
+    const trunks = new Set(forest.obstacles.trunks.map((t) => `${t.x},${t.z}`));
+    const shrubs = (forest.obstacles.canopies ?? []).filter((c) => !trunks.has(`${c.x},${c.z}`));
+    addLandFieldDomes(forest.landField, forest.obstacles.domes, { shrubs });
+  }
   forest.obstacles.blockers = places.blockers; // solid: camera and body solids (blockers.js)
   // story: the home lantern on the beach, the first light (place-home.js).
   const homeSite = homeLanternSite(forest.obstacles);
