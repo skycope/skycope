@@ -4,7 +4,7 @@ import { groundHeight } from "./terrain.js";
 import { patchMaterial } from "./forest.js";
 import { glowMaterial, smooth01 } from "./place-kit.js";
 import { markSolid, SOLID_ORDER } from "./cat-coat.js";
-import { buildBoatForms, HULL, LANTERN, WATERPLANE, POST, buildPost, sheer } from "./boat-forms.js";
+import { buildBoatForms, HULL, LANTERN, POST, buildPost, sheer } from "./boat-forms.js";
 import { createBoatRide, RIDE } from "./boat-ride.js";
 import { BOAT, WATER_GRID } from "./boat-dynamics.js";
 import { SWIM_LIMIT } from "./walker.js";
@@ -24,11 +24,17 @@ import { createJellies } from "./boat-jellies.js";
 // must leave a hole wherever water would hide it. Its shader knows the sea
 // surface under it (nine heights over the waterplane, sampled on the CPU
 // from the surface exactly as the water pass displaces it, sea-surface.js
-// `drawn`, and interpolated biquadratically per fragment). The outer skin is
-// cut where it is under water; the inside of the hull is dry, so it stays,
-// unless the eye can only have reached it through water (the ray crossed
-// the surface outside the hull's waterplane), so no sea is ever drawn
-// inside the boat and no inside is seen through the sea.
+// `drawn`, and interpolated biquadratically per fragment). Where the outer
+// skin is under that surface it is drawn as the hole itself: no colour and
+// no alpha, but its depth is kept, so nothing of the boat behind it (the
+// far side's ribs and planking, the bottom boards) can show in the gap
+// between the cut and the water as drawn. (The skin used to be discarded
+// there and the inside kept whenever the eye's ray met the surface within
+// the waterplane; seen from low abeam that showed the inside of the hull as
+// a pale band of ribs under the paint wherever the nine-point surface
+// stood a few centimetres above the drawn one.) An eye above the sea only
+// sees outer skin below the surface through water, so the hole is always
+// water's to fill; the inside is dry and always drawn.
 //
 // Values for others (coast metres):
 //   magic.afloat  null ashore; aboard { x, z, heading, speed, lamp: [x, y, z],
@@ -53,7 +59,6 @@ export function createBoat(land, { light = false, shared, landmark, hull = null,
     boatWater: { value: new Float32Array(9).fill(-100) },
     boatPose: { value: new THREE.Vector4(0, 0, 0, 1) },
     boatGrid: { value: new THREE.Vector3(WATER_GRID.u, WATER_GRID.v, HULL.half) },
-    boatPlane: { value: Float32Array.from(WATERPLANE) },
     boatPostSea: { value: -100 },
     // How far the lantern and its pole are faded (they stood between the
     // camera and the cat), 0…1.
@@ -415,7 +420,7 @@ function boatMaterial(shared, uniforms, water) {
   patchMaterial(material, shared);
   markSolid(material);
   const base = material.onBeforeCompile;
-  material.customProgramCacheKey = () => (water ? "boat-hull-v2" : "boat-iron-v2");
+  material.customProgramCacheKey = () => (water ? "boat-hull-v3" : "boat-iron-v2");
   material.onBeforeCompile = (shader, renderer) => {
     base?.(shader, renderer);
     Object.assign(shader.uniforms, uniforms);
@@ -445,13 +450,12 @@ function boatMaterial(shared, uniforms, water) {
           ? /* glsl */ `#include <clipping_planes_fragment>
         // The post (skin 2) stands outside the hull's grid: its own level.
         float boatAbove = vBoatW.y - ( vSkin > 1.5 ? boatPostSea : boatSea( vBoatW ) );
-        if ( boatAbove < 0.0 ) {
-          // The sea is drawn behind: under water, the outside leaves a hole
-          // for it, and so does any inside the eye reached through water.
-          if ( vSkin > 0.5 || !boatSeenFromAbove( vBoatW, boatAbove ) ) discard;
-        }`
+        // The sea is drawn behind: under water the outside is its hole (see
+        // the end of main), with depth, so no inside shows through it.
+        bool boatHole = boatAbove < 0.0 && vSkin > 0.5;`
           : "#include <clipping_planes_fragment>",
       )
+      .replace("#include <dithering_fragment>", water ? "#include <dithering_fragment>\n  if ( boatHole ) gl_FragColor = vec4( 0.0 );" : "#include <dithering_fragment>")
       .replace(
         "#include <color_fragment>",
         /* glsl */ `#include <color_fragment>
@@ -521,7 +525,6 @@ const BOAT_WATER = /* glsl */ `
 uniform float boatWater[9];
 uniform vec4 boatPose;
 uniform vec3 boatGrid;
-uniform float boatPlane[9];
 uniform float boatPostSea;
 vec2 boatLocal( vec3 w ) {
   vec2 d = vec2( w.x, -w.z ) - boatPose.xy;
@@ -539,18 +542,6 @@ float boatSea( vec3 w ) {
   vec3 r1 = vec3( boatWater[3], boatWater[4], boatWater[5] );
   vec3 r2 = vec3( boatWater[6], boatWater[7], boatWater[8] );
   return a.x * dot( r0, b ) + a.y * dot( r1, b ) + a.z * dot( r2, b );
-}
-// Whether the ray from the eye to a point under water at w crossed the
-// water's level inside the hull's waterplane (it came in over the side).
-bool boatSeenFromAbove( vec3 w, float below ) {
-  float h = cameraPosition.y - w.y;
-  if ( h <= -below ) return true;
-  vec3 q = mix( cameraPosition, w, ( h + below ) / h );
-  vec2 uv = boatLocal( q );
-  float s = clamp( ( uv.x / boatGrid.z + 1.0 ) * 4.0, 0.0, 8.0 );
-  int i = int( min( floor( s ), 7.0 ) );
-  float halfB = mix( boatPlane[i], boatPlane[i + 1], s - float( i ) );
-  return abs( uv.y ) < halfB + 0.015 && abs( uv.x ) < boatGrid.z;
 }
 `;
 
