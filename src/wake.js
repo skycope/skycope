@@ -12,13 +12,15 @@
 //   53 the hull: x, z, heading, its waterline's height
 //   54 speed through the water, sideways speed, chop (0…1), heave rate
 //   55… its path, newest first: x, z, birth time, strength
+//   64…70 cat trail bounds (min x,z, max x,z) per four segments
 // Coast metres, on the sea's clock (main.js state.time).
-export const WAKE = { width: 64, trail: 28, paws: 4, rings: 16, boatTrail: 9 };
+export const WAKE = { width: 71, trail: 28, paws: 4, rings: 16, boatTrail: 9 };
 const PAWS = 3 + WAKE.trail;
 const RINGS = PAWS + WAKE.paws;
 const FLOW = RINGS + WAKE.rings;
 const BOAT = FLOW + 1;
 const BOAT_TRAIL = BOAT + 3;
+const BOXES = BOAT_TRAIL + WAKE.boatTrail;
 // The boat drops a point of its path every this many metres or seconds;
 // its wake lives as long.
 const BOAT_STEP = 1.6;
@@ -185,6 +187,29 @@ export function createWake() {
       data.set(bound, 8);
       data[11] = rings.length;
       trail.forEach((t, i) => data.set(t, (3 + i) * 4));
+      // Use the same f32 clock as the shader, even near the 4.5 s cutoff.
+      // Each group includes its incoming segment, even if the previous
+      // group was skipped. The older endpoint has the widest foam.
+      for (let first = 0; first < trail.length; first += 4) {
+        let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+        for (let i = first; i < Math.min(first + 4, trail.length); i++) {
+          const k = (3 + i) * 4;
+          const prev = i ? k - 4 : data[3] > Math.fround(0.01) ? 0 : k;
+          const age = Math.fround(Math.fround(now) - data[k + 2]);
+          const foam = 3 * (data[6] * (1 + age * 0.5) + 0.03);
+          const ripple = age < 4.5 ? data[6] + 0.32 * age + 3 * (0.08 + 0.09 * age) : 0;
+          const r = Math.max(foam, ripple);
+          x0 = Math.min(x0, data[prev] - foam, data[k] - r);
+          z0 = Math.min(z0, data[prev + 1] - foam, data[k + 1] - r);
+          x1 = Math.max(x1, data[prev] + foam, data[k] + r);
+          z1 = Math.max(z1, data[prev + 1] + foam, data[k + 1] + r);
+        }
+        const offset = BOXES * 4 + first;
+        data[offset] = x0 - 0.001;
+        data[offset + 1] = z0 - 0.001;
+        data[offset + 2] = x1 + 0.001;
+        data[offset + 3] = z1 + 0.001;
+      }
       rings.forEach((r, i) => data.set(r, (RINGS + i) * 4));
       return data;
     },

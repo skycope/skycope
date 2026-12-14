@@ -14,6 +14,7 @@ const TRAIL: i32 = 28;
 const PAWS: i32 = 31;
 const RINGS: i32 = 35;
 const FLOW: i32 = 51;
+const TRAIL_BOXES: i32 = 64;
 
 export fn cat_near(p: vec2f, wake: texture_2d<f32>) -> bool {
   let bound = textureLoad(wake, vec2i(2, 0), 0);
@@ -68,34 +69,39 @@ export fn cat_sea(p: vec2f, pixel: f32, time: f32, wake: texture_2d<f32>) -> Roc
   var bubbles = 0.0;
 
   // The trail, segment by segment from the cat backward.
-  let head = textureLoad(wake, vec2i(3, 0), 0);
-  var prev = select(head.xy, body.xy, body.w > 0.01);
-  var prev_age = select(max(time - head.z, 0.0), 0.0, body.w > 0.01);
   let n = clamp(i32(motion.w), 0, TRAIL);
-  for (var i = 0; i < n; i++) {
-    let t = textureLoad(wake, vec2i(3 + i, 0), 0);
-    let age = time - t.z;
-    if (age < 0.0 || t.w <= 0.0) { continue; }
-    let seg = t.xy - prev;
-    let h = clamp(dot(p - prev, seg) / max(dot(seg, seg), 1e-6), 0.0, 1.0);
-    let d = length(p - prev - seg * h);
-    let a = mix(prev_age, age, h);
-    let width = radius * (1.0 + a * 0.5) + 0.03;
-    let x = d / width;
-    if (x < 3.0) {
-      let fade = exp(-a / 3.2) * t.w;
-      // Churned at the flanks where the legs work, paler down the middle.
-      let flank = exp(-(x - 0.85) * (x - 0.85) * 5.0);
-      foam = max(foam, fade * max(flank * 0.62, exp(-x * x * 1.5) * 0.35));
-      bubbles = max(bubbles, fade * exp(-x * x) * 0.85);
+  for (var first = 0; first < n; first += 4) {
+    let box = textureLoad(wake, vec2i(TRAIL_BOXES + first / 4, 0), 0);
+    if (any(p < box.xy) || any(p > box.zw)) { continue; }
+    let head = textureLoad(wake, vec2i(3 + max(first - 1, 0), 0), 0);
+    let at_body = first == 0 && body.w > 0.01;
+    var prev = select(head.xy, body.xy, at_body);
+    var prev_age = select(max(time - head.z, 0.0), 0.0, at_body);
+    for (var i = first; i < min(first + 4, n); i++) {
+      let t = textureLoad(wake, vec2i(3 + i, 0), 0);
+      let age = time - t.z;
+      if (age < 0.0 || t.w <= 0.0) { continue; }
+      let seg = t.xy - prev;
+      let h = clamp(dot(p - prev, seg) / max(dot(seg, seg), 1e-6), 0.0, 1.0);
+      let d = length(p - prev - seg * h);
+      let a = mix(prev_age, age, h);
+      let width = radius * (1.0 + a * 0.5) + 0.03;
+      let x = d / width;
+      if (x < 3.0) {
+        let fade = exp(-a / 3.2) * t.w;
+        // Churned at the flanks where the legs work, paler down the middle.
+        let flank = exp(-(x - 0.85) * (x - 0.85) * 5.0);
+        foam = max(foam, fade * max(flank * 0.62, exp(-x * x * 1.5) * 0.35));
+        bubbles = max(bubbles, fade * exp(-x * x) * 0.85);
+      }
+      // Each point's ripples; together they draw the wake's V.
+      if (age < 4.5) {
+        let front = 0.32 * age + radius;
+        ripple(&out, p - t.xy, front, 0.08 + 0.09 * age, 0.005 * t.w * exp(-age / 1.6) * sqrt(0.25 / (0.25 + front)), 42.0, pixel);
+      }
+      prev = t.xy;
+      prev_age = age;
     }
-    // Each point's ripples; together they draw the wake's V.
-    if (age < 4.5) {
-      let front = 0.32 * age + radius;
-      ripple(&out, p - t.xy, front, 0.08 + 0.09 * age, 0.005 * t.w * exp(-age / 1.6) * sqrt(0.25 / (0.25 + front)), 42.0, pixel);
-    }
-    prev = t.xy;
-    prev_age = age;
   }
 
   // The body where it cuts the water: a capsule from rump to chest.
