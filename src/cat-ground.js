@@ -152,7 +152,9 @@ export function createContactShadow(parent, uniforms) {
         float touch = 1.0 - smoothstep( 0.0, 0.035 * catScale, catPaws[ i ].z );
         paws += ( exp( -d2 / ( 0.00012 * s2 ) ) * 0.65 + exp( -d2 / ( 0.0006 * s2 ) ) * 0.35 ) * touch;
       }
-      float ao = clamp( body * 0.45 + paws * 0.6, 0.0, 0.8 );
+      // (Stronger than before the factor was encoded for the canvas: it had
+      // been darkening as its 2.2th power.)
+      float ao = clamp( body * 0.72 + paws * 0.85, 0.0, 0.92 );
       // The share of the light here that comes straight from the sun (the
       // same sun and sky the land is lit by, as for the prints): what the
       // body takes away, as a tree's shadow takes it from the sand beside
@@ -165,7 +167,11 @@ export function createContactShadow(parent, uniforms) {
       lit *= 1.0 - ao * ( 1.0 - direct * 0.5 );
       // What's left in the shadow is skylight: a little bluer.
       vec3 tint = mix( vec3( 1.0 ), vec3( 0.94, 0.97, 1.06 ), shadow * direct );
-      gl_FragColor = vec4( tint * lit, 1.0 );`,
+      // This multiplies the canvas, which holds display-encoded colour: a
+      // linear factor there darkens as its 2.2th power (a shadow meant to
+      // keep 16% of the light kept 2%, five times darker than the shade of
+      // a rock on the same sand). Encode the factor as the canvas is.
+      gl_FragColor = vec4( pow( max( tint * lit, vec3( 0.0 ) ), vec3( 1.0 / 2.2 ) ), 1.0 );`,
   });
   material.uniforms = local;
   const mesh = new THREE.Mesh(geometry, material);

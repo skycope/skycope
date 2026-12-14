@@ -966,6 +966,7 @@ export function createCat(parent, { light = false, sync = typeof Worker === "und
         uniforms.catShadowMatrix.value.multiplyMatrices(shadowBias, shadowCamera.projectionMatrix).multiply(shadowCamera.matrixWorldInverse);
       }
       uniforms.catGroundY.value = baseGround;
+      if (light.bounce) uniforms.catBounce.value.setRGB(light.bounce[0], light.bounce[1], light.bounce[2]);
       // Ground patch: round the cat, stretched away from the sun.
       const altitude = Math.max(0.12, Math.asin(clamp(sun?.y ?? 1, -1, 1)));
       const length = Math.min(3 * S, (0.3 * S) / Math.tan(altitude));

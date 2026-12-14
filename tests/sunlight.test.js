@@ -42,7 +42,17 @@ test("storm exposure partially compensates lost daylight without lifting night",
   const clear = lightingAt(at(60));
   const wet = lightingAt(at(60), storm);
   assert.ok(wet.exposure > clear.exposure);
+  // The land is metered, not the zenith: the exposed deck is brighter than
+  // a clear zenith (a pale sky over a readable beach), yet the ground under
+  // it still receives well under a clear noon's light.
   const ratio = luminance(wet.sky) / luminance(clear.sky);
-  assert.ok(ratio > 0.6 && ratio < 0.85);
+  assert.ok(ratio > 1 && ratio < 2.2, `dome ratio ${ratio}`);
+  const clearGround = luminance(clear.direct) * Math.sin(Math.PI / 3) / Math.PI + luminance(clear.sky);
+  const wetGround = luminance(wet.sky) * 1.45;
+  assert.ok(wetGround / clearGround > 0.25 && wetGround / clearGround < 0.7, `ground ratio ${wetGround / clearGround}`);
+  // Under trees the eye opens by day only, and by no more than half a stop.
+  const wood = lightingAt(at(60), null, 1);
+  assert.ok(wood.exposure / clear.exposure > 1.2 && wood.exposure / clear.exposure < 1.5);
+  assert.equal(lightingAt(at(-15), null, 1).exposure, lightingAt(at(-15)).exposure);
   assert.equal(lightingAt(at(-15), storm).exposure, lightingAt(at(-15)).exposure);
 });

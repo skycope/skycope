@@ -122,10 +122,13 @@ export function createForest(scene, seed, { light = false } = {}) {
   // Sky occlusion for every plant part the generator did not bake one for:
   // the canopy field at its foot (trunks feel less of it than the grass).
   const visible = occlusionField(occludersFor(layout, []));
-  const shadeFrom = (list, k = 1) => {
-    for (const p of list) if (p.shade === undefined) p.shade = (1 - visible(p.position.x, p.position.z)) * k;
+  const shadeFrom = (list, k = 1, field = visible) => {
+    for (const p of list) if (p.shade === undefined) p.shade = (1 - field(p.position.x, p.position.z)) * k;
   };
-  shadeFrom(trunks, 0.6);
+  // Wood takes the broad canopy only. The tight shade at each tree's foot
+  // falls off within a trunk's own lean, so a stem's segments each took a
+  // different share of sky and the trunk was lit in bands.
+  shadeFrom(trunks, 0.6, occlusionField(occludersFor(layout, []).filter((o) => !o.foot)));
   shadeFrom(leaves);
   shadeFrom(clusters, 0.8);
   shadeFrom(turf);
@@ -302,6 +305,8 @@ export function createForest(scene, seed, { light = false } = {}) {
     rocks, // solid: the one final rock list (landmark stones included), for critters.js
     // The island's top surface for reflections in the sea (land-field.js).
     landField: landFieldData(clusters),
+    // Sky visibility at a coast point (0.3 under dense crowns … 1 open).
+    skyVisible: visible,
     surf,
     // The cat's legs in the swash (wake.js), each frame.
     updateCatWater(paws, flow) {
@@ -647,8 +652,14 @@ function occlusionGlsl(foliage) {
     reflectedLight.directSpecular *= farShade;
     ${
       foliage
-        ? `vec3 canopyReflectance = vec3( 0.13, 0.20, 0.07 );
-    reflectedLight.indirectDiffuse += canopyLight * canopyReflectance * diffuseColor.rgb * vShade * 0.25;`
+        ? `// grade: the light inside a crown. A leaf passes about as much as
+    // it reflects, nearly all of it green, so the air between the leaves
+    // of a sunlit crown holds a yellow-green light a sixth as strong as
+    // the sun outside (and almost no blue). At a twentieth, as it was,
+    // shaded leaves were lit by the blue sky alone: every crown seen from
+    // its shaded side went a flat dark teal.
+    vec3 crownLight = vec3( 0.07, 0.17, 0.028 );
+    reflectedLight.indirectDiffuse += canopyLight * crownLight * diffuseColor.rgb * vShade;`
         : `// grade: the sky a canopy hides is not black: it is the crown's
     // underside, lit through the leaves by the sun on the crown's top and
     // sides (leaves pass ~10% of green, little red or blue) and by the sky.
@@ -1473,15 +1484,28 @@ detailHeight *= 1.0 - sheet * 0.3;
 // crusts patch the rest. Detail finer than a pixel averages out.
 const BARK_COLOUR_GLSL = /* glsl */ `
 #include <color_fragment>
-// In trunk space (vBark: the point on the stem's circle, in metres, and the
-// distance along its axis), in 3D noise so the pattern wraps round the stem
-// without a seam. The old world-plane projection drew white rings and
-// chevrons wherever a limb crossed the plane's stripes.
-vec3 barkP = vBark;
-float barkPx = max( length( fwidth( barkP.xy ) ), fwidth( barkP.z ) );
-// Fissures run along the stem: narrow round it, long along it.
-float fissure = dNoise3( vec3( barkP.xy * 24.0, barkP.z * 3.2 ) ) * 0.62
-  + mix( dNoise3( vec3( barkP.xy * 55.0 + 3.0, barkP.z * 9.0 ) ), 0.5, smoothstep( 0.2, 0.5, barkPx * 55.0 ) ) * 0.38;
+// In the tree's rest position in the world (vWorld is taken before the
+// wind), in 3D noise: one field for the whole tree, so the pattern runs on
+// across the joins between a stem's segments and wraps round it without a
+// seam. It was keyed on each segment's own circle and axis: its phase,
+// scale and streak direction jumped at every ring, and where two segments
+// overlap (0.7 radii each way) the band between read as a sleeve.
+vec3 barkP = vWorld;
+float barkPx = length( fwidth( barkP ) );
+// Fissures run up an upright stem; on a leaning limb the plates are rounder
+// (vBark.x: how upright this segment is), never rings across it.
+float barkUpright = smoothstep( 0.45, 0.8, vBark.x );
+vec3 barkGrain = vec3( 1.0, mix( 1.0, 0.3, barkUpright ), 1.0 );
+float barkBroad = dNoise3( barkP * vec3( 4.0, 1.2, 4.0 ) + 9.0 );
+// Warped by the broad field, so no streak runs dead straight.
+vec3 barkQ = barkP * barkGrain;
+barkQ.xz += ( barkBroad - 0.5 ) * 0.045;
+// Three octaves, each faded to its mean as a pixel comes to span its cells:
+// plates 4.5 cm across at any distance, 2 cm ridges within a few metres,
+// 8 mm grain at paw distance.
+float fissure = mix( dNoise3( barkQ * 22.0 ), 0.5, smoothstep( 0.35, 0.9, barkPx * 22.0 ) ) * 0.55
+  + dNoiseFade3( barkQ * 53.0 + 3.0, smoothstep( 0.2, 0.5, barkPx * 53.0 ) ) * 0.3
+  + dNoiseFade3( barkQ * 131.0 + 7.0, smoothstep( 0.2, 0.5, barkPx * 131.0 ) ) * 0.15;
 float plates = smoothstep( 0.34, 0.6, fissure );
 float crack = 1.0 - smoothstep( 0.2, 0.34, fissure );
 diffuseColor.rgb *= 0.62 + plates * 0.5;
@@ -1489,13 +1513,15 @@ diffuseColor.rgb = mix( diffuseColor.rgb, diffuseColor.rgb * 0.4, crack * 0.75 )
 // Weathered plate faces go a little grey.
 diffuseColor.rgb = mix( diffuseColor.rgb, vec3( dot( diffuseColor.rgb, vec3( 0.33 ) ) ), plates * 0.12 );
 vec3 barkUp = ( vec4( normalize( vNormal ), 0.0 ) * viewMatrix ).xyz;
-float moss = smoothstep( 0.25, 0.8, barkUp.y + ( dNoise3( vec3( barkP.xy * 4.0, barkP.z * 1.2 ) + 9.0 ) - 0.5 ) * 0.9 )
-  * smoothstep( 0.35, 0.65, dNoise3( vec3( barkP.xy * 1.5, barkP.z * 0.5 ) + 3.0 ) );
+// (On an upright stem the few degrees between one segment's lean and the
+// next must not decide where moss grows: there the broad field alone does.)
+float moss = smoothstep( 0.25, 0.8, mix( barkUp.y, 0.08, barkUpright ) + ( barkBroad - 0.5 ) * 0.9 )
+  * smoothstep( 0.35, 0.65, dNoise3( barkP * vec3( 1.5, 0.5, 1.5 ) + 3.0 ) );
 diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.06, 0.09, 0.03 ) * ( 0.7 + fissure * 0.6 ), moss * 0.55 );
 // Crustose lichen in ragged patches on about a quarter of the bark: grey-
 // green, only a little paler than the bark itself.
-float lichenPatch = dNoise3( vec3( barkP.xy * 7.0, barkP.z * 2.2 ) + 5.0 ) * 0.7
-  + mix( dNoise3( vec3( barkP.xy * 30.0, barkP.z * 9.0 ) ), 0.5, smoothstep( 0.2, 0.5, barkPx * 30.0 ) ) * 0.3;
+float lichenPatch = dNoise3( barkP * vec3( 7.0, 2.2, 7.0 ) + 5.0 ) * 0.7
+  + dNoiseFade3( barkP * vec3( 30.0, 9.0, 30.0 ), smoothstep( 0.2, 0.5, barkPx * 30.0 ) ) * 0.3;
 float bark_lichen = smoothstep( 0.55, 0.64, lichenPatch ) * ( 1.0 - moss ) * ( 1.0 - crack * 0.7 );
 diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.13, 0.14, 0.11 ) * ( 0.85 + fissure * 0.3 ), bark_lichen * 0.55 );
 float detailHeight = plates * 0.01 - crack * 0.006 + moss * 0.003 + bark_lichen * 0.0015;
@@ -1522,6 +1548,9 @@ float dNoise( vec2 p ) {
 // it would have blended out anyway, with the same result.
 float dNoiseFade( vec2 p, float fade ) {
   return fade < 1.0 ? mix( dNoise( p ), 0.5, fade ) : 0.5;
+}
+float dNoiseFade3( vec3 p, float fade ) {
+  return fade < 1.0 ? mix( dNoise3( p ), 0.5, fade ) : 0.5;
 }
 float dHash3( vec3 p ) {
   p = fract( p * 0.1031 );
@@ -1695,7 +1724,17 @@ export function patchMaterial(material, shared, { sway = false, flutter = 0, fol
         #else
           vGlint = 0.0;
         #endif
-        ${taper ? "transformed.xz *= mix( 1.0, taper, clamp( position.y + 0.5, 0.0, 1.0 ) );" : ""}
+        ${taper ? `// A segment runs 0.7 of its radius past each end, to overlap its
+        // neighbours (vegetation.js branch). The taper belongs to the stem
+        // between the true ends: run across the overlaps as well, each
+        // segment was wider than the next one's start where they met, and
+        // the trunk stepped out at every join like a stack of sleeves.
+        #ifdef USE_INSTANCING
+          float taperPast = 0.7 * length( instanceMatrix[0].xyz ) / max( length( instanceMatrix[1].xyz ), 1e-5 );
+        #else
+          float taperPast = 0.0;
+        #endif
+        transformed.xz *= mix( 1.0, taper, clamp( ( position.y + 0.5 - taperPast ) / max( 1.0 - 2.0 * taperPast, 1e-4 ), 0.0, 1.0 ) );` : ""}
         #if defined( MASS ) && defined( USE_INSTANCING )
         {
           // One shear per bush keeps forks attached at every detail level.
@@ -1811,7 +1850,8 @@ export function patchMaterial(material, shared, { sway = false, flutter = 0, fol
               float barkR = 1.0;
               vec3 barkAxis = vec3( 0.0, 1.0, 0.0 );
             #endif
-            vBark = vec3( position.x * barkR, position.z * barkR, dot( detailWorld.xyz, barkAxis ) + anchorHeight * 7.31 );`,
+            // How upright this segment stands (the land group only mirrors z).
+            vBark = vec3( abs( barkAxis.y ), barkR, 0.0 );`,
           );
       shader.fragmentShader = shader.fragmentShader
         .replace("uniform float breezeTime;\n", "")
@@ -2135,7 +2175,7 @@ function occludersFor(layout, rocks) {
   for (const p of layout) {
     if (p.kind === "tree") {
       list.push({ x: p.x, z: p.z, r: Math.min(4, p.height * 0.32), k: 0.32 });
-      list.push({ x: p.x, z: p.z, r: 0.7 + p.height * 0.03, k: 0.5 });
+      list.push({ x: p.x, z: p.z, r: 0.7 + p.height * 0.03, k: 0.5, foot: true });
     } else if (p.spread) {
       // A fynbos shrub mass: its own contact shade, hugging its foot.
       list.push({ x: p.x, z: p.z, r: p.spread * 1.15, k: 0.45 });

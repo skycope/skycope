@@ -509,3 +509,91 @@ export function popIn(world, { pixels = 6 } = {}) {
 }
 
 export { terrainHeight, shoreDistance };
+
+// ---------------------------------------------------------------------------
+// rule: seam. Where one wood segment continues another (a trunk is a stack
+// of tapered cylinders), the surface must carry across the join: the same
+// radius, and the same bark. The bark is drawn in "trunk space" (forest.js
+// patchMaterial, vBark): the segment's own circle scaled by its base radius,
+// and the distance along its own axis. This evaluates that space on both
+// sides of every join and reports the step: in radius (a visible ledge),
+// along the trunk (the pattern slips) and round it (the pattern jumps
+// sideways). Steps are given in metres and in cycles of the bark's
+// coarsest fissure (24 per metre round, 3.2 per metre along).
+export function barkSeams(world, { minRadius = 0.07, cycles = 0.25 } = {}) {
+  const segs = [];
+  const m = new THREE.Matrix4(), a = new THREE.Vector3(), b = new THREE.Vector3(), x = new THREE.Vector3(), y = new THREE.Vector3(), z = new THREE.Vector3();
+  for (const chunk of chunkClasses(world).get('wood')?.chunks ?? []) {
+    const matrix = chunk.fields.find((f) => f.name === 'matrix').data;
+    const taper = chunk.fields.find((f) => f.name === 'taper')?.data;
+    const anchor = chunk.fields.find((f) => f.name === 'anchorHeight')?.data;
+    for (let i = 0; i < chunk.count; i++) {
+      m.fromArray(matrix, i * 16);
+      m.extractBasis(x, y, z);
+      const r = x.length();
+      if (r < minRadius) continue;
+      a.set(0, -0.5, 0).applyMatrix4(m);
+      b.set(0, 0.5, 0).applyMatrix4(m);
+      segs.push({ base: a.toArray(), top: b.toArray(), r, taper: taper ? taper[i] : 1, axis: y.clone().normalize().toArray(), u: x.clone().normalize().toArray(), w: z.clone().normalize().toArray(), anchor: anchor ? anchor[i] : 0 });
+    }
+  }
+  // Joins: a segment whose base sits on another's top, running on the same way.
+  const cell = new Map();
+  const key = (p) => `${Math.round(p[0] * 4)},${Math.round(p[1] * 4)},${Math.round(p[2] * 4)}`;
+  segs.forEach((s, i) => {
+    for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) for (let dz = -1; dz <= 1; dz++) {
+      const k = `${Math.round(s.top[0] * 4) + dx},${Math.round(s.top[1] * 4) + dy},${Math.round(s.top[2] * 4) + dz}`;
+      if (!cell.has(k)) cell.set(k, []);
+      cell.get(k).push(i);
+    }
+  });
+  const dot = (p, q) => p[0] * q[0] + p[1] * q[1] + p[2] * q[2];
+  let joins = 0, ledges = 0, slips = 0, turns = 0;
+  const worst = { ledge: 0, slip: 0, round: 0 };
+  let worstAt = null;
+  for (const B of segs) {
+    let best = null;
+    for (const i of cell.get(key(B.base)) ?? []) {
+      const A = segs[i];
+      if (A === B) continue;
+      const d = Math.hypot(A.top[0] - B.base[0], A.top[1] - B.base[1], A.top[2] - B.base[2]);
+      if (d > 0.1 + 0.5 * B.r || dot(A.axis, B.axis) < 0.8 || B.r > A.r * 1.15) continue;
+      if (!best || d < best.d) best = { A, d };
+    }
+    if (!best) continue;
+    const A = best.A;
+    joins++;
+    // Radius: A's top (its base radius narrowed by its taper) against B's base.
+    const ledge = Math.abs(A.r * A.taper - B.r);
+    // Along: vBark.z = dot(world, axis) + anchorHeight * 7.31, at the join.
+    const slip = Math.abs((dot(B.base, A.axis) + A.anchor * 7.31) - (dot(B.base, B.axis) + B.anchor * 7.31));
+    // Round: vBark.xy = the unit circle in the segment's own frame times its
+    // BASE radius (the taper is not in it), at four points of the ring.
+    let round = 0;
+    for (let k = 0; k < 4; k++) {
+      const t = (k / 4) * Math.PI * 2;
+      // The same world direction from the axis, in each segment's frame.
+      const dir = [A.u[0] * Math.cos(t) + A.w[0] * Math.sin(t), A.u[1] * Math.cos(t) + A.w[1] * Math.sin(t), A.u[2] * Math.cos(t) + A.w[2] * Math.sin(t)];
+      const inA = [Math.cos(t) * A.r, Math.sin(t) * A.r];
+      const inB = [dot(dir, B.u) * B.r, dot(dir, B.w) * B.r];
+      round = Math.max(round, Math.hypot(inA[0] - inB[0], inA[1] - inB[1]));
+    }
+    // (A ledge only where one segment simply carries on: a fork is thinner by right.)
+    const isLedge = dot(A.axis, B.axis) > 0.97 && best.d < 0.03 + 0.1 * B.r && ledge > 0.1 * B.r && ledge > 0.008;
+    const isSlip = slip * 3.2 > cycles;
+    const isTurn = round * 24 > cycles;
+    if (isLedge) ledges++;
+    if (isSlip) slips++;
+    if (isTurn) turns++;
+    if (ledge > worst.ledge) worst.ledge = ledge;
+    if (round > worst.round) worst.round = round;
+    if (slip > worst.slip) { worst.slip = slip; worstAt = B.base; }
+  }
+  const row = { segments: segs.length, joins, ledges, slips, turns, slipShare: +(slips / Math.max(1, joins)).toFixed(2), turnShare: +(turns / Math.max(1, joins)).toFixed(2), worstLedge: +worst.ledge.toFixed(3), worstSlip: +worst.slip.toFixed(2), worstRound: +worst.round.toFixed(3) };
+  const findings = [];
+  const F = (cls, severity, message) => findings.push({ rule: 'seam', class: cls, seed: world.seed, severity, message, at: worstAt });
+  if (slips > joins * 0.02) F('bark-along', slips > joins * 0.2 ? 3 : 2, `the bark pattern slips along the trunk at ${slips} of ${joins} segment joins (${(row.slipShare * 100).toFixed(0)}%), by up to ${worst.slip.toFixed(1)} m of pattern: each segment measures "along" on its own axis from the world origin, so any bend restarts the bark`);
+  if (turns > joins * 0.02) F('bark-round', turns > joins * 0.2 ? 3 : 2, `the bark pattern jumps round the trunk at ${turns} of ${joins} joins (${(row.turnShare * 100).toFixed(0)}%), by up to ${(worst.round * 100).toFixed(1)} cm: each segment scales its circle by its own base radius and its own roll, and the taper is left out`);
+  if (ledges > joins * 0.02) F('radius', 2, `${ledges} of ${joins} joins step in radius (up to ${(worst.ledge * 1000).toFixed(0)} mm): a ledge round the trunk`);
+  return { rows: [row], findings };
+}
