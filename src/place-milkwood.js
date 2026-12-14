@@ -23,7 +23,7 @@ export function buildMilkwood(p, materials, { light = false, seed = 1 } = {}) {
   const ground = (x, z) => groundHeight(p.x + x, p.z + z);
   const g0 = ground(0, 0);
   const limbs = []; // { points, radii, depth }
-  const spots = []; // twig ends and outer shoots, where leaves gather
+  const spots = []; // twig ends and outer shoots, where leaves gather: { limb, k }
   const beards = []; // where lichen hangs
   // solid: the bole's core stops the cat; its buttress roots (out to 1.6 m,
   // past the old 1.15 m circle the cat walked through) are a surface.
@@ -60,9 +60,11 @@ export function buildMilkwood(p, materials, { light = false, seed = 1 } = {}) {
       points.push(p0.clone());
       radii.push(Math.max(0.025, r0 * Math.pow(1 - t * 0.92, 0.85)));
     }
-    limbs.push({ points, radii, depth });
-    return { points, radii };
+    const limb = { points, radii, depth };
+    limbs.push(limb);
+    return limb;
   };
+  const spot = (limb, k) => spots.push({ limb, k });
 
   const main = light ? 5 : 6;
   let ramp = null; // the limb a cat walks up
@@ -113,17 +115,18 @@ export function buildMilkwood(p, materials, { light = false, seed = 1 } = {}) {
         const bd = branch.points[kk + 1].clone().sub(from).normalize();
         const tw = new THREE.Vector3(bd.x + (random() - 0.5) * 1.4, bd.y + 0.3 + random() * 0.5, bd.z + (random() - 0.5) * 1.4);
         const twig = grow(from.clone(), tw, 0.9 + random() * 1.1, Math.min(branch.radii[kk] * 0.6, 0.05), 2, { droop: 0.02, gnarl: 0.35, step: 0.35 });
-        spots.push(twig.points[twig.points.length - 1], twig.points[Math.max(0, twig.points.length - 3)]);
+        spot(twig, twig.points.length - 1);
+        spot(twig, Math.max(0, twig.points.length - 3));
       }
-      spots.push(branch.points[branch.points.length - 1]);
-      for (let m = Math.floor(branch.points.length * 0.4); m < branch.points.length; m += 2) spots.push(branch.points[m]);
+      spot(branch, branch.points.length - 1);
+      for (let m = Math.floor(branch.points.length * 0.4); m < branch.points.length; m += 2) spot(branch, m);
       // Lichen hangs from the undersides of the inner branches.
       for (let m = 0; m < branch.points.length - 1; m++) if (random() < 0.5) beards.push({ at: branch.points[m], r: branch.radii[m] });
       along += 0.55 + random() * 0.5;
       side = -side;
     }
     // Leaves along the limb's outer reach too.
-    for (let m = Math.floor(total * 0.5); m < total; m++) spots.push(limb.points[m]);
+    for (let m = Math.floor(total * 0.5); m < total; m++) spot(limb, m);
     for (let m = 2; m < total * 0.7; m++) if (random() < 0.6) beards.push({ at: limb.points[m], r: limb.radii[m] });
   }
 
@@ -168,24 +171,59 @@ export function buildMilkwood(p, materials, { light = false, seed = 1 } = {}) {
   for (const limb of limbs) {
     const radialNear = limb.depth === 0 ? 7 : limb.depth === 1 ? 5 : 3;
     woodNear.push(part(sweep(limb.points, limb.radii, radialNear), { colour: limb === ramp?.limb ? wornColour : barkColour, shade: barkShade, anchor }));
-    if (limb.depth < 2) {
-      const keep = limb.points.map((_, k) => k).filter((k) => k % 2 === 0 || k === limb.points.length - 1);
-      woodFar.push(part(sweep(keep.map((k) => limb.points[k]), keep.map((k) => limb.radii[k]), limb.depth === 0 ? 6 : 4), { colour: barkColour, shade: barkShade, anchor }));
-    }
+    // The far level draws every limb on fewer points, the twigs too (as a
+    // straight three-sided stick): the far leaves grow from them, so none
+    // hangs where a twig wider than a pixel was left out.
+    const last = limb.points.length - 1;
+    limb.far = limb.depth < 2 ? limb.points.map((_, k) => k).filter((k) => k % 2 === 0 || k === last) : [0, last];
+    woodFar.push(part(sweep(limb.far.map((k) => limb.points[k]), limb.far.map((k) => limb.radii[k]), limb.depth === 0 ? 6 : limb.depth === 1 ? 4 : 3), { colour: barkColour, shade: barkShade, anchor }));
   }
 
   // ---- Leaves --------------------------------------------------------------
+  // Each clump grows from the bark of the limb it belongs to: its petiole at
+  // the point of the drawn wood nearest where its leaves are, on the side
+  // facing them, the shoot pointing out to them. (They were scattered up
+  // to 0.6 m round a point of the limb, and clumps 0.85 m across hung 20 to
+  // 30 cm clear of any bough.) The far level anchors each again on its own
+  // coarser wood.
+  const nearest = (limb, idx, q) => {
+    let best = null, bestD = Infinity;
+    const a = new THREE.Vector3(), d = new THREE.Vector3(), p = new THREE.Vector3();
+    for (let j = 0; j + 1 < idx.length; j++) {
+      a.copy(limb.points[idx[j]]);
+      d.copy(limb.points[idx[j + 1]]).sub(a);
+      const t = THREE.MathUtils.clamp(q.clone().sub(a).dot(d) / (d.lengthSq() || 1e-9), 0, 1);
+      p.copy(a).addScaledVector(d, t);
+      const dist = p.distanceTo(q);
+      if (dist < bestD) { bestD = dist; best = { at: p.clone(), r: limb.radii[idx[j]] + (limb.radii[idx[j + 1]] - limb.radii[idx[j]]) * t }; }
+    }
+    return best;
+  };
+  const UP = new THREE.Vector3(0, 1, 0);
+  const grown = (limb, idx, leaves) => {
+    const { at, r } = nearest(limb, idx, leaves);
+    const toward = leaves.clone().sub(at);
+    const side = toward.lengthSq() > 1e-6 ? toward.clone().normalize() : UP.clone();
+    const origin = at.addScaledVector(side, r * 0.6);
+    const aim = side.clone().addScaledVector(UP, 0.6).normalize();
+    return { origin, aim };
+  };
   const clumps = [];
   // Fewer, fuller shoots (178k triangles near became under 60k).
   const per = light ? 2 : 3;
   let top = g0;
-  for (const s of spots) top = Math.max(top, s.y);
+  for (const s of spots) top = Math.max(top, s.limb.points[s.k].y);
   const centre = new THREE.Vector3(0, g0 + (top - g0) * 0.35, 0);
   for (const s of spots)
     for (let k = 0; k < per; k++) {
-      const q = s.clone().add(new THREE.Vector3((random() - 0.5) * 1.1, (random() - 0.2) * 0.7, (random() - 0.5) * 1.1));
+      // Where the clump's leaves are (q: the middle of its mass).
+      const q = s.limb.points[s.k].clone().add(new THREE.Vector3((random() - 0.5) * 1.1, (random() - 0.2) * 0.7, (random() - 0.5) * 1.1));
       if (q.y < ground(q.x, q.z) + 0.6) continue;
-      clumps.push(q);
+      const all = s.limb.points.map((_, j) => j);
+      const near = grown(s.limb, all, q);
+      // The leaves' middle, a third of the way up the shoot.
+      q.copy(near.origin).addScaledVector(near.aim, 0.4);
+      clumps.push(Object.assign(q, { near, far: grown(s.limb, s.limb.far, q) }));
     }
   // A ceiling on the crown: the shoots spread evenly over a few more than
   // 2,500, whatever the limbs grew (the near level stays under 60k).
@@ -195,25 +233,28 @@ export function buildMilkwood(p, materials, { light = false, seed = 1 } = {}) {
   let maxReach = 0;
   for (const q of clumps) maxReach = Math.max(maxReach, Math.hypot(q.x, q.z));
   const leafColour = new THREE.Color();
-  const toInstances = (list, grow = 1) => list.map((q, i) => {
+  const toInstances = (list, level, grow = 1) => list.map((q, i) => {
     const out = q.clone().sub(centre).normalize();
+    const { origin, aim } = q[level];
     const reach = Math.hypot(q.x, q.z) / maxReach;
     const height = (q.y - g0) / Math.max(1, top - g0);
     const exposure = Math.min(1, reach * 0.7 + height * 0.5);
     const variation = Math.sin(i * 12.9898) * 43758.5453 % 1;
     leafColour.copy(hsl(0.25 + Math.abs(variation) * 0.04, 0.42 + exposure * 0.08, 0.14 + exposure * 0.05 + Math.abs(variation) * 0.03));
+    // The shoot's axis along its aim, turned about it by its own variation.
+    const turn = new THREE.Quaternion().setFromUnitVectors(UP, aim).multiply(new THREE.Quaternion().setFromAxisAngle(UP, Math.atan2(out.x, out.z) + variation * 2));
     return {
-      position: q,
+      position: origin.clone(),
       scale: new THREE.Vector3(1, 1, 1).multiplyScalar((1.1 + Math.abs(variation) * 0.3) * grow),
-      rotation: new THREE.Euler((Math.abs(variation) - 0.5) * 1.2, Math.atan2(out.x, out.z) + variation * 2, (Math.abs(variation * 7) % 1 - 0.5) * 0.9),
+      rotation: new THREE.Euler().setFromQuaternion(turn),
       color: leafColour.clone(),
       ground: q.y - 1.0,
       bend: out,
       shade: Math.min(0.85, 0.75 * (1 - exposure) + 0.1),
     };
   });
-  const near = toInstances(clumps);
-  const far = toInstances(clumps.filter((_, i) => i % 3 === 0), 1.7);
+  const near = toInstances(clumps, "near");
+  const far = toInstances(clumps.filter((_, i) => i % 3 === 0), "far", 1.7);
   const leafNear = instanced(shootGeometry(7, 1), materials.foliage, near, true);
   const leafFar = instanced(shootGeometry(3, 0), materials.foliage, far, true);
 
