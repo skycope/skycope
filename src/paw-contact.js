@@ -1,5 +1,5 @@
-import { surfaceKind } from "./walker.js";
-import { groundHeight, shoreDistance, smoothstep } from "./terrain.js";
+import { smoothstep } from "./terrain.js";
+import { ISLAND_WORLD } from "./world.js";
 
 // A paw lands: a print in the ground and a step you can hear.
 // Returns the surface kind (walker.surfaceKind), which the cat uses to
@@ -8,10 +8,12 @@ export function landPaw(state, leg, x, z, heading, front, { side = 1, speed = 0,
   const cat = state.walker.cat;
   if (state.boat?.ride?.aboard) return silent || state.sound.step(10, cat.running, leg.startsWith("l") ? -0.15 : 0.15, { exact: true, front }), 0; // boat: paws on the deck leave no prints (sound: a hollow knock)
   const ground = state.walker.surface;
-  const onRock = ground(x, z) > groundHeight(x, z) + 0.03;
+  // worlds: the terrain the walker stands on (world.js; the island's own).
+  const world = state.walker.world ?? ISLAND_WORLD;
+  const onRock = ground(x, z) > world.ground(x, z) + 0.03;
   // A paw set down in the water splashes instead of printing.
   const depth = state.walker.water(x, z).level - ground(x, z);
-  const kind = surfaceKind(x, z, onRock, depth > 0.008);
+  const kind = world.kind(x, z, onRock, depth > 0.008);
   if (kind === 5) {
     state.pawWet = 1;
     // Rings and froth as big as the splash: deeper and faster, bigger.
@@ -19,7 +21,7 @@ export function landPaw(state, leg, x, z, heading, front, { side = 1, speed = 0,
     if (!silent) state.sound.step(kind, cat.running, leg.startsWith("l") ? -0.15 : 0.15, { x, z, front, depth, speed }); // sound: shallows plip, or a slosh belly deep
     return kind;
   }
-  const inland = shoreDistance(x, z);
+  const inland = world.shore(x, z);
   const e = 0.03;
   const y = ground(x, z);
   // Seabed bared for a moment by a wave trough: the water comes back over

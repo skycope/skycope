@@ -28,6 +28,7 @@ import { customToneMapping, toneAdapt } from "./tone-glsl.js";
 import { note } from "./stability-log.js"; // stability: `?perf` event log
 import { easeBias } from "./quality.js";
 import { prewarmWork, runPrewarm } from "./prewarm.js"; // stability: sliced compile
+import { createSceneLayer } from "./scene-render.js"; // worlds: a scene in place of the island
 
 // The mesh layer tonemaps with the WebGPU sky and sea's own curve, so land,
 // sea and sky share one exposure, one highlight shoulder and one grade:
@@ -146,7 +147,9 @@ export function createLandscape(canvas, seed, { light = false, worldFactory = nu
   practicals.push({ ...home.lamp, colour: HOME_LANTERN.colour, reach: HOME_LANTERN.reach, power: HOME_LANTERN.power, gift: "home" });
   const landMagic = createLandMagic({ shared: land.userData.forestShared, lamps: places.lamps, practicals, beacon: places.beacon, light });
   const fauna = createFauna(land, seed);
+  const catFrom = land.children.length; // worlds: what the cat draws, kept in a scene
   const cat = createCat(land, { light });
+  const catParts = new Set(land.children.slice(catFrom));
   const critters = createCritters(land, seed, forest.obstacles.flowers, forest.obstacles); // solid: the ground the cat walks (footing.js)
   // wildlife: encounters round the shore (see wildlife.js).
   const boatPlace = places.layout.find((p) => p.id === "boat");
@@ -281,6 +284,8 @@ export function createLandscape(canvas, seed, { light = false, worldFactory = nu
   const lodEase = { eased: 1, at: null };
   const drawingBuffer = new THREE.Vector2();
   const msaa = renderer && createMsaa(renderer);
+  // worlds: a scene drawn in place of the island (scene-render.js).
+  const sceneLayer = renderer && createSceneLayer({ renderer, scene, land, camera, sun, cat, catParts, msaa, profiler, shadows, canvas, perf });
 
   const sunWorld = new THREE.Vector3(0, 1, 0);
   const sunView = new THREE.Vector3();
@@ -375,6 +380,14 @@ export function createLandscape(canvas, seed, { light = false, worldFactory = nu
         },
       }).then((done) => note("prewarm-done", { ...done, programs: renderer.info.programs.length }));
     },
+    // worlds: a scene in place of the island (scene-host.js): enterScene at
+    // the dip's black, renderScene each frame while it is in (render is not
+    // called: nothing of the island updates), leaveScene at black coming
+    // out; warmScene compiles a scene's programs in idle moments ahead.
+    enterScene(world) { sceneLayer.enter(world); },
+    leaveScene() { sceneLayer.leave(); },
+    renderScene(frame) { sceneLayer.render(frame); },
+    warmScene(root) { return sceneLayer ? sceneLayer.warm(root, { idle: prewarmIdle }) : Promise.resolve(); },
     render({ celestial, cover, weather = null, time, wind, rain = 0, view: flight, lighting, pose, dt, weatherDt = dt, reducedMotion = false, paused = false, surface, water = null, onStep, wake = null, skyFlash = 0, magic = null }) {
       const pointer = [0.5, 0.5];
       const night = THREE.MathUtils.smoothstep(celestial.scene, 1, 2);
