@@ -40,7 +40,17 @@ fn tone_curve(hdr: vec3f, adapt: f32) -> vec3f {
   // leaves under the moon are as dim as the sand round them, and go blue
   // with it instead of glowing orange.
   let warm: f32 = clamp((color.r - color.b) / max(color.r, 1e-4), 0.0, 1.0);
-  let cones: f32 = smoothstep(0.18, 0.55, warm) * smoothstep(0.08, 0.3, scotopic);
+  // Flame light (a lantern's pool on timber, fur and sand) is far warmer
+  // than anything the Moon or the stars light: hue (r - b) / r above ~0.75,
+  // where a moonlit tabby sits near 0.5 and moonlit leaves are green. It is
+  // seen in colour down to a far dimmer level (the cones' threshold is a
+  // few hundredths of a candela, a lamp's pool metres out is well above
+  // it). Without this the pool a metre from the boat's lantern went the
+  // same blue-grey as the starlit sea round it, and the lantern read as a
+  // point with no light. Red paint under starlight stays dark: its rod
+  // signal is below the floor here.
+  let flame: f32 = smoothstep(0.7, 0.88, warm) * smoothstep(0.004, 0.03, scotopic);
+  let cones: f32 = max(smoothstep(0.18, 0.55, warm) * smoothstep(0.08, 0.3, scotopic), flame);
   color = mix(color, vec3f(0.72, 0.9, 1.35) * scotopic, rods * 0.6 * (1.0 - smoothstep(0.25, 1.5, scotopic)) * (1.0 - 0.9 * cones));
   let low: f32 = min(color.r, min(color.g, color.b));
   // Retain a little response in the darkest channel. A zero slope at

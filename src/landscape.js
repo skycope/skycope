@@ -143,7 +143,7 @@ export function createLandscape(canvas, seed, { light = false, worldFactory = nu
     return at && { x: at[0], y: at[1] + (gift === "seafolk" ? 0.25 : 0), z: at[2], colour, reach, power, gift };
   }).filter(Boolean);
   // story: the home lantern's pool of light on the sand, once it is lit.
-  practicals.push({ ...home.lamp, colour: HOME_LANTERN.colour, reach: HOME_LANTERN.reach, power: HOME_LANTERN.power, gift: "home" });
+  practicals.push({ ...home.lamp, colour: HOME_LANTERN.colour, reach: HOME_LANTERN.reach, core: HOME_LANTERN.core, power: HOME_LANTERN.power, gift: "home" });
   const landMagic = createLandMagic({ shared: land.userData.forestShared, lamps: places.lamps, practicals, beacon: places.beacon, light });
   const fauna = createFauna(land, seed);
   const cat = createCat(land, { light });

@@ -20,7 +20,10 @@ export function reviewFixture(search) {
     "splash-run": { minutes: 750, inland: 1, yaw: OUT, heading: OUT, elevation: 0.3, distance: 3.4, run: true },
   };
   if (!scenes[name]) return null;
-  return { name, date: new Date("2026-09-30T12:00:00Z"), ...scenes[name] };
+  // `&date=2026-10-10` pins another day (the Moon's phase and hours: the
+  // new moon of 10 Oct 2026 for a moonless night).
+  const day = /^\d{4}-\d{2}-\d{2}$/.test(params.get("date") ?? "") ? new Date(`${params.get("date")}T12:00:00Z`) : null;
+  return { name, date: day ?? new Date("2026-09-30T12:00:00Z"), ...scenes[name] };
 }
 
 // story: `?perf&at=beacon` puts the cat on the cairn's top step, sitting,

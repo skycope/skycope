@@ -9,6 +9,7 @@ import { createBoatRide, RIDE } from "./boat-ride.js";
 import { BOAT, WATER_GRID } from "./boat-dynamics.js";
 import { SWIM_LIMIT } from "./walker.js";
 import { createJellies } from "./boat-jellies.js";
+import { flameFlicker } from "./waking.js";
 
 // The fisherman's boat, drawn and joined to the world (boat-ride.js is its
 // life, boat-dynamics.js its motion, boat-forms.js its shape). Built with
@@ -359,7 +360,8 @@ export function createBoat(land, { light = false, shared, landmark, hull = null,
 
       // The lantern: lit from dusk, a small steady flame by day.
       const lit = 0.18 + 0.82 * smooth01(0.02, 0.35, night);
-      const flick = 0.9 + 0.06 * Math.sin(time * 13.1) + 0.04 * Math.sin(time * 29.7 + 1.3);
+      // An oil flame breathes (waking.js).
+      const flick = 0.92 * flameFlicker(time);
       const strength = lit * flick;
       // The globe glows amber (its form stays readable); the bright core
       // is the halo mesh's.
@@ -507,14 +509,17 @@ function boatMaterial(shared, uniforms, water) {
         "#include <lights_fragment_end>",
         /* glsl */ `#include <lights_fragment_end>
         if ( boatLamp.w > 0.0 ) {
-          // The lantern: a warm point light with a soft 1/(1+d²) falloff,
-          // wrapped a little so it rounds over the frames and thwarts.
+          // The lantern: a warm point light, inverse square beyond the
+          // flame's soft core (0.5 m), so it lays a pool on the bow, the
+          // gunwale and the forward thwart and falls away aft (a fifth of
+          // it by the middle thwart), instead of an even wash over the
+          // whole boat that read as no light at all. Wrapped a little so it
+          // rounds over the frames and thwarts.
           vec3 toL = boatLamp.xyz + vViewPosition;
           float d2 = dot( toL, toL );
           vec3 L = toL * inversesqrt( max( d2, 1e-4 ) );
-          float ndl = clamp( dot( normal, L ) * 0.75 + 0.25, 0.0, 1.0 );
-          // Inverse square beyond the lantern's own size (~0.4 m).
-          reflectedLight.directDiffuse += boatLampColour * boatLamp.w * ndl * diffuseColor.rgb * 0.31831 * 2.6 / ( 1.0 + d2 * 2.2 );
+          float ndl = clamp( dot( normal, L ) * 0.85 + 0.15, 0.0, 1.0 );
+          reflectedLight.directDiffuse += boatLampColour * boatLamp.w * ndl * diffuseColor.rgb * 0.4 / ( 0.25 + d2 );
         }`,
       );
   };
