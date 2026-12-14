@@ -8,14 +8,14 @@ let trace, timer;
 $("#save").onclick = () => {
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([JSON.stringify(trace)], { type: "application/json" }));
-  a.download = "launch-" + trace.angle + "-" + trace.weather + ".json";
+  a.download = "launch-" + trace.seed + "-" + trace.angle + "-" + trace.weather + ".json";
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 };
 
 $("#run").onclick = () => {
   clearInterval(timer);
-  const seed = 1847, weather = $("#weather").value, renderer = $("#renderer").value;
+  const seed = Number($("#seed").value), weather = $("#weather").value, renderer = $("#renderer").value;
   const angle = Number($("#angle").value) * 45;
   trace = { seed, weather, renderer, angle, frames: [], events: [], contacts: [] };
   $("#save").disabled = true;
@@ -79,7 +79,7 @@ $("#run").onclick = () => {
       const stats = r.ride.state + " · startup max " + gap.toFixed(0) + " ms · camera max " +
         step.toFixed(2) + " m / " + (turn*180/Math.PI).toFixed(1) + "° · nearest bird to route " + margin.toFixed(2) + " m";
       if (now - lastReport > 250) { result.textContent = stats; lastReport = now; }
-      if (r.afloat) finish("Reached water · " + stats);
+      if (r.afloat && now - held >= 20000) finish("Reached water · " + stats);
       else if (!launch && now - placed > 12000) finish("No contact · " + stats);
     }, 40);
   };

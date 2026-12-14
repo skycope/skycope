@@ -1,5 +1,7 @@
 # World quality and performance review · 12 December 2026
 
+**14 December update** · [Latest experiments and release handover](next-session.md)
+
 ## Release decision
 
 Keep classic as the default. The first unified release (a1ef5fa3, after 92e1ec9f) passed 386 Node tests and short desktop checks. A player reported severely low frame rate on production. We restored classic in f8b41e11. Vercel reported success for both. A direct domain check timed out. We have no production trace to identify the dominant cost or prove recovery.

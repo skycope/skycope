@@ -1,6 +1,10 @@
-# Sky Cope handover (14 Nov 2026, evening)
+# Sky Cope · 14 December 2026
 
-You are taking over as orchestrator. Read this whole file, then `README.md`, then the four research reports in `docs/handover/`. Everything in the "Work programme" below was started in the last session and must be finished, not restarted.
+Start with [Next session](docs/review/next-session.md) for the release, reproduction steps, open problems and experiment order. [World quality](docs/review/world-quality.md) records the unified launch and rollback. See [README](README.md) for project setup.
+
+## November archive · 14 Nov 2026
+
+The following is historical context. Its task list and renderer assumptions have been superseded by the December review.
 
 ## 1. What the owner wants
 
