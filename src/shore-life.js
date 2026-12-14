@@ -378,6 +378,7 @@ export function createOystercatchers(group, { seed, theta, light = false, blobs 
   const { surface } = footing;
   // Legs: ground covered per radian of the gait (its stride at this size).
   const GAIT = 25 * 1.1 / WORLD_SCALE;
+  const LOOK = [0.8, 1.8, 3];
   const events = [];
   const count = 2;
   const geometry = formGeometry("oystercatcher", { light }, oystercatcherGeometry);
@@ -503,7 +504,11 @@ export function createOystercatchers(group, { seed, theta, light = false, blobs 
           speed = Math.min(7, 2 + b.flight * 4, td * 1.5 + (td > 0.6 ? 0.5 : 0.1));
           // Over what is under it and just ahead (boulders included).
           const g = surface(b.x, b.z);
-          const ahead = surface(b.x + Math.sin(b.heading) * 1.2, b.z + Math.cos(b.heading) * 1.2);
+          const fx = Math.sin(b.heading);
+          const fz = Math.cos(b.heading);
+          // (only short of the landing spot: what is beyond it does not matter)
+          let ahead = g;
+          for (const r of LOOK) if (r < td) ahead = Math.max(ahead, surface(b.x + fx * r, b.z + fz * r));
           // Flare and lower the feet over the last few metres; it lands
           // only once its feet are down (a fixed cruise-height floor, and
           // then a landing at any height, snapped birds down).
@@ -526,16 +531,17 @@ export function createOystercatchers(group, { seed, theta, light = false, blobs 
         b.speed += (speed - b.speed) * Math.min(1, dt * 6);
         const nx = b.x + Math.sin(b.heading) * b.speed * dt;
         const nz = b.z + Math.cos(b.heading) * b.speed * dt;
-        if (b.state === "fly" || footing.canStep(b.y, nx, nz, b.speed * dt)) {
+        // (In the air it goes over a ledge only once it is above it.)
+        if (b.state === "fly" ? surface(nx, nz) <= b.y + 0.02 : footing.canStep(b.y, nx, nz, b.speed * dt)) {
           b.x = nx;
           b.z = nz;
-        } else {
+        } else if (b.state !== "fly") {
           // A stone in the way: stop and turn along it.
           b.speed = 0;
           b.target = null;
           b.heading = turnToward(b.heading, b.heading + 1, dt * 3);
         }
-        if (b.state !== "fly") b.y = surface(b.x, b.z);
+        b.y = b.state === "fly" ? Math.max(b.y, surface(b.x, b.z)) : surface(b.x, b.z);
         b.bank += (bank - b.bank) * Math.min(1, dt * 6);
         b.gait += dt * b.speed * GAIT;
         b.gaitAmp += ((b.state !== "fly" && b.speed > 0.05 ? 1 : 0) - b.gaitAmp) * Math.min(1, dt * 8);

@@ -34,6 +34,7 @@ export const KNOWN = [
   { key: "speed/seal", id: 'QA-04', title: "seals snap between states (leap, swim, climb, haul)" },
   { key: "teleport/seal", id: 'QA-04', title: "seals snap between states (leap, swim, climb, haul)" },
   { key: "buried/penguin", id: 'QA-05', title: "penguins pop vertically at the waterline and tremble" },
+  { key: "floating/penguin", id: 'QA-18', title: "penguins afloat ride on top of the water (the penguin lane owns penguins.js)" },
   { key: "jolt/penguin", id: 'QA-05', title: "penguins pop vertically at the waterline and tremble" },
   { key: "jitter/penguin", id: 'QA-05', title: "penguins pop vertically at the waterline and tremble" },
   { key: "speed/penguin", id: 'QA-05', title: "penguins pop vertically at the waterline and tremble" },

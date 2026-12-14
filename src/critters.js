@@ -320,7 +320,7 @@ export function createCritters(group, seed, flowers, obstacles = null) {
             const fx = Math.sin(g.heading) * 1.5;
             const fz = Math.cos(g.heading) * 1.5;
             const ground = surface(g.x, g.z);
-            const under = Math.max(ground, surface(g.x + fx, g.z + fz));
+            const under = td > 1.5 ? Math.max(ground, surface(g.x + fx, g.z + fz)) : ground;
             flight(g, under + Math.min(3.5, 0.6 + td * 0.25) * Math.min(1, td / 3), 2.6, dt);
             if (g.lift.x < ground) { g.lift.x = ground; g.lift.v = Math.max(0, g.lift.v); }
             // Flare: low and near, the body tips up and the wings hold.
@@ -338,7 +338,8 @@ export function createCritters(group, seed, flowers, obstacles = null) {
           const nx = g.x + Math.sin(g.heading) * step;
           const nz = g.z + Math.cos(g.heading) * step;
           const inland = shoreDistance(nx, nz);
-          if (g.state === "fly" || (inland > 0.1 && inland < 6 && footing.canStep(g.y, nx, nz, step))) {
+          // (In the air it goes over a ledge only once it is above it.)
+          if (g.state === "fly" ? surface(nx, nz) <= g.lift.x + 0.02 : inland > 0.1 && inland < 6 && footing.canStep(g.y, nx, nz, step)) {
             g.x = nx;
             g.z = nz;
           } else if (g.state === "walk") {
@@ -541,7 +542,7 @@ function gullGeometry() {
   const body = new THREE.SphereGeometry(1, 10, 7);
   // (A kelp gull is slim: at its true length a 7.5 cm body radius
   // displaced 5.3 litres for a 1.1 kg bird, census rule "bulk".)
-  body.scale(0.058, 0.06, 0.19);
+  body.scale(0.054, 0.057, 0.19);
   body.rotateX(0.18);
   body.translate(0, 0.19, -0.02);
   add(body, WHITE, [0, 0], (x, y) => (y > 0.206 ? BACK : WHITE));

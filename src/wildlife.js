@@ -65,7 +65,7 @@ export function createWildlife(group, seed, { obstacles, light = false, boatPlac
   const seals = add("seals", createSeals(group, { seed, domes, cluster: sealRock, ...shared }));
   const whale = add("whale", createWhale(group, { seed, theta: whaleTheta, ...shared }));
   const tortoise = add("tortoise", createTortoise(group, { seed, flowers, home, ...shared }));
-  const oystercatchers = add("oystercatchers", createOystercatchers(group, { seed, theta: HOME_THETA - side * 0.16, avoid: tall, ...shared }));
+  const oystercatchers = add("oystercatchers", createOystercatchers(group, { seed, theta: HOME_THETA - side * 0.16, avoid: tall, domes, ...shared }));
   const events = [];
   const pois = modules.flatMap((m) => m.pois);
   const best = { x: 0, y: 0, z: 0, kind: "", near: false, d: Infinity };
