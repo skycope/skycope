@@ -77,6 +77,11 @@ const WALK_KEYS = new Set([
 
 // Phones and small or low-core machines get a lighter budget throughout.
 const unified = new URLSearchParams(location.search).get("renderer") === "unified";
+// Unified experiments (docs/review/performance-pass.md): `&msaa=1` draws the
+// island at one sample; `&grid=land` uses classic's land grid for the
+// shared grid (equal land sharpness) instead of classic's sea grid.
+const UNIFIED_SAMPLES = Number(new URLSearchParams(location.search).get("msaa")) || null;
+const UNIFIED_GRID = new URLSearchParams(location.search).get("grid");
 const LIGHT =
   window.matchMedia("(pointer: coarse)").matches ||
   (navigator.hardwareConcurrency ?? 8) <= 4 ||
@@ -746,7 +751,7 @@ async function startAtmosphere() {
     water.compile({ colors: [output.format] }),
     Promise.resolve().then(() => {
       state.landscape = createLandscape(layer, state.seed, {
-        light: LIGHT, worldFactory: unified ? options => world.createGpuWorld(gpu.gpu,options,noise.createView()) : null,
+        light: LIGHT, worldFactory: unified ? options => world.createGpuWorld(gpu.gpu,{...options,samples:UNIFIED_SAMPLES},noise.createView()) : null,
       });
       state.landscape.resize(window.innerWidth,window.innerHeight,state.sizes.land);
       // Use the WebGPU compilation window to link classic materials too.
@@ -1372,6 +1377,7 @@ function currentSizes() {
     light: LIGHT,
     reveal: state.reveal,
     photo: state.photoPixels,
+    grid: UNIFIED_GRID,
   }, state.settings);
 }
 
