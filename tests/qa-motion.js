@@ -657,7 +657,7 @@ export function interactionMatrix(world, { hz = 30 } = {}) {
     return { events: events.length, sprays: sprays.length - s0, rings: rings.length - r0, wake: claims.length - c0 };
   };
   const w = world.wildlife;
-  const seals = watch('seals', w.seals.seals, (s) => s.state === 'swim' || s.state === 'play' || s.state === 'leap', w.seals.rock, 30);
+  const seals = watch('seals', w.seals.seals, (s) => s.state === 'swim' || s.state === 'play' || s.state === 'leap' || s.state === 'climb-swim' || (s.state === 'climb' && s.waterline > -1e3), w.seals.rock, 30); // (a seal swimming in to haul out, or heaving up out of the water, is in it)
   const penguins = watch('penguins', w.penguins.birds, (b) => b.swim > 0.5 || b.mode === 'sea', w.penguins.centre, 40);
 
   // --- The whale, alone (it is 100 m out): its own module stepped on the

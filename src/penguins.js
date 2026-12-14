@@ -649,7 +649,7 @@ export function createPenguins(group, { seed, domes, cluster, light = false, blo
         // (Swimming too: a penguin swam into a stone standing out of the
         // sea and was set on its top, 1.5 m up in a frame: QA-05.)
         {
-          if (top > here + 0.002 && top - groundHeight(nx, nz) > 0.3 && (b.swim < 0.5 || top > b.y - 0.05)) {
+          if (top > here + 0.002 && top - groundHeight(nx, nz) > (b.swim < 0.5 ? 0.3 : 0.12) && (b.swim < 0.5 || top > b.y - 0.05)) {
             nx = b.x;
             nz = b.z;
             top = here;
@@ -705,7 +705,11 @@ export function createPenguins(group, { seed, domes, cluster, light = false, blo
           // clear in ballistic arcs, launched from swimming depth. It goes
           // on from the height and speed it came in with (it used to be set
           // 0.22 m up at the waterline, and each arc started 0.22 m down).
-          const draft = 0.05 * b.size;
+          // Lying along the water it rides with the back awash; still
+          // upright as it tips forward into a swim, it floats deep, the
+          // feet well down (not stood on the surface: QA-18).
+          const lie = clamp(Math.sin(b.pitch), 0, 1);
+          const draft = (0.05 + 0.4 * (1 - lie)) * b.size;
           if (!b.afloat) {
             b.afloat = true;
             b.sea.x = b.y - level;

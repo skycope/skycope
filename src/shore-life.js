@@ -563,6 +563,17 @@ export function createOystercatchers(group, { seed, theta, light = false, blobs 
           best = b;
         }
       }
+      // The pair keep a bird's length apart on the ground, eased (blocked
+      // by the same stone they stood in one place).
+      const [p, q] = birds;
+      if (p.state !== "fly" && q.state !== "fly") {
+        const dx = p.x - q.x, dz = p.z - q.z, d = Math.hypot(dx, dz);
+        if (d < 0.45 && d > 1e-4) {
+          const k = ((0.45 - d) / 2 / d) * Math.min(1, dt * 6);
+          if (footing.canStep(p.y, p.x + dx * k, p.z + dz * k, d * k)) { p.x += dx * k; p.z += dz * k; p.y = surface(p.x, p.z); }
+          if (footing.canStep(q.y, q.x - dx * k, q.z - dz * k, d * k)) { q.x -= dx * k; q.z -= dz * k; q.y = surface(q.x, q.z); }
+        }
+      }
       bounds.end(eye);
       mesh.instanceMatrix.needsUpdate = true;
       attrs.pose.needsUpdate = true;
