@@ -14,6 +14,10 @@ const SUN_INTENSITY = 20;
 const VIEW_HEIGHT = 30;
 // Unexposed ground illuminance (luminance) under a 40° sun; see lightingAt.
 const GROUND_REFERENCE = 14.5;
+// How much of the light a cloud deck takes the exposure gives back (0-1).
+const WEATHER_METER = 0.62;
+// The most the exposure opens under a closed canopy (+0.5 EV).
+const SHELTER_OPEN = 0.42;
 
 function atmosphereExit(h, mu) {
   const r = EARTH_RADIUS + h;
@@ -133,7 +137,7 @@ function moonScale(moon, phase) {
 // diffuse light, and rain thickens it into gloom. The direct sun stays
 // unattenuated here (clouds' sunlit sides need it); each surface applies the
 // cloud cover to its own direct term.
-export function lightingAt(celestial, weather = null) {
+export function lightingAt(celestial, weather = null, shelter = 0) {
   const night = smoothstep(1, 2, celestial.scene);
   const zenith = skyRadiance([0, 1, 0], celestial.sun, 5);
   // Adapt like an eye: hold the zenith steady through the golden hour, then
@@ -165,11 +169,26 @@ export function lightingAt(celestial, weather = null) {
   const cover = weather?.cover ?? 0;
   const rain = weather?.rain ?? 0;
   const gloom = 1 - 0.45 * smoothstep(0.3, 8, rain) - 0.12 * smoothstep(0.6, 1, cover);
-  // Recover part of the daylight lost to cloud and rain. The shared
-  // meter leaves clear days and the night floor untouched.
+  // Meter the land under cloud, as a camera does. A deck removes the direct
+  // beam, and the ground under it receives a fifth of a clear noon's light.
+  // Exposed for the zenith alone, the sky held a mid grey and the land sat
+  // two stops under it: near-black woods under a dull sky. A photograph of
+  // an overcast beach is exposed for the beach, and its sky goes pale and
+  // bright. Recover most of the lost illuminance (not all: a storm stays
+  // darker than a clear day), by the weather's cover, never by the passing
+  // beam, so broken cloud cannot pump the exposure.
   const daylight = smoothstep(-0.06, 0.16, celestial.sun[1]);
-  const weatherGain = Math.pow(gloom, -0.58 * daylight);
-  const exposure = Math.min(cap, Math.max(0.08, (target / Math.max(luminance(zenith), 1e-6)) * adapt * weatherGain));
+  const deck = smoothstep(0.35, 0.9, cover);
+  const skyShare = Math.PI * 1.9 * luminance(zenith);
+  const clearGround = luminance(sun) * Math.max(celestial.sun[1], 0) + skyShare;
+  const cloudGround = luminance(sun) * Math.max(celestial.sun[1], 0) * (1 - deck) + skyShare * (1 + cover * 0.45) * gloom;
+  const weatherGain = Math.pow(Math.max(1, clearGround / Math.max(cloudGround, 1e-6)), WEATHER_METER * daylight);
+  // The eye opens under trees. `shelter` (0 open ground … 1 under dense
+  // crowns, where the viewer stands; main.js eases it over seconds) gives
+  // back up to SHELTER_OPEN of exposure by day, so a wood's interior is
+  // seen as someone standing in it sees it, not as a beach camera does.
+  const shelterGain = 1 + SHELTER_OPEN * Math.min(1, Math.max(0, shelter)) * daylight;
+  const exposure = Math.min(cap, Math.max(0.08, (target / Math.max(luminance(zenith), 1e-6)) * adapt * weatherGain * shelterGain));
   const moonK = moonScale(celestial.moon, celestial.moonPhase);
   // Moonlit surfaces a little brighter than the sky ratio alone: the eye
   // adapts to the lit sand, and a full moon throws real shadows.

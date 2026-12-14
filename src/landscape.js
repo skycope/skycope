@@ -22,6 +22,7 @@ import { createFireflies } from "./fireflies.js"; // land-magic:
 import { groundHeight } from "./terrain.js"; // land-magic:
 import { createBoat } from "./boat.js"; // boat: the fisherman's boat afloat
 import { horizonRadiance, skyDomeRatio, skyDomeMean, skyEnvironmentKey } from "./sunlight.js";
+import { LAND_FIELD, SAND_TINT, LEAF_TINT } from "./land-field.js";
 import toneSource from "./shaders/tone.wgsl?raw";
 import { customToneMapping, toneAdapt } from "./tone-glsl.js";
 import { note } from "./stability-log.js"; // stability: `?perf` event log
@@ -57,7 +58,7 @@ const MOON_KEY = new THREE.Color(0.62, 0.74, 1.0);
 // the clear-sky model leaves out (the sunset-lit clouds, the ozone-violet
 // zenith, a camera's daylight white balance), which is why open shade
 // photographs blue-violet and wet sand peach at golden hour.
-const ENVIRONMENT = { chroma: 0.5, lowChroma: 1.35, violet: 0.3, hide: 0.6, lowHide: 0.25, sunHide: 0.05 };
+const ENVIRONMENT = { chroma: 0.5, lowChroma: 1.35, violet: 0.15, hide: 0.6, lowHide: 0.25, sunHide: 0.05 };
 // grade: the blue hour's white balance on the sky light, unit luminance
 // (see buildEnvironment).
 const TWILIGHT_TINT = [0.797, 1.036, 1.245];
@@ -199,6 +200,10 @@ export function createLandscape(canvas, seed, { light = false, worldFactory = nu
   let domeFresh = false;
   const envBeam = { value: null, at: 0 };
   let nightFillNow = 1;
+  // What lights level ground now (E/π: sun through cloud, and sky), and
+  // the light the ground under the cat returns to its coat.
+  const groundLight = { sun: [0, 0, 0], sky: [0, 0, 0] };
+  const catBounce = [0, 0, 0];
   const sun = new THREE.DirectionalLight(0xffe9c2, 2.5);
   sun.castShadow = true;
   // The camera stays near the cat, so the shadow map only has to cover the
@@ -325,6 +330,7 @@ export function createLandscape(canvas, seed, { light = false, worldFactory = nu
     // `?perf` QA: scales every splash the cat and the surf throw.
     splash: SPLASH,
     landField: forest.landField,
+    skyVisible: forest.skyVisible,
     // `?perf` QA: the distant islands' mesh, camera and light uniforms.
     archipelago,
     lens: perf ? lens : null,
@@ -501,8 +507,28 @@ export function createLandscape(canvas, seed, { light = false, worldFactory = nu
       // Pixels per metre at one metre: how big things are on screen.
       const pixelScale = (native?.height ?? renderer.domElement.height) / (2 * Math.tan((camera.fov * Math.PI) / 360));
       flyPixels = pixelScale; // land-magic:
+      // The ground under the cat (the land field's albedo there), lit by
+      // the sky and, as far as the canopy field leaves it open, the sun.
+      {
+        const { size, span, x0, z0 } = LAND_FIELD;
+        const fi = Math.min(size - 1, Math.max(0, Math.floor(((pose.x - x0) / span) * size)));
+        const fj = Math.min(size - 1, Math.max(0, Math.floor(((pose.z - z0) / span) * size)));
+        const k = (fj * size + fi) * 4;
+        const tint = forest.landField[k + 1], luma = forest.landField[k] < -0.5 ? 0.12 : forest.landField[k + 2];
+        const openSky = Math.min(1, Math.max(0, (forest.skyVisible(pose.x, pose.z) - 0.3) / 0.7));
+        const lowSun = THREE.MathUtils.smoothstep(sunWorld.y, 0.12, 0.38);
+        for (let i = 0; i < 3; i++) {
+          const albedo = luma * (SAND_TINT[i] + (LEAF_TINT[i] - SAND_TINT[i]) * tint);
+          // A third: the environment's own ground already returns the island's
+          // mean, and at a half the coat went ginger on sand.
+          // (A low sun's long shadows cover most of the ground nearby, and
+          // this cannot see them: its share fades out below ~20°.)
+          catBounce[i] = albedo * (groundLight.sun[i] * openSky * openSky * lowSun + groundLight.sky[i] * (0.4 + 0.6 * openSky)) * 0.3;
+        }
+      }
       cat.update(pose, dt, time, surface, onStep, {
         night,
+        bounce: catBounce,
         direct: THREE.MathUtils.smoothstep(sunWorld.y, 0, 0.3) * cloudBeam,
         sun: sunWorld,
         sunX: sunWorld.x,
@@ -825,7 +851,11 @@ export function createLandscape(canvas, seed, { light = false, worldFactory = nu
     // and the foreground stands in front of them. Thin by night, where the
     // haze is dark and would only blacken the far land.
     const dusk = (1 - THREE.MathUtils.smoothstep(celestial.sun[1], 0.02, 0.25)) * (1 - night);
-    scene.fog.density = (0.0042 + 0.0058 * THREE.MathUtils.smoothstep(cover, 0.35, 1) + 0.0025 * dusk + Math.min(rainRate, 6) * 0.0007) * (1 - 0.35 * night);
+    // grade: at the old densities (0.0042 clear, 0.0099 overcast, 0.0142
+    // storm) a trunk 100 m off was 24%, 67% and 90% horizon colour: a wall
+    // of pale fog behind the first trees, and blue-grey crowns across a
+    // clear island. Now 11%, 27% and 53%: depth, not a veil.
+    scene.fog.density = (0.0024 + 0.0022 * THREE.MathUtils.smoothstep(cover, 0.35, 1) + 0.0015 * dusk + Math.min(rainRate, 6) * 0.0005) * (1 - 0.35 * night);
     // The environment is baked at unit exposure; environmentIntensity carries
     // the eye's adaptation frame to frame, so it is rebuilt only when the sun,
     // weather or night changes, not as exposure drifts.
@@ -872,6 +902,10 @@ export function createLandscape(canvas, seed, { light = false, worldFactory = nu
     }
     forest.updateSkySH(skySH.coefficients, exposure * nightFill);
     CAT_SKY.value.setRGB(sky[0] * Math.PI, sky[1] * Math.PI, sky[2] * Math.PI).multiplyScalar(nightFill);
+    for (let i = 0; i < 3; i++) {
+      groundLight.sun[i] = (lighting.direct[i] * Math.max(sunWorld.y, 0) * overcast * (1 - night)) / Math.PI;
+      groundLight.sky[i] = sky[i] * nightFill;
+    }
     const foamLight = lighting.direct.map((v, i) => (v * Math.max(sunWorld.y, 0) * overcast) / Math.PI + sky[i] * 1.1);
     forest.updateFoamLight(foamLight);
     // grade: a crown is a volume: a low sun lights its side as much as a
@@ -886,12 +920,18 @@ export function createLandscape(canvas, seed, { light = false, worldFactory = nu
     // Aerial perspective: the haze is the horizon sky toward each fragment,
     // bright and warm toward the sun, cooler and bluer away from it, rather
     // than one colour for the whole view.
+    // grade: under a deck the horizon is the cloud's underside, not the
+    // clear sky's bright blue haze. The clear-sky horizon, greyed, left the
+    // far trees and the distant islands paler and bluer than the storm
+    // sky behind them (a glowing wall; a sky-blue island on grey cloud).
+    // Measured on the route's stills, the drawn deck at the horizon is
+    // 2.2× the dome's mean luminance when dry and 1.4× in heavy rain.
+    const deck = THREE.MathUtils.smoothstep(cover, 0.55, 1);
+    const domeLuma = lighting.sky[0] * 0.2126 + lighting.sky[1] * 0.7152 + lighting.sky[2] * 0.0722;
+    const deckLuma = domeLuma * (2.2 - 0.8 * THREE.MathUtils.smoothstep(rainRate, 0.3, 8));
     const haze = (h) => {
       const c = h.map((v) => v * exposure * lighting.gloom);
-      // Grey the haze under cloud, as the sky pass does.
-      const grey = c[0] * 0.2126 + c[1] * 0.7152 + c[2] * 0.0722;
-      const k = THREE.MathUtils.smoothstep(cover, 0.55, 1) * 0.7;
-      return c.map((v, i) => v + (grey * [0.92, 0.96, 1][i] - v) * k);
+      return c.map((v, i) => v + (deckLuma * [0.95, 0.975, 1][i] - v) * deck);
     };
     const toward = haze(hazeToward);
     const away = haze(hazeAway);
@@ -901,11 +941,8 @@ export function createLandscape(canvas, seed, { light = false, worldFactory = nu
     isles.sunLight.value.copy(sun.color).multiplyScalar(sun.intensity);
     isles.skyLight.value.setRGB(...sky);
     isles.bounceLight.value.setRGB(...bounce);
-    // Under a deck the horizon behind the islands is the cloud's grey
-    // underside, not the clear-sky haze: dim their veil to match.
-    const veil = (1 - 0.6 * THREE.MathUtils.smoothstep(cover, 0.5, 1)) * (1 - 0.3 * Math.min(1, rainRate / 4));
-    isles.hazeToward.value.setRGB(...toward).multiplyScalar(veil);
-    isles.hazeAway.value.setRGB(...away).multiplyScalar(veil);
+    isles.hazeToward.value.setRGB(...toward);
+    isles.hazeAway.value.setRGB(...away);
     // Clear maritime air (~50 km visibility, blue fading first); cloud and
     // rain close it in to a few kilometres.
     const thick = 1 + 3 * THREE.MathUtils.smoothstep(cover, 0.4, 1) + Math.min(rainRate, 8) * 1.2;
