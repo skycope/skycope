@@ -303,7 +303,7 @@ export function createWhale(group, { seed, theta, light = false, spray = null })
       }
       w.y += (y + level - w.y) * Math.min(1, dt * (w.state === "breach" ? 30 : 1.4));
       // The water: its footprint, its back's froth and rings where it breaks the surface; a breach comes down when the body meets the sea, so the crash, the rings and the spray are one frame (animal-forms.js).
-      const hit = waterMark(wake, w, { x: w.x, z: w.z, y: w.y, heading: w.heading, level: water ? water(w.x, w.z).level : 0, radius: 1.6, length: 14.6, eye: eye ?? pose, light });
+      const hit = waterMark(wake, w, { x: w.x, z: w.z, y: w.y, heading: w.heading, level: water ? water(w.x, w.z).level : 0, time, radius: 1.6, length: 14.6, eye: eye ?? pose, light });
       if (w.state === "breach" && !w.crashed && (hit > 0 || w.t / 6.5 > 0.8) && w.t / 6.5 > 0.5) {
         w.crashed = true;
         say("crash", 1);

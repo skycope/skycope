@@ -699,7 +699,7 @@ export function createPenguins(group, { seed, domes, cluster, light = false, blo
         const bob = b.swim < 0.5 ? Math.abs(Math.cos(b.gait)) * 0.012 * b.gaitAmp : 0;
         placeInstance(mesh, b.i, b.x - Math.sin(b.heading) * back, y + bob, b.z - Math.cos(b.heading) * back, b.heading + yawWobble, b.pitch, roll, b.size * grow);
         // The water: a wake swimming, rings and spray as it porpoises back in (heard on the same frame), a ring per footfall wading (animal-forms.js).
-        const splashed = waterMark(wake, b, { x: b.x, z: b.z, y: b.swim > 0.5 ? y : y + 0.28 * b.size, heading: b.heading, level, radius: 0.085 * b.size, length: 0.5 * b.size, bed: ground, standing: b.swim < 0.5, eye: eye ?? pose, spray, light });
+        const splashed = waterMark(wake, b, { x: b.x, z: b.z, y: b.swim > 0.5 ? y : y + 0.28 * b.size, heading: b.heading, level, time, radius: 0.085 * b.size, length: 0.5 * b.size, bed: ground, standing: b.swim < 0.5, eye: eye ?? pose, spray, light });
         if (splashed && b.swim > 0.5) say("splash", b, dc, Math.min(0.5, splashed));
         bounds.add(b.x - Math.sin(b.heading) * back, y + bob, b.z - Math.cos(b.heading) * back, 0.6 * b.size);
         attrs.pose.setXYZW(b.i, b.headYaw, b.headPitch, b.flipper, b.gait);

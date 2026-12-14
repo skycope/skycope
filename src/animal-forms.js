@@ -915,17 +915,21 @@ export function createSpray(parent, capacity, random) {
 //   wading (standing on the bed in water): a small ring at each footfall.
 // Distant bodies leave no marks: past 12 m + 25 lengths from the eye.
 //   waterMark(wake, body, { x, z, y, heading, level, radius, length,
-//     bed = -Infinity, standing = false, eye = null, spray = null,
+//     time, bed = -Infinity, standing = false, eye = null, spray = null,
 //     light = false }) → splash strength (0 when there is none)
+// (time: the frame's clock, used only when there is no wake.)
 // y is the body's middle and radius its half thickness (and half breadth
 // at the waterline); level the water over it (−∞ dry); bed the ground
 // under it. `body` keys its state and its source (any object that lives as
 // long as the animal).
 const WATER_MARKS = new WeakMap();
 const SOURCE = { x: 0, z: 0, heading: 0, mark: 0, speed: 0, half: 0, radius: 0, strength: 0, priority: 0 };
-export function waterMark(wake, body, { x, z, y, heading, level, radius, length, bed = -Infinity, standing = false, eye = null, spray = null, light = false }) {
-  if (!wake || !body || ![x, z, y, heading, radius, length].every(Number.isFinite)) return 0;
-  const now = wake.now;
+export function waterMark(wake, body, { x, z, y, heading, level, radius, length, time = NaN, bed = -Infinity, standing = false, eye = null, spray = null, light = false }) {
+  if (!body || ![x, z, y, heading, radius, length].every(Number.isFinite)) return 0;
+  // The wake's clock, or the frame's where there is no sea drawn (tests):
+  // the splash is still returned, so it is still heard.
+  const now = wake ? wake.now : time;
+  if (!Number.isFinite(now)) return 0;
   let st = WATER_MARKS.get(body);
   if (!st) WATER_MARKS.set(body, (st = { x, z, y, t: now, air: true, stride: 0, foot: 1 }));
   const dt = now - st.t;
@@ -946,7 +950,7 @@ export function waterMark(wake, body, { x, z, y, heading, level, radius, length,
   const entering = wasAir && !air && vy < -0.3;
   const splash = entering ? clamp(-vy / 3, 0.15, 1.5) : 0;
   const d = eye ? Math.hypot(x - eye.x, z - eye.z) : 0;
-  if (d > 12 + 25 * length) return splash;
+  if (!wake || d > 12 + 25 * length) return splash;
   if (entering) {
     // In: rings and a burst of spray as big as the body and the fall.
     wake.ring(x, z, splash, radius);
