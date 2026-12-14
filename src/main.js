@@ -699,6 +699,7 @@ async function startAtmosphere() {
   // Experiment only. No extra target or commands on the default path.
   const gridTarget = !unified && new URLSearchParams(location.search).get("wavecache") === "1"
     ? target(gpu, { size: [193,193], format: "rgba16float" }) : null;
+  if (PERF && gridTarget) state.cacheLab = { enabled: true, active: false };
   const gridPass = gridTarget && effect(gpu, gridShader, {
     label: "skycope-wave-grid",
     set: { atmosphere: createUniforms(), filtering: seaSampler,
@@ -918,7 +919,8 @@ async function startAtmosphere() {
     });
     if (stepFoam) foamPass.set({ atmosphere: seaUniforms, foamHistory: foamTarget.read.color });
     // Disable on land and at the shoreline. Avoid sampling a stale grid.
-    const useGrid = gridPass && state.flight.y > 0.2 && shoreDistance(state.flight.x, state.flight.z) < -3;
+    const useGrid = gridPass && state.cacheLab?.enabled !== false && state.flight.y > 0.2 && shoreDistance(state.flight.x, state.flight.z) < -3;
+    if (state.cacheLab) state.cacheLab.active = Boolean(useGrid);
     if (useGrid) gridPass.set({ atmosphere: seaUniforms });
     // Between steps the water reads the history last written.
     waterPass.set({ coverageLayer: useGrid ? gridTarget.color : (state.landscape.native?.coverage ?? waterSet.coverageLayer), worldLayer: state.landscape.native?.view ?? waterSet.worldLayer, atmosphere: seaUniforms, skyTexture: skyTarget.write.color, foamLayer: stepFoam ? foamTarget.write.color : foamTarget.read.color });
