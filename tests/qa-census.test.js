@@ -26,7 +26,7 @@ const RULES = {
   grounding: ['no rock, plant or piece of wood floats or is swallowed', ['grounding', 'buried']],
   parts: ['no part of a landmark, the boat or the lantern hangs in the air', ['parts', 'under-gap']],
   'pop-in': ['no plant or rock class fills in at a size the eye resolves', ['pop-in']],
-  movers: ['no animal teleports, snaps round, trembles, slides, floats or sinks', ['teleport', 'speed', 'heading-snap', 'jitter', 'pop', 'floating', 'foot-slide']],
+  movers: ['no animal (nor the wisp) teleports, snaps round, trembles, slides, floats or sinks', ['teleport', 'speed', 'heading-snap', 'jitter', 'jolt', 'pop', 'floating', 'foot-slide']],
   camera: ['the camera never jolts, enters a solid or goes under the ground on the input traces', ['camera-hitch', 'camera-inside']],
   solidity: ['the cat is never inside anything and can always get away', ['trap', 'penetration']],
   interaction: ['everything that meets water or wet sand leaves a mark on it', ['interaction']],
@@ -53,7 +53,7 @@ if (process.env.QA_CENSUS) {
     const matrix = motion.interactionMatrix(world);
     tables.scale ??= scale.rows;
     tables.matrix ??= matrix.rows;
-    findings.push(...movers.findings, ...scale.findings, ...motion.cameraCensus(world, { hz: 60 }).findings, ...motion.solidityFuzz(world).findings, ...matrix.findings);
+    findings.push(...movers.findings, ...(await motion.wispCensus(world, { hz: 60 })).findings, ...scale.findings, ...motion.cameraCensus(world, { hz: 60 }).findings, ...motion.solidityFuzz(world).findings, ...matrix.findings);
   }
 } else {
   const record = JSON.parse(fs.readFileSync(new URL('../docs/review/qa/scan.json', import.meta.url), 'utf8'));

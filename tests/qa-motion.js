@@ -636,3 +636,81 @@ export function interactionMatrix(world, { hz = 30 } = {}) {
     }
   return { rows, findings, probe: { seals, penguins, rings: rings.length, sprays: sprays.length } };
 }
+
+// ---------------------------------------------------------------------------
+// The wisp (the little light that leads): its mind runs without a browser
+// (wisp-mind.js), so its drawn position is traced like any mover while a
+// cat follows it, stops, runs, sits and calls. Flags a jump, a jolt (an
+// acceleration no light on a spring makes), a tremor (its travel reversing
+// several times a second), and going under the ground or into a trunk.
+export async function wispCensus(world, { hz = 60 } = {}) {
+  const { createWispMind } = await import('../src/wisp-mind.js');
+  const dt = 1 / hz;
+  const { walker } = world;
+  const cat = walker.cat;
+  const mind = createWispMind({ seed: world.seed, obstacles: world.obstacles, surface: walker.surface, swimLimit: SWIM_LIMIT });
+  const targets = world.places.layout.map((p) => ({ id: p.id, x: p.x, z: p.z, r: p.r ?? 5 }));
+  const inland = Math.atan2(ISLAND.x - HOME_START.x, ISLAND.z - HOME_START.z);
+  placeCat(walker, HOME_START.x, HOME_START.z, inland);
+  mind.appear(cat);
+  const stats = { frames: 0, maxStep: 0, maxSpeed: 0, accel: [], jolts: 0, teleports: 0, reversals: 0, movingSeconds: 0, under: 0, worstUnder: 0, inTrunk: 0, modes: new Set(), first: {} };
+  let was = null;
+  const phases = [
+    ['follow at a walk', 35, () => ({ move: [0, 1], run: false, jump: false }), true],
+    ['stop', 12, () => ({ move: [0, 0], run: false, jump: false }), false],
+    ['follow at a run', 12, () => ({ move: [0, 1], run: true, jump: false }), true],
+    ['sit still', 22, () => ({ move: [0, 0], run: false, jump: false }), false],
+    ['walk away from it', 10, () => ({ move: [0, -1], run: false, jump: false }), true],
+  ];
+  const target = targets.find((t) => t.id === 'pool') ?? targets[0];
+  for (const [phase, seconds, input, steer] of phases) {
+    for (let f = 0; f < seconds * hz; f++) {
+      const p = mind.position;
+      // The player steers at the light: the view turns toward it.
+      if (steer && mind.visible) walker.orbit(wrap(Math.atan2(p.x - cat.x, p.z - cat.z) - walker.camera.yaw) * Math.min(1, dt * 4), 0);
+      stepWorld(world, dt, input(f));
+      mind.update(dt, { cat, target, night: 0, call: phase === 'sit still' && f === hz * 12, trying: cat.speed > 0.05 });
+      if (!mind.visible) { was = null; continue; }
+      stats.modes.add(mind.mode);
+      const now = { x: p.x, y: p.y, z: p.z, mode: mind.mode };
+      if (was) {
+        const step = Math.hypot(now.x - was.x, now.y - was.y, now.z - was.z);
+        now.v = [(now.x - was.x) / dt, (now.y - was.y) / dt, (now.z - was.z) / dt];
+        stats.frames++;
+        const speed = step / dt;
+        if (step > stats.maxStep) stats.maxStep = step;
+        if (speed > stats.maxSpeed) stats.maxSpeed = speed;
+        const note = (kind) => { stats.first[kind] ??= { phase, mode: mind.mode, from: was.mode, t: +(f * dt).toFixed(2), step: +step.toFixed(2), at: [+now.x.toFixed(1), +now.y.toFixed(2), +now.z.toFixed(1)] }; };
+        if (step > Math.max(0.35, 9 * Math.max(dt, 1 / 60) * 3)) { stats.teleports++; note('teleport'); now.v = null; }
+        if (now.v && was.v) {
+          const a = Math.hypot(now.v[0] - was.v[0], now.v[1] - was.v[1], now.v[2] - was.v[2]) / dt;
+          stats.accel.push(a);
+          if (a > 90 && a * dt > 0.6) { stats.jolts++; note('jolt'); }
+          const s0 = Math.hypot(...was.v), s1 = Math.hypot(...now.v);
+          if (s0 > 0.4 && s1 > 0.4) {
+            stats.movingSeconds += dt;
+            if (now.v[0] * was.v[0] + now.v[1] * was.v[1] + now.v[2] * was.v[2] < 0) { stats.reversals++; note('reversal'); }
+          }
+        }
+      }
+      const under = walker.surface(now.x, now.z) - now.y;
+      if (under > 0.02) { stats.under++; if (under > stats.worstUnder) stats.worstUnder = under; }
+      for (const t of world.obstacles.trunks) {
+        if (Math.abs(t.x - now.x) > t.r || Math.abs(t.z - now.z) > t.r) continue;
+        if (Math.hypot(t.x - now.x, t.z - now.z) < t.r - 0.03 && now.y < groundHeight(t.x, t.z) + 2) { stats.inTrunk++; break; }
+      }
+      was = now;
+    }
+  }
+  stats.accel.sort((a, b) => a - b);
+  const row = { class: 'wisp', hz, frames: stats.frames, modes: [...stats.modes].join(' '), maxSpeed: +stats.maxSpeed.toFixed(2), maxStep: +stats.maxStep.toFixed(3), teleports: stats.teleports, accelP99: +quantile(stats.accel, 0.99).toFixed(1), accelMax: +(stats.accel.at(-1) ?? 0).toFixed(1), jolts: stats.jolts, reversalsPerMovingSecond: +(stats.reversals / Math.max(1, stats.movingSeconds)).toFixed(2), underGround: stats.under, worstUnder: +stats.worstUnder.toFixed(2), inTrunk: stats.inTrunk };
+  const findings = [];
+  const F = (rule, severity, message, at) => findings.push({ rule, class: 'wisp', seed: world.seed, hz, severity, message, at });
+  const say = (k) => { const e = stats.first[k]; return e ? ` (first: ${e.phase}, mode ${e.from}→${e.mode}, t=${e.t}s, step ${e.step} m)` : ''; };
+  if (stats.teleports) F('teleport', 3, `the wisp jumped up to ${stats.maxStep.toFixed(2)} m in one frame ${stats.teleports}× at ${hz} Hz${say('teleport')}`, stats.first.teleport?.at);
+  if (stats.jolts) F('jolt', stats.jolts > 10 ? 3 : 2, `the wisp's velocity jolted (over 90 m/s², 0.6 m/s in a frame) ${stats.jolts}× at ${hz} Hz${say('jolt')}`, stats.first.jolt?.at);
+  if (row.reversalsPerMovingSecond > 1.5) F('jitter', 2, `the wisp reverses its travel ${row.reversalsPerMovingSecond}× per moving second at ${hz} Hz: its trail zigzags${say('reversal')}`);
+  if (stats.under > 5) F('buried', 2, `the wisp was under the ground or a rock for ${stats.under} frame(s), up to ${stats.worstUnder.toFixed(2)} m`);
+  if (stats.inTrunk > 5) F('buried', 2, `the wisp was inside a trunk for ${stats.inTrunk} frame(s)`);
+  return { rows: [row], findings };
+}
