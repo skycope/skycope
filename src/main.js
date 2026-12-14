@@ -14,6 +14,7 @@ import {
 import skyTableShader from "./shaders/sky-table.wgsl";
 import cloudShader from "./shaders/clouds.wgsl";
 import skyShader from "./shaders/sky.wgsl";
+import gridShader from "./shaders/wave-grid.wgsl";
 import waterShader from "./shaders/water.wgsl";
 import wavesShader from "./shaders/waves.wgsl";
 import foamShader from "./shaders/foam.wgsl";
@@ -695,6 +696,15 @@ async function startAtmosphere() {
       filtering: seaSampler,
     },
   });
+  // Experiment only. No extra target or commands on the default path.
+  const gridTarget = !unified && new URLSearchParams(location.search).get("wavecache") === "1"
+    ? target(gpu, { size: [193,193], format: "rgba16float" }) : null;
+  const gridPass = gridTarget && effect(gpu, gridShader, {
+    label: "skycope-wave-grid",
+    set: { atmosphere: createUniforms(), filtering: seaSampler,
+      waves0: wavesTarget.colors[0], waves1: wavesTarget.colors[1],
+      waves2: wavesTarget.colors[2], waves3: wavesTarget.colors[3] },
+  });
   const waterSet = {
     atmosphere: createUniforms(),
     cloudNoise: noise.createView(),
@@ -747,6 +757,7 @@ async function startAtmosphere() {
     cloudPass.compile(cloudTarget),
     atmosphere.compile(skyTarget.write),
     wavesPass.compile(wavesTarget),
+    gridPass?.compile(gridTarget),
     foamPass.compile(foamTarget.write),
     water.compile({ colors: [output.format] }),
     Promise.resolve().then(() => {
@@ -833,7 +844,7 @@ async function startAtmosphere() {
   const gpuClock = clock(gpu);
   // quality: one span per WebGPU pass; their sum is the sky and sea's cost.
   const passTimer = timed ? timer(gpu) : null;
-  const spans = passTimer ? Object.fromEntries(["waves", "foam", "table", "clouds", "sky", "water"].map((name) => [name, passTimer.span(name)])) : null;
+  const spans = passTimer ? Object.fromEntries(["waves", "grid", "foam", "table", "clouds", "sky", "water"].map((name) => [name, passTimer.span(name)])) : null;
   passTimer?.onResults((results) => {
     let total = 0;
     for (const name in results) total += results[name];
@@ -906,8 +917,11 @@ async function startAtmosphere() {
       cloudHistory: skyTarget.read.colors[1],
     });
     if (stepFoam) foamPass.set({ atmosphere: seaUniforms, foamHistory: foamTarget.read.color });
+    // Disable on land and at the shoreline. Avoid sampling a stale grid.
+    const useGrid = gridPass && state.flight.y > 0.2 && shoreDistance(state.flight.x, state.flight.z) < -3;
+    if (useGrid) gridPass.set({ atmosphere: seaUniforms });
     // Between steps the water reads the history last written.
-    waterPass.set({ coverageLayer: state.landscape.native?.coverage ?? waterSet.coverageLayer, worldLayer: state.landscape.native?.view ?? waterSet.worldLayer, atmosphere: seaUniforms, skyTexture: skyTarget.write.color, foamLayer: stepFoam ? foamTarget.write.color : foamTarget.read.color });
+    waterPass.set({ coverageLayer: useGrid ? gridTarget.color : (state.landscape.native?.coverage ?? waterSet.coverageLayer), worldLayer: state.landscape.native?.view ?? waterSet.worldLayer, atmosphere: seaUniforms, skyTexture: skyTarget.write.color, foamLayer: stepFoam ? foamTarget.write.color : foamTarget.read.color });
     state.landscape.render({
       celestial: state.celestial,
       cover: state.weather?.cover ?? 0,
@@ -934,6 +948,7 @@ async function startAtmosphere() {
     const wake = state.wake.pack();
     if (wake) gpu.gpu.queue.writeTexture({ texture: state.wakeTexture }, wake, { bytesPerRow: WAKE.width * 16 }, [WAKE.width, 1]);
     currentFrame.pass(timedPass("waves", wavesTarget), wavesPass);
+    if (useGrid) currentFrame.pass(timedPass("grid", gridTarget), gridPass);
     if (stepFoam) currentFrame.pass(timedPass("foam", foamTarget.write), foamPass);
     if (refreshTable) {
       currentFrame.pass(timedPass("table", skyTable), tablePass);

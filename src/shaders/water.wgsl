@@ -54,7 +54,10 @@ fn fs_main(@location(0) uv: vec2f) -> @location(0) vec4f {
   let extent = textureDimensions(worldLayer);
   let pixel = vec2i(min(vec2u(uv * vec2f(extent)), extent - 1u));
   // Unpremultiply both radiance and distance at multisampled silhouettes.
-  let mask = textureLoad(coverageLayer, pixel, 0);
+  // Classic has no mesh coverage texture. Reuse that binding for the
+  // optional wave grid without exceeding 16 sampled textures per stage.
+  var mask = vec4f(0.0);
+  if (extent.x > 1u) { mask = textureLoad(coverageLayer, pixel, 0); }
   let coverage = mask.r;
   var surface = textureLoad(worldLayer, pixel, 0) / max(coverage, 1.0/255.0);
   if (coverage < 0.02) { surface = vec4f(0.0); }
@@ -65,7 +68,7 @@ fn fs_main(@location(0) uv: vec2f) -> @location(0) vec4f {
     surface = vec4f(surface.rgb * mix(1.0, contact_light(pixel, surface.w, vec2i(extent)), contact), surface.w);
   }
   var color = ocean_view(ray, light, sky, settings, cloudNoise, filtering, skyTexture,
-    waves0, waves1, waves2, waves3, foamLayer, shoreRocks, shoreGrid, skyTable, landField, catWake, islandTable, surface, coverage, extent.x > 1u);
+    waves0, waves1, waves2, waves3, foamLayer, shoreRocks, shoreGrid, skyTable, landField, catWake, islandTable, surface, coverage, extent.x > 1u, coverageLayer);
   // The direct disc is composited through cloud transmission. Water uses its
   // integrated BRDF instead of reflecting a low-resolution disc a second time.
   let sun_distance = length(ray - atmosphere.sun);

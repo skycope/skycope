@@ -82,13 +82,39 @@ fn coast_forward(azimuth: f32, pitch: f32) -> vec3f {
   return vec3f(hx * cos(pitch), sin(pitch), hz * cos(pitch));
 }
 
+// Experimental classic-only displacement grid. One texel represents
+// one point on a world-locked lattice. No history across frames.
+fn cache_origin(s: OceanSettings) -> vec2f {
+  let high = s.eye.y > 2.0;
+  let centre = s.eye.xz + coast_forward(s.azimuth, 0.0).xz * select(6.0,11.0,high);
+  return floor(centre * 8.0) * 0.125 - vec2f(select(8.0,12.0,high));
+}
+
+export fn cache_geometry(cell: vec2f, s: OceanSettings,
+  w0: texture_2d<f32>, w1: texture_2d<f32>, w2: texture_2d<f32>, w3: texture_2d<f32>, filtering: sampler) -> vec4f {
+  if (any(cell > vec2f(select(128.0,192.0,s.eye.y > 2.0)))) { return vec4f(0.0); }
+  let xz = cache_origin(s) + cell * 0.125;
+  let metrics = shore_metrics(xz);
+  if (metrics.x < 1.5) { return vec4f(0.0); }
+  let delta = vec3f(xz.x,0.0,xz.y) - s.eye;
+  let distance = max(length(delta),0.001);
+  let direction = delta / distance;
+  let forward = coast_forward(s.azimuth,s.pitch);
+  let right = normalize(vec3f(forward.z,0.0,-forward.x));
+  let up = cross(forward,right);
+  let pixel = distance * max(dot(direction,forward),0.05) / (s.resolution.y * 0.9);
+  let footprint = mat2x2f(right.xz * pixel, (up.xz - direction.xz * up.y / min(direction.y,-0.0001)) * pixel);
+  let wave = wave_surface(xz,metrics,footprint,s,true,w0,w1,w2,w3,filtering);
+  return vec4f(wave.height,wave.slope,1.0);
+}
+
 export fn ocean_view(
   ray: vec3f, sunlight: vec3f, sky: vec3f,
   settings: OceanSettings, noise: texture_3d<f32>, filtering: sampler, sky_texture: texture_2d<f32>,
   waves0: texture_2d<f32>, waves1: texture_2d<f32>, waves2: texture_2d<f32>, waves3: texture_2d<f32>,
   foam_layer: texture_2d<f32>, shore_rocks: texture_2d<f32>, shore_grid: texture_2d<u32>,
   sky_table: texture_2d<f32>, land_field: texture_2d<f32>, cat_wake: texture_2d<f32>,
-  island_table: texture_2d<f32>, surface: vec4f, coverage: f32, unified: bool,
+  island_table: texture_2d<f32>, surface: vec4f, coverage: f32, unified: bool, wave_grid: texture_2d<f32>,
 ) -> vec3f {
   let background = select(sky, surface.rgb, surface.w > 0.0);
   if (surface.w > 0.0 && settings.eye.y + ray.y * surface.w > 1.5) { return background; }
@@ -136,7 +162,25 @@ export fn ocean_view(
   let tolerance = 0.2 * pixel_angle * distance;
   for (var i = 0; i < select(0, 3, displacement > 0.0); i++) {
     let p = eye + direction * distance;
-    let wave = wave_surface(p.xz, metrics, footprint, settings, true, waves0, waves1, waves2, waves3, filtering);
+    // Only predict the first step. Keep the current footprint and exact
+    // wave evaluation for subsequent corrections and final lighting.
+    var wave: Sea;
+    var cached = false;
+    if (i == 0 && !unified && textureDimensions(wave_grid).x == 193u && metrics.x > 2.0) {
+      let cell = (p.xz - cache_origin(settings)) * 8.0;
+      let edge = min(cell,vec2f(select(128.0,192.0,settings.eye.y > 2.0))-cell);
+      if (all(edge > vec2f(0.0))) {
+        let h = textureSampleLevel(wave_grid, filtering, (cell+vec2f(0.5))/193.0,0.0);
+        if (h.w >= 0.9999) {
+          cached = true;
+          wave.height = h.x;
+          wave.slope = h.yz;
+        }
+      }
+    }
+    if (!cached) {
+      wave = wave_surface(p.xz, metrics, footprint, settings, true, waves0, waves1, waves2, waves3, filtering);
+    }
     let derivative = min(direction.y - dot(wave.slope * displacement, direction.xz), -0.035);
     let correction = clamp((p.y - wave.height * displacement) / derivative, -distance * 0.12, distance * 0.12);
     distance -= correction;
