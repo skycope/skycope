@@ -114,7 +114,7 @@ const PAGE = `(() => {
     const r = S.boat.ride, p = hull(), c = S.walker.camera, cat = S.walker.cat;
     if (F.view !== "follow") {
       const fx = Math.sin(p.heading), fz = Math.cos(p.heading);
-      const at = F.view === "side" ? [0.3, 6.2, 1.5] : F.view === "port" ? [0.3, -6.2, 1.5] : F.view === "bow" ? [5.2, 1.6, 1.3] : F.view === "low" ? [0.4, 3.4, 0.55] : [-0.6, 0.01, 6.5];
+      const at = F.view === "side" ? [0.3, 6.2, 1.5] : F.view === "port" ? [0.3, -6.2, 1.5] : F.view === "bow" ? [5.2, 1.6, 1.3] : F.view === "low" ? [0.4, 3.4, 0.55] : F.view === "high" ? [-1.5, 0.01, 13] : [-0.6, 0.01, 6.5];
       const g = S.walker.surface(p.x + fx * at[0] + fz * at[1], p.z + fz * at[0] - fx * at[1]);
       look(p.x + fx * at[0] + fz * at[1], Math.max(p.y, g, 0) + at[2], p.z + fz * at[0] - fx * at[1], p.x, p.y + 0.25, p.z);
     }

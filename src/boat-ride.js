@@ -149,6 +149,7 @@ export function createBoatRide({ landmark, sea, bed, solids = null, magic = null
   }
 
   let hullBody, prop;
+  const moving = { x: 0, z: 0, heading: 0, vx: 0, vz: 0 };
   const api = {
     attachHull(hull) {
       if (hullBody) return;
@@ -170,6 +171,19 @@ export function createBoatRide({ landmark, sea, bed, solids = null, magic = null
     launcher,
     get afloat() {
       return afloat();
+    },
+    // The hull where it is and how it moves, once it does (launching or
+    // afloat), for whoever must keep out of its way (penguins.js); null on
+    // its logs. One record, rewritten in place.
+    get hull() {
+      if (ride.state === "asleep" || ride.state === "ready") return null;
+      const p = afloat() ? s : pose;
+      moving.x = p.x;
+      moving.z = p.z;
+      moving.heading = p.heading;
+      moving.vx = p.vx;
+      moving.vz = p.vz;
+      return moving;
     },
     get aboard() {
       return ride.state === "aboard" || ride.state === "boarding";
