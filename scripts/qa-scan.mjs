@@ -44,6 +44,7 @@ for (const [n, seed] of seeds.entries()) {
   if (want('ground')) {
     take('rocks', seed, census.rockGrounding(world));
     take('vegetation', seed, census.vegetationGrounding(world));
+    take('seams', seed, census.barkSeams(world));
     lap('grounding');
   }
   if (want('placement')) take('placement', seed, motion.placement(world));
@@ -103,6 +104,7 @@ const first = (name) => (all.tables[name] ?? []).filter((r) => r.seed === seeds[
 print(`Scale (seed ${seeds[0]}; the island is drawn 1.4× life)`, first('scale'), ['class', 'real', 'measure', 'built', 'life', 'realRange', 'ratio', 'litres', 'realMass', 'vsCat', 'vsCatReal', 'massVsCat', 'massVsCatReal']);
 print(`Interaction matrix (seed ${seeds[0]})`, first('matrix'), ['actor', 'medium', 'reached', 'responds', 'missing', 'notes']);
 print('Grounding: vegetation, all seeds', all.tables.vegetation, ['seed', 'class', 'count', 'floating', 'worstGap', 'at', 'buried', 'deepest']);
+print('Seams: bark and radius across trunk segment joins', all.tables.seams, ['seed', 'segments', 'joins', 'ledges', 'slips', 'turns', 'slipShare', 'turnShare', 'worstLedge', 'worstSlip', 'worstRound']);
 print('Grounding: rocks', all.tables.rocks, ['seed', 'class', 'count', 'floating', 'worstGap', 'buried']);
 print('Parts: detached pieces and hanging bases', all.tables.parts, ['seed', 'asset', 'pieces', 'detached', 'largest', 'baseColumns', 'hanging', 'hangShare', 'worstHang']);
 print(`Pop-in: lod transitions (seed ${seeds[0]}; 1080 px view)`, all.tables['pop-in'], ['class', 'level', 'start', 'grow', 'dropped', 'ends', 'pixels', 'pixelsBig', 'fadeMetres', 'fadeSeconds']);

@@ -2,7 +2,8 @@
 // through a fixed shot list and writes labelled contact sheets and short
 // filmstrips, so a reviewer can scan the whole game in a few minutes.
 //
-//   node scripts/qa-sweep.mjs <outDir> [--only noon,dusk,storm,magic,wisp] [--match text]
+//   node scripts/qa-sweep.mjs <outDir> [--only wisp,noon,dusk,lowsun,storm,storm-dusk,magic] [--match text]
+//        [--batch-seconds 300] [--run-seconds 540]
 //        [--seed 1847] [--port 5345] [--cdp 9477] [--size 960x600] [--part 2/3]
 //
 // It starts its own dev server and its own headless Chrome (one at a time,
@@ -137,6 +138,9 @@ function shots(sites, batch) {
     const pb = inlandOf(sites.penguins);
     series('animals', 'penguins', sites.penguins, pb, { near: 3.2, mid: 5, far: 10 });
     still('animals', 'penguins against the cat (scale)', look(sites.penguins, 2.2, pb + 1.2, 0.1, 1.3, true));
+    // Side-on from 6 m, the cat standing in the colony: both at one distance.
+    still('animals', 'penguin and cat side-on', `qa.put(${sites.penguins.x}, ${sites.penguins.z}, ${pb + Math.PI / 2}, ${pb}, 0.07, 5.5)`, { wait: 900 });
+    still('animals', 'penguin and cat side-on, other side', `qa.put(${sites.penguins.x + 1}, ${sites.penguins.z + 1}, ${pb + Math.PI / 2}, ${pb + Math.PI}, 0.07, 5.5)`, { wait: 900 });
     const sb = inlandOf(sites.seals);
     series('animals', 'seals on their rock', sites.seals, sb, { near: 5, mid: 7, far: 12 });
     if (sites.tortoise) series('animals', 'tortoise', sites.tortoise, 0.8, { near: 0.8, mid: 2.2, far: 5 });
@@ -177,6 +181,15 @@ function shots(sites, batch) {
     for (const [i, name] of classes.entries()) {
       const c = pick(name);
       if (c) series(i < 4 ? 'plants' : i < 8 ? 'plants2' : 'plants3', name, c, inlandOf(c) + Math.PI, { near: 0.6, mid: 2.4, far: 7 });
+    }
+    // A trunk at 1 m, side-lit and against the light (bark across segment rings).
+    {
+      const t = (sites.classes.wood ?? []).filter((q) => shoreDistance(q.x, q.z) > 8 && q.r > 0.5).sort((a, b2) => b2.r - a.r)[0];
+      if (t) {
+        still('ground', 'trunk at 1 m', look(t, 1.3, inlandOf(t) + Math.PI, 0.12, 0.9, true));
+        still('ground', 'trunk at 1 m, other side', look(t, 1.3, inlandOf(t), 0.12, 0.9, true));
+        still('ground', 'trunk at 3 m, looking up', look(t, 3, inlandOf(t) + 1.5, 0.08, 1.6), { tilt: 0.5 });
+      }
     }
     still('ground', 'dry sand at paw height', put(P(HOME, 4), along(HOME), along(HOME), 0.07, 1.1));
     still('ground', 'wet sand and the swash line', put(P(HOME, 0.6), along(HOME), along(HOME), 0.1, 1.4));
@@ -239,6 +252,8 @@ function shots(sites, batch) {
   if (batch.kind === 'wisp') {
     // A fresh game at night: the star falls and the light leads.
     strip('the wisp from the start (0–24 s)', 'void 0', 8, 3000, [], { minutes: NIGHT, wisp: true });
+    strip('wisp burst (as fast as frames come)', 'void 0', 10, 1, [], { minutes: NIGHT, wisp: true, close: true });
+    strip('wisp burst while following', 'void 0', 10, 1, ['w'], { minutes: NIGHT, wisp: true });
     strip('following the wisp (10 s at a walk)', 'void 0', 10, 1000, ['w'], { minutes: NIGHT, wisp: true, steer: true });
     strip('the wisp close (its trail)', 'void 0', 8, 400, [], { minutes: NIGHT, wisp: true, close: true });
     strip('the wisp by day', 'void 0', 6, 1000, ['w'], { minutes: NOON, wisp: true, steer: true });
@@ -249,6 +264,7 @@ function shots(sites, batch) {
 const BATCHES = [
   { id: 'noon', kind: 'day', query: 'weather=clear', minutes: NOON },
   { id: 'dusk', kind: 'day', query: 'weather=clear', minutes: LOW, lean: true },
+  { id: 'lowsun', kind: 'day', query: 'weather=clear', minutes: 1175, lean: true, keep: /^(from the sea toward land|along the shore|out to sea|cat side|cat against|hill overview|shore rock 1 \(waterline\) 9|surf on a shore rock|swash on the home beach)/ },
   { id: 'storm', kind: 'day', query: 'weather=storm', minutes: NOON, lean: true },
   { id: 'storm-dusk', kind: 'day', query: 'weather=storm', minutes: LOW, lean: true, veryLean: true },
   { id: 'magic', kind: 'magic', query: 'weather=clear&magic=all', minutes: NIGHT },
@@ -297,7 +313,12 @@ async function chromeOpen(profile) {
     if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error') errors.push(m.params.args.map((a) => a.value ?? a.description).join(' ').slice(0, 240));
     if (m.method === 'Runtime.exceptionThrown') errors.push(String(m.params.exceptionDetails.exception?.description).slice(0, 240));
   });
-  const send = (method, params = {}) => new Promise((r) => { const i = ++id; pending.set(i, r); ws.send(JSON.stringify({ id: i, method, params })); });
+  const send = (method, params = {}) => new Promise((r, reject) => {
+    const i = ++id;
+    const timer = setTimeout(() => { pending.delete(i); reject(new Error(`${method} did not answer in 25 s`)); }, 25000);
+    pending.set(i, (m) => { clearTimeout(timer); r(m); });
+    ws.send(JSON.stringify({ id: i, method, params }));
+  });
   const evaluate = async (expr) => {
     const r = await send('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true });
     if (r.result?.exceptionDetails) throw new Error(r.result.exceptionDetails.exception?.description ?? 'eval failed');
@@ -315,21 +336,39 @@ const stop = () => { try { process.kill(vite.pid); } catch { /* gone */ } };
 process.on('exit', stop);
 for (let i = 0; i < 100; i++) { try { await fetch(`http://127.0.0.1:${PORT}/`); break; } catch { await sleep(200); } }
 
+// Safety: this script owns a dev server and a Chrome. It stops both on any
+// exit, leaves when its parent does (an agent cut off mid-run left them
+// running for hours), gives each batch a time limit (the sheets are still
+// written from what was shot) and the whole run a hard one.
+const BATCH_LIMIT = Number(arg('batch-seconds', 300)) * 1000;
+const RUN_LIMIT = Number(arg('run-seconds', 540)) * 1000;
+let chromeNow = null;
+const cleanup = () => { try { if (chromeNow) process.kill(chromeNow.pid, 'SIGKILL'); } catch { /* gone */ } stop(); };
+process.on('exit', cleanup);
+for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => { cleanup(); process.exit(130); });
+const parent = process.ppid;
+setInterval(() => { if (process.ppid !== parent || process.ppid === 1) { console.log('parent gone: stopping'); cleanup(); process.exit(1); } }, 2000).unref();
+setTimeout(() => { console.log(`run limit ${RUN_LIMIT / 1000} s reached: stopping`); cleanup(); process.exit(2); }, RUN_LIMIT).unref();
+
 const index = [];
 for (const batch of BATCHES) {
   const dir = path.join(out, 'shots', batch.id);
   await mkdir(dir, { recursive: true });
   const page = await chromeOpen(path.join(out, '.chrome'));
+  chromeNow = page.chrome;
   const t0 = Date.now();
   try {
     await page.send('Page.navigate', { url: `http://127.0.0.1:${PORT}/?perf&seed=${SEED}&${batch.query}&minutes=${batch.minutes}` });
-    for (let i = 0; i < 200; i++) { try { if (await page.evaluate('!!(window.skycope && skycope.walker && skycope.landscape)')) break; } catch { /* loading */ } await sleep(250); }
+    let ready = false;
+    for (let i = 0; i < 240 && !ready; i++) { try { ready = await page.evaluate('!!(window.skycope && skycope.walker && skycope.landscape)'); } catch { /* loading */ } if (!ready) await sleep(250); }
+    if (!ready) throw new Error(`the game did not start for ${batch.id}`);
     await sleep(3500);
     await page.evaluate(HELPERS);
     const sites = await page.evaluate('qa.sites()');
     let list = shots(sites, batch);
-    if (batch.lean) list = list.filter((s) => (s.strip ? LEAN_STRIPS : batch.veryLean ? VERY_LEAN : LEAN).test(s.name));
-    if (batch.veryLean) list = list.filter((s) => !s.strip || /^(surf on a shore rock|cat walks into the sea)/.test(s.name));
+    if (batch.keep) list = list.filter((s) => batch.keep.test(s.name));
+    else if (batch.lean) list = list.filter((s) => (s.strip ? LEAN_STRIPS : batch.veryLean ? VERY_LEAN : LEAN).test(s.name));
+    if (batch.veryLean && !batch.keep) list = list.filter((s) => !s.strip || /^(surf on a shore rock|cat walks into the sea)/.test(s.name));
     // --part 1/3: a third of the batch's shots (a long batch in several short runs).
     if (PART) { const [k, n] = PART; const size = Math.ceil(list.length / n); list = list.slice((k - 1) * size, k * size); }
     console.log(`${batch.id}: ${list.length} shots`);
@@ -339,6 +378,7 @@ for (const batch of BATCHES) {
     };
     let n = 0;
     for (const s of list) {
+      if (Date.now() - t0 > BATCH_LIMIT) { console.log(`  batch limit ${BATCH_LIMIT / 1000} s reached after ${n} of ${list.length} shots`); break; }
       const minutes = s.minutes ?? batch.minutes;
       const base = `${PART ? `p${PART[0]}-` : ''}${String(++n).padStart(3, '0')}-${s.name.replace(/[^a-z0-9]+/gi, '-').toLowerCase().replace(/^-|-$/g, '')}`;
       try {
@@ -398,8 +438,11 @@ for (const batch of BATCHES) {
       await writeFile(path.join(out, 'sheets', sheet.file), Buffer.from(r.result.data, 'base64'));
     }
     console.log(`  ${sheets.length} sheets (${((Date.now() - t0) / 1000).toFixed(0)} s)`);
+  } catch (e) {
+    console.log(`  ${batch.id} failed: ${String(e.message).split('\n')[0]}`);
   } finally {
     await page.close();
+    chromeNow = null;
   }
   await writeFile(path.join(out, `index-${batch.id}${PART ? `-p${PART[0]}` : ''}.json`), JSON.stringify(index.filter((e) => e.batch === batch.id), null, 1));
 }
