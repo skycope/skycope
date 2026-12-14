@@ -58,7 +58,7 @@ import { HOME_VIEW } from "./loading-sky.js";
 // thread: discoveries, score inputs, photo mode, small moments (thread.js).
 import { createThread } from "./thread.js";
 // quality: render sizes and what to shed under load (src/quality.js).
-import { frameDue, intervalCost, baseSettings, qualityLadder, renderSizes, createQualityState, stepQuality, pinQuality, qualitySettings } from "./quality.js";
+import { storyInMotion, frameDue, intervalCost, baseSettings, qualityLadder, renderSizes, createQualityState, stepQuality, pinQuality, qualitySettings } from "./quality.js";
 // stability: the `?perf` event log scripts/stability.mjs reads.
 import { note, noteFrame, stabilityLog } from "./stability-log.js";
 import { previewDate } from "./moments.js";
@@ -1386,7 +1386,8 @@ function measureRefresh(timestamp) {
 
 function settled() {
   const cat = state.walker?.cat;
-  return !!cat && cat.idle > 6 && performance.now() - state.lastInput > 6000 && !state.keys.size;
+  return !!cat && cat.idle > 6 && performance.now() - state.lastInput > 6000 && !state.keys.size
+    && !storyInMotion(state.thread?.journey, state.magic?.waking);
 }
 
 // photo-mode: a larger render of the frame, and both canvases handed back

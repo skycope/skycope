@@ -287,3 +287,11 @@ export function frameDue(pacer, timestamp, fps) {
   pacer.next += period;
   return true;
 }
+
+// A scripted camera or light can be moving while the player stands still.
+// Ordinary hovering and a paused QA fixture must still allow idle pacing.
+export function storyInMotion(journey, waking) {
+  if (journey?.ceremony || (waking && !waking.frozen)) return true;
+  const mode = journey?.mind?.mode;
+  return mode === "fall" || mode === "rise" || mode === "dive";
+}

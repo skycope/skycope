@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   intervalCost,
   frameDue,
+  storyInMotion,
   STEPS,
   TUNING,
   baseSettings,
@@ -280,4 +281,13 @@ test("a moving unified phone under moderate load reduces cloud work on the first
   const { state } = run(createQualityState(ladder), { source: "interval", cost: 22, fps: 45, seconds: 4 });
   assert.equal(qualitySettings(state).skyScale, 0.75);
   assert.equal(qualitySettings(state).seaScale, 1);
+});
+
+test("still paws do not idle the camera or a moving light", () => {
+  for (const mode of ["fall","rise","dive"]) assert.ok(storyInMotion({mind:{mode}}, null));
+  assert.ok(storyInMotion({ceremony:{}}, null));
+  assert.ok(storyInMotion(null, {age:1, frozen:false}));
+  assert.equal(storyInMotion({mind:{mode:"company"}}, null), false);
+  assert.equal(storyInMotion(null, {age:1, frozen:true}), false);
+  assert.equal(storyInMotion(undefined, null), false);
 });
