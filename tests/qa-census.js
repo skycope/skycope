@@ -281,42 +281,14 @@ function woodIndex(world) {
   return { segments, distance };
 }
 
-// Every other plant as a sphere (its lod radius), for "does this flower
-// head sit on a plant".
-function plantIndex(world, except) {
-  const grid = new Map();
-  for (const c of chunkClasses(world).values()) {
-    if (except.includes(c.label)) continue;
-    for (const chunk of c.chunks)
-      for (let i = 0; i < chunk.count; i++) {
-        const x = chunk.positions[i * 3], y = chunk.positions[i * 3 + 1], z = chunk.positions[i * 3 + 2], r = chunk.radii[i];
-        for (let gx = Math.floor((x - r) / 2); gx <= Math.floor((x + r) / 2); gx++)
-          for (let gz = Math.floor((z - r) / 2); gz <= Math.floor((z + r) / 2); gz++) {
-            const k = gx * 4096 + gz;
-            if (!grid.has(k)) grid.set(k, []);
-            grid.get(k).push(x, y, z, r);
-          }
-      }
-  }
-  return (x, y, z) => {
-    const list = grid.get(Math.floor(x / 2) * 4096 + Math.floor(z / 2));
-    if (!list) return Infinity;
-    let best = Infinity;
-    for (let i = 0; i < list.length; i += 4) {
-      const d = Math.hypot(x - list[i], y - list[i + 1], z - list[i + 2]) - list[i + 3];
-      if (d < best) best = d;
-    }
-    return best;
-  };
-}
-
-// Each vegetation instance must reach the ground, a rock top, a piece of
-// wood or (flower heads) another plant, at some vertex of its form; and the
-// wood itself must chain down to the ground. Returns per-class rows and the
+// Each vegetation instance must reach the ground, a rock top or a piece of
+// wood at some vertex of its form; and the wood itself must chain down to
+// the ground. Flower heads are held to their hosts by the host rule
+// (plantHosts: a bell on its sprig, a head on its stalk), which replaced
+// "inside another plant's bounding sphere", mostly air. Returns per-class rows and the
 // worst offenders with coordinates.
 export function vegetationGrounding(world, { tolerance = 0.12 } = {}) {
   const wood = woodIndex(world);
-  const plants = plantIndex(world, ['flowers', 'wood', 'rock', 'ground-detail']);
   const surface = world.surface;
   const rows = [], findings = [];
   const m = new THREE.Matrix4();
@@ -335,7 +307,7 @@ export function vegetationGrounding(world, { tolerance = 0.12 } = {}) {
     if (loose) findings.push({ rule: 'grounding', class: 'wood', seed: world.seed, severity: loose > segs.length * 0.01 ? 3 : 2, message: `${loose} of ${segs.length} wood pieces (trunks, boughs, twigs, roots) join nothing that reaches the ground (the longest ${worst.gap.toFixed(2)} m)`, at: [worst.x, worst.y, worst.z] });
   }
   for (const c of chunkClasses(world).values()) {
-    if (c.label === 'rock' || c.label === 'wood') continue; // (rocks: rockHang; wood: above)
+    if (c.label === 'rock' || c.label === 'wood' || c.label === 'flowers') continue; // (rocks: rockHang; wood: above; flowers: plantHosts)
     const g = c.levels[0].geometry;
     g.computeBoundingBox();
     const bb = g.boundingBox;
@@ -344,7 +316,6 @@ export function vegetationGrounding(world, { tolerance = 0.12 } = {}) {
     const stride = Math.max(1, Math.floor(pos.count / 28));
     for (let i = 0; i < pos.count; i += stride) probes.push([pos.getX(i), pos.getY(i), pos.getZ(i)]);
     probes.push([0, bb.min.y, 0], [0, 0, 0]);
-    const onPlants = c.label === 'flowers';
     // Leafy shoots grow from wood (vegetation.js colonizeCrown): held to
     // their petiole, not to the 12 cm any other plant is allowed.
     const petioles = c.label === 'shoots';
@@ -360,7 +331,6 @@ export function vegetationGrounding(world, { tolerance = 0.12 } = {}) {
           if (up > top) top = up;
           if (gap <= 0) continue;
           gap = Math.min(gap, Math.max(0, up), Math.max(0, wood.distance(_v.x, _v.y, _v.z)));
-          if (onPlants && gap > 0) gap = Math.min(gap, Math.max(0, plants(_v.x, _v.y, _v.z)));
         }
         const at = () => ({ x: chunk.positions[i * 3], y: chunk.positions[i * 3 + 1], z: chunk.positions[i * 3 + 2] });
         if (gap > tolerance) { floatingN++; if (gap > worst.gap) worst = { gap, ...at() }; }
@@ -376,7 +346,7 @@ export function vegetationGrounding(world, { tolerance = 0.12 } = {}) {
     if (petioleN)
       findings.push({ rule: 'grounding', class: 'shoots:petiole', seed: world.seed, severity: petiole.gap > tolerance ? 3 : 2, message: `${petioleN} of ${c.count} leaf shoots do not grow from wood: the petiole is off the twig (worst ${(petiole.gap * 100).toFixed(1)} cm clear)`, at: [petiole.x, petiole.y, petiole.z] });
     if (floatingN)
-      findings.push({ rule: 'grounding', class: c.label, seed: world.seed, severity: worst.gap > 0.4 ? 3 : 2, message: `${floatingN} of ${c.count} ${c.label} instances touch neither ground, rock, wood${onPlants ? ' nor plant' : ''} at any vertex (worst ${worst.gap.toFixed(2)} m clear)`, at: [worst.x, worst.y, worst.z] });
+      findings.push({ rule: 'grounding', class: c.label, seed: world.seed, severity: worst.gap > 0.4 ? 3 : 2, message: `${floatingN} of ${c.count} ${c.label} instances touch neither ground, rock nor wood at any vertex (worst ${worst.gap.toFixed(2)} m clear)`, at: [worst.x, worst.y, worst.z] });
     if (buriedN)
       findings.push({ rule: 'buried', class: c.label, seed: world.seed, severity: 1, message: `${buriedN} of ${c.count} ${c.label} instances lie wholly under a walkable surface (deepest ${deepest.gap.toFixed(2)} m): swallowed by a rock or a landmark's tile`, at: [deepest.x, 0, deepest.z] });
   }
@@ -723,4 +693,283 @@ export function barkSeams(world, { minRadius = 0.07, cycles = 0.25 } = {}) {
   if (turns > joins * 0.02) F('bark-round', turns > joins * 0.2 ? 3 : 2, `the bark pattern jumps round the trunk at ${turns} of ${joins} joins (${(row.turnShare * 100).toFixed(0)}%), by up to ${(worst.round * 100).toFixed(1)} cm: each segment scales its circle by its own base radius and its own roll, and the taper is left out`);
   if (ledges > joins * 0.02) F('radius', 2, `${ledges} of ${joins} joins step in radius (up to ${(worst.ledge * 1000).toFixed(0)} mm): a ledge round the trunk`);
   return { rows: [row], findings };
+}
+
+// ---------------------------------------------------------------------------
+// Plant rules: stem and host (docs/review/flora-study.md section 0).
+//
+// rule: stem. Every level of every plant form is one organism: flood from
+// its attachment (the origin, where the instance is placed on its host; or
+// the ground, for a clump rooted in soil) through pieces that truly touch
+// (triangles within 1 mm of each other, in the world, at the set's larger
+// instances), and every triangle must be reached. Evenly spaced loose
+// pieces (needles round an axis that is not drawn, bells, spikelets, leaf
+// cards round no twig) fail it, where the old 3%-of-extent gap rule chained
+// them together.
+//
+// rule: host. Each organ's origin lies on its host's drawn surface within
+// HOST (5 mm): a shoot on its twig, a bell on a sprig, a head on its stalk,
+// a tuft on the soil. (It replaces "touches some plant's bounding sphere".)
+export const STEM_MM = 0.001, HOST = 0.005;
+
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross3 = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+// Closest distance from p to triangle abc (Ericson).
+export function pointTriangle(p, a, b, c) {
+  const ab = sub(b, a), ac = sub(c, a), ap = sub(p, a);
+  const d1 = dot3(ab, ap), d2 = dot3(ac, ap);
+  const at = (q) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
+  if (d1 <= 0 && d2 <= 0) return at(a);
+  const bp = sub(p, b), d3 = dot3(ab, bp), d4 = dot3(ac, bp);
+  if (d3 >= 0 && d4 <= d3) return at(b);
+  const vc = d1 * d4 - d3 * d2;
+  if (vc <= 0 && d1 >= 0 && d3 <= 0) { const v = d1 / (d1 - d3); return at([a[0] + ab[0] * v, a[1] + ab[1] * v, a[2] + ab[2] * v]); }
+  const cp = sub(p, c), d5 = dot3(ab, cp), d6 = dot3(ac, cp);
+  if (d6 >= 0 && d5 <= d6) return at(c);
+  const vb = d5 * d2 - d1 * d6;
+  if (vb <= 0 && d2 >= 0 && d6 <= 0) { const w = d2 / (d2 - d6); return at([a[0] + ac[0] * w, a[1] + ac[1] * w, a[2] + ac[2] * w]); }
+  const va = d3 * d6 - d5 * d4;
+  if (va <= 0 && d4 - d3 >= 0 && d5 - d6 >= 0) { const w = (d4 - d3) / (d4 - d3 + (d5 - d6)); return at([b[0] + (c[0] - b[0]) * w, b[1] + (c[1] - b[1]) * w, b[2] + (c[2] - b[2]) * w]); }
+  const denom = 1 / (va + vb + vc), v = vb * denom, w = vc * denom;
+  return at([a[0] + ab[0] * v + ac[0] * w, a[1] + ab[1] * v + ac[1] * w, a[2] + ab[2] * v + ac[2] * w]);
+}
+function segmentSegment(p1, q1, p2, q2) {
+  const d1 = sub(q1, p1), d2 = sub(q2, p2), r = sub(p1, p2);
+  const a = dot3(d1, d1), e = dot3(d2, d2), f = dot3(d2, r);
+  let s, t;
+  if (a <= 1e-12 && e <= 1e-12) { s = t = 0; }
+  else if (a <= 1e-12) { s = 0; t = Math.min(1, Math.max(0, f / e)); }
+  else {
+    const c = dot3(d1, r);
+    if (e <= 1e-12) { t = 0; s = Math.min(1, Math.max(0, -c / a)); }
+    else {
+      const b = dot3(d1, d2), denom = a * e - b * b;
+      s = denom > 1e-12 ? Math.min(1, Math.max(0, (b * f - c * e) / denom)) : 0;
+      t = (b * s + f) / e;
+      if (t < 0) { t = 0; s = Math.min(1, Math.max(0, -c / a)); }
+      else if (t > 1) { t = 1; s = Math.min(1, Math.max(0, (b - c) / a)); }
+    }
+  }
+  const c1 = [p1[0] + d1[0] * s, p1[1] + d1[1] * s, p1[2] + d1[2] * s], c2 = [p2[0] + d2[0] * t, p2[1] + d2[1] * t, p2[2] + d2[2] * t];
+  return Math.hypot(c1[0] - c2[0], c1[1] - c2[1], c1[2] - c2[2]);
+}
+function segmentHitsTriangle(p, q, a, b, c) {
+  const n = cross3(sub(b, a), sub(c, a));
+  const dp = dot3(n, sub(p, a)), dq = dot3(n, sub(q, a));
+  if (dp * dq > 0 || dp === dq) return false;
+  const t = dp / (dp - dq);
+  const x = [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t];
+  const s1 = dot3(n, cross3(sub(b, a), sub(x, a))), s2 = dot3(n, cross3(sub(c, b), sub(x, b))), s3 = dot3(n, cross3(sub(a, c), sub(x, c)));
+  return (s1 >= 0 && s2 >= 0 && s3 >= 0) || (s1 <= 0 && s2 <= 0 && s3 <= 0);
+}
+// Whether two triangles come within `tol` of each other.
+export function trianglesTouch(A, B, tol) {
+  for (const p of A) if (pointTriangle(p, B[0], B[1], B[2]) <= tol) return true;
+  for (const p of B) if (pointTriangle(p, A[0], A[1], A[2]) <= tol) return true;
+  for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) if (segmentSegment(A[i], A[(i + 1) % 3], B[j], B[(j + 1) % 3]) <= tol) return true;
+  for (let i = 0; i < 3; i++) if (segmentHitsTriangle(A[i], A[(i + 1) % 3], B[0], B[1], B[2]) || segmentHitsTriangle(B[i], B[(i + 1) % 3], A[0], A[1], A[2])) return true;
+  return false;
+}
+
+// One geometry, in its own units: `tol` the touching distance there,
+// `origin` the attachment point, `ground` true where the soil (y <= 0) is
+// an anchor too (each piece may root in it), `pieceGround` where each piece
+// must touch the soil on its own (fallen leaves).
+export function formStem(geometry, { tol, origin = [0, 0, 0], ground = false } = {}) {
+  const pos = geometry.attributes.position;
+  const idx = geometry.index ? geometry.index.array : Array.from({ length: pos.count }, (_, i) => i);
+  const tris = [];
+  for (let t = 0; t + 2 < idx.length; t += 3) {
+    const v = [idx[t], idx[t + 1], idx[t + 2]].map((i) => [pos.getX(i), pos.getY(i), pos.getZ(i)]);
+    const area = Math.hypot(...cross3(sub(v[1], v[0]), sub(v[2], v[0])));
+    if (area < 1e-12) continue;
+    tris.push({ v, ids: [idx[t], idx[t + 1], idx[t + 2]], min: [0, 1, 2].map((k) => Math.min(v[0][k], v[1][k], v[2][k]) - tol), max: [0, 1, 2].map((k) => Math.max(v[0][k], v[1][k], v[2][k]) + tol) });
+  }
+  const n = tris.length;
+  const reached = new Uint8Array(n);
+  const queue = [];
+  let originGap = Infinity;
+  tris.forEach((t, i) => {
+    const d = pointTriangle(origin, t.v[0], t.v[1], t.v[2]);
+    originGap = Math.min(originGap, d);
+    const rooted = ground && Math.min(t.v[0][1], t.v[1][1], t.v[2][1]) <= tol;
+    if (d <= tol || rooted) { reached[i] = 1; queue.push(i); }
+  });
+  // Shared vertices join at once; otherwise a true touch.
+  const byVertex = new Map();
+  tris.forEach((t, i) => { for (const id of t.ids) { if (!byVertex.has(id)) byVertex.set(id, []); byVertex.get(id).push(i); } });
+  const overlap = (a, b) => a.min[0] <= b.max[0] && b.min[0] <= a.max[0] && a.min[1] <= b.max[1] && b.min[1] <= a.max[1] && a.min[2] <= b.max[2] && b.min[2] <= a.max[2];
+  while (queue.length) {
+    const i = queue.pop();
+    const t = tris[i];
+    for (const id of t.ids) for (const j of byVertex.get(id)) if (!reached[j]) { reached[j] = 1; queue.push(j); }
+    for (let j = 0; j < n; j++) {
+      if (reached[j] || !overlap(t, tris[j])) continue;
+      if (trianglesTouch(t.v, tris[j].v, tol)) { reached[j] = 1; queue.push(j); }
+    }
+  }
+  const loose = n - reached.reduce((s, r) => s + r, 0);
+  return { triangles: n, loose, originGap };
+}
+
+// How each plant set is attached (the set names of forest.js addInstances;
+// the milkwood's shoots and the near-ground clumps are built here).
+// origin: the attachment in the form's own units; ground: rooted in soil.
+export const PLANT_FORMS = {
+  shoots: {}, needles: {}, bell: {}, spike: {}, daisy: {}, protea: {}, pincushion: {},
+  blades: { origin: [0, -1, 0] }, fronds: {}, succulents: {},
+  turf: { ground: true }, reeds: { ground: true }, shrubs: { ground: true },
+};
+
+// The stem rule on every level of every plant set in the built world, at
+// each set's 95th-percentile instance scale, plus the milkwood shoot and
+// the near-ground clumps. One finding per set naming its failing levels.
+export async function plantStems(world) {
+  const rows = [], findings = [];
+  const sets = new Map();
+  for (const chunk of world.land.userData.lodChunks ?? []) {
+    const name = (chunk.levels.set ?? '').replace(/#\d+$/, '');
+    if (!PLANT_FORMS[name]) continue;
+    const s = sets.get(name) ?? { levels: chunk.levels, scales: [] };
+    sets.set(name, s);
+    const matrix = chunk.fields.find((f) => f.name === 'matrix').data;
+    for (let i = 0; i < chunk.count; i += 3) {
+      const m = matrix.subarray(i * 16, i * 16 + 16);
+      s.scales.push(Math.max(Math.hypot(m[0], m[1], m[2]), Math.hypot(m[4], m[5], m[6]), Math.hypot(m[8], m[9], m[10])));
+    }
+  }
+  const forms = [];
+  for (const [name, s] of sets) {
+    s.scales.sort((a, b) => a - b);
+    const scale = s.scales[Math.floor(s.scales.length * 0.95)] ?? 1;
+    const seen = new Set();
+    s.levels.forEach((level, l) => {
+      if (!level.geometry || seen.has(level.geometry)) return;
+      seen.add(level.geometry);
+      forms.push({ set: name, level: l, geometry: level.geometry, scale: scale * (level.grow ?? 1), ...PLANT_FORMS[name] });
+    });
+  }
+  const { milkwoodShootGeometry } = await import('../src/place-milkwood.js');
+  const { clumpForm, NEAR_KIND } = await import('../src/near-ground.js');
+  forms.push({ set: 'milkwood-shoot', level: 0, geometry: milkwoodShootGeometry(7, 1), scale: 1.4 });
+  forms.push({ set: 'milkwood-shoot', level: 1, geometry: milkwoodShootGeometry(3, 0), scale: 2.4 });
+  for (const kind of ['grass', 'sprig', 'fig']) forms.push({ set: `near-${kind}`, level: 0, geometry: clumpForm(NEAR_KIND[kind], { size: 1.3 }), scale: 1, ground: true });
+  const bySet = new Map();
+  for (const f of forms) {
+    const r = formStem(f.geometry, { tol: STEM_MM / f.scale, origin: f.origin, ground: f.ground });
+    const row = { set: f.set, level: f.level, triangles: r.triangles, loose: r.loose, originGapMm: +(r.originGap * f.scale * 1000).toFixed(1) };
+    rows.push(row);
+    if (r.loose || (!f.ground && r.originGap * f.scale > STEM_MM)) {
+      const list = bySet.get(f.set) ?? [];
+      bySet.set(f.set, list);
+      list.push(row);
+    }
+  }
+  for (const [set, bad] of bySet) {
+    const worst = Math.max(...bad.map((r) => r.loose / Math.max(1, r.triangles)));
+    findings.push({
+      rule: 'stem', class: set, seed: world.seed, severity: worst > 0.25 ? 3 : 2,
+      message: `${set}: ${bad.map((r) => `L${r.level} ${r.loose} of ${r.triangles} triangles join nothing that reaches the ${PLANT_FORMS[set]?.ground ? 'soil or origin' : 'attachment'}${r.originGapMm > 1 ? ` (origin ${r.originGapMm} mm off the form)` : ''}`).join('; ')}`,
+    });
+  }
+  return { rows, findings };
+}
+
+// rule: host, on every instance of the organ sets in the world. Hosts:
+// 'ground' (the origin no more than HOST above the walkable surface, and
+// not buried deeper than a root), 'wood' (within HOST of bark), or another
+// set's drawn surface (its nearest level's triangles).
+export const HOSTS = {
+  needles: ['wood'], bell: ['wood', 'shrubs', 'needles'], spike: ['blades', 'wood'], daisy: ['blades'],
+  protea: ['wood'], pincushion: ['wood'], blades: ['ground', 'wood', 'succulents'], fronds: ['ground', 'wood'],
+  succulents: ['ground', 'wood', 'succulents'], turf: ['ground'], reeds: ['ground'], shrubs: ['ground'],
+};
+export function plantHosts(world) {
+  const wood = woodIndex(world);
+  const surface = world.surface;
+  const bySet = new Map();
+  for (const chunk of world.land.userData.lodChunks ?? []) {
+    const name = (chunk.levels.set ?? '').replace(/#\d+$/, '');
+    if (!bySet.has(name)) bySet.set(name, []);
+    bySet.get(name).push(chunk);
+  }
+  // A drawn-surface index per host set: instances in 1 m cells.
+  const surfaces = new Map();
+  const surfaceOf = (name) => {
+    if (surfaces.has(name)) return surfaces.get(name);
+    const grid = new Map();
+    const chunks = bySet.get(name) ?? [];
+    const geometry = chunks[0]?.levels[0].geometry;
+    for (const chunk of chunks) {
+      const matrix = chunk.fields.find((f) => f.name === 'matrix').data;
+      for (let i = 0; i < chunk.count; i++) {
+        const x = chunk.positions[i * 3], z = chunk.positions[i * 3 + 2], r = chunk.radii[i] + HOST;
+        const entry = { m: new THREE.Matrix4().fromArray(matrix, i * 16), x, y: chunk.positions[i * 3 + 1], z, r };
+        for (let gx = Math.floor(x - r); gx <= Math.floor(x + r); gx++) for (let gz = Math.floor(z - r); gz <= Math.floor(z + r); gz++) {
+          const k = gx * 4096 + gz;
+          if (!grid.has(k)) grid.set(k, []);
+          grid.get(k).push(entry);
+        }
+      }
+    }
+    const pos = geometry?.attributes.position, idx = geometry?.index?.array;
+    const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+    const distance = (p, self) => {
+      let best = Infinity;
+      for (const e of grid.get(Math.floor(p[0]) * 4096 + Math.floor(p[2])) ?? []) {
+        if (e === self || Math.hypot(p[0] - e.x, p[1] - e.y, p[2] - e.z) > e.r) continue;
+        for (let t = 0; t + 2 < idx.length; t += 3) {
+          a.fromBufferAttribute(pos, idx[t]).applyMatrix4(e.m);
+          b.fromBufferAttribute(pos, idx[t + 1]).applyMatrix4(e.m);
+          c.fromBufferAttribute(pos, idx[t + 2]).applyMatrix4(e.m);
+          const d = pointTriangle(p, [a.x, a.y, a.z], [b.x, b.y, b.z], [c.x, c.y, c.z]);
+          if (d < best) best = d;
+          if (best <= HOST) return best;
+        }
+      }
+      return best;
+    };
+    const out = { distance, grid };
+    surfaces.set(name, out);
+    return out;
+  };
+  const rows = [], findings = [];
+  const m = new THREE.Matrix4(), o = new THREE.Vector3();
+  for (const [name, hosts] of Object.entries(HOSTS)) {
+    const chunks = bySet.get(name);
+    if (!chunks) continue;
+    const origin = PLANT_FORMS[name]?.origin ?? [0, 0, 0];
+    let count = 0, off = 0, worst = { gap: 0 };
+    const self = surfaces.get(name);
+    for (const chunk of chunks) {
+      const matrix = chunk.fields.find((f) => f.name === 'matrix').data;
+      for (let i = 0; i < chunk.count; i++) {
+        count++;
+        m.fromArray(matrix, i * 16);
+        o.set(origin[0], origin[1], origin[2]).applyMatrix4(m);
+        const p = [o.x, o.y, o.z];
+        let gap = Infinity;
+        for (const h of hosts) {
+          if (h === 'ground') { const up = o.y - surface(o.x, o.z); gap = Math.min(gap, up < -0.6 ? Infinity : Math.max(0, up)); }
+          else if (h === 'wood') gap = Math.min(gap, Math.max(0, wood.distance(o.x, o.y, o.z)));
+          else {
+            const s = surfaceOf(h);
+            // (Not itself: a rosette leaf may sit on its neighbours, not on its own blade.)
+            const me = h === name ? s.grid.get(Math.floor(o.x) * 4096 + Math.floor(o.z))?.find((e) => Math.abs(e.x - chunk.positions[i * 3]) < 1e-6 && Math.abs(e.z - chunk.positions[i * 3 + 2]) < 1e-6 && Math.abs(e.y - chunk.positions[i * 3 + 1]) < 1e-6 && e.m.equals(m)) : null;
+            gap = Math.min(gap, s.distance(p, me));
+          }
+          if (gap <= HOST) break;
+        }
+        if (gap > HOST) { off++; if (gap > worst.gap) worst = { gap, at: p }; }
+      }
+    }
+    void self;
+    rows.push({ class: name, count, off, worstCm: Number.isFinite(worst.gap) ? +(worst.gap * 100).toFixed(1) : 'far' });
+    if (off) findings.push({
+      rule: 'host', class: name, seed: world.seed, severity: worst.gap > 0.12 ? 3 : 2,
+      message: `${off} of ${count} ${name} sit off their host (${hosts.join(', ')}) by more than ${HOST * 1000} mm (worst ${Number.isFinite(worst.gap) ? `${(worst.gap * 100).toFixed(1)} cm` : 'nothing near'})`, at: worst.at,
+    });
+  }
+  return { rows, findings };
 }

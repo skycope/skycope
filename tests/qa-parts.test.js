@@ -5,7 +5,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { pieces, floating, underGap } from './qa-parts.js';
-import { formParts } from './qa-census.js';
+import { formParts, formStem, plantStems } from './qa-census.js';
+import { KNOWN, keyOf } from './qa-known.js';
+import { createForest } from '../src/forest.js';
 import * as plants from '../src/plant-forms.js';
 import { penguinGeometry } from '../src/penguins.js';
 import { sealGeometry } from '../src/seals.js';
@@ -57,3 +59,37 @@ test('every plant, animal and rock form is one thing: no part further than 3% of
   }
   assert.deepEqual(bad, []);
 });
+
+// The stem rule (tests/qa-census.js formStem): pieces must truly touch.
+test('the stem rule floods only through pieces that touch, from the attachment', () => {
+  const tri = (ps) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(ps.flat(), 3)); return g; };
+  // A blade from the origin, and a second 2 mm above its tip: loose.
+  const two = tri([[0, 0, 0], [0.01, 0.1, 0], [-0.01, 0.1, 0], [0, 0.102, 0], [0.01, 0.2, 0], [-0.01, 0.2, 0]]);
+  assert.equal(formStem(two, { tol: 0.001 }).loose, 1);
+  assert.equal(formStem(two, { tol: 0.003 }).loose, 0);
+  // Two cards crossing through each other's faces (no vertex near) touch.
+  const cross = tri([[-1, 0, 0], [1, 0, 0], [0, 2, 0], [0, 1, -1], [0, 1, 1], [0, 3, 0]]);
+  assert.equal(formStem(cross, { tol: 0.001 }).loose, 0);
+  // Off the origin: nothing reached.
+  assert.equal(formStem(tri([[0, 1, 0], [1, 1, 0], [0, 2, 0]]), { tol: 0.001 }).loose, 1);
+  // Rooted in the soil: each piece may start from the ground.
+  assert.equal(formStem(tri([[1, 0, 0], [1.1, 0, 0], [1, 1, 0]]), { tol: 0.001, ground: true }).loose, 0);
+});
+
+// Every level of every plant set the forest draws, the milkwood shoot and
+// the near-ground clumps: one organism, attached at its origin. Failures
+// listed in tests/qa-known.js (QA-F1) are todo until fixed.
+{
+  const land = new THREE.Group();
+  createForest(land, 1847);
+  const { rows, findings } = await plantStems({ land, seed: 1847 });
+  const known = new Set(KNOWN.map((k) => k.key));
+  test('every plant form is one organism at every level (stem rule, beyond the register)', () => {
+    assert.ok(rows.length > 30, `${rows.length} forms checked`);
+    assert.deepEqual(findings.filter((f) => !known.has(keyOf(f))).map((f) => f.message), []);
+  });
+  for (const k of KNOWN.filter((k) => k.key.startsWith('stem/')))
+    test(`${k.id} fixed: ${k.key}`, { todo: `open: ${k.title}` }, () => {
+      assert.deepEqual(findings.filter((f) => keyOf(f) === k.key).map((f) => f.message), []);
+    });
+}

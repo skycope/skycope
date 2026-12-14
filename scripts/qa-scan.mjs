@@ -46,6 +46,8 @@ for (const [n, seed] of seeds.entries()) {
     take('vegetation', seed, census.vegetationGrounding(world));
     take('anchoring', seed, census.lodAnchoring(world));
     take('seams', seed, census.barkSeams(world));
+    take('plant-hosts', seed, census.plantHosts(world));
+    if (n === 0) take('plant-stems', seed, await census.plantStems(world));
     lap('grounding');
   }
   if (want('placement')) take('placement', seed, motion.placement(world));
@@ -121,7 +123,7 @@ fs.mkdirSync(outDir, { recursive: true });
 const full = !only && !arg('seeds', null) && !rates;
 const stem = full ? 'scan' : 'scan-partial';
 fs.writeFileSync(path.join(outDir, `${stem}.md`), md.join('\n') + '\n');
-fs.writeFileSync(path.join(outDir, `${stem}.json`), JSON.stringify({ seeds, findings: list.map((f) => ({ ...f, seeds: [...f.seeds], hz: [...f.hz] })), tables: { scale: all.tables.scale, matrix: all.tables.matrix, parts: all.tables.parts, vegetation: all.tables.vegetation, anchoring: all.tables.anchoring, 'pop-in': all.tables['pop-in'], gait: all.tables.gait, wisp: all.tables.wisp, fuzz: all.tables.fuzz } }, null, 1));
+fs.writeFileSync(path.join(outDir, `${stem}.json`), JSON.stringify({ seeds, findings: list.map((f) => ({ ...f, seeds: [...f.seeds], hz: [...f.hz] })), tables: { scale: all.tables.scale, matrix: all.tables.matrix, parts: all.tables.parts, vegetation: all.tables.vegetation, anchoring: all.tables.anchoring, 'pop-in': all.tables['pop-in'], 'plant-hosts': all.tables['plant-hosts'], 'plant-stems': all.tables['plant-stems'], gait: all.tables.gait, wisp: all.tables.wisp, fuzz: all.tables.fuzz } }, null, 1));
 process.stderr.write(`\nwrote ${path.join(outDir, `${stem}.md`)}\n`);
 if (fresh.length) {
   process.stderr.write(`\n${fresh.length} finding(s) not in tests/qa-known.js:\n${fresh.map((f) => `  S${f.severity} ${f.key}: ${f.message}`).join('\n')}\n`);

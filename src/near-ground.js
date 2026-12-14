@@ -268,6 +268,59 @@ export function clumpGeometry(blades = 3) {
   return geometry;
 }
 
+// One clump of `kind` grown on the CPU exactly as RING_VERTEX_GLSL grows it
+// (flat ground, full cover, no wind): for the plant contact sheet
+// (scripts/flora-sheet.mjs) and the census's stem rule
+// (tests/qa-parts.test.js). Keep the two in step.
+export function clumpForm(kind, { blades = NEAR_GROUND.desktopBlades, size = 1, seed = 0.37, yaw = 0, tint = [1, 1, 1] } = {}) {
+  const source = clumpGeometry(blades);
+  const bl = source.attributes.blade, b2 = source.attributes.blade2;
+  const fract = (x) => x - Math.floor(x);
+  const bladeHash = (n) => fract(Math.sin(n) * 43758.5453);
+  const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  const positions = [], colours = [];
+  for (let v = 0; v < bl.count; v++) {
+    let t = bl.getX(v);
+    const across = bl.getY(v), az = bl.getZ(v) + yaw, lean = bl.getW(v);
+    const h = bladeHash(seed * 91.7 + bl.getZ(v) * 3.1);
+    const out1 = [Math.cos(az), 0, Math.sin(az)];
+    const side = [-out1[2], 0, out1[0]];
+    const root = [out1[0] * b2.getY(v) * size, 0, out1[2] * b2.getY(v) * size];
+    let p;
+    if (kind > 2.5) {
+      const len = (0.035 + h * 0.045) * size * b2.getX(v);
+      const lt = t < 0.01 ? 0.08 : t;
+      const width = len * (0.3 + h * 0.16) * (t < 0.01 ? 0.25 : t < 0.9 ? 1 : 0);
+      t = lt;
+      const axis = [Math.cos(az * 1.7 + h * 6), 0, Math.sin(az * 1.7 + h * 6)];
+      const a3 = [-axis[2], 0, axis[0]];
+      const c = [root[0] + out1[0] * (0.02 + h * 0.05) * size, 0, root[2] + out1[2] * (0.02 + h * 0.05) * size];
+      p = [0, 1, 2].map((k) => c[k] + axis[k] * (t - 0.5) * len + a3[k] * across * width);
+      p[1] += 0.003 + across * across * width * 0.35 + t * t * len * 0.12;
+    } else {
+      root[1] -= 0.007;
+      let height = kind < 0.5 ? 0.08 + h * 0.15 : kind < 1.5 ? 0.09 + h * 0.1 : 0.06 + h * 0.05;
+      height *= size * b2.getX(v);
+      const bend = kind < 0.5 ? lean * 1.12 : kind < 1.5 ? 0.2 + lean * 0.4 : 0.55 + lean * 0.3;
+      let width = kind < 0.5 ? 0.005 + h * 0.004 : kind < 1.5 ? 0.009 + h * 0.009 : 0.011 + h * 0.004;
+      width *= kind < 0.5 ? 1 - t * 0.65 : 0.38 + 2.5 * t * (1 - t);
+      const twist = (h - 0.5) * 1.6 * t;
+      const a3 = [0, 1, 2].map((k) => side[k] * Math.cos(twist) + out1[k] * Math.sin(twist));
+      p = [0, 1, 2].map((k) => root[k] + out1[k] * (bend * height * t * t) + (k === 1 ? height * (t - bend * 0.55 * t * t) : 0) + a3[k] * across * width);
+    }
+    positions.push(...p);
+    const k = 0.42 + 0.58 * smooth(0, 0.6, t);
+    colours.push(tint[0] * k, tint[1] * k, tint[2] * k);
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute("color", new THREE.Float32BufferAttribute(colours, 3));
+  geometry.setIndex(Array.from(source.index.array));
+  geometry.computeVertexNormals();
+  source.dispose();
+  return geometry;
+}
+
 // `patch(material)` applies forest.js's foliage shading; `field` is the
 // ground's baked masks (forest.js addGround). Returns `setCat`, which the
 // forest calls each frame; the windows follow the camera at draw time.
