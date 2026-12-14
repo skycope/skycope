@@ -67,8 +67,11 @@ fn fs_main(@location(0) uv: vec2f) -> @location(0) vec4f {
   if (contact > 0.0 && surface.w > 0.0 && surface.w < 10.0) {
     surface = vec4f(surface.rgb * mix(1.0, contact_light(pixel, surface.w, vec2i(extent)), contact), surface.w);
   }
+  // Keep comparisons outside argument lists. vgpu counts > as a generic
+  // delimiter and otherwise loses the final texture and infers filtering on RGBA32F.
+  let unified = extent.x > 1u;
   var color = ocean_view(ray, light, sky, settings, cloudNoise, filtering, skyTexture,
-    waves0, waves1, waves2, waves3, foamLayer, shoreRocks, shoreGrid, skyTable, landField, catWake, islandTable, surface, coverage, extent.x > 1u, coverageLayer);
+    waves0, waves1, waves2, waves3, foamLayer, shoreRocks, shoreGrid, skyTable, landField, catWake, islandTable, surface, coverage, unified, coverageLayer);
   // The direct disc is composited through cloud transmission. Water uses its
   // integrated BRDF instead of reflecting a low-resolution disc a second time.
   let sun_distance = length(ray - atmosphere.sun);

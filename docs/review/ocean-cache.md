@@ -62,3 +62,43 @@ These drivers expect the same server on port 5343. In game, verify the grid pass
 ## Handover
 
 The independent wildlife and wisp branches were left untouched. The matrix-only control on 3ee2b1a reported wet sand unreached on three seeds. The wisp full scan reported no response on five. The matrix uses the accumulated clock and actor state of prior checks. Its callback infers effects from surface kind and files them under the cat centre. The game uses each paw and suppresses prints on exposed seabed. Isolate the starting clock and run the real footstep function with recording sinks before attributing this to reflections. The reflections merge changed shaders, land-field.js and landscape.js and did not directly edit the footstep function.
+
+## Apple Metal measurements, 15 December 2026
+
+**Decision — keep this experimental.** No paired median cleared the 0.5 ms gate.
+Seed 1847, clear at minute 750, classic Q0, 1013 × 1179 water pixels, Apple
+metal-3 in the in-app browser. Three runs, 12 alternating pairs per view
+per run after warmup. Each block renders eight stepped frames and drains
+both queues. Values below are savings in ms, the negative of the page's
+paired delta. These measure throughput. They do not measure presented FPS,
+startup hitches, or the cost relative to master, which has no grid branch.
+
+| View | Run 1 | Run 2 | Run 3 | Faster pairs | GPU water → water + grid, run 2 | GPU repeat, run 3 |
+|---|---:|---:|---:|---:|---:|---:|
+| Across water | 0.30 | 0.24 | 0.43 | 28/36 | 5.57 → 5.44 | 5.31 → 5.05 |
+| Island facing | 0.36 | 0.01 | 0.24 | 25/36 | 8.00 → 6.16 | 7.41 → 7.01 |
+| Open water | 0.35 | 0.42 | 0.29 | 31/36 | 5.70 → 5.64 | 5.83 → 5.90 |
+
+GPU times come from separate timestamp queries, 32 samples per variant per
+view per run, in four blocks ordered off/on/on/off. The large island-facing
+difference did not reproduce. The simulation advances between samples.
+The page uses the lower median for even sample counts. All three runs
+finished with zero reported validation errors. The open-water pass became
+slightly slower in one repeat. Reusing the first ray correction leaves final
+shading, reflections, foam and later corrections per pixel.
+
+The original b652275 benchmark rendered black water and sky. The vgpu
+argument parser treats the greater-than operator as a generic delimiter.
+Following a comparison with another texture argument made the parser
+lose that argument, so it inferred filtering for load-only RGBA32F tables.
+The first rejected binding was shoreRocks. Moving the comparison to a local
+restored valid layouts without requiring float32 filtering or reducing precision.
+The benchmark now reports the first device error before it gets buried.
+
+Next experiment — repeat against a separate, untouched master build. Isolate
+reflection marching, final wave shading and ray intersection individually
+using fixed camera paths and frozen wave time. Test a half-resolution
+reflection buffer with depth rejection only if marching dominates. Keep the
+silhouette, contact foam and cat wake full resolution. Reject any disocclusion
+trails on fast turns. For hitching, capture cold launch and first awakening
+with frame percentiles and pipeline creation times separately.
