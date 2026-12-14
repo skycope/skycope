@@ -133,7 +133,10 @@ fn cloud_deck(ray: vec3f, sky: vec3f, radiance_in: vec3f, transmission_in: f32) 
   var transmission = transmission_in;
   if (deck > 0.001) {
     let base = (atmosphere.ambient.rgb * 0.55 + sky * 0.2) * (1.0 - smoothstep(0.3, 8.0, atmosphere.rain) * 0.4);
-    let underside = mix(base, sky, 0.6);
+    // In rain the marched deck at the horizon is about two thirds of this
+    // mix; undimmed, the strip of sky under the horizon line (where no ray
+    // enters the cloud) showed as a pale hard band between sea and storm.
+    let underside = mix(base, sky, 0.6) * (1.0 - 0.33 * smoothstep(0.3, 8.0, atmosphere.rain));
     radiance += underside * deck;
     transmission *= 1.0 - deck;
   }

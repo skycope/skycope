@@ -10,6 +10,30 @@
  ],
  "findings": [
   {
+   "key": "grounding/shoots",
+   "rule": "grounding",
+   "class": "shoots",
+   "severity": 3,
+   "seeds": [
+    1847,
+    1,
+    42,
+    128,
+    755,
+    889,
+    2026
+   ],
+   "hz": [],
+   "message": "2007 of 88067 shoots instances touch neither ground, rock, wood at any vertex (worst 0.46 m clear)",
+   "at": [
+    11.858137130737305,
+    10.817649841308594,
+    72.4970703125
+   ],
+   "count": 7,
+   "seed": 128
+  },
+  {
    "key": "heading-snap/standing-gull",
    "rule": "heading-snap",
    "class": "standing-gull",
@@ -57,6 +81,58 @@
    "seed": 1847
   },
   {
+   "key": "jolt/wisp",
+   "rule": "jolt",
+   "class": "wisp",
+   "severity": 3,
+   "seeds": [
+    1847,
+    1,
+    42,
+    128,
+    755,
+    889,
+    2026
+   ],
+   "hz": [
+    60,
+    30,
+    120
+   ],
+   "message": "the wisp's velocity jolted (over 90 m/s², 0.6 m/s in a frame) 47× at 60 Hz (first: stop, mode lead→lead, t=6.3s, step 0.01 m)",
+   "at": [
+    -9.5,
+    1.71,
+    39.3
+   ],
+   "count": 9,
+   "seed": 1847
+  },
+  {
+   "key": "parts/milkwood",
+   "rule": "parts",
+   "class": "milkwood",
+   "severity": 3,
+   "seeds": [
+    1847,
+    1,
+    42,
+    128,
+    755,
+    889,
+    2026
+   ],
+   "hz": [],
+   "message": "milkwood: a 0.85 m part (4 piece(s), places-foliage) touches nothing: 25 cm from the rest, 7.94 m above the ground",
+   "at": [
+    26.8839111328125,
+    16.93471622467041,
+    78.32375717163086
+   ],
+   "count": 17,
+   "seed": 1847
+  },
+  {
    "key": "teleport/seal",
    "rule": "teleport",
    "class": "seal",
@@ -74,11 +150,11 @@
     60,
     120
    ],
-   "message": "seal jumped 1 m in one frame 4× at 60 Hz (first: instance 0 at t=88.4s, 78.7,-0.14,21.1 → 78.5,-0.13,22.1, 33 m from the eye)",
+   "message": "seal jumped 1 m in one frame 4× at 60 Hz (first: instance 2 at t=95.23s, 139.6,-0.15,85.5 → 138.7,-0.01,85.9, 131 m from the eye)",
    "at": [
-    78.5,
-    -0.13,
-    22.1
+    138.7,
+    -0.01,
+    85.9
    ],
    "count": 8,
    "seed": 1847
@@ -100,7 +176,28 @@
     120
    ],
    "message": "past-trunks @60 Hz: the lens jolted (over 54 m/s²) 6× (worst 1.58 m/s in one frame at t=4.55s, when the cat itself stepped 0.057 m)",
-   "count": 10,
+   "count": 9,
+   "seed": 1847
+  },
+  {
+   "key": "camera-hitch/camera:round-milkwood",
+   "rule": "camera-hitch",
+   "class": "camera:round-milkwood",
+   "severity": 3,
+   "seeds": [
+    1847,
+    42,
+    128,
+    755,
+    2026
+   ],
+   "hz": [
+    30,
+    120,
+    60
+   ],
+   "message": "round-milkwood @120 Hz: the lens jolted (over 54 m/s²) 6× (worst 0.55 m/s in one frame at t=0.25s, when the cat itself stepped 0.006 m)",
+   "count": 11,
    "seed": 1847
   },
   {
@@ -122,21 +219,19 @@
    "seed": 1
   },
   {
-   "key": "camera-hitch/camera:round-milkwood",
+   "key": "camera-hitch/camera:orbit-while-running",
    "rule": "camera-hitch",
-   "class": "camera:round-milkwood",
+   "class": "camera:orbit-while-running",
    "severity": 3,
    "seeds": [
-    42,
-    755,
-    2026
+    755
    ],
    "hz": [
     60
    ],
-   "message": "round-milkwood @60 Hz: the lens jolted (over 54 m/s²) 20× (worst 120.26 m/s in one frame at t=3.62s, when the cat itself stepped 0.016 m)",
-   "count": 5,
-   "seed": 42
+   "message": "orbit-while-running @60 Hz: the lens jolted (over 54 m/s²) 7× (worst 6.82 m/s in one frame at t=2.18s, when the cat itself stepped 0.054 m)",
+   "count": 2,
+   "seed": 755
   },
   {
    "key": "camera-hitch/camera:through-penguins",
@@ -144,68 +239,16 @@
    "class": "camera:through-penguins",
    "severity": 3,
    "seeds": [
-    1847,
-    2026
+    1847
    ],
    "hz": [
+    60,
     30,
-    120,
-    60
+    120
    ],
-   "message": "through-penguins @120 Hz: the lens jolted (over 54 m/s²) 22× (worst 156.07 m/s in one frame at t=7.74s, when the cat itself stepped 0.028 m)",
-   "count": 6,
+   "message": "through-penguins @120 Hz: the lens jolted (over 54 m/s²) 36× (worst 112.63 m/s in one frame at t=5.17s, when the cat itself stepped 0.005 m)",
+   "count": 5,
    "seed": 1847
-  },
-  {
-   "key": "teleport/penguin",
-   "rule": "teleport",
-   "class": "penguin",
-   "severity": 3,
-   "seeds": [
-    42,
-    755
-   ],
-   "hz": [
-    60
-   ],
-   "message": "penguin jumped 1.51 m in one frame 5× at 60 Hz (first: instance 6 at t=68.82s, -9.4,-0.12,28.6 → -9.4,1.4,28.6, 74 m from the eye)",
-   "at": [
-    -9.4,
-    1.4,
-    28.6
-   ],
-   "count": 2,
-   "seed": 42
-  },
-  {
-   "key": "camera-hitch/camera:uphill-run",
-   "rule": "camera-hitch",
-   "class": "camera:uphill-run",
-   "severity": 3,
-   "seeds": [
-    755
-   ],
-   "hz": [
-    60
-   ],
-   "message": "uphill-run @60 Hz: the lens jolted (over 54 m/s²) 8× (worst 11.05 m/s in one frame at t=4.37s, when the cat itself stepped 0.056 m)",
-   "count": 2,
-   "seed": 755
-  },
-  {
-   "key": "camera-inside/camera:past-trunks",
-   "rule": "camera-inside",
-   "class": "camera:past-trunks",
-   "severity": 3,
-   "seeds": [
-    128
-   ],
-   "hz": [
-    60
-   ],
-   "message": "past-trunks @60 Hz: the lens was inside a solid for 108 frame(s)",
-   "count": 1,
-   "seed": 128
   },
   {
    "key": "pop-in/ground-detail",
@@ -229,7 +272,7 @@
     1847
    ],
    "hz": [],
-   "message": "shoots: 17% of instances are dropped at 16 m, where one is 32 px across (the largest 59 px): they fill in over 1.6 m (0.29 s at a run) as the cat approaches, on a screen-door dissolve",
+   "message": "shoots: 15% of instances are dropped at 16 m, where one is 32 px across (the largest 58 px): they fill in over 1.6 m (0.29 s at a run) as the cat approaches, on a screen-door dissolve",
    "count": 2,
    "seed": 1847
   },
@@ -242,57 +285,29 @@
     1847
    ],
    "hz": [],
-   "message": "wood: 26% of instances are dropped at 16 m, where one is 36 px across (the largest 107 px): they fill in over 1.6 m (0.29 s at a run) as the cat approaches, on a screen-door dissolve",
-   "count": 2,
+   "message": "wood: 26% of instances are dropped at 16 m, where one is 33 px across (the largest 108 px): they fill in over 1.6 m (0.29 s at a run) as the cat approaches, on a screen-door dissolve",
+   "count": 1,
    "seed": 1847
   },
   {
-   "key": "anchoring/shoots",
-   "rule": "anchoring",
-   "class": "shoots",
-   "severity": 2,
+   "key": "teleport/penguin",
+   "rule": "teleport",
+   "class": "penguin",
+   "severity": 3,
    "seeds": [
-    1847,
-    1,
-    42,
-    128,
-    755,
-    889,
-    2026
+    42
    ],
-   "hz": [],
-   "message": "from 16 m, 20952 of 77608 drawn leaf shoots grow from no drawn wood that reaches the ground (worst far from any)",
+   "hz": [
+    60
+   ],
+   "message": "penguin jumped 1.51 m in one frame 5× at 60 Hz (first: instance 6 at t=68.82s, -9.4,-0.12,28.6 → -9.4,1.4,28.6, 74 m from the eye)",
    "at": [
-    62.07596206665039,
-    14.736023902893066,
-    96.92568969726562
+    -9.4,
+    1.4,
+    28.6
    ],
-   "count": 7,
-   "seed": 1847
-  },
-  {
-   "key": "anchoring/wood",
-   "rule": "anchoring",
-   "class": "wood",
-   "severity": 2,
-   "seeds": [
-    1847,
-    1,
-    42,
-    128,
-    755,
-    889,
-    2026
-   ],
-   "hz": [],
-   "message": "from 16 m, 2420 of 44387 drawn wood pieces hang from wood the level leaves out though it would be 1.5 px wide (thickest loose 2.4 cm across)",
-   "at": [
-    76.02820688858628,
-    12.126457951962948,
-    95.99171429127455
-   ],
-   "count": 7,
-   "seed": 1847
+   "count": 1,
+   "seed": 42
   },
   {
    "key": "heading-snap/butterfly",
@@ -413,7 +428,7 @@
     2026
    ],
    "hz": [],
-   "message": "seals in deep water: answers with pose, wet, sound, spray but not wake (it leaves no mark on the water itself)",
+   "message": "seals in deep water: answers with pose, wet, sound but not wake (it leaves no mark on the water itself)",
    "count": 7,
    "seed": 1847
   },
@@ -434,7 +449,7 @@
    "hz": [],
    "message": "seals in shallows: nothing answers at all (no ripple, wake, spray, wetness or sound)",
    "count": 7,
-   "seed": 889
+   "seed": 1847
   },
   {
    "key": "interaction/seals × surf",
@@ -451,7 +466,7 @@
     2026
    ],
    "hz": [],
-   "message": "seals in surf: answers with pose, wet but not wake, spray, sound (it leaves no mark on the water itself)",
+   "message": "seals in surf: answers with pose, wet, sound, spray but not wake (it leaves no mark on the water itself)",
    "count": 7,
    "seed": 1847
   },
@@ -472,6 +487,53 @@
    "hz": [],
    "message": "whale in deep water: answers with spray, sound, pose but not ripple (it leaves no mark on the water itself)",
    "count": 7,
+   "seed": 1847
+  },
+  {
+   "key": "jitter/penguin",
+   "rule": "jitter",
+   "class": "penguin",
+   "severity": 2,
+   "seeds": [
+    1847,
+    1,
+    42,
+    128,
+    755,
+    889,
+    2026
+   ],
+   "hz": [
+    60,
+    30,
+    120
+   ],
+   "message": "penguin heading trembles (reverses every frame at over 90°/s for 4+ frames) 27.5× a minute per animal at 60 Hz",
+   "count": 10,
+   "seed": 1847
+  },
+  {
+   "key": "parts/boat",
+   "rule": "parts",
+   "class": "boat",
+   "severity": 2,
+   "seeds": [
+    1847,
+    1,
+    42,
+    128,
+    755,
+    889,
+    2026
+   ],
+   "hz": [],
+   "message": "boat: a 0.20 m part (1 piece(s), places-limewash) touches nothing: 10 cm from the rest, 1.11 m above the ground",
+   "at": [
+    74.7797737121582,
+    2.3782522678375244,
+    41.081817626953125
+   ],
+   "count": 15,
    "seed": 1847
   },
   {
@@ -513,33 +575,6 @@
    "seed": 1847
   },
   {
-   "key": "speed/penguin",
-   "rule": "speed",
-   "class": "penguin",
-   "severity": 2,
-   "seeds": [
-    1847,
-    1,
-    42,
-    128,
-    755,
-    889,
-    2026
-   ],
-   "hz": [
-    60,
-    120
-   ],
-   "message": "penguin reached 13.6 m/s at 60 Hz (instance 13 at t=114.13s, -16.8,-0.16,37.16 → -16.8,0.06,37.14 in one frame); a real one tops out near 6.0 m/s (8.4 drawn)",
-   "at": [
-    -16.8,
-    0.06,
-    37.14
-   ],
-   "count": 8,
-   "seed": 1847
-  },
-  {
    "key": "speed/seal",
    "rule": "speed",
    "class": "seal",
@@ -558,11 +593,11 @@
     30,
     120
    ],
-   "message": "seal reached 40.6 m/s at 60 Hz (instance 4 at t=235.55s, 75.81,0.27,25.87 → 75.83,-0.41,25.9 in one frame); a real one tops out near 8.0 m/s (11.2 drawn)",
+   "message": "seal reached 40.8 m/s at 60 Hz (instance 4 at t=207.95s, 141.53,0.21,78.74 → 141.55,-0.47,78.71 in one frame); a real one tops out near 8.0 m/s (11.2 drawn)",
    "at": [
-    75.83,
-    -0.41,
-    25.9
+    141.55,
+    -0.47,
+    78.71
    ],
    "count": 9,
    "seed": 1847
@@ -595,9 +630,9 @@
    "seed": 1847
   },
   {
-   "key": "buried/oystercatcher",
-   "rule": "buried",
-   "class": "oystercatcher",
+   "key": "speed/penguin",
+   "rule": "speed",
+   "class": "penguin",
    "severity": 2,
    "seeds": [
     1847,
@@ -609,28 +644,26 @@
    ],
    "hz": [
     60,
-    30,
     120
    ],
-   "message": "oystercatcher was 3.34 m inside the ground or a rock (20.3% of frames): it walks through what the cat walks over",
+   "message": "penguin reached 13.4 m/s at 60 Hz (instance 9 at t=254.28s, -14.99,-0.44,30.85 → -15,-0.22,30.86 in one frame); a real one tops out near 6.0 m/s (8.4 drawn)",
    "at": [
-    54.7,
-    0.13,
-    22.9
+    -15,
+    -0.22,
+    30.86
    ],
-   "count": 8,
+   "count": 7,
    "seed": 1847
   },
   {
-   "key": "jitter/penguin",
-   "rule": "jitter",
-   "class": "penguin",
+   "key": "buried/oystercatcher",
+   "rule": "buried",
+   "class": "oystercatcher",
    "severity": 2,
    "seeds": [
     1847,
     1,
     42,
-    128,
     755,
     2026
    ],
@@ -639,8 +672,13 @@
     30,
     120
    ],
-   "message": "penguin heading trembles (reverses every frame at over 90°/s for 4+ frames) 22.7× a minute per animal at 60 Hz",
-   "count": 10,
+   "message": "oystercatcher was 3.05 m inside the ground or a rock (8.6% of frames): it walks through what the cat walks over",
+   "at": [
+    3.6,
+    0.13,
+    13
+   ],
+   "count": 7,
    "seed": 1847
   },
   {
@@ -649,24 +687,21 @@
    "class": "seal",
    "severity": 2,
    "seeds": [
-    1847,
     1,
     42,
     2026
    ],
    "hz": [
-    60,
-    30,
-    120
+    60
    ],
-   "message": "seal was 4.42 m inside the ground or a rock (10.1% of frames): it walks through what the cat walks over",
+   "message": "seal was 2.06 m inside the ground or a rock (2.0% of frames): it walks through what the cat walks over",
    "at": [
-    77.2,
-    -0.57,
-    25.1
+    136.8,
+    -0.38,
+    95.1
    ],
-   "count": 6,
-   "seed": 1847
+   "count": 3,
+   "seed": 1
   },
   {
    "key": "buried/penguin",
@@ -694,19 +729,19 @@
    "class": "standing-gull",
    "severity": 2,
    "seeds": [
-    755
+    1847
    ],
    "hz": [
-    60
+    120
    ],
-   "message": "standing-gull was 1.12 m inside the ground or a rock (3.2% of frames): it walks through what the cat walks over",
+   "message": "standing-gull was 2.03 m inside the ground or a rock (1.7% of frames): it walks through what the cat walks over",
    "at": [
-    37.8,
-    0.37,
-    15.5
+    -5.3,
+    0.24,
+    35.7
    ],
    "count": 1,
-   "seed": 755
+   "seed": 1847
   },
   {
    "key": "camera-hitch/camera:downhill-run",
@@ -724,19 +759,19 @@
    "seed": 1847
   },
   {
-   "key": "camera-hitch/camera:orbit-while-running",
+   "key": "camera-hitch/camera:orbit-fast",
    "rule": "camera-hitch",
-   "class": "camera:orbit-while-running",
+   "class": "camera:orbit-fast",
    "severity": 2,
    "seeds": [
-    755
+    1847
    ],
    "hz": [
     60
    ],
-   "message": "orbit-while-running @60 Hz: the lens jolted (over 54 m/s²) 5× (worst 6.77 m/s in one frame at t=2.18s, when the cat itself stepped 0.048 m)",
-   "count": 2,
-   "seed": 755
+   "message": "orbit-fast @60 Hz: the view's turn rate jolted (over 1680°/s²) 1× (worst 44°/s in one frame at t=0.03s)",
+   "count": 1,
+   "seed": 1847
   },
   {
    "key": "camera-hitch/camera:round-beacon",
@@ -764,9 +799,29 @@
    "hz": [
     120
    ],
-   "message": "round-pool @120 Hz: the lens jolted (over 54 m/s²) 2× (worst 2.34 m/s in one frame at t=10.6s, when the cat itself stepped 0.008 m)",
+   "message": "round-pool @120 Hz: the lens jolted (over 54 m/s²) 2× (worst 5.35 m/s in one frame at t=10.74s, when the cat itself stepped 0.008 m)",
    "count": 2,
    "seed": 1847
+  },
+  {
+   "key": "heading-snap/seal",
+   "rule": "heading-snap",
+   "class": "seal",
+   "severity": 2,
+   "seeds": [
+    889
+   ],
+   "hz": [
+    60
+   ],
+   "message": "seal turned more than 50° in a single frame 1× at 60 Hz (first: 63° at t=68.53s)",
+   "at": [
+    -12.6,
+    0,
+    65.4
+   ],
+   "count": 1,
+   "seed": 889
   },
   {
    "key": "pop-in/fronds",
@@ -847,26 +902,6 @@
    "seed": 1847
   },
   {
-   "key": "speed/oystercatcher",
-   "rule": "speed",
-   "class": "oystercatcher",
-   "severity": 2,
-   "seeds": [
-    1847
-   ],
-   "hz": [
-    120
-   ],
-   "message": "oystercatcher reached 41.8 m/s at 120 Hz (instance 0 at t=855.98s, -9.27,0.43,41.53 → -9.28,0.08,41.53 in one frame); a real one tops out near 16.0 m/s (22.4 drawn)",
-   "at": [
-    -9.28,
-    0.08,
-    41.53
-   ],
-   "count": 1,
-   "seed": 1847
-  },
-  {
    "key": "bulk/dolphin",
    "rule": "bulk",
    "class": "dolphin",
@@ -904,7 +939,7 @@
     30,
     120
    ],
-   "message": "crab was 3.92 m inside the ground or a rock (18.1% of frames): it walks through what the cat walks over",
+   "message": "crab was 3.92 m inside the ground or a rock (19.8% of frames): it walks through what the cat walks over",
    "at": [
     127,
     0.52,
@@ -996,6 +1031,30 @@
    ],
    "hz": [],
    "message": "boat in wet sand: answers with sound, pose but not print",
+   "count": 7,
+   "seed": 1847
+  },
+  {
+   "key": "parts/lighthouse",
+   "rule": "parts",
+   "class": "lighthouse",
+   "severity": 1,
+   "seeds": [
+    1847,
+    1,
+    42,
+    128,
+    755,
+    889,
+    2026
+   ],
+   "hz": [],
+   "message": "lighthouse: a 3.00 m part (5 piece(s), places-limewash+places-rust) touches nothing: 5 cm from the rest, 2.43 m above the ground",
+   "at": [
+    125.16451263427734,
+    17.58986759185791,
+    58.58205032348633
+   ],
    "count": 7,
    "seed": 1847
   },
@@ -1133,29 +1192,6 @@
    "seed": 1847
   },
   {
-   "key": "parts/milkwood",
-   "rule": "parts",
-   "class": "milkwood",
-   "severity": 1,
-   "seeds": [
-    1847,
-    1,
-    128,
-    755,
-    889,
-    2026
-   ],
-   "hz": [],
-   "message": "milkwood: a 0.32 m part (1 piece(s), places-foliage) touches nothing: 5 cm from the rest, 4.10 m above the ground",
-   "at": [
-    21.024227142333984,
-    12.476261615753174,
-    67.12815856933594
-   ],
-   "count": 10,
-   "seed": 1847
-  },
-  {
    "key": "buried/blades",
    "rule": "buried",
    "class": "blades",
@@ -1197,36 +1233,6 @@
    "seed": 42
   },
   {
-   "key": "interaction/cat × shallows",
-   "rule": "interaction",
-   "class": "cat × shallows",
-   "severity": 1,
-   "seeds": [
-    42,
-    889,
-    2026
-   ],
-   "hz": [],
-   "message": "cat never met shallows in the probe (not measured)",
-   "count": 3,
-   "seed": 42
-  },
-  {
-   "key": "interaction/cat × wet sand",
-   "rule": "interaction",
-   "class": "cat × wet sand",
-   "severity": 1,
-   "seeds": [
-    1847,
-    128,
-    755
-   ],
-   "hz": [],
-   "message": "cat never met wet sand in the probe (not measured)",
-   "count": 3,
-   "seed": 1847
-  },
-  {
    "key": "speed/butterfly",
    "rule": "speed",
    "class": "butterfly",
@@ -1240,11 +1246,11 @@
     120,
     60
    ],
-   "message": "butterfly reached 27.4 m/s at 120 Hz (instance 13 at t=678.9s, 3.56,7.82,15.66 → 3.75,7.82,15.78 in one frame); a real one tops out near 5.0 m/s (7.0 drawn)",
+   "message": "butterfly reached 26.7 m/s at 120 Hz (instance 9 at t=757.39s, 64.45,9.23,35.06 → 64.23,9.23,35.06 in one frame); a real one tops out near 5.0 m/s (7.0 drawn)",
    "at": [
-    3.75,
-    7.82,
-    15.78
+    64.23,
+    9.23,
+    35.06
    ],
    "count": 3,
    "seed": 1847
@@ -1269,6 +1275,34 @@
    "seed": 1847
   },
   {
+   "key": "interaction/cat × shallows",
+   "rule": "interaction",
+   "class": "cat × shallows",
+   "severity": 1,
+   "seeds": [
+    755,
+    889
+   ],
+   "hz": [],
+   "message": "cat never met shallows in the probe (not measured)",
+   "count": 2,
+   "seed": 755
+  },
+  {
+   "key": "interaction/cat × wet sand",
+   "rule": "interaction",
+   "class": "cat × wet sand",
+   "severity": 1,
+   "seeds": [
+    42,
+    128
+   ],
+   "hz": [],
+   "message": "cat never met wet sand in the probe (not measured)",
+   "count": 2,
+   "seed": 42
+  },
+  {
    "key": "buried/shrubs",
    "rule": "buried",
    "class": "shrubs",
@@ -1285,24 +1319,6 @@
    ],
    "count": 1,
    "seed": 128
-  },
-  {
-   "key": "under-gap/milkwood",
-   "rule": "under-gap",
-   "class": "milkwood",
-   "severity": 1,
-   "seeds": [
-    889
-   ],
-   "hz": [],
-   "message": "milkwood: 18% of its base outline (9 of 51 columns) hangs above the terrain, worst 0.43 m (a candidate: an overhang reads the same; look at the sheet)",
-   "at": [
-    56.444355613306946,
-    0,
-    95.98578443025288
-   ],
-   "count": 1,
-   "seed": 889
   }
  ],
  "tables": {
@@ -1529,26 +1545,26 @@
     "real": "Cape fur seal",
     "measure": "length",
     "count": 1,
-    "built": 2.762,
-    "life": 1.973,
+    "built": 2.653,
+    "life": 1.895,
     "realRange": [
      1.2,
      2.3
     ],
-    "ratio": 1.13,
-    "litres": 177.89,
+    "ratio": 1.08,
+    "litres": 157.62,
     "realMass": [
      40,
      300
     ],
-    "plump": 1.05,
+    "plump": 0.93,
     "drawn": 1.4,
-    "vsCat": 7.89,
+    "vsCat": 7.58,
     "vsCatReal": [
      4.44,
      10
     ],
-    "massVsCat": 32.4,
+    "massVsCat": 28.71,
     "massVsCatReal": [
      7.27,
      83.33
@@ -2518,26 +2534,26 @@
     "real": "African penguin (standing)",
     "measure": "height",
     "count": 1,
-    "built": 0.727,
-    "life": 0.52,
+    "built": 0.73,
+    "life": 0.522,
     "realRange": [
      0.45,
      0.6
     ],
     "ratio": 0.99,
-    "litres": 7.9,
+    "litres": 7.99,
     "realMass": [
      2.2,
      3.7
     ],
-    "plump": 2.68,
+    "plump": 2.71,
     "drawn": 1.4,
-    "vsCat": 2.08,
+    "vsCat": 2.09,
     "vsCatReal": [
      1.67,
      2.61
     ],
-    "massVsCat": 1.44,
+    "massVsCat": 1.46,
     "massVsCatReal": [
      0.4,
      1.03
@@ -2858,26 +2874,26 @@
     "real": "African penguin (standing)",
     "measure": "height",
     "count": 1,
-    "built": 0.741,
-    "life": 0.529,
+    "built": 0.73,
+    "life": 0.521,
     "realRange": [
      0.45,
      0.6
     ],
-    "ratio": 1.01,
-    "litres": 8.24,
+    "ratio": 0.99,
+    "litres": 7.97,
     "realMass": [
      2.2,
      3.7
     ],
-    "plump": 2.79,
+    "plump": 2.7,
     "drawn": 1.4,
-    "vsCat": 2.12,
+    "vsCat": 2.09,
     "vsCatReal": [
      1.67,
      2.61
     ],
-    "massVsCat": 1.5,
+    "massVsCat": 1.45,
     "massVsCatReal": [
      0.4,
      1.03
@@ -3198,19 +3214,19 @@
     "real": "African penguin (standing)",
     "measure": "height",
     "count": 1,
-    "built": 0.731,
-    "life": 0.522,
+    "built": 0.73,
+    "life": 0.521,
     "realRange": [
      0.45,
      0.6
     ],
     "ratio": 0.99,
-    "litres": 8.04,
+    "litres": 7.99,
     "realMass": [
      2.2,
      3.7
     ],
-    "plump": 2.72,
+    "plump": 2.71,
     "drawn": 1.4,
     "vsCat": 2.09,
     "vsCatReal": [
@@ -3229,26 +3245,26 @@
     "real": "Cape fur seal",
     "measure": "length",
     "count": 1,
-    "built": 2.775,
-    "life": 1.982,
+    "built": 2.793,
+    "life": 1.995,
     "realRange": [
      1.2,
      2.3
     ],
-    "ratio": 1.13,
-    "litres": 193.19,
+    "ratio": 1.14,
+    "litres": 183.94,
     "realMass": [
      40,
      300
     ],
-    "plump": 1.14,
+    "plump": 1.08,
     "drawn": 1.4,
-    "vsCat": 7.93,
+    "vsCat": 7.98,
     "vsCatReal": [
      4.44,
      10
     ],
-    "massVsCat": 35.19,
+    "massVsCat": 33.5,
     "massVsCatReal": [
      7.27,
      83.33
@@ -3329,19 +3345,19 @@
      0.5
     ],
     "ratio": 0.76,
-    "litres": 1.63,
+    "litres": 1.53,
     "realMass": [
      0.58,
      0.8
     ],
-    "plump": 2.36,
+    "plump": 2.22,
     "drawn": 1.4,
     "vsCat": 1.39,
     "vsCatReal": [
      1.56,
      2.17
     ],
-    "massVsCat": 0.3,
+    "massVsCat": 0.28,
     "massVsCatReal": [
      0.11,
      0.22
@@ -3696,14 +3712,14 @@
     "reached": true,
     "responds": "—",
     "missing": "ripple wet pose sound",
-    "notes": "13 paw steps, 0 counted as in water; the pool's drawn water stands 0.29 m over its floor (the cat's leg is 0.28 m) but walker.water() there is dry: the pool is a painted mesh (place-shore.js buildPool), unknown to the walker, the wake and the coat"
+    "notes": "13 paw steps, 0 counted as in water; the pool's drawn water stands 0.29 m over its floor (the cat's leg is 0.28 m) but walker.water() there is the sea's level 0.15, under the floor at 0.47: the pool is a painted mesh (place-shore.js buildPool), unknown to the walker, the wake and the coat"
    },
    {
     "seed": 1847,
     "actor": "cat",
     "medium": "shallows",
     "reached": true,
-    "responds": "pose spray sound ripple",
+    "responds": "sound ripple pose spray",
     "missing": "",
     "notes": ""
    },
@@ -3712,7 +3728,7 @@
     "actor": "cat",
     "medium": "surf",
     "reached": true,
-    "responds": "pose spray sound ripple wake wet",
+    "responds": "sound ripple pose spray wake wet",
     "missing": "",
     "notes": ""
    },
@@ -3721,7 +3737,7 @@
     "actor": "cat",
     "medium": "deep water",
     "reached": true,
-    "responds": "pose spray wake wet ripple sound",
+    "responds": "pose spray wake wet ripple",
     "missing": "",
     "notes": ""
    },
@@ -3729,17 +3745,17 @@
     "seed": 1847,
     "actor": "cat",
     "medium": "wet sand",
-    "reached": false,
-    "responds": "—",
-    "missing": "print sound",
+    "reached": true,
+    "responds": "print sound",
+    "missing": "",
     "notes": ""
    },
    {
     "seed": 1847,
     "actor": "seals",
     "medium": "shallows",
-    "reached": false,
-    "responds": "—",
+    "reached": true,
+    "responds": "pose",
     "missing": "ripple spray sound",
     "notes": ""
    },
@@ -3748,18 +3764,18 @@
     "actor": "seals",
     "medium": "surf",
     "reached": true,
-    "responds": "pose wet",
-    "missing": "wake spray sound",
-    "notes": "events here: none; spray bursts 0; rings 0"
+    "responds": "pose wet sound spray",
+    "missing": "wake",
+    "notes": "events here: splash; spray bursts 4; rings 0"
    },
    {
     "seed": 1847,
     "actor": "seals",
     "medium": "deep water",
     "reached": true,
-    "responds": "pose wet sound spray",
+    "responds": "pose wet sound",
     "missing": "wake",
-    "notes": "events here: splash; spray bursts 4; rings 0"
+    "notes": "events here: splash, blow; spray bursts 0; rings 0"
    },
    {
     "seed": 1847,
@@ -3849,14 +3865,14 @@
     "reached": true,
     "responds": "wet",
     "missing": "ripple pose sound",
-    "notes": "21 paw steps, 0 counted as in water; the pool's drawn water stands 0.29 m over its floor (the cat's leg is 0.28 m) but walker.water() there is the sea's level 0.12, under the floor at 0.46: the pool is a painted mesh (place-shore.js buildPool), unknown to the walker, the wake and the coat"
+    "notes": "21 paw steps, 0 counted as in water; the pool's drawn water stands 0.29 m over its floor (the cat's leg is 0.28 m) but walker.water() there is dry: the pool is a painted mesh (place-shore.js buildPool), unknown to the walker, the wake and the coat"
    },
    {
     "seed": 1,
     "actor": "cat",
     "medium": "shallows",
     "reached": true,
-    "responds": "pose spray sound ripple",
+    "responds": "ripple pose spray sound",
     "missing": "",
     "notes": ""
    },
@@ -3874,7 +3890,7 @@
     "actor": "cat",
     "medium": "deep water",
     "reached": true,
-    "responds": "pose spray wake wet ripple",
+    "responds": "pose spray wake wet ripple sound",
     "missing": "",
     "notes": ""
    },
@@ -3910,9 +3926,9 @@
     "actor": "seals",
     "medium": "deep water",
     "reached": true,
-    "responds": "pose wet",
+    "responds": "pose wet sound",
     "missing": "wake",
-    "notes": "events here: none; spray bursts 0; rings 0"
+    "notes": "events here: splash; spray bursts 0; rings 0"
    },
    {
     "seed": 1,
@@ -3939,7 +3955,7 @@
     "reached": true,
     "responds": "pose wet sound",
     "missing": "wake spray",
-    "notes": "events here: honk, splash; spray bursts 0; rings 0"
+    "notes": "events here: splash; spray bursts 0; rings 0"
    },
    {
     "seed": 1,
@@ -4002,15 +4018,15 @@
     "reached": true,
     "responds": "—",
     "missing": "ripple wet pose sound",
-    "notes": "13 paw steps, 0 counted as in water; the pool's drawn water stands 0.29 m over its floor (the cat's leg is 0.28 m) but walker.water() there is dry: the pool is a painted mesh (place-shore.js buildPool), unknown to the walker, the wake and the coat"
+    "notes": "13 paw steps, 0 counted as in water; the pool's drawn water stands 0.29 m over its floor (the cat's leg is 0.28 m) but walker.water() there is the sea's level 0.13, under the floor at 0.48: the pool is a painted mesh (place-shore.js buildPool), unknown to the walker, the wake and the coat"
    },
    {
     "seed": 42,
     "actor": "cat",
     "medium": "shallows",
-    "reached": false,
-    "responds": "—",
-    "missing": "ripple spray sound",
+    "reached": true,
+    "responds": "pose spray sound ripple",
+    "missing": "",
     "notes": ""
    },
    {
@@ -4018,7 +4034,7 @@
     "actor": "cat",
     "medium": "surf",
     "reached": true,
-    "responds": "ripple pose spray sound wake wet",
+    "responds": "pose spray sound ripple wake wet",
     "missing": "",
     "notes": ""
    },
@@ -4027,7 +4043,7 @@
     "actor": "cat",
     "medium": "deep water",
     "reached": true,
-    "responds": "ripple pose spray wake wet sound",
+    "responds": "pose spray wake wet ripple sound",
     "missing": "",
     "notes": ""
    },
@@ -4035,9 +4051,9 @@
     "seed": 42,
     "actor": "cat",
     "medium": "wet sand",
-    "reached": true,
-    "responds": "print sound ripple",
-    "missing": "",
+    "reached": false,
+    "responds": "—",
+    "missing": "print sound",
     "notes": ""
    },
    {
@@ -4180,7 +4196,7 @@
     "actor": "cat",
     "medium": "deep water",
     "reached": true,
-    "responds": "pose spray wake wet sound ripple",
+    "responds": "pose spray wake wet ripple",
     "missing": "",
     "notes": ""
    },
@@ -4207,9 +4223,9 @@
     "actor": "seals",
     "medium": "surf",
     "reached": true,
-    "responds": "pose wet sound spray",
-    "missing": "wake",
-    "notes": "events here: splash; spray bursts 2; rings 0"
+    "responds": "pose wet",
+    "missing": "wake spray sound",
+    "notes": "events here: none; spray bursts 0; rings 0"
    },
    {
     "seed": 128,
@@ -4218,7 +4234,7 @@
     "reached": true,
     "responds": "pose wet sound spray",
     "missing": "wake",
-    "notes": "events here: splash; spray bursts 2; rings 0"
+    "notes": "events here: splash; spray bursts 4; rings 0"
    },
    {
     "seed": 128,
@@ -4308,15 +4324,15 @@
     "reached": true,
     "responds": "—",
     "missing": "ripple wet pose sound",
-    "notes": "13 paw steps, 0 counted as in water; the pool's drawn water stands 0.29 m over its floor (the cat's leg is 0.28 m) but walker.water() there is the sea's level 0.12, under the floor at 0.54: the pool is a painted mesh (place-shore.js buildPool), unknown to the walker, the wake and the coat"
+    "notes": "13 paw steps, 0 counted as in water; the pool's drawn water stands 0.29 m over its floor (the cat's leg is 0.28 m) but walker.water() there is the sea's level 0.13, under the floor at 0.54: the pool is a painted mesh (place-shore.js buildPool), unknown to the walker, the wake and the coat"
    },
    {
     "seed": 755,
     "actor": "cat",
     "medium": "shallows",
-    "reached": true,
-    "responds": "sound ripple pose spray",
-    "missing": "",
+    "reached": false,
+    "responds": "—",
+    "missing": "ripple spray sound",
     "notes": ""
    },
    {
@@ -4333,165 +4349,12 @@
     "actor": "cat",
     "medium": "deep water",
     "reached": true,
-    "responds": "pose spray wake wet ripple sound",
+    "responds": "pose spray wake wet ripple",
     "missing": "",
     "notes": ""
    },
    {
     "seed": 755,
-    "actor": "cat",
-    "medium": "wet sand",
-    "reached": false,
-    "responds": "—",
-    "missing": "print sound",
-    "notes": ""
-   },
-   {
-    "seed": 755,
-    "actor": "seals",
-    "medium": "shallows",
-    "reached": false,
-    "responds": "—",
-    "missing": "ripple spray sound",
-    "notes": ""
-   },
-   {
-    "seed": 755,
-    "actor": "seals",
-    "medium": "surf",
-    "reached": true,
-    "responds": "pose wet sound spray",
-    "missing": "wake",
-    "notes": "events here: splash; spray bursts 4; rings 0"
-   },
-   {
-    "seed": 755,
-    "actor": "seals",
-    "medium": "deep water",
-    "reached": true,
-    "responds": "pose wet sound",
-    "missing": "wake",
-    "notes": "events here: splash; spray bursts 0; rings 0"
-   },
-   {
-    "seed": 755,
-    "actor": "penguins",
-    "medium": "wet sand",
-    "reached": true,
-    "responds": "pose",
-    "missing": "print sound",
-    "notes": ""
-   },
-   {
-    "seed": 755,
-    "actor": "penguins",
-    "medium": "shallows",
-    "reached": true,
-    "responds": "pose",
-    "missing": "ripple spray sound",
-    "notes": ""
-   },
-   {
-    "seed": 755,
-    "actor": "penguins",
-    "medium": "surf",
-    "reached": true,
-    "responds": "pose wet sound",
-    "missing": "wake spray",
-    "notes": "events here: splash; spray bursts 0; rings 0"
-   },
-   {
-    "seed": 755,
-    "actor": "penguins",
-    "medium": "deep water",
-    "reached": true,
-    "responds": "pose wet sound",
-    "missing": "wake",
-    "notes": "events here: splash; spray bursts 0; rings 0"
-   },
-   {
-    "seed": 755,
-    "actor": "whale",
-    "medium": "deep water",
-    "reached": true,
-    "responds": "spray sound pose",
-    "missing": "ripple",
-    "notes": "whale.js blow/splash/splashTail → spray.emit; events blow, breach, crash, slap, fluke; no mark on the sea surface itself (wake.js takes only the cat and the boat)"
-   },
-   {
-    "seed": 755,
-    "actor": "boat",
-    "medium": "wet sand",
-    "reached": true,
-    "responds": "sound pose",
-    "missing": "print",
-    "notes": "launch slides on the logs (boat-launch.js); no keel groove or wet trail in the sand"
-   },
-   {
-    "seed": 755,
-    "actor": "boat",
-    "medium": "shallows",
-    "reached": true,
-    "responds": "wake ripple sound pose",
-    "missing": "",
-    "notes": "boat.js: wake.boat() each frame afloat; wake.ring on launch (boat.js:245)"
-   },
-   {
-    "seed": 755,
-    "actor": "boat",
-    "medium": "surf",
-    "reached": true,
-    "responds": "wake sound pose",
-    "missing": "spray",
-    "notes": "boat-dynamics.js rides the drawn swell; wake.boat() trail; no bow spray"
-   },
-   {
-    "seed": 755,
-    "actor": "boat",
-    "medium": "deep water",
-    "reached": true,
-    "responds": "wake sound pose",
-    "missing": "",
-    "notes": "wake.boat() trail (9 points, 14 s life)"
-   },
-   {
-    "seed": 889,
-    "actor": "cat",
-    "medium": "tide pool",
-    "reached": true,
-    "responds": "—",
-    "missing": "ripple wet pose sound",
-    "notes": "13 paw steps, 0 counted as in water; the pool's drawn water stands 0.29 m over its floor (the cat's leg is 0.28 m) but walker.water() there is the sea's level 0.13, under the floor at 0.51: the pool is a painted mesh (place-shore.js buildPool), unknown to the walker, the wake and the coat"
-   },
-   {
-    "seed": 889,
-    "actor": "cat",
-    "medium": "shallows",
-    "reached": false,
-    "responds": "—",
-    "missing": "ripple spray sound",
-    "notes": ""
-   },
-   {
-    "seed": 889,
-    "actor": "cat",
-    "medium": "surf",
-    "reached": true,
-    "responds": "ripple pose spray sound wake wet",
-    "missing": "",
-    "notes": ""
-   },
-   {
-    "seed": 889,
-    "actor": "cat",
-    "medium": "deep water",
-    "reached": true,
-    "responds": "pose spray wake wet ripple sound",
-    "missing": "",
-    "notes": ""
-   },
-   {
-    "seed": 889,
     "actor": "cat",
     "medium": "wet sand",
     "reached": true,
@@ -4500,160 +4363,7 @@
     "notes": ""
    },
    {
-    "seed": 889,
-    "actor": "seals",
-    "medium": "shallows",
-    "reached": true,
-    "responds": "pose",
-    "missing": "ripple spray sound",
-    "notes": ""
-   },
-   {
-    "seed": 889,
-    "actor": "seals",
-    "medium": "surf",
-    "reached": true,
-    "responds": "pose wet sound spray",
-    "missing": "wake",
-    "notes": "events here: splash; spray bursts 4; rings 0"
-   },
-   {
-    "seed": 889,
-    "actor": "seals",
-    "medium": "deep water",
-    "reached": true,
-    "responds": "pose wet sound",
-    "missing": "wake",
-    "notes": "events here: splash; spray bursts 0; rings 0"
-   },
-   {
-    "seed": 889,
-    "actor": "penguins",
-    "medium": "wet sand",
-    "reached": true,
-    "responds": "pose",
-    "missing": "print sound",
-    "notes": ""
-   },
-   {
-    "seed": 889,
-    "actor": "penguins",
-    "medium": "shallows",
-    "reached": true,
-    "responds": "pose",
-    "missing": "ripple spray sound",
-    "notes": ""
-   },
-   {
-    "seed": 889,
-    "actor": "penguins",
-    "medium": "surf",
-    "reached": true,
-    "responds": "pose wet sound",
-    "missing": "wake spray",
-    "notes": "events here: splash; spray bursts 0; rings 0"
-   },
-   {
-    "seed": 889,
-    "actor": "penguins",
-    "medium": "deep water",
-    "reached": true,
-    "responds": "pose wet sound",
-    "missing": "wake",
-    "notes": "events here: splash; spray bursts 0; rings 0"
-   },
-   {
-    "seed": 889,
-    "actor": "whale",
-    "medium": "deep water",
-    "reached": true,
-    "responds": "spray sound pose",
-    "missing": "ripple",
-    "notes": "whale.js blow/splash/splashTail → spray.emit; events blow, breach, crash, slap, fluke; no mark on the sea surface itself (wake.js takes only the cat and the boat)"
-   },
-   {
-    "seed": 889,
-    "actor": "boat",
-    "medium": "wet sand",
-    "reached": true,
-    "responds": "sound pose",
-    "missing": "print",
-    "notes": "launch slides on the logs (boat-launch.js); no keel groove or wet trail in the sand"
-   },
-   {
-    "seed": 889,
-    "actor": "boat",
-    "medium": "shallows",
-    "reached": true,
-    "responds": "wake ripple sound pose",
-    "missing": "",
-    "notes": "boat.js: wake.boat() each frame afloat; wake.ring on launch (boat.js:245)"
-   },
-   {
-    "seed": 889,
-    "actor": "boat",
-    "medium": "surf",
-    "reached": true,
-    "responds": "wake sound pose",
-    "missing": "spray",
-    "notes": "boat-dynamics.js rides the drawn swell; wake.boat() trail; no bow spray"
-   },
-   {
-    "seed": 889,
-    "actor": "boat",
-    "medium": "deep water",
-    "reached": true,
-    "responds": "wake sound pose",
-    "missing": "",
-    "notes": "wake.boat() trail (9 points, 14 s life)"
-   },
-   {
-    "seed": 2026,
-    "actor": "cat",
-    "medium": "tide pool",
-    "reached": true,
-    "responds": "—",
-    "missing": "ripple wet pose sound",
-    "notes": "16 paw steps, 0 counted as in water; the pool's drawn water stands 0.29 m over its floor (the cat's leg is 0.28 m) but walker.water() there is the sea's level 0.16, under the floor at 0.48: the pool is a painted mesh (place-shore.js buildPool), unknown to the walker, the wake and the coat"
-   },
-   {
-    "seed": 2026,
-    "actor": "cat",
-    "medium": "shallows",
-    "reached": false,
-    "responds": "—",
-    "missing": "ripple spray sound",
-    "notes": ""
-   },
-   {
-    "seed": 2026,
-    "actor": "cat",
-    "medium": "surf",
-    "reached": true,
-    "responds": "ripple pose spray sound wake wet",
-    "missing": "",
-    "notes": ""
-   },
-   {
-    "seed": 2026,
-    "actor": "cat",
-    "medium": "deep water",
-    "reached": true,
-    "responds": "pose spray wake wet ripple sound",
-    "missing": "",
-    "notes": ""
-   },
-   {
-    "seed": 2026,
-    "actor": "cat",
-    "medium": "wet sand",
-    "reached": true,
-    "responds": "print sound ripple",
-    "missing": "",
-    "notes": ""
-   },
-   {
-    "seed": 2026,
+    "seed": 755,
     "actor": "seals",
     "medium": "shallows",
     "reached": false,
@@ -4662,16 +4372,16 @@
     "notes": ""
    },
    {
-    "seed": 2026,
+    "seed": 755,
     "actor": "seals",
     "medium": "surf",
     "reached": true,
     "responds": "pose wet sound spray",
     "missing": "wake",
-    "notes": "events here: splash; spray bursts 1; rings 0"
+    "notes": "events here: splash; spray bursts 2; rings 0"
    },
    {
-    "seed": 2026,
+    "seed": 755,
     "actor": "seals",
     "medium": "deep water",
     "reached": true,
@@ -4680,6 +4390,312 @@
     "notes": "events here: splash; spray bursts 2; rings 0"
    },
    {
+    "seed": 755,
+    "actor": "penguins",
+    "medium": "wet sand",
+    "reached": true,
+    "responds": "pose",
+    "missing": "print sound",
+    "notes": ""
+   },
+   {
+    "seed": 755,
+    "actor": "penguins",
+    "medium": "shallows",
+    "reached": true,
+    "responds": "pose",
+    "missing": "ripple spray sound",
+    "notes": ""
+   },
+   {
+    "seed": 755,
+    "actor": "penguins",
+    "medium": "surf",
+    "reached": true,
+    "responds": "pose wet sound",
+    "missing": "wake spray",
+    "notes": "events here: splash; spray bursts 0; rings 0"
+   },
+   {
+    "seed": 755,
+    "actor": "penguins",
+    "medium": "deep water",
+    "reached": true,
+    "responds": "pose wet sound",
+    "missing": "wake",
+    "notes": "events here: splash; spray bursts 0; rings 0"
+   },
+   {
+    "seed": 755,
+    "actor": "whale",
+    "medium": "deep water",
+    "reached": true,
+    "responds": "spray sound pose",
+    "missing": "ripple",
+    "notes": "whale.js blow/splash/splashTail → spray.emit; events blow, breach, crash, slap, fluke; no mark on the sea surface itself (wake.js takes only the cat and the boat)"
+   },
+   {
+    "seed": 755,
+    "actor": "boat",
+    "medium": "wet sand",
+    "reached": true,
+    "responds": "sound pose",
+    "missing": "print",
+    "notes": "launch slides on the logs (boat-launch.js); no keel groove or wet trail in the sand"
+   },
+   {
+    "seed": 755,
+    "actor": "boat",
+    "medium": "shallows",
+    "reached": true,
+    "responds": "wake ripple sound pose",
+    "missing": "",
+    "notes": "boat.js: wake.boat() each frame afloat; wake.ring on launch (boat.js:245)"
+   },
+   {
+    "seed": 755,
+    "actor": "boat",
+    "medium": "surf",
+    "reached": true,
+    "responds": "wake sound pose",
+    "missing": "spray",
+    "notes": "boat-dynamics.js rides the drawn swell; wake.boat() trail; no bow spray"
+   },
+   {
+    "seed": 755,
+    "actor": "boat",
+    "medium": "deep water",
+    "reached": true,
+    "responds": "wake sound pose",
+    "missing": "",
+    "notes": "wake.boat() trail (9 points, 14 s life)"
+   },
+   {
+    "seed": 889,
+    "actor": "cat",
+    "medium": "tide pool",
+    "reached": true,
+    "responds": "—",
+    "missing": "ripple wet pose sound",
+    "notes": "13 paw steps, 0 counted as in water; the pool's drawn water stands 0.29 m over its floor (the cat's leg is 0.28 m) but walker.water() there is the sea's level 0.15, under the floor at 0.51: the pool is a painted mesh (place-shore.js buildPool), unknown to the walker, the wake and the coat"
+   },
+   {
+    "seed": 889,
+    "actor": "cat",
+    "medium": "shallows",
+    "reached": false,
+    "responds": "—",
+    "missing": "ripple spray sound",
+    "notes": ""
+   },
+   {
+    "seed": 889,
+    "actor": "cat",
+    "medium": "surf",
+    "reached": true,
+    "responds": "ripple sound pose spray wake wet",
+    "missing": "",
+    "notes": ""
+   },
+   {
+    "seed": 889,
+    "actor": "cat",
+    "medium": "deep water",
+    "reached": true,
+    "responds": "pose spray wake wet ripple sound",
+    "missing": "",
+    "notes": ""
+   },
+   {
+    "seed": 889,
+    "actor": "cat",
+    "medium": "wet sand",
+    "reached": true,
+    "responds": "print sound ripple",
+    "missing": "",
+    "notes": ""
+   },
+   {
+    "seed": 889,
+    "actor": "seals",
+    "medium": "shallows",
+    "reached": true,
+    "responds": "pose wet",
+    "missing": "ripple spray sound",
+    "notes": "events here: bark; spray bursts 0; rings 0"
+   },
+   {
+    "seed": 889,
+    "actor": "seals",
+    "medium": "surf",
+    "reached": true,
+    "responds": "pose wet sound spray",
+    "missing": "wake",
+    "notes": "events here: splash; spray bursts 4; rings 0"
+   },
+   {
+    "seed": 889,
+    "actor": "seals",
+    "medium": "deep water",
+    "reached": true,
+    "responds": "pose wet sound",
+    "missing": "wake",
+    "notes": "events here: splash; spray bursts 0; rings 0"
+   },
+   {
+    "seed": 889,
+    "actor": "penguins",
+    "medium": "wet sand",
+    "reached": true,
+    "responds": "pose",
+    "missing": "print sound",
+    "notes": ""
+   },
+   {
+    "seed": 889,
+    "actor": "penguins",
+    "medium": "shallows",
+    "reached": true,
+    "responds": "pose",
+    "missing": "ripple spray sound",
+    "notes": ""
+   },
+   {
+    "seed": 889,
+    "actor": "penguins",
+    "medium": "surf",
+    "reached": true,
+    "responds": "pose wet sound",
+    "missing": "wake spray",
+    "notes": "events here: splash; spray bursts 0; rings 0"
+   },
+   {
+    "seed": 889,
+    "actor": "penguins",
+    "medium": "deep water",
+    "reached": true,
+    "responds": "pose wet sound",
+    "missing": "wake",
+    "notes": "events here: splash; spray bursts 0; rings 0"
+   },
+   {
+    "seed": 889,
+    "actor": "whale",
+    "medium": "deep water",
+    "reached": true,
+    "responds": "spray sound pose",
+    "missing": "ripple",
+    "notes": "whale.js blow/splash/splashTail → spray.emit; events blow, breach, crash, slap, fluke; no mark on the sea surface itself (wake.js takes only the cat and the boat)"
+   },
+   {
+    "seed": 889,
+    "actor": "boat",
+    "medium": "wet sand",
+    "reached": true,
+    "responds": "sound pose",
+    "missing": "print",
+    "notes": "launch slides on the logs (boat-launch.js); no keel groove or wet trail in the sand"
+   },
+   {
+    "seed": 889,
+    "actor": "boat",
+    "medium": "shallows",
+    "reached": true,
+    "responds": "wake ripple sound pose",
+    "missing": "",
+    "notes": "boat.js: wake.boat() each frame afloat; wake.ring on launch (boat.js:245)"
+   },
+   {
+    "seed": 889,
+    "actor": "boat",
+    "medium": "surf",
+    "reached": true,
+    "responds": "wake sound pose",
+    "missing": "spray",
+    "notes": "boat-dynamics.js rides the drawn swell; wake.boat() trail; no bow spray"
+   },
+   {
+    "seed": 889,
+    "actor": "boat",
+    "medium": "deep water",
+    "reached": true,
+    "responds": "wake sound pose",
+    "missing": "",
+    "notes": "wake.boat() trail (9 points, 14 s life)"
+   },
+   {
+    "seed": 2026,
+    "actor": "cat",
+    "medium": "tide pool",
+    "reached": true,
+    "responds": "—",
+    "missing": "ripple wet pose sound",
+    "notes": "16 paw steps, 0 counted as in water; the pool's drawn water stands 0.29 m over its floor (the cat's leg is 0.28 m) but walker.water() there is the sea's level 0.14, under the floor at 0.48: the pool is a painted mesh (place-shore.js buildPool), unknown to the walker, the wake and the coat"
+   },
+   {
+    "seed": 2026,
+    "actor": "cat",
+    "medium": "shallows",
+    "reached": true,
+    "responds": "ripple pose spray sound",
+    "missing": "",
+    "notes": ""
+   },
+   {
+    "seed": 2026,
+    "actor": "cat",
+    "medium": "surf",
+    "reached": true,
+    "responds": "sound ripple pose spray wake wet",
+    "missing": "",
+    "notes": ""
+   },
+   {
+    "seed": 2026,
+    "actor": "cat",
+    "medium": "deep water",
+    "reached": true,
+    "responds": "pose spray wake wet sound ripple",
+    "missing": "",
+    "notes": ""
+   },
+   {
+    "seed": 2026,
+    "actor": "cat",
+    "medium": "wet sand",
+    "reached": true,
+    "responds": "print sound ripple",
+    "missing": "",
+    "notes": ""
+   },
+   {
+    "seed": 2026,
+    "actor": "seals",
+    "medium": "shallows",
+    "reached": false,
+    "responds": "—",
+    "missing": "ripple spray sound",
+    "notes": ""
+   },
+   {
+    "seed": 2026,
+    "actor": "seals",
+    "medium": "surf",
+    "reached": true,
+    "responds": "pose wet sound spray",
+    "missing": "wake",
+    "notes": "events here: splash; spray bursts 3; rings 0"
+   },
+   {
+    "seed": 2026,
+    "actor": "seals",
+    "medium": "deep water",
+    "reached": true,
+    "responds": "pose wet sound",
+    "missing": "wake",
+    "notes": "events here: splash; spray bursts 0; rings 0"
+   },
+   {
     "seed": 2026,
     "actor": "penguins",
     "medium": "wet sand",
@@ -4704,7 +4720,7 @@
     "reached": true,
     "responds": "pose wet sound",
     "missing": "wake spray",
-    "notes": "events here: honk, splash; spray bursts 0; rings 0"
+    "notes": "events here: splash; spray bursts 0; rings 0"
    },
    {
     "seed": 2026,
@@ -4766,8 +4782,8 @@
     "seed": 1847,
     "asset": "lighthouse",
     "pieces": 177,
-    "detached": 0,
-    "largest": 0,
+    "detached": 1,
+    "largest": 3,
     "baseColumns": 996,
     "hanging": 203,
     "hangShare": 0.2,
@@ -4787,10 +4803,10 @@
    {
     "seed": 1847,
     "asset": "milkwood",
-    "pieces": 13118,
-    "detached": 1,
-    "largest": 0.32,
-    "baseColumns": 42,
+    "pieces": 12848,
+    "detached": 3,
+    "largest": 0.85,
+    "baseColumns": 27,
     "hanging": 0,
     "hangShare": 0,
     "worstHang": 0
@@ -4809,9 +4825,9 @@
    {
     "seed": 1847,
     "asset": "boat",
-    "pieces": 27,
-    "detached": 0,
-    "largest": 0,
+    "pieces": 22,
+    "detached": 3,
+    "largest": 0.2,
     "baseColumns": 284,
     "hanging": 206,
     "hangShare": 0.73,
@@ -4854,8 +4870,8 @@
     "seed": 1,
     "asset": "lighthouse",
     "pieces": 177,
-    "detached": 0,
-    "largest": 0,
+    "detached": 1,
+    "largest": 3,
     "baseColumns": 991,
     "hanging": 138,
     "hangShare": 0.14,
@@ -4875,10 +4891,10 @@
    {
     "seed": 1,
     "asset": "milkwood",
-    "pieces": 13181,
-    "detached": 3,
-    "largest": 0.34,
-    "baseColumns": 29,
+    "pieces": 12885,
+    "detached": 2,
+    "largest": 2.41,
+    "baseColumns": 15,
     "hanging": 0,
     "hangShare": 0,
     "worstHang": 0
@@ -4897,9 +4913,9 @@
    {
     "seed": 1,
     "asset": "boat",
-    "pieces": 27,
-    "detached": 0,
-    "largest": 0,
+    "pieces": 22,
+    "detached": 2,
+    "largest": 0.2,
     "baseColumns": 348,
     "hanging": 272,
     "hangShare": 0.78,
@@ -4942,8 +4958,8 @@
     "seed": 42,
     "asset": "lighthouse",
     "pieces": 177,
-    "detached": 0,
-    "largest": 0,
+    "detached": 1,
+    "largest": 3,
     "baseColumns": 997,
     "hanging": 198,
     "hangShare": 0.2,
@@ -4963,10 +4979,10 @@
    {
     "seed": 42,
     "asset": "milkwood",
-    "pieces": 12890,
-    "detached": 0,
-    "largest": 0,
-    "baseColumns": 35,
+    "pieces": 12630,
+    "detached": 1,
+    "largest": 0.35,
+    "baseColumns": 22,
     "hanging": 0,
     "hangShare": 0,
     "worstHang": 0
@@ -4985,9 +5001,9 @@
    {
     "seed": 42,
     "asset": "boat",
-    "pieces": 27,
-    "detached": 0,
-    "largest": 0,
+    "pieces": 22,
+    "detached": 2,
+    "largest": 0.2,
     "baseColumns": 326,
     "hanging": 252,
     "hangShare": 0.77,
@@ -5030,8 +5046,8 @@
     "seed": 128,
     "asset": "lighthouse",
     "pieces": 177,
-    "detached": 0,
-    "largest": 0,
+    "detached": 1,
+    "largest": 3,
     "baseColumns": 993,
     "hanging": 139,
     "hangShare": 0.14,
@@ -5051,10 +5067,10 @@
    {
     "seed": 128,
     "asset": "milkwood",
-    "pieces": 13150,
-    "detached": 1,
-    "largest": 0.32,
-    "baseColumns": 29,
+    "pieces": 12867,
+    "detached": 5,
+    "largest": 2.12,
+    "baseColumns": 18,
     "hanging": 0,
     "hangShare": 0,
     "worstHang": 0
@@ -5073,9 +5089,9 @@
    {
     "seed": 128,
     "asset": "boat",
-    "pieces": 27,
-    "detached": 0,
-    "largest": 0,
+    "pieces": 22,
+    "detached": 2,
+    "largest": 0.2,
     "baseColumns": 353,
     "hanging": 262,
     "hangShare": 0.74,
@@ -5118,8 +5134,8 @@
     "seed": 755,
     "asset": "lighthouse",
     "pieces": 177,
-    "detached": 0,
-    "largest": 0,
+    "detached": 1,
+    "largest": 3,
     "baseColumns": 997,
     "hanging": 202,
     "hangShare": 0.2,
@@ -5139,10 +5155,10 @@
    {
     "seed": 755,
     "asset": "milkwood",
-    "pieces": 13110,
-    "detached": 1,
-    "largest": 0.29,
-    "baseColumns": 43,
+    "pieces": 12842,
+    "detached": 2,
+    "largest": 0.89,
+    "baseColumns": 38,
     "hanging": 0,
     "hangShare": 0,
     "worstHang": 0
@@ -5161,9 +5177,9 @@
    {
     "seed": 755,
     "asset": "boat",
-    "pieces": 27,
-    "detached": 0,
-    "largest": 0,
+    "pieces": 22,
+    "detached": 2,
+    "largest": 0.2,
     "baseColumns": 253,
     "hanging": 171,
     "hangShare": 0.68,
@@ -5206,8 +5222,8 @@
     "seed": 889,
     "asset": "lighthouse",
     "pieces": 177,
-    "detached": 0,
-    "largest": 0,
+    "detached": 1,
+    "largest": 3,
     "baseColumns": 980,
     "hanging": 196,
     "hangShare": 0.2,
@@ -5227,13 +5243,13 @@
    {
     "seed": 889,
     "asset": "milkwood",
-    "pieces": 13199,
-    "detached": 3,
-    "largest": 0.33,
-    "baseColumns": 51,
-    "hanging": 9,
-    "hangShare": 0.18,
-    "worstHang": 0.43
+    "pieces": 12897,
+    "detached": 2,
+    "largest": 0.87,
+    "baseColumns": 26,
+    "hanging": 1,
+    "hangShare": 0.04,
+    "worstHang": 0.42
    },
    {
     "seed": 889,
@@ -5249,9 +5265,9 @@
    {
     "seed": 889,
     "asset": "boat",
-    "pieces": 27,
-    "detached": 0,
-    "largest": 0,
+    "pieces": 22,
+    "detached": 2,
+    "largest": 0.2,
     "baseColumns": 289,
     "hanging": 211,
     "hangShare": 0.73,
@@ -5294,8 +5310,8 @@
     "seed": 2026,
     "asset": "lighthouse",
     "pieces": 177,
-    "detached": 0,
-    "largest": 0,
+    "detached": 1,
+    "largest": 3,
     "baseColumns": 1004,
     "hanging": 197,
     "hangShare": 0.2,
@@ -5315,13 +5331,13 @@
    {
     "seed": 2026,
     "asset": "milkwood",
-    "pieces": 13131,
-    "detached": 1,
-    "largest": 0.32,
-    "baseColumns": 45,
-    "hanging": 1,
-    "hangShare": 0.02,
-    "worstHang": 0.34
+    "pieces": 12856,
+    "detached": 2,
+    "largest": 2.63,
+    "baseColumns": 37,
+    "hanging": 0,
+    "hangShare": 0,
+    "worstHang": 0
    },
    {
     "seed": 2026,
@@ -5337,9 +5353,9 @@
    {
     "seed": 2026,
     "asset": "boat",
-    "pieces": 27,
-    "detached": 0,
-    "largest": 0,
+    "pieces": 22,
+    "detached": 2,
+    "largest": 0.2,
     "baseColumns": 347,
     "hanging": 270,
     "hangShare": 0.78,
@@ -5408,13 +5424,16 @@
     "seed": 1847,
     "class": "shoots",
     "count": 93075,
-    "floating": 0,
-    "worstGap": 0,
-    "at": null,
+    "floating": 2327,
+    "worstGap": 0.33,
+    "at": [
+     77.9,
+     18.8,
+     52.5
+    ],
     "buried": 0,
     "deepest": 0,
-    "buriedAt": null,
-    "offWood": 0
+    "buriedAt": null
    },
    {
     "seed": 1847,
@@ -5541,13 +5560,16 @@
     "seed": 1,
     "class": "shoots",
     "count": 78760,
-    "floating": 0,
-    "worstGap": 0,
-    "at": null,
+    "floating": 1918,
+    "worstGap": 0.33,
+    "at": [
+     39.6,
+     10.9,
+     28
+    ],
     "buried": 0,
     "deepest": 0,
-    "buriedAt": null,
-    "offWood": 0
+    "buriedAt": null
    },
    {
     "seed": 1,
@@ -5671,13 +5693,16 @@
     "seed": 42,
     "class": "shoots",
     "count": 77921,
-    "floating": 0,
-    "worstGap": 0,
-    "at": null,
+    "floating": 3341,
+    "worstGap": 0.37,
+    "at": [
+     37.7,
+     9.3,
+     22.4
+    ],
     "buried": 0,
     "deepest": 0,
-    "buriedAt": null,
-    "offWood": 0
+    "buriedAt": null
    },
    {
     "seed": 42,
@@ -5807,13 +5832,16 @@
     "seed": 128,
     "class": "shoots",
     "count": 88067,
-    "floating": 0,
-    "worstGap": 0,
-    "at": null,
+    "floating": 2007,
+    "worstGap": 0.46,
+    "at": [
+     11.9,
+     10.8,
+     72.5
+    ],
     "buried": 0,
     "deepest": 0,
-    "buriedAt": null,
-    "offWood": 0
+    "buriedAt": null
    },
    {
     "seed": 128,
@@ -5940,13 +5968,16 @@
     "seed": 755,
     "class": "shoots",
     "count": 50020,
-    "floating": 0,
-    "worstGap": 0,
-    "at": null,
+    "floating": 1771,
+    "worstGap": 0.38,
+    "at": [
+     93.6,
+     20.5,
+     55.2
+    ],
     "buried": 0,
     "deepest": 0,
-    "buriedAt": null,
-    "offWood": 0
+    "buriedAt": null
    },
    {
     "seed": 755,
@@ -6073,13 +6104,16 @@
     "seed": 889,
     "class": "shoots",
     "count": 53589,
-    "floating": 0,
-    "worstGap": 0,
-    "at": null,
+    "floating": 1912,
+    "worstGap": 0.39,
+    "at": [
+     72.3,
+     18.5,
+     83.4
+    ],
     "buried": 0,
     "deepest": 0,
-    "buriedAt": null,
-    "offWood": 0
+    "buriedAt": null
    },
    {
     "seed": 889,
@@ -6209,13 +6243,16 @@
     "seed": 2026,
     "class": "shoots",
     "count": 55685,
-    "floating": 0,
-    "worstGap": 0,
-    "at": null,
+    "floating": 1747,
+    "worstGap": 0.38,
+    "at": [
+     118.6,
+     13.1,
+     62.6
+    ],
     "buried": 0,
     "deepest": 0,
-    "buriedAt": null,
-    "offWood": 0
+    "buriedAt": null
    },
    {
     "seed": 2026,
@@ -6318,638 +6355,6 @@
     ]
    }
   ],
-  "anchoring": [
-   {
-    "seed": 1847,
-    "distance": 0,
-    "woodDrawn": 50116,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 93075,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 1847,
-    "distance": 8,
-    "woodDrawn": 50116,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 93075,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 1847,
-    "distance": 16,
-    "woodDrawn": 44387,
-    "woodLoose": 2420,
-    "thickestLoose": 0.012,
-    "shootsDrawn": 77608,
-    "shootsLoose": 20952,
-    "worstGap": "no wood"
-   },
-   {
-    "seed": 1847,
-    "distance": 18,
-    "woodDrawn": 37077,
-    "woodLoose": 2014,
-    "thickestLoose": 0.012,
-    "shootsDrawn": 77608,
-    "shootsLoose": 20952,
-    "worstGap": "no wood"
-   },
-   {
-    "seed": 1847,
-    "distance": 29,
-    "woodDrawn": 37077,
-    "woodLoose": 1086,
-    "thickestLoose": 0.012,
-    "shootsDrawn": 77608,
-    "shootsLoose": 12153,
-    "worstGap": 1.47
-   },
-   {
-    "seed": 1847,
-    "distance": 36,
-    "woodDrawn": 30099,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 77608,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 1847,
-    "distance": 48,
-    "woodDrawn": 30099,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 39663,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 1847,
-    "distance": 90,
-    "woodDrawn": 4939,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 39663,
-    "shootsLoose": 15370,
-    "worstGap": "no wood"
-   },
-   {
-    "seed": 1847,
-    "distance": 100,
-    "woodDrawn": 4939,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 26662,
-    "shootsLoose": 6855,
-    "worstGap": "no wood"
-   },
-   {
-    "seed": 1,
-    "distance": 0,
-    "woodDrawn": 42017,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 78760,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 1,
-    "distance": 8,
-    "woodDrawn": 42017,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 78760,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 1,
-    "distance": 16,
-    "woodDrawn": 35752,
-    "woodLoose": 2591,
-    "thickestLoose": 0.012,
-    "shootsDrawn": 66281,
-    "shootsLoose": 23110,
-    "worstGap": "no wood"
-   },
-   {
-    "seed": 1,
-    "distance": 18,
-    "woodDrawn": 29126,
-    "woodLoose": 2234,
-    "thickestLoose": 0.012,
-    "shootsDrawn": 66281,
-    "shootsLoose": 23110,
-    "worstGap": "no wood"
-   },
-   {
-    "seed": 1,
-    "distance": 29,
-    "woodDrawn": 29126,
-    "woodLoose": 1143,
-    "thickestLoose": 0.012,
-    "shootsDrawn": 66281,
-    "shootsLoose": 13419,
-    "worstGap": 1.8
-   },
-   {
-    "seed": 1,
-    "distance": 36,
-    "woodDrawn": 20815,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 66281,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 1,
-    "distance": 48,
-    "woodDrawn": 20815,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 33077,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 1,
-    "distance": 90,
-    "woodDrawn": 2808,
-    "woodLoose": 1,
-    "thickestLoose": 0.07,
-    "shootsDrawn": 33077,
-    "shootsLoose": 10698,
-    "worstGap": "no wood"
-   },
-   {
-    "seed": 1,
-    "distance": 100,
-    "woodDrawn": 2808,
-    "woodLoose": 1,
-    "thickestLoose": 0.07,
-    "shootsDrawn": 22060,
-    "shootsLoose": 4520,
-    "worstGap": "no wood"
-   },
-   {
-    "seed": 42,
-    "distance": 0,
-    "woodDrawn": 41889,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 77921,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 42,
-    "distance": 8,
-    "woodDrawn": 41889,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 77921,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 42,
-    "distance": 16,
-    "woodDrawn": 38346,
-    "woodLoose": 2029,
-    "thickestLoose": 0.012,
-    "shootsDrawn": 65237,
-    "shootsLoose": 15377,
-    "worstGap": "no wood"
-   },
-   {
-    "seed": 42,
-    "distance": 18,
-    "woodDrawn": 32146,
-    "woodLoose": 1734,
-    "thickestLoose": 0.012,
-    "shootsDrawn": 65237,
-    "shootsLoose": 15377,
-    "worstGap": "no wood"
-   },
-   {
-    "seed": 42,
-    "distance": 29,
-    "woodDrawn": 32146,
-    "woodLoose": 913,
-    "thickestLoose": 0.012,
-    "shootsDrawn": 65237,
-    "shootsLoose": 8738,
-    "worstGap": "no wood"
-   },
-   {
-    "seed": 42,
-    "distance": 36,
-    "woodDrawn": 25764,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 65237,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 42,
-    "distance": 48,
-    "woodDrawn": 25764,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 32617,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 42,
-    "distance": 90,
-    "woodDrawn": 4945,
-    "woodLoose": 2,
-    "thickestLoose": 0.073,
-    "shootsDrawn": 32617,
-    "shootsLoose": 14161,
-    "worstGap": "no wood"
-   },
-   {
-    "seed": 42,
-    "distance": 100,
-    "woodDrawn": 4945,
-    "woodLoose": 2,
-    "thickestLoose": 0.073,
-    "shootsDrawn": 22664,
-    "shootsLoose": 7320,
-    "worstGap": "no wood"
-   },
-   {
-    "seed": 128,
-    "distance": 0,
-    "woodDrawn": 49246,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 88067,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 128,
-    "distance": 8,
-    "woodDrawn": 49246,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 88067,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 128,
-    "distance": 16,
-    "woodDrawn": 42049,
-    "woodLoose": 2980,
-    "thickestLoose": 0.012,
-    "shootsDrawn": 74128,
-    "shootsLoose": 25067,
-    "worstGap": "no wood"
-   },
-   {
-    "seed": 128,
-    "distance": 18,
-    "woodDrawn": 33936,
-    "woodLoose": 2513,
-    "thickestLoose": 0.012,
-    "shootsDrawn": 74128,
-    "shootsLoose": 25067,
-    "worstGap": "no wood"
-   },
-   {
-    "seed": 128,
-    "distance": 29,
-    "woodDrawn": 33936,
-    "woodLoose": 1271,
-    "thickestLoose": 0.012,
-    "shootsDrawn": 74128,
-    "shootsLoose": 13771,
-    "worstGap": 0.9
-   },
-   {
-    "seed": 128,
-    "distance": 36,
-    "woodDrawn": 25386,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 74128,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 128,
-    "distance": 48,
-    "woodDrawn": 25386,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 37462,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 128,
-    "distance": 90,
-    "woodDrawn": 4174,
-    "woodLoose": 5,
-    "thickestLoose": 0.074,
-    "shootsDrawn": 37462,
-    "shootsLoose": 11969,
-    "worstGap": "no wood"
-   },
-   {
-    "seed": 128,
-    "distance": 100,
-    "woodDrawn": 4174,
-    "woodLoose": 5,
-    "thickestLoose": 0.074,
-    "shootsDrawn": 24746,
-    "shootsLoose": 5390,
-    "worstGap": "no wood"
-   },
-   {
-    "seed": 755,
-    "distance": 0,
-    "woodDrawn": 29762,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 50020,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 755,
-    "distance": 8,
-    "woodDrawn": 29762,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 50020,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 755,
-    "distance": 16,
-    "woodDrawn": 26722,
-    "woodLoose": 1923,
-    "thickestLoose": 0.012,
-    "shootsDrawn": 42744,
-    "shootsLoose": 13562,
-    "worstGap": "no wood"
-   },
-   {
-    "seed": 755,
-    "distance": 18,
-    "woodDrawn": 21321,
-    "woodLoose": 1627,
-    "thickestLoose": 0.012,
-    "shootsDrawn": 42744,
-    "shootsLoose": 13562,
-    "worstGap": "no wood"
-   },
-   {
-    "seed": 755,
-    "distance": 29,
-    "woodDrawn": 21321,
-    "woodLoose": 640,
-    "thickestLoose": 0.012,
-    "shootsDrawn": 42744,
-    "shootsLoose": 6444,
-    "worstGap": 1.09
-   },
-   {
-    "seed": 755,
-    "distance": 36,
-    "woodDrawn": 16053,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 42744,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 755,
-    "distance": 48,
-    "woodDrawn": 16053,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 21367,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 755,
-    "distance": 90,
-    "woodDrawn": 3664,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 21367,
-    "shootsLoose": 7020,
-    "worstGap": "no wood"
-   },
-   {
-    "seed": 755,
-    "distance": 100,
-    "woodDrawn": 3664,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 14273,
-    "shootsLoose": 3265,
-    "worstGap": "no wood"
-   },
-   {
-    "seed": 889,
-    "distance": 0,
-    "woodDrawn": 30792,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 53589,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 889,
-    "distance": 8,
-    "woodDrawn": 30792,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 53589,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 889,
-    "distance": 16,
-    "woodDrawn": 28020,
-    "woodLoose": 1838,
-    "thickestLoose": 0.012,
-    "shootsDrawn": 46520,
-    "shootsLoose": 13101,
-    "worstGap": 1.91
-   },
-   {
-    "seed": 889,
-    "distance": 18,
-    "woodDrawn": 22314,
-    "woodLoose": 1629,
-    "thickestLoose": 0.012,
-    "shootsDrawn": 46520,
-    "shootsLoose": 13101,
-    "worstGap": 1.91
-   },
-   {
-    "seed": 889,
-    "distance": 29,
-    "woodDrawn": 22314,
-    "woodLoose": 823,
-    "thickestLoose": 0.012,
-    "shootsDrawn": 46520,
-    "shootsLoose": 7152,
-    "worstGap": 0.75
-   },
-   {
-    "seed": 889,
-    "distance": 36,
-    "woodDrawn": 16743,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 46520,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 889,
-    "distance": 48,
-    "woodDrawn": 16743,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 23213,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 889,
-    "distance": 90,
-    "woodDrawn": 3955,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 23213,
-    "shootsLoose": 8876,
-    "worstGap": "no wood"
-   },
-   {
-    "seed": 889,
-    "distance": 100,
-    "woodDrawn": 3955,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 16078,
-    "shootsLoose": 4603,
-    "worstGap": "no wood"
-   },
-   {
-    "seed": 2026,
-    "distance": 0,
-    "woodDrawn": 31954,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 55685,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 2026,
-    "distance": 8,
-    "woodDrawn": 31954,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 55685,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 2026,
-    "distance": 16,
-    "woodDrawn": 28526,
-    "woodLoose": 2335,
-    "thickestLoose": 0.012,
-    "shootsDrawn": 48474,
-    "shootsLoose": 15920,
-    "worstGap": "no wood"
-   },
-   {
-    "seed": 2026,
-    "distance": 18,
-    "woodDrawn": 22019,
-    "woodLoose": 1888,
-    "thickestLoose": 0.012,
-    "shootsDrawn": 48474,
-    "shootsLoose": 15920,
-    "worstGap": "no wood"
-   },
-   {
-    "seed": 2026,
-    "distance": 29,
-    "woodDrawn": 22019,
-    "woodLoose": 1047,
-    "thickestLoose": 0.012,
-    "shootsDrawn": 48474,
-    "shootsLoose": 9533,
-    "worstGap": 1.16
-   },
-   {
-    "seed": 2026,
-    "distance": 36,
-    "woodDrawn": 15471,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 48474,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 2026,
-    "distance": 48,
-    "woodDrawn": 15471,
-    "woodLoose": 0,
-    "thickestLoose": 0,
-    "shootsDrawn": 23847,
-    "shootsLoose": 0,
-    "worstGap": 0
-   },
-   {
-    "seed": 2026,
-    "distance": 90,
-    "woodDrawn": 3690,
-    "woodLoose": 2,
-    "thickestLoose": 0.075,
-    "shootsDrawn": 23847,
-    "shootsLoose": 7837,
-    "worstGap": "no wood"
-   },
-   {
-    "seed": 2026,
-    "distance": 100,
-    "woodDrawn": 3690,
-    "woodLoose": 2,
-    "thickestLoose": 0.075,
-    "shootsDrawn": 15879,
-    "shootsLoose": 4133,
-    "worstGap": "no wood"
-   }
-  ],
   "pop-in": [
    {
     "seed": 1847,
@@ -7015,8 +6420,8 @@
     "grow": 1,
     "dropped": 0.26,
     "ends": false,
-    "pixels": 35.7,
-    "pixelsBig": 107.2,
+    "pixels": 33,
+    "pixelsBig": 107.8,
     "fadeMetres": 1.6,
     "fadeSeconds": 0.29,
     "swaps": true
@@ -7029,8 +6434,8 @@
     "grow": 1,
     "dropped": 0.87,
     "ends": false,
-    "pixels": 6.4,
-    "pixelsBig": 19.1,
+    "pixels": 5.9,
+    "pixelsBig": 19.2,
     "fadeMetres": 4,
     "fadeSeconds": 0.74,
     "swaps": true
@@ -7043,8 +6448,8 @@
     "grow": 1.12,
     "dropped": 0,
     "ends": false,
-    "pixels": 64.2,
-    "pixelsBig": 117.7,
+    "pixels": 64.1,
+    "pixelsBig": 116.8,
     "fadeMetres": 1,
     "fadeSeconds": 0.18,
     "swaps": true
@@ -7055,10 +6460,10 @@
     "level": 2,
     "start": 16,
     "grow": 1.2,
-    "dropped": 0.17,
+    "dropped": 0.15,
     "ends": false,
-    "pixels": 32.1,
-    "pixelsBig": 58.9,
+    "pixels": 32,
+    "pixelsBig": 58.4,
     "fadeMetres": 1.6,
     "fadeSeconds": 0.29,
     "swaps": true
@@ -7072,7 +6477,7 @@
     "dropped": 0,
     "ends": false,
     "pixels": 17.7,
-    "pixelsBig": 32.5,
+    "pixelsBig": 32.2,
     "fadeMetres": 2.9,
     "fadeSeconds": 0.53,
     "swaps": true
@@ -7086,7 +6491,7 @@
     "dropped": 0.49,
     "ends": false,
     "pixels": 10.7,
-    "pixelsBig": 19.6,
+    "pixelsBig": 19.5,
     "fadeMetres": 4,
     "fadeSeconds": 0.74,
     "swaps": true
@@ -7100,7 +6505,7 @@
     "dropped": 0.33,
     "ends": false,
     "pixels": 5.1,
-    "pixelsBig": 9.4,
+    "pixelsBig": 9.3,
     "fadeMetres": 4,
     "fadeSeconds": 0.74,
     "swaps": true
@@ -7447,19 +6852,19 @@
     "seed": 1847,
     "class": "penguin",
     "hz": 60,
-    "travelled": 158.6,
-    "glideShare": 0.026,
-    "stride": 0.176,
+    "travelled": 139.1,
+    "glideShare": 0.025,
+    "stride": 0.171,
     "strideOverBody": 0.25
    },
    {
     "seed": 1847,
     "class": "seal",
     "hz": 60,
-    "travelled": 24.1,
-    "glideShare": 0.008,
-    "stride": 0.941,
-    "strideOverBody": 0.37
+    "travelled": 17.8,
+    "glideShare": 0.01,
+    "stride": 0.954,
+    "strideOverBody": 0.36
    },
    {
     "seed": 1847,
@@ -7474,43 +6879,7 @@
     "seed": 1847,
     "class": "oystercatcher",
     "hz": 60,
-    "travelled": 203.3,
-    "glideShare": 0.002,
-    "stride": 0.251,
-    "strideOverBody": 0.56
-   },
-   {
-    "seed": 1847,
-    "class": "penguin",
-    "hz": 30,
-    "travelled": 197.6,
-    "glideShare": 0.036,
-    "stride": 0.164,
-    "strideOverBody": 0.24
-   },
-   {
-    "seed": 1847,
-    "class": "seal",
-    "hz": 30,
-    "travelled": 25.6,
-    "glideShare": 0,
-    "stride": 0.943,
-    "strideOverBody": 0.37
-   },
-   {
-    "seed": 1847,
-    "class": "tortoise",
-    "hz": 30,
-    "travelled": 12.2,
-    "glideShare": 0,
-    "stride": 0.114,
-    "strideOverBody": 0.27
-   },
-   {
-    "seed": 1847,
-    "class": "oystercatcher",
-    "hz": 30,
-    "travelled": 151.3,
+    "travelled": 187.9,
     "glideShare": 0.001,
     "stride": 0.251,
     "strideOverBody": 0.56
@@ -7518,25 +6887,25 @@
    {
     "seed": 1847,
     "class": "penguin",
-    "hz": 120,
-    "travelled": 136.8,
-    "glideShare": 0.031,
-    "stride": 0.167,
-    "strideOverBody": 0.24
+    "hz": 30,
+    "travelled": 181.4,
+    "glideShare": 0.022,
+    "stride": 0.17,
+    "strideOverBody": 0.25
    },
    {
     "seed": 1847,
     "class": "seal",
-    "hz": 120,
-    "travelled": 25.6,
-    "glideShare": 0.007,
-    "stride": 0.939,
-    "strideOverBody": 0.37
+    "hz": 30,
+    "travelled": 20.5,
+    "glideShare": 0,
+    "stride": 0.953,
+    "strideOverBody": 0.36
    },
    {
     "seed": 1847,
     "class": "tortoise",
-    "hz": 120,
+    "hz": 30,
     "travelled": 9.5,
     "glideShare": 0.001,
     "stride": 0.114,
@@ -7545,9 +6914,45 @@
    {
     "seed": 1847,
     "class": "oystercatcher",
+    "hz": 30,
+    "travelled": 126,
+    "glideShare": 0.001,
+    "stride": 0.251,
+    "strideOverBody": 0.56
+   },
+   {
+    "seed": 1847,
+    "class": "penguin",
     "hz": 120,
-    "travelled": 211.2,
-    "glideShare": 0.002,
+    "travelled": 122.1,
+    "glideShare": 0.016,
+    "stride": 0.172,
+    "strideOverBody": 0.25
+   },
+   {
+    "seed": 1847,
+    "class": "seal",
+    "hz": 120,
+    "travelled": 20.5,
+    "glideShare": 0.009,
+    "stride": 0.948,
+    "strideOverBody": 0.36
+   },
+   {
+    "seed": 1847,
+    "class": "tortoise",
+    "hz": 120,
+    "travelled": 10.2,
+    "glideShare": 0,
+    "stride": 0.114,
+    "strideOverBody": 0.27
+   },
+   {
+    "seed": 1847,
+    "class": "oystercatcher",
+    "hz": 120,
+    "travelled": 134.5,
+    "glideShare": 0.003,
     "stride": 0.251,
     "strideOverBody": 0.56
    },
@@ -7627,10 +7032,10 @@
     "seed": 128,
     "class": "penguin",
     "hz": 60,
-    "travelled": 155.3,
-    "glideShare": 0.012,
-    "stride": 0.179,
-    "strideOverBody": 0.24
+    "travelled": 57.9,
+    "glideShare": 0.053,
+    "stride": 0.153,
+    "strideOverBody": 0.22
    },
    {
     "seed": 128,
@@ -7663,26 +7068,26 @@
     "seed": 755,
     "class": "penguin",
     "hz": 60,
-    "travelled": 235.2,
-    "glideShare": 0.057,
-    "stride": 0.149,
-    "strideOverBody": 0.22
+    "travelled": 209.9,
+    "glideShare": 0.018,
+    "stride": 0.12,
+    "strideOverBody": 0.17
    },
    {
     "seed": 755,
     "class": "seal",
     "hz": 60,
-    "travelled": 18.8,
-    "glideShare": 0.01,
-    "stride": 0.951,
-    "strideOverBody": 0.37
+    "travelled": 19.7,
+    "glideShare": 0.009,
+    "stride": 0.949,
+    "strideOverBody": 0.4
    },
    {
     "seed": 755,
     "class": "tortoise",
     "hz": 60,
-    "travelled": 10.8,
-    "glideShare": 0.001,
+    "travelled": 13.5,
+    "glideShare": 0,
     "stride": 0.114,
     "strideOverBody": 0.27
    },
@@ -7690,8 +7095,8 @@
     "seed": 755,
     "class": "oystercatcher",
     "hz": 60,
-    "travelled": 180.4,
-    "glideShare": 0.001,
+    "travelled": 195.2,
+    "glideShare": 0.002,
     "stride": 0.251,
     "strideOverBody": 0.56
    },
@@ -7699,25 +7104,25 @@
     "seed": 889,
     "class": "penguin",
     "hz": 60,
-    "travelled": 211.2,
-    "glideShare": 0.02,
-    "stride": 0.181,
-    "strideOverBody": 0.26
+    "travelled": 173.1,
+    "glideShare": 0.021,
+    "stride": 0.163,
+    "strideOverBody": 0.23
    },
    {
     "seed": 889,
     "class": "seal",
     "hz": 60,
-    "travelled": 29.7,
-    "glideShare": 0.008,
-    "stride": 0.941,
-    "strideOverBody": 0.35
+    "travelled": 19.3,
+    "glideShare": 0.033,
+    "stride": 0.951,
+    "strideOverBody": 0.37
    },
    {
     "seed": 889,
     "class": "tortoise",
     "hz": 60,
-    "travelled": 14.6,
+    "travelled": 14.4,
     "glideShare": 0.001,
     "stride": 0.114,
     "strideOverBody": 0.27
@@ -7726,8 +7131,8 @@
     "seed": 889,
     "class": "oystercatcher",
     "hz": 60,
-    "travelled": 246.2,
-    "glideShare": 0.001,
+    "travelled": 243.8,
+    "glideShare": 0.002,
     "stride": 0.251,
     "strideOverBody": 0.56
    },
@@ -7766,6 +7171,161 @@
     "glideShare": 0.002,
     "stride": 0.251,
     "strideOverBody": 0.56
+   }
+  ],
+  "wisp": [
+   {
+    "seed": 1847,
+    "class": "wisp",
+    "hz": 60,
+    "frames": 5459,
+    "modes": "greet lead answer circle",
+    "maxSpeed": 11.99,
+    "maxStep": 0.2,
+    "teleports": 0,
+    "accelP99": 76.6,
+    "accelMax": 192.2,
+    "jolts": 47,
+    "reversalsPerMovingSecond": 0.78,
+    "underGround": 0,
+    "worstUnder": 0,
+    "inTrunk": 0
+   },
+   {
+    "seed": 1847,
+    "class": "wisp",
+    "hz": 30,
+    "frames": 2729,
+    "modes": "greet lead answer circle",
+    "maxSpeed": 12.05,
+    "maxStep": 0.402,
+    "teleports": 0,
+    "accelP99": 71.3,
+    "accelMax": 130.6,
+    "jolts": 6,
+    "reversalsPerMovingSecond": 0.82,
+    "underGround": 0,
+    "worstUnder": 0,
+    "inTrunk": 0
+   },
+   {
+    "seed": 1847,
+    "class": "wisp",
+    "hz": 120,
+    "frames": 10919,
+    "modes": "greet lead answer circle",
+    "maxSpeed": 11.97,
+    "maxStep": 0.1,
+    "teleports": 0,
+    "accelP99": 123.9,
+    "accelMax": 376,
+    "jolts": 180,
+    "reversalsPerMovingSecond": 1.4,
+    "underGround": 0,
+    "worstUnder": 0,
+    "inTrunk": 0
+   },
+   {
+    "seed": 1,
+    "class": "wisp",
+    "hz": 60,
+    "frames": 5459,
+    "modes": "greet lead answer",
+    "maxSpeed": 12.09,
+    "maxStep": 0.202,
+    "teleports": 0,
+    "accelP99": 83.2,
+    "accelMax": 249.8,
+    "jolts": 42,
+    "reversalsPerMovingSecond": 1.08,
+    "underGround": 0,
+    "worstUnder": 0,
+    "inTrunk": 0
+   },
+   {
+    "seed": 42,
+    "class": "wisp",
+    "hz": 60,
+    "frames": 5459,
+    "modes": "greet lead answer circle",
+    "maxSpeed": 12.81,
+    "maxStep": 0.213,
+    "teleports": 0,
+    "accelP99": 65.2,
+    "accelMax": 764.6,
+    "jolts": 21,
+    "reversalsPerMovingSecond": 0.61,
+    "underGround": 0,
+    "worstUnder": 0,
+    "inTrunk": 0
+   },
+   {
+    "seed": 128,
+    "class": "wisp",
+    "hz": 60,
+    "frames": 5459,
+    "modes": "greet lead answer circle",
+    "maxSpeed": 12.3,
+    "maxStep": 0.205,
+    "teleports": 0,
+    "accelP99": 66.1,
+    "accelMax": 172.4,
+    "jolts": 24,
+    "reversalsPerMovingSecond": 0.57,
+    "underGround": 0,
+    "worstUnder": 0,
+    "inTrunk": 0
+   },
+   {
+    "seed": 755,
+    "class": "wisp",
+    "hz": 60,
+    "frames": 5459,
+    "modes": "greet lead answer circle fetch",
+    "maxSpeed": 12.49,
+    "maxStep": 0.208,
+    "teleports": 0,
+    "accelP99": 50.4,
+    "accelMax": 127.1,
+    "jolts": 9,
+    "reversalsPerMovingSecond": 0.31,
+    "underGround": 0,
+    "worstUnder": 0,
+    "inTrunk": 0
+   },
+   {
+    "seed": 889,
+    "class": "wisp",
+    "hz": 60,
+    "frames": 5459,
+    "modes": "greet lead answer circle",
+    "maxSpeed": 10.44,
+    "maxStep": 0.174,
+    "teleports": 0,
+    "accelP99": 53.5,
+    "accelMax": 286.4,
+    "jolts": 11,
+    "reversalsPerMovingSecond": 0.37,
+    "underGround": 0,
+    "worstUnder": 0,
+    "inTrunk": 0
+   },
+   {
+    "seed": 2026,
+    "class": "wisp",
+    "hz": 60,
+    "frames": 5459,
+    "modes": "greet lead answer circle",
+    "maxSpeed": 8.01,
+    "maxStep": 0.134,
+    "teleports": 0,
+    "accelP99": 57.1,
+    "accelMax": 245.5,
+    "jolts": 16,
+    "reversalsPerMovingSecond": 0.65,
+    "underGround": 0,
+    "worstUnder": 0,
+    "inTrunk": 0
    }
   ],
   "fuzz": [

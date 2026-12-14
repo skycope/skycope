@@ -6,7 +6,7 @@
 //                                            (30 and 120 Hz too on the first seed)
 //   node scripts/qa-scan.mjs --seeds 1847    one seed
 //   node scripts/qa-scan.mjs --hz 30,60,120  every seed at every rate (slow)
-//   node scripts/qa-scan.mjs --only scale,parts,movers,camera,fuzz,matrix,ground,pop
+//   node scripts/qa-scan.mjs --only coverage,scale,parts,movers,wisp,camera,fuzz,matrix,ground,pop
 //   node scripts/qa-scan.mjs --out docs/review/qa   where scan.json and scan.md go
 //
 // Prints the tables and every finding, worst first; exits 1 if a finding is
@@ -45,8 +45,10 @@ for (const [n, seed] of seeds.entries()) {
     take('rocks', seed, census.rockGrounding(world));
     take('vegetation', seed, census.vegetationGrounding(world));
     take('anchoring', seed, census.lodAnchoring(world));
+    take('seams', seed, census.barkSeams(world));
     lap('grounding');
   }
+  if (want('placement')) take('placement', seed, motion.placement(world));
   if (want('parts')) { take('parts', seed, census.assetParts(world)); lap('parts'); }
   if (want('pop') && n === 0) take('pop-in', seed, census.popIn(world));
   const hzList = rates ?? (n === 0 ? [60, 30, 120] : [60]);
@@ -60,6 +62,7 @@ for (const [n, seed] of seeds.entries()) {
     }
   }
   if (want('scale')) take('scale', seed, census.scaleTable(world, seen));
+  if (want('wisp')) for (const hz of hzList) take('wisp', seed, await motion.wispCensus(world, { hz }));
   if (want('camera')) for (const hz of hzList) { take('camera', seed, motion.cameraCensus(world, { hz })); lap(`camera ${hz} Hz`); }
   if (want('fuzz')) { take('fuzz', seed, motion.solidityFuzz(world)); lap('fuzz'); }
   if (want('matrix')) { take('matrix', seed, motion.interactionMatrix(world)); lap('matrix'); }
@@ -103,19 +106,22 @@ print(`Scale (seed ${seeds[0]}; the island is drawn 1.4× life)`, first('scale')
 print(`Interaction matrix (seed ${seeds[0]})`, first('matrix'), ['actor', 'medium', 'reached', 'responds', 'missing', 'notes']);
 print('Grounding: vegetation, all seeds', all.tables.vegetation, ['seed', 'class', 'count', 'floating', 'worstGap', 'at', 'buried', 'deepest']);
 print('Anchoring at every level of detail: what is drawn from each distance (a loose piece hangs from wood left out though wider than a pixel)', all.tables.anchoring, ['seed', 'distance', 'woodDrawn', 'woodLoose', 'thickestLoose', 'shootsDrawn', 'shootsLoose', 'worstGap']);
+print('Seams: bark and radius across trunk segment joins', all.tables.seams, ['seed', 'segments', 'joins', 'ledges', 'slips', 'turns', 'slipShare', 'turnShare', 'worstLedge', 'worstSlip', 'worstRound']);
 print('Grounding: rocks', all.tables.rocks, ['seed', 'class', 'count', 'floating', 'worstGap', 'buried']);
 print('Parts: detached pieces and hanging bases', all.tables.parts, ['seed', 'asset', 'pieces', 'detached', 'largest', 'baseColumns', 'hanging', 'hangShare', 'worstHang']);
 print(`Pop-in: lod transitions (seed ${seeds[0]}; 1080 px view)`, all.tables['pop-in'], ['class', 'level', 'start', 'grow', 'dropped', 'ends', 'pixels', 'pixelsBig', 'fadeMetres', 'fadeSeconds']);
-print('Movers', all.tables.movers, ['seed', 'class', 'hz', 'travelled', 'maxSpeed', 'speedCap', 'maxStep', 'teleports', 'accelP99', 'accelMax', 'yawMax', 'headingSnaps', 'yawFlipsPerMin', 'scalePops', 'longestFloat', 'worstFloat', 'worstBuried', 'buriedShare']);
+print('Movers', all.tables.movers, ['seed', 'class', 'hz', 'travelled', 'maxSpeed', 'speedCap', 'maxStep', 'teleports', 'accelP99', 'accelMax', 'yawMax', 'headingSnaps', 'yawFlipsPerMin', 'scalePops', 'longestFloat', 'worstFloat', 'draft', 'onTopShare', 'worstOnTop', 'overlapShare', 'closestPair', 'worstBuried', 'buriedShare']);
+print('The wisp', all.tables.wisp, ['seed', 'hz', 'frames', 'modes', 'maxSpeed', 'maxStep', 'teleports', 'accelP99', 'accelMax', 'jolts', 'reversalsPerMovingSecond', 'underGround', 'inTrunk']);
 print('Gait: travel against stride', all.tables.gait, ['seed', 'class', 'hz', 'travelled', 'glideShare', 'stride', 'strideOverBody']);
 print('Camera traces', all.tables.camera, ['seed', 'trace', 'hz', 'accelP95', 'accelP99', 'accelMax', 'jerkP99', 'jerkMax', 'angAccelP99', 'angAccelMax', 'linearHitches', 'angularHitches', 'worstDv', 'worstDvAt', 'worstDw', 'catWobbleP99', 'insideSolid', 'underGround']);
+print('Placement: animal homes against landmark zones (gap in metres, negative is inside)', all.tables.placement, ['seed', 'class', 'nearest', 'gap']);
 print('Solidity fuzz', all.tables.fuzz, ['seed', 'starts', 'frames', 'traps']);
 
 fs.mkdirSync(outDir, { recursive: true });
 const full = !only && !arg('seeds', null) && !rates;
 const stem = full ? 'scan' : 'scan-partial';
 fs.writeFileSync(path.join(outDir, `${stem}.md`), md.join('\n') + '\n');
-fs.writeFileSync(path.join(outDir, `${stem}.json`), JSON.stringify({ seeds, findings: list.map((f) => ({ ...f, seeds: [...f.seeds], hz: [...f.hz] })), tables: { scale: all.tables.scale, matrix: all.tables.matrix, parts: all.tables.parts, vegetation: all.tables.vegetation, anchoring: all.tables.anchoring, 'pop-in': all.tables['pop-in'], gait: all.tables.gait, fuzz: all.tables.fuzz } }, null, 1));
+fs.writeFileSync(path.join(outDir, `${stem}.json`), JSON.stringify({ seeds, findings: list.map((f) => ({ ...f, seeds: [...f.seeds], hz: [...f.hz] })), tables: { scale: all.tables.scale, matrix: all.tables.matrix, parts: all.tables.parts, vegetation: all.tables.vegetation, anchoring: all.tables.anchoring, 'pop-in': all.tables['pop-in'], gait: all.tables.gait, wisp: all.tables.wisp, fuzz: all.tables.fuzz } }, null, 1));
 process.stderr.write(`\nwrote ${path.join(outDir, `${stem}.md`)}\n`);
 if (fresh.length) {
   process.stderr.write(`\n${fresh.length} finding(s) not in tests/qa-known.js:\n${fresh.map((f) => `  S${f.severity} ${f.key}: ${f.message}`).join('\n')}\n`);
