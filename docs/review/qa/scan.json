@@ -314,97 +314,6 @@
    "seed": 755
   },
   {
-   "key": "pop-in/fronds",
-   "rule": "pop-in",
-   "class": "fronds",
-   "severity": 3,
-   "seeds": [
-    1847
-   ],
-   "hz": [],
-   "message": "fronds: 37% of instances are dropped below 26.5 px (from 50 m for the median one), the largest of them 26.5 px across, over the 2 px the rule allows",
-   "count": 1,
-   "seed": 1847
-  },
-  {
-   "key": "pop-in/litter-roots",
-   "rule": "pop-in",
-   "class": "litter-roots",
-   "severity": 3,
-   "seeds": [
-    1847
-   ],
-   "hz": [],
-   "message": "litter-roots: 100% of instances end below 38.6 px (from 38 m for the median one), the largest of them 46.8 px across, over the 2 px the rule allows",
-   "count": 1,
-   "seed": 1847
-  },
-  {
-   "key": "pop-in/litter-twigs",
-   "rule": "pop-in",
-   "class": "litter-twigs",
-   "severity": 3,
-   "seeds": [
-    1847
-   ],
-   "hz": [],
-   "message": "litter-twigs: 100% of instances end below 34.9 px (from 30 m for the median one), the largest of them 35.8 px across, over the 2 px the rule allows",
-   "count": 1,
-   "seed": 1847
-  },
-  {
-   "key": "pop-in/reeds",
-   "rule": "pop-in",
-   "class": "reeds",
-   "severity": 3,
-   "seeds": [
-    1847
-   ],
-   "hz": [],
-   "message": "reeds: 100% of instances end below 26.5 px (from 90 m for the median one), the largest of them 27.7 px across, over the 2 px the rule allows",
-   "count": 1,
-   "seed": 1847
-  },
-  {
-   "key": "pop-in/shoots",
-   "rule": "pop-in",
-   "class": "shoots",
-   "severity": 3,
-   "seeds": [
-    1847
-   ],
-   "hz": [],
-   "message": "shoots: 17% of instances are thinned (the rest grow to cover) below 58.6 px (from 16 m for the median one), the largest of them 80.3 px across, over the 5 px the rule allows",
-   "count": 1,
-   "seed": 1847
-  },
-  {
-   "key": "pop-in/shrubs",
-   "rule": "pop-in",
-   "class": "shrubs",
-   "severity": 3,
-   "seeds": [
-    1847
-   ],
-   "hz": [],
-   "message": "shrubs: 100% of instances end below 39.2 px (from 75 m for the median one), the largest of them 49.1 px across, over the 2 px the rule allows",
-   "count": 1,
-   "seed": 1847
-  },
-  {
-   "key": "pop-in/turf",
-   "rule": "pop-in",
-   "class": "turf",
-   "severity": 3,
-   "seeds": [
-    1847
-   ],
-   "hz": [],
-   "message": "turf: 75% of instances are dropped below 55.6 px (from 42 m for the median one), the largest of them 69.6 px across, over the 2 px the rule allows",
-   "count": 1,
-   "seed": 1847
-  },
-  {
    "key": "heading-snap/butterfly",
    "rule": "heading-snap",
    "class": "butterfly",
@@ -728,45 +637,6 @@
    "message": "two seals are within a fifth of a body length of each other, centre to centre, in 6% of frames (closest 0.03 body lengths): one inside another",
    "count": 1,
    "seed": 2026
-  },
-  {
-   "key": "pop-in/needles",
-   "rule": "pop-in",
-   "class": "needles",
-   "severity": 2,
-   "seeds": [
-    1847
-   ],
-   "hz": [],
-   "message": "needles: 53% of instances are dropped below 7.4 px (from 60 m for the median one), the largest of them 8.0 px across, over the 2 px the rule allows",
-   "count": 1,
-   "seed": 1847
-  },
-  {
-   "key": "pop-in/spike",
-   "rule": "pop-in",
-   "class": "spike",
-   "severity": 2,
-   "seeds": [
-    1847
-   ],
-   "hz": [],
-   "message": "spike: 100% of instances end below 9.1 px (from 95 m for the median one), the largest of them 9.4 px across, over the 2 px the rule allows",
-   "count": 1,
-   "seed": 1847
-  },
-  {
-   "key": "pop-in/succulents",
-   "rule": "pop-in",
-   "class": "succulents",
-   "severity": 2,
-   "seeds": [
-    1847
-   ],
-   "hz": [],
-   "message": "succulents: 27% of instances are dropped below 22 px (from 75 m for the median one), the largest of them 9.5 px across, over the 2 px the rule allows",
-   "count": 1,
-   "seed": 1847
   },
   {
    "key": "speed/oystercatcher",
@@ -1242,71 +1112,6 @@
    "message": "seals in surf: answers with pose, wet, wake, ripple but not spray, sound",
    "count": 1,
    "seed": 889
-  },
-  {
-   "key": "pop-in/blades",
-   "rule": "pop-in",
-   "class": "blades",
-   "severity": 1,
-   "seeds": [
-    1847
-   ],
-   "hz": [],
-   "message": "blades: 90% of instances are dropped below 4.2 px (from 27 m for the median one), the largest of them 4.2 px across, over the 2 px the rule allows",
-   "count": 1,
-   "seed": 1847
-  },
-  {
-   "key": "pop-in/daisy",
-   "rule": "pop-in",
-   "class": "daisy",
-   "severity": 1,
-   "seeds": [
-    1847
-   ],
-   "hz": [],
-   "message": "daisy: 50% of instances are thinned (the rest grow to cover) below 6.6 px (from 22 m for the median one), the largest of them 6.7 px across, over the 5 px the rule allows",
-   "count": 1,
-   "seed": 1847
-  },
-  {
-   "key": "pop-in/litter-stones",
-   "rule": "pop-in",
-   "class": "litter-stones",
-   "severity": 1,
-   "seeds": [
-    1847
-   ],
-   "hz": [],
-   "message": "litter-stones: 100% of instances end below 4.8 px (from 30 m for the median one), the largest of them 6.1 px across, over the 2 px the rule allows",
-   "count": 1,
-   "seed": 1847
-  },
-  {
-   "key": "pop-in/pincushion",
-   "rule": "pop-in",
-   "class": "pincushion",
-   "severity": 1,
-   "seeds": [
-    1847
-   ],
-   "hz": [],
-   "message": "pincushion: 100% of instances end below 4.7 px (from 85 m for the median one), the largest of them 4.9 px across, over the 2 px the rule allows",
-   "count": 1,
-   "seed": 1847
-  },
-  {
-   "key": "pop-in/protea",
-   "rule": "pop-in",
-   "class": "protea",
-   "severity": 1,
-   "seeds": [
-    1847
-   ],
-   "hz": [],
-   "message": "protea: 100% of instances end below 4.7 px (from 86 m for the median one), the largest of them 5.1 px across, over the 2 px the rule allows",
-   "count": 1,
-   "seed": 1847
   },
   {
    "key": "under-gap/milkwood",
@@ -6457,7 +6262,7 @@
     "woodDrawn": 37869,
     "woodLoose": 0,
     "thickestLoose": 0,
-    "shootsDrawn": 77608,
+    "shootsDrawn": 93075,
     "shootsLoose": 0,
     "worstGap": 0
    },
@@ -6467,7 +6272,7 @@
     "woodDrawn": 35844,
     "woodLoose": 0,
     "thickestLoose": 0,
-    "shootsDrawn": 77608,
+    "shootsDrawn": 93075,
     "shootsLoose": 0,
     "worstGap": 0
    },
@@ -6477,7 +6282,7 @@
     "woodDrawn": 33025,
     "woodLoose": 0,
     "thickestLoose": 0,
-    "shootsDrawn": 77608,
+    "shootsDrawn": 93075,
     "shootsLoose": 0,
     "worstGap": 0
    },
@@ -6487,7 +6292,7 @@
     "woodDrawn": 29638,
     "woodLoose": 0,
     "thickestLoose": 0,
-    "shootsDrawn": 77608,
+    "shootsDrawn": 93075,
     "shootsLoose": 0,
     "worstGap": 0
    },
@@ -6497,7 +6302,7 @@
     "woodDrawn": 24913,
     "woodLoose": 0,
     "thickestLoose": 0,
-    "shootsDrawn": 77608,
+    "shootsDrawn": 93075,
     "shootsLoose": 0,
     "worstGap": 0
    },
@@ -6507,7 +6312,7 @@
     "woodDrawn": 20004,
     "woodLoose": 0,
     "thickestLoose": 0,
-    "shootsDrawn": 39663,
+    "shootsDrawn": 93075,
     "shootsLoose": 0,
     "worstGap": 0
    },
@@ -6517,7 +6322,7 @@
     "woodDrawn": 14626,
     "woodLoose": 0,
     "thickestLoose": 0,
-    "shootsDrawn": 39663,
+    "shootsDrawn": 93075,
     "shootsLoose": 0,
     "worstGap": 0
    },
@@ -6527,7 +6332,7 @@
     "woodDrawn": 10595,
     "woodLoose": 0,
     "thickestLoose": 0,
-    "shootsDrawn": 39663,
+    "shootsDrawn": 93075,
     "shootsLoose": 0,
     "worstGap": 0
    },
@@ -6537,7 +6342,7 @@
     "woodDrawn": 7306,
     "woodLoose": 0,
     "thickestLoose": 0,
-    "shootsDrawn": 26662,
+    "shootsDrawn": 93075,
     "shootsLoose": 0,
     "worstGap": 0
    },
@@ -6547,7 +6352,7 @@
     "woodDrawn": 4782,
     "woodLoose": 0,
     "thickestLoose": 0,
-    "shootsDrawn": 26662,
+    "shootsDrawn": 93075,
     "shootsLoose": 0,
     "worstGap": 0
    },
@@ -6557,7 +6362,7 @@
     "woodDrawn": 3169,
     "woodLoose": 0,
     "thickestLoose": 0,
-    "shootsDrawn": 26662,
+    "shootsDrawn": 93075,
     "shootsLoose": 0,
     "worstGap": 0
    },
@@ -6567,7 +6372,7 @@
     "woodDrawn": 1983,
     "woodLoose": 0,
     "thickestLoose": 0,
-    "shootsDrawn": 26662,
+    "shootsDrawn": 93075,
     "shootsLoose": 0,
     "worstGap": 0
    },
@@ -6687,7 +6492,7 @@
     "woodDrawn": 29690,
     "woodLoose": 0,
     "thickestLoose": 0,
-    "shootsDrawn": 66281,
+    "shootsDrawn": 78760,
     "shootsLoose": 0,
     "worstGap": 0
    },
@@ -6697,7 +6502,7 @@
     "woodDrawn": 27105,
     "woodLoose": 0,
     "thickestLoose": 0,
-    "shootsDrawn": 66281,
+    "shootsDrawn": 78760,
     "shootsLoose": 0,
     "worstGap": 0
    },
@@ -6707,7 +6512,7 @@
     "woodDrawn": 24059,
     "woodLoose": 0,
     "thickestLoose": 0,
-    "shootsDrawn": 66281,
+    "shootsDrawn": 78760,
     "shootsLoose": 0,
     "worstGap": 0
    },
@@ -6717,7 +6522,7 @@
     "woodDrawn": 20369,
     "woodLoose": 0,
     "thickestLoose": 0,
-    "shootsDrawn": 66281,
+    "shootsDrawn": 78760,
     "shootsLoose": 0,
     "worstGap": 0
    },
@@ -6727,7 +6532,7 @@
     "woodDrawn": 16103,
     "woodLoose": 0,
     "thickestLoose": 0,
-    "shootsDrawn": 33077,
+    "shootsDrawn": 78760,
     "shootsLoose": 0,
     "worstGap": 0
    },
@@ -6737,7 +6542,7 @@
     "woodDrawn": 11917,
     "woodLoose": 0,
     "thickestLoose": 0,
-    "shootsDrawn": 33077,
+    "shootsDrawn": 78760,
     "shootsLoose": 0,
     "worstGap": 0
    },
@@ -6747,7 +6552,7 @@
     "woodDrawn": 8489,
     "woodLoose": 0,
     "thickestLoose": 0,
-    "shootsDrawn": 33077,
+    "shootsDrawn": 78760,
     "shootsLoose": 0,
     "worstGap": 0
    },
@@ -6757,7 +6562,7 @@
     "woodDrawn": 6035,
     "woodLoose": 0,
     "thickestLoose": 0,
-    "shootsDrawn": 33077,
+    "shootsDrawn": 78760,
     "shootsLoose": 0,
     "worstGap": 0
    },
@@ -6767,7 +6572,7 @@
     "woodDrawn": 3994,
     "woodLoose": 0,
     "thickestLoose": 0,
-    "shootsDrawn": 22060,
+    "shootsDrawn": 78760,
     "shootsLoose": 0,
     "worstGap": 0
    },
@@ -6777,7 +6582,7 @@
     "woodDrawn": 2732,
     "woodLoose": 0,
     "thickestLoose": 0,
-    "shootsDrawn": 22060,
+    "shootsDrawn": 78760,
     "shootsLoose": 0,
     "worstGap": 0
    },
@@ -6787,7 +6592,7 @@
     "woodDrawn": 1761,
     "woodLoose": 0,
     "thickestLoose": 0,
-    "shootsDrawn": 22060,
+    "shootsDrawn": 78760,
     "shootsLoose": 0,
     "worstGap": 0
    },
@@ -6797,7 +6602,7 @@
     "woodDrawn": 1051,
     "woodLoose": 0,
     "thickestLoose": 0,
-    "shootsDrawn": 22060,
+    "shootsDrawn": 78760,
     "shootsLoose": 0,
     "worstGap": 0
    },
@@ -6917,7 +6722,7 @@
     "woodDrawn": 30718,
     "woodLoose": 0,
     "thickestLoose": 0,
-    "shootsDrawn": 65237,
+    "shootsDrawn": 77921,
     "shootsLoose": 0,
     "worstGap": 0
    },
@@ -6927,7 +6732,7 @@
     "woodDrawn": 29327,
     "woodLoose": 0,
     "thickestLoose": 0,
-    "shootsDrawn": 65237,
+    "shootsDrawn": 77921,
     "shootsLoose": 0,
     "worstGap": 0
    },
@@ -6937,7 +6742,7 @@
     "woodDrawn": 27523,
     "woodLoose": 0,
     "thickestLoose": 0,
-    "shootsDrawn": 65237,
+    "shootsDrawn": 77921,
     "shootsLoose": 0,
     "worstGap": 0
    },
@@ -6947,7 +6752,7 @@
     "woodDrawn": 25180,
     "woodLoose": 0,
     "thickestLoose": 0,
-    "shootsDrawn": 65237,
+    "shootsDrawn": 77921,
     "shootsLoose": 0,
     "worstGap": 0
    },
@@ -6957,7 +6762,7 @@
     "woodDrawn": 21974,
     "woodLoose": 0,
     "thickestLoose": 0,
-    "shootsDrawn": 65237,
+    "shootsDrawn": 77921,
     "shootsLoose": 0,
     "worstGap": 0
    },
@@ -6967,7 +6772,7 @@
     "woodDrawn": 18085,
     "woodLoose": 0,
     "thickestLoose": 0,
-    "shootsDrawn": 32617,
+    "shootsDrawn": 77921,
     "shootsLoose": 0,
     "worstGap": 0
    },
@@ -6977,7 +6782,7 @@
     "woodDrawn": 13556,
     "woodLoose": 0,
     "thickestLoose": 0,
-    "shootsDrawn": 32617,
+    "shootsDrawn": 77921,
     "shootsLoose": 0,
     "worstGap": 0
    },
@@ -6987,7 +6792,7 @@
     "woodDrawn": 9794,
     "woodLoose": 0,
     "thickestLoose": 0,
-    "shootsDrawn": 32617,
+    "shootsDrawn": 77921,
     "shootsLoose": 0,
     "worstGap": 0
    },
@@ -6997,7 +6802,7 @@
     "woodDrawn": 6897,
     "woodLoose": 0,
     "thickestLoose": 0,
-    "shootsDrawn": 22664,
+    "shootsDrawn": 77921,
     "shootsLoose": 0,
     "worstGap": 0
    },
@@ -7007,7 +6812,7 @@
     "woodDrawn": 4827,
     "woodLoose": 0,
     "thickestLoose": 0,
-    "shootsDrawn": 22664,
+    "shootsDrawn": 77921,
     "shootsLoose": 0,
     "worstGap": 0
    },
@@ -7017,7 +6822,7 @@
     "woodDrawn": 3322,
     "woodLoose": 0,
     "thickestLoose": 0,
-    "shootsDrawn": 22664,
+    "shootsDrawn": 77921,
     "shootsLoose": 0,
     "worstGap": 0
    },
@@ -7027,7 +6832,7 @@
     "woodDrawn": 2108,
     "woodLoose": 0,
     "thickestLoose": 0,
-    "shootsDrawn": 22664,
+    "shootsDrawn": 77921,
     "shootsLoose": 0,
     "worstGap": 0
    },
@@ -7137,7 +6942,7 @@
     "woodDrawn": 40236,
     "woodLoose": 0,
     "thickestLoose": 0,
-    "shootsDrawn": 74128,
+    "shootsDrawn": 88067,
     "shootsLoose": 0,
     "worstGap": 0
    },
@@ -7147,7 +6952,7 @@
     "woodDrawn": 34886,
     "woodLoose": 0,
     "thickestLoose": 0,
-    "shootsDrawn": 74128,
+    "shootsDrawn": 88067,
     "shootsLoose": 0,
     "worstGap": 0
    },
@@ -7157,7 +6962,7 @@
     "woodDrawn": 32640,
     "woodLoose": 0,
     "thickestLoose": 0,
-    "shootsDrawn": 74128,
+    "shootsDrawn": 88067,
     "shootsLoose": 0,
     "worstGap": 0
    },
@@ -7167,7 +6972,7 @@
     "woodDrawn": 28726,
     "woodLoose": 0,
     "thickestLoose": 0,
-    "shootsDrawn": 74128,
+    "shootsDrawn": 88067,
     "shootsLoose": 0,
     "worstGap": 0
    },
@@ -7177,7 +6982,7 @@
     "woodDrawn": 24710,
     "woodLoose": 0,
     "thickestLoose": 0,
-    "shootsDrawn": 74128,
+    "shootsDrawn": 88067,
     "shootsLoose": 0,
     "worstGap": 0
    },
@@ -7187,7 +6992,7 @@
     "woodDrawn": 20359,
     "woodLoose": 0,
     "thickestLoose": 0,
-    "shootsDrawn": 37462,
+    "shootsDrawn": 88067,
     "shootsLoose": 0,
     "worstGap": 0
    },
@@ -7197,7 +7002,7 @@
     "woodDrawn": 15983,
     "woodLoose": 0,
     "thickestLoose": 0,
-    "shootsDrawn": 37462,
+    "shootsDrawn": 88067,
     "shootsLoose": 0,
     "worstGap": 0
    },
@@ -7207,7 +7012,7 @@
     "woodDrawn": 11568,
     "woodLoose": 0,
     "thickestLoose": 0,
-    "shootsDrawn": 37462,
+    "shootsDrawn": 88067,
     "shootsLoose": 0,
     "worstGap": 0
    },
@@ -7217,7 +7022,7 @@
     "woodDrawn": 8611,
     "woodLoose": 0,
     "thickestLoose": 0,
-    "shootsDrawn": 24746,
+    "shootsDrawn": 88067,
     "shootsLoose": 0,
     "worstGap": 0
    },
@@ -7227,7 +7032,7 @@
     "woodDrawn": 6156,
     "woodLoose": 0,
     "thickestLoose": 0,
-    "shootsDrawn": 24746,
+    "shootsDrawn": 88067,
     "shootsLoose": 0,
     "worstGap": 0
    },
@@ -7237,7 +7042,7 @@
     "woodDrawn": 4036,
     "woodLoose": 0,
     "thickestLoose": 0,
-    "shootsDrawn": 24746,
+    "shootsDrawn": 88067,
     "shootsLoose": 0,
     "worstGap": 0
    },
@@ -7247,7 +7052,7 @@
     "woodDrawn": 2736,
     "woodLoose": 0,
     "thickestLoose": 0,
-    "shootsDrawn": 24746,
+    "shootsDrawn": 88067,
     "shootsLoose": 0,
     "worstGap": 0
    },
@@ -7257,7 +7062,7 @@
     "woodDrawn": 1815,
     "woodLoose": 0,
     "thickestLoose": 0,
-    "shootsDrawn": 24746,
+    "shootsDrawn": 88067,
     "shootsLoose": 0,
     "worstGap": 0
    },
@@ -7377,7 +7182,7 @@
     "woodDrawn": 20190,
     "woodLoose": 0,
     "thickestLoose": 0,
-    "shootsDrawn": 42744,
+    "shootsDrawn": 50020,
     "shootsLoose": 0,
     "worstGap": 0
    },
@@ -7387,7 +7192,7 @@
     "woodDrawn": 19093,
     "woodLoose": 0,
     "thickestLoose": 0,
-    "shootsDrawn": 42744,
+    "shootsDrawn": 50020,
     "shootsLoose": 0,
     "worstGap": 0
    },
@@ -7397,7 +7202,7 @@
     "woodDrawn": 17449,
     "woodLoose": 0,
     "thickestLoose": 0,
-    "shootsDrawn": 42744,
+    "shootsDrawn": 50020,
     "shootsLoose": 0,
     "worstGap": 0
    },
@@ -7407,7 +7212,7 @@
     "woodDrawn": 15632,
     "woodLoose": 0,
     "thickestLoose": 0,
-    "shootsDrawn": 42744,
+    "shootsDrawn": 50020,
     "shootsLoose": 0,
     "worstGap": 0
    },
@@ -7417,7 +7222,7 @@
     "woodDrawn": 13277,
     "woodLoose": 0,
     "thickestLoose": 0,
-    "shootsDrawn": 42744,
+    "shootsDrawn": 50020,
     "shootsLoose": 0,
     "worstGap": 0
    },
@@ -7427,7 +7232,7 @@
     "woodDrawn": 11042,
     "woodLoose": 0,
     "thickestLoose": 0,
-    "shootsDrawn": 21367,
+    "shootsDrawn": 50020,
     "shootsLoose": 0,
     "worstGap": 0
    },
@@ -7437,7 +7242,7 @@
     "woodDrawn": 8651,
     "woodLoose": 0,
     "thickestLoose": 0,
-    "shootsDrawn": 21367,
+    "shootsDrawn": 50020,
     "shootsLoose": 0,
     "worstGap": 0
    },
@@ -7447,7 +7252,7 @@
     "woodDrawn": 6383,
     "woodLoose": 0,
     "thickestLoose": 0,
-    "shootsDrawn": 21367,
+    "shootsDrawn": 50020,
     "shootsLoose": 0,
     "worstGap": 0
    },
@@ -7457,7 +7262,7 @@
     "woodDrawn": 4804,
     "woodLoose": 0,
     "thickestLoose": 0,
-    "shootsDrawn": 14273,
+    "shootsDrawn": 50020,
     "shootsLoose": 0,
     "worstGap": 0
    },
@@ -7467,7 +7272,7 @@
     "woodDrawn": 3587,
     "woodLoose": 0,
     "thickestLoose": 0,
-    "shootsDrawn": 14273,
+    "shootsDrawn": 50020,
     "shootsLoose": 0,
     "worstGap": 0
    },
@@ -7477,7 +7282,7 @@
     "woodDrawn": 2588,
     "woodLoose": 0,
     "thickestLoose": 0,
-    "shootsDrawn": 14273,
+    "shootsDrawn": 50020,
     "shootsLoose": 0,
     "worstGap": 0
    },
@@ -7487,7 +7292,7 @@
     "woodDrawn": 1718,
     "woodLoose": 0,
     "thickestLoose": 0,
-    "shootsDrawn": 14273,
+    "shootsDrawn": 50020,
     "shootsLoose": 0,
     "worstGap": 0
    },
@@ -7597,7 +7402,7 @@
     "woodDrawn": 24367,
     "woodLoose": 0,
     "thickestLoose": 0,
-    "shootsDrawn": 46520,
+    "shootsDrawn": 53589,
     "shootsLoose": 0,
     "worstGap": 0
    },
@@ -7607,7 +7412,7 @@
     "woodDrawn": 20770,
     "woodLoose": 0,
     "thickestLoose": 0,
-    "shootsDrawn": 46520,
+    "shootsDrawn": 53589,
     "shootsLoose": 0,
     "worstGap": 0
    },
@@ -7617,7 +7422,7 @@
     "woodDrawn": 19520,
     "woodLoose": 0,
     "thickestLoose": 0,
-    "shootsDrawn": 46520,
+    "shootsDrawn": 53589,
     "shootsLoose": 0,
     "worstGap": 0
    },
@@ -7627,7 +7432,7 @@
     "woodDrawn": 18019,
     "woodLoose": 0,
     "thickestLoose": 0,
-    "shootsDrawn": 46520,
+    "shootsDrawn": 53589,
     "shootsLoose": 0,
     "worstGap": 0
    },
@@ -7637,7 +7442,7 @@
     "woodDrawn": 16546,
     "woodLoose": 0,
     "thickestLoose": 0,
-    "shootsDrawn": 46520,
+    "shootsDrawn": 53589,
     "shootsLoose": 0,
     "worstGap": 0
    },
@@ -7647,7 +7452,7 @@
     "woodDrawn": 14477,
     "woodLoose": 0,
     "thickestLoose": 0,
-    "shootsDrawn": 23213,
+    "shootsDrawn": 53589,
     "shootsLoose": 0,
     "worstGap": 0
    },
@@ -7657,7 +7462,7 @@
     "woodDrawn": 12487,
     "woodLoose": 0,
     "thickestLoose": 0,
-    "shootsDrawn": 23213,
+    "shootsDrawn": 53589,
     "shootsLoose": 0,
     "worstGap": 0
    },
@@ -7667,7 +7472,7 @@
     "woodDrawn": 9810,
     "woodLoose": 0,
     "thickestLoose": 0,
-    "shootsDrawn": 23213,
+    "shootsDrawn": 53589,
     "shootsLoose": 0,
     "worstGap": 0
    },
@@ -7677,7 +7482,7 @@
     "woodDrawn": 7672,
     "woodLoose": 0,
     "thickestLoose": 0,
-    "shootsDrawn": 23213,
+    "shootsDrawn": 53589,
     "shootsLoose": 0,
     "worstGap": 0
    },
@@ -7687,7 +7492,7 @@
     "woodDrawn": 5685,
     "woodLoose": 0,
     "thickestLoose": 0,
-    "shootsDrawn": 16078,
+    "shootsDrawn": 53589,
     "shootsLoose": 0,
     "worstGap": 0
    },
@@ -7697,7 +7502,7 @@
     "woodDrawn": 3807,
     "woodLoose": 0,
     "thickestLoose": 0,
-    "shootsDrawn": 16078,
+    "shootsDrawn": 53589,
     "shootsLoose": 0,
     "worstGap": 0
    },
@@ -7707,7 +7512,7 @@
     "woodDrawn": 2615,
     "woodLoose": 0,
     "thickestLoose": 0,
-    "shootsDrawn": 16078,
+    "shootsDrawn": 53589,
     "shootsLoose": 0,
     "worstGap": 0
    },
@@ -7717,7 +7522,7 @@
     "woodDrawn": 1719,
     "woodLoose": 0,
     "thickestLoose": 0,
-    "shootsDrawn": 16078,
+    "shootsDrawn": 53589,
     "shootsLoose": 0,
     "worstGap": 0
    },
@@ -7837,7 +7642,7 @@
     "woodDrawn": 20485,
     "woodLoose": 0,
     "thickestLoose": 0,
-    "shootsDrawn": 48474,
+    "shootsDrawn": 55685,
     "shootsLoose": 0,
     "worstGap": 0
    },
@@ -7847,7 +7652,7 @@
     "woodDrawn": 18910,
     "woodLoose": 0,
     "thickestLoose": 0,
-    "shootsDrawn": 48474,
+    "shootsDrawn": 55685,
     "shootsLoose": 0,
     "worstGap": 0
    },
@@ -7857,7 +7662,7 @@
     "woodDrawn": 17259,
     "woodLoose": 0,
     "thickestLoose": 0,
-    "shootsDrawn": 48474,
+    "shootsDrawn": 55685,
     "shootsLoose": 0,
     "worstGap": 0
    },
@@ -7867,7 +7672,7 @@
     "woodDrawn": 15084,
     "woodLoose": 0,
     "thickestLoose": 0,
-    "shootsDrawn": 48474,
+    "shootsDrawn": 55685,
     "shootsLoose": 0,
     "worstGap": 0
    },
@@ -7877,7 +7682,7 @@
     "woodDrawn": 12960,
     "woodLoose": 0,
     "thickestLoose": 0,
-    "shootsDrawn": 48474,
+    "shootsDrawn": 55685,
     "shootsLoose": 0,
     "worstGap": 0
    },
@@ -7887,7 +7692,7 @@
     "woodDrawn": 10946,
     "woodLoose": 0,
     "thickestLoose": 0,
-    "shootsDrawn": 23847,
+    "shootsDrawn": 55685,
     "shootsLoose": 0,
     "worstGap": 0
    },
@@ -7897,7 +7702,7 @@
     "woodDrawn": 8830,
     "woodLoose": 0,
     "thickestLoose": 0,
-    "shootsDrawn": 23847,
+    "shootsDrawn": 55685,
     "shootsLoose": 0,
     "worstGap": 0
    },
@@ -7907,7 +7712,7 @@
     "woodDrawn": 7050,
     "woodLoose": 0,
     "thickestLoose": 0,
-    "shootsDrawn": 23847,
+    "shootsDrawn": 55685,
     "shootsLoose": 0,
     "worstGap": 0
    },
@@ -7917,7 +7722,7 @@
     "woodDrawn": 5342,
     "woodLoose": 0,
     "thickestLoose": 0,
-    "shootsDrawn": 15879,
+    "shootsDrawn": 55685,
     "shootsLoose": 0,
     "worstGap": 0
    },
@@ -7927,7 +7732,7 @@
     "woodDrawn": 3549,
     "woodLoose": 0,
     "thickestLoose": 0,
-    "shootsDrawn": 15879,
+    "shootsDrawn": 55685,
     "shootsLoose": 0,
     "worstGap": 0
    },
@@ -7937,7 +7742,7 @@
     "woodDrawn": 2377,
     "woodLoose": 0,
     "thickestLoose": 0,
-    "shootsDrawn": 15879,
+    "shootsDrawn": 55685,
     "shootsLoose": 0,
     "worstGap": 0
    },
@@ -7947,7 +7752,7 @@
     "woodDrawn": 1595,
     "woodLoose": 0,
     "thickestLoose": 0,
-    "shootsDrawn": 15879,
+    "shootsDrawn": 55685,
     "shootsLoose": 0,
     "worstGap": 0
    }
@@ -8332,28 +8137,28 @@
     "seed": 1847,
     "class": "litter-twigs",
     "level": 1,
-    "px": 34.9,
-    "start": 30,
+    "px": 1,
+    "start": 18.8,
     "grow": 1,
     "dropped": 1,
     "ends": true,
     "repaid": false,
-    "droppedPx": 35.8,
-    "fadeMetres": 3.8,
-    "fadeSeconds": 0.69,
+    "droppedPx": 1,
+    "fadeMetres": 2.4,
+    "fadeSeconds": 0.43,
     "swaps": false
    },
    {
     "seed": 1847,
     "class": "litter-roots",
     "level": 1,
-    "px": 38.6,
-    "start": 38,
+    "px": 1,
+    "start": 37.7,
     "grow": 1,
     "dropped": 1,
     "ends": true,
     "repaid": false,
-    "droppedPx": 46.8,
+    "droppedPx": 1.2,
     "fadeMetres": 4.7,
     "fadeSeconds": 0.87,
     "swaps": false
@@ -8362,15 +8167,15 @@
     "seed": 1847,
     "class": "litter-stones",
     "level": 1,
-    "px": 4.8,
-    "start": 30,
+    "px": 1.5,
+    "start": 96.1,
     "grow": 1,
     "dropped": 1,
     "ends": true,
     "repaid": false,
-    "droppedPx": 6.1,
-    "fadeMetres": 3.8,
-    "fadeSeconds": 0.69,
+    "droppedPx": 1.9,
+    "fadeMetres": 12,
+    "fadeSeconds": 2.21,
     "swaps": false
    },
    {
@@ -8470,10 +8275,10 @@
     "px": 58.6,
     "start": 16,
     "grow": 1.2,
-    "dropped": 0.17,
+    "dropped": 0,
     "ends": false,
     "repaid": true,
-    "droppedPx": 80.3,
+    "droppedPx": 0,
     "fadeMetres": 2,
     "fadeSeconds": 0.37,
     "swaps": true
@@ -8482,46 +8287,76 @@
     "seed": 1847,
     "class": "shoots",
     "level": 3,
-    "px": 32.3,
-    "start": 29.1,
+    "px": 45,
+    "start": 20.9,
     "grow": 1.35,
     "dropped": 0,
     "ends": false,
     "repaid": true,
     "droppedPx": 0,
-    "fadeMetres": 3.6,
-    "fadeSeconds": 0.67,
+    "fadeMetres": 2.6,
+    "fadeSeconds": 0.48,
     "swaps": true
    },
    {
     "seed": 1847,
     "class": "shoots",
     "level": 4,
-    "px": 19.5,
-    "start": 48.2,
-    "grow": 1.91,
-    "dropped": 0.49,
+    "px": 30,
+    "start": 31.3,
+    "grow": 1.35,
+    "dropped": 0,
     "ends": false,
     "repaid": true,
-    "droppedPx": 23.3,
-    "fadeMetres": 6,
-    "fadeSeconds": 1.11,
+    "droppedPx": 0,
+    "fadeMetres": 3.9,
+    "fadeSeconds": 0.72,
     "swaps": true
    },
    {
     "seed": 1847,
     "class": "shoots",
     "level": 5,
-    "px": 9.4,
-    "start": 100,
-    "grow": 3.29,
-    "dropped": 0.33,
+    "px": 16,
+    "start": 58.7,
+    "grow": 1.9,
+    "dropped": 0,
     "ends": false,
     "repaid": true,
-    "droppedPx": 11.4,
-    "fadeMetres": 12.5,
-    "fadeSeconds": 2.3,
+    "droppedPx": 0,
+    "fadeMetres": 7.3,
+    "fadeSeconds": 1.35,
     "swaps": true
+   },
+   {
+    "seed": 1847,
+    "class": "shoots",
+    "level": 6,
+    "px": 3.5,
+    "start": 268.5,
+    "grow": 2.91,
+    "dropped": 0.57,
+    "ends": false,
+    "repaid": true,
+    "droppedPx": 4.4,
+    "fadeMetres": 33.6,
+    "fadeSeconds": 6.17,
+    "swaps": false
+   },
+   {
+    "seed": 1847,
+    "class": "shoots",
+    "level": 7,
+    "px": 1.8,
+    "start": 537.1,
+    "grow": 4.12,
+    "dropped": 0.51,
+    "ends": false,
+    "repaid": true,
+    "droppedPx": 2.1,
+    "fadeMetres": 67.1,
+    "fadeSeconds": 12.34,
+    "swaps": false
    },
    {
     "seed": 1847,
@@ -8530,10 +8365,10 @@
     "px": 4.2,
     "start": 26.6,
     "grow": 1,
-    "dropped": 0.9,
+    "dropped": 0,
     "ends": false,
-    "repaid": false,
-    "droppedPx": 4.2,
+    "repaid": true,
+    "droppedPx": 0,
     "fadeMetres": 3.3,
     "fadeSeconds": 0.61,
     "swaps": true
@@ -8542,30 +8377,15 @@
     "seed": 1847,
     "class": "blades",
     "level": 2,
-    "px": 1.9,
-    "start": 58.8,
+    "px": 1.5,
+    "start": 74.5,
     "grow": 1,
-    "dropped": 0.29,
-    "ends": false,
+    "dropped": 1,
+    "ends": true,
     "repaid": false,
-    "droppedPx": 1.9,
-    "fadeMetres": 7.4,
-    "fadeSeconds": 1.35,
-    "swaps": true
-   },
-   {
-    "seed": 1847,
-    "class": "blades",
-    "level": 3,
-    "px": 1.2,
-    "start": 93.1,
-    "grow": 1,
-    "dropped": 0.81,
-    "ends": false,
-    "repaid": false,
-    "droppedPx": 1.2,
-    "fadeMetres": 11.6,
-    "fadeSeconds": 2.14,
+    "droppedPx": 1.5,
+    "fadeMetres": 9.3,
+    "fadeSeconds": 1.71,
     "swaps": true
    },
    {
@@ -8602,30 +8422,30 @@
     "seed": 1847,
     "class": "turf",
     "level": 3,
-    "px": 55.6,
-    "start": 42,
-    "grow": 1.3,
-    "dropped": 0.75,
+    "px": 50,
+    "start": 46.7,
+    "grow": 1.2,
+    "dropped": 0,
     "ends": false,
-    "repaid": false,
-    "droppedPx": 69.6,
-    "fadeMetres": 5.2,
-    "fadeSeconds": 0.96,
+    "repaid": true,
+    "droppedPx": 0,
+    "fadeMetres": 5.8,
+    "fadeSeconds": 1.07,
     "swaps": true
    },
    {
     "seed": 1847,
     "class": "turf",
     "level": 4,
-    "px": 31.1,
-    "start": 75,
+    "px": 1.5,
+    "start": 1555.6,
     "grow": 1,
     "dropped": 1,
     "ends": true,
     "repaid": false,
-    "droppedPx": 43.5,
-    "fadeMetres": 9.4,
-    "fadeSeconds": 1.72,
+    "droppedPx": 2,
+    "fadeMetres": 194.5,
+    "fadeSeconds": 35.75,
     "swaps": true
    },
    {
@@ -8647,15 +8467,15 @@
     "seed": 1847,
     "class": "reeds",
     "level": 2,
-    "px": 26.5,
-    "start": 89.9,
+    "px": 1.5,
+    "start": 1588.9,
     "grow": 1,
     "dropped": 1,
     "ends": true,
     "repaid": false,
-    "droppedPx": 27.7,
-    "fadeMetres": 11.2,
-    "fadeSeconds": 2.07,
+    "droppedPx": 1.6,
+    "fadeMetres": 198.6,
+    "fadeSeconds": 36.51,
     "swaps": true
    },
    {
@@ -8680,10 +8500,10 @@
     "px": 26.5,
     "start": 49.9,
     "grow": 1,
-    "dropped": 0.37,
+    "dropped": 0,
     "ends": false,
-    "repaid": false,
-    "droppedPx": 26.5,
+    "repaid": true,
+    "droppedPx": 0,
     "fadeMetres": 6.2,
     "fadeSeconds": 1.15,
     "swaps": true
@@ -8695,12 +8515,27 @@
     "px": 14,
     "start": 94.5,
     "grow": 1,
-    "dropped": 0.88,
+    "dropped": 0,
     "ends": false,
-    "repaid": false,
-    "droppedPx": 14,
+    "repaid": true,
+    "droppedPx": 0,
     "fadeMetres": 11.8,
     "fadeSeconds": 2.17,
+    "swaps": true
+   },
+   {
+    "seed": 1847,
+    "class": "fronds",
+    "level": 4,
+    "px": 1.5,
+    "start": 882.1,
+    "grow": 1,
+    "dropped": 1,
+    "ends": true,
+    "repaid": false,
+    "droppedPx": 1.5,
+    "fadeMetres": 110.3,
+    "fadeSeconds": 20.27,
     "swaps": true
    },
    {
@@ -8737,16 +8572,16 @@
     "seed": 1847,
     "class": "needles",
     "level": 3,
-    "px": 7.4,
-    "start": 60.2,
-    "grow": 1.5,
+    "px": 3.5,
+    "start": 127.4,
+    "grow": 1.84,
     "dropped": 0.53,
     "ends": false,
-    "repaid": false,
-    "droppedPx": 8,
-    "fadeMetres": 7.5,
-    "fadeSeconds": 1.38,
-    "swaps": true
+    "repaid": true,
+    "droppedPx": 3.8,
+    "fadeMetres": 15.9,
+    "fadeSeconds": 2.93,
+    "swaps": false
    },
    {
     "seed": 1847,
@@ -8797,30 +8632,15 @@
     "seed": 1847,
     "class": "shrubs",
     "level": 4,
-    "px": 65.4,
-    "start": 45,
-    "grow": 1,
-    "dropped": 0.05,
-    "ends": false,
-    "repaid": true,
-    "droppedPx": 26.7,
-    "fadeMetres": 5.6,
-    "fadeSeconds": 1.03,
-    "swaps": true
-   },
-   {
-    "seed": 1847,
-    "class": "shrubs",
-    "level": 5,
-    "px": 39.2,
-    "start": 75.1,
+    "px": 1.5,
+    "start": 1962.4,
     "grow": 1,
     "dropped": 1,
     "ends": true,
     "repaid": false,
-    "droppedPx": 49.1,
-    "fadeMetres": 9.4,
-    "fadeSeconds": 1.73,
+    "droppedPx": 1.9,
+    "fadeMetres": 245.3,
+    "fadeSeconds": 45.09,
     "swaps": true
    },
    {
@@ -8842,46 +8662,61 @@
     "seed": 1847,
     "class": "succulents",
     "level": 2,
-    "px": 22,
-    "start": 75,
+    "px": 1.5,
+    "start": 1099.3,
     "grow": 1,
-    "dropped": 0.27,
-    "ends": false,
+    "dropped": 1,
+    "ends": true,
     "repaid": false,
-    "droppedPx": 9.5,
-    "fadeMetres": 9.4,
-    "fadeSeconds": 1.72,
+    "droppedPx": 1.7,
+    "fadeMetres": 137.4,
+    "fadeSeconds": 25.26,
     "swaps": true
    },
    {
     "seed": 1847,
     "class": "daisy",
     "level": 1,
-    "px": 6.6,
-    "start": 22,
-    "grow": 1.41,
-    "dropped": 0.5,
+    "px": 12,
+    "start": 12.1,
+    "grow": 1,
+    "dropped": 0,
     "ends": false,
     "repaid": true,
-    "droppedPx": 6.7,
-    "fadeMetres": 2.8,
-    "fadeSeconds": 0.51,
-    "swaps": false
+    "droppedPx": 0,
+    "fadeMetres": 1.5,
+    "fadeSeconds": 0.28,
+    "swaps": true
    },
    {
     "seed": 1847,
     "class": "daisy",
     "level": 2,
-    "px": 3.2,
-    "start": 45.4,
+    "px": 3.5,
+    "start": 41.5,
+    "grow": 1.41,
+    "dropped": 0.5,
+    "ends": false,
+    "repaid": true,
+    "droppedPx": 3.6,
+    "fadeMetres": 5.2,
+    "fadeSeconds": 0.95,
+    "swaps": false
+   },
+   {
+    "seed": 1847,
+    "class": "daisy",
+    "level": 3,
+    "px": 1.5,
+    "start": 96.9,
     "grow": 1,
     "dropped": 1,
     "ends": true,
     "repaid": false,
-    "droppedPx": 3.3,
-    "fadeMetres": 5.7,
-    "fadeSeconds": 1.04,
-    "swaps": false
+    "droppedPx": 1.5,
+    "fadeMetres": 12.1,
+    "fadeSeconds": 2.23,
+    "swaps": true
    },
    {
     "seed": 1847,
@@ -8902,15 +8737,15 @@
     "seed": 1847,
     "class": "protea",
     "level": 2,
-    "px": 4.7,
-    "start": 85.9,
+    "px": 1.5,
+    "start": 269.1,
     "grow": 1,
     "dropped": 1,
     "ends": true,
     "repaid": false,
-    "droppedPx": 5.1,
-    "fadeMetres": 10.7,
-    "fadeSeconds": 1.97,
+    "droppedPx": 1.6,
+    "fadeMetres": 33.6,
+    "fadeSeconds": 6.18,
     "swaps": true
    },
    {
@@ -8932,15 +8767,15 @@
     "seed": 1847,
     "class": "pincushion",
     "level": 2,
-    "px": 4.7,
-    "start": 84.6,
+    "px": 1.5,
+    "start": 265,
     "grow": 1,
     "dropped": 1,
     "ends": true,
     "repaid": false,
-    "droppedPx": 4.9,
-    "fadeMetres": 10.6,
-    "fadeSeconds": 1.94,
+    "droppedPx": 1.6,
+    "fadeMetres": 33.1,
+    "fadeSeconds": 6.09,
     "swaps": true
    },
    {
@@ -8962,45 +8797,30 @@
     "seed": 1847,
     "class": "spike",
     "level": 2,
-    "px": 9.1,
-    "start": 95.5,
+    "px": 1.5,
+    "start": 579.2,
     "grow": 1,
     "dropped": 1,
     "ends": true,
     "repaid": false,
-    "droppedPx": 9.4,
-    "fadeMetres": 11.9,
-    "fadeSeconds": 2.19,
+    "droppedPx": 1.5,
+    "fadeMetres": 72.4,
+    "fadeSeconds": 13.31,
     "swaps": true
    },
    {
     "seed": 1847,
     "class": "bell",
     "level": 1,
-    "px": 1.6,
-    "start": 22.4,
-    "grow": 1.41,
-    "dropped": 0.5,
-    "ends": false,
-    "repaid": true,
-    "droppedPx": 1.7,
-    "fadeMetres": 2.8,
-    "fadeSeconds": 0.52,
-    "swaps": false
-   },
-   {
-    "seed": 1847,
-    "class": "bell",
-    "level": 2,
-    "px": 0.8,
-    "start": 44.9,
+    "px": 1.5,
+    "start": 23.9,
     "grow": 1,
     "dropped": 1,
     "ends": true,
     "repaid": false,
-    "droppedPx": 0.8,
-    "fadeMetres": 5.6,
-    "fadeSeconds": 1.03,
+    "droppedPx": 1.6,
+    "fadeMetres": 3,
+    "fadeSeconds": 0.55,
     "swaps": false
    }
   ],
