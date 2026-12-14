@@ -151,9 +151,8 @@ export function createSeals(group, { seed, domes, cluster, light = false, blobs 
   const near = domes.filter((d) => Math.hypot(d.x - cluster.x, d.z - cluster.z) < 30);
   const surface = surfaceOf(near);
   // Water a seal swims in: out where the swimmers keep, and deep enough
-  // over the bed and any stone that its body (0.16 under the surface, a
-  // keel below that) clears it.
-  const swimmable = (x, z, level) => shoreDistance(x, z) < -1.5 && level - surface(x, z) > 0.35;
+  // over the bed and any stone that its body, riding low, clears it.
+  const swimmable = (x, z, level) => shoreDistance(x, z) < -1.5 && level - surface(x, z) > 0.6;
   // How far into swimmable water a point is (larger is deeper and further out).
   const seaway = (x, z, level) => level - surface(x, z) - Math.max(0, shoreDistance(x, z) + 1.5);
   // Their rock: of the outcrop's stones, the one with the most flat top
@@ -284,17 +283,30 @@ export function createSeals(group, { seed, domes, cluster, light = false, blobs 
       // At sea: the body's height against the waterline (x, m) and its rate
       // (v, m/s), on a spring toward the swimming depth; ballistic while a
       // porpoising arc is out of the water (arc).
-      sea: { x: -0.16, v: 0 },
+      sea: { x: 0, v: 0 },
+      // qa: QA-18. Afloat it rides low: about three quarters of its height
+      // under the surface (draft, m below the water of its origin, the
+      // belly), the head and the line of the back breaking it. It rolls
+      // under on its own clock (dive, next) and keeps its own way.
+      draft: 0,
+      dive: 0,
+      next: 4 + random() * 10,
+      pace: 0.85 + 0.3 * random(),
       arc: false,
       stuck: 0,
       heave: 0,
       slope: 0,
+      sliding: false,
       // On land: the height of what holds the body up, and how fast it is
       // coming down off a ledge (crawl).
       foot: 0,
       fall: 0,
     };
   });
+  for (const s of seals) {
+    s.draft = 0.31 * s.size;
+    s.sea.x = -s.draft;
+  }
   let clock = 0;
   let barkAt = -10;
   let atSea = 0;
@@ -342,6 +354,7 @@ export function createSeals(group, { seed, domes, cluster, light = false, blobs 
         if (s.state === "haul") {
           if (dc < FLEE + catSpeed * 0.6 || (catOnRock && dc < 7)) {
             s.state = "gallop";
+            s.sliding = false;
             s.target = s.spot.exit;
             if (clock - barkAt > 1) {
               barkAt = clock;
@@ -428,29 +441,37 @@ export function createSeals(group, { seed, domes, cluster, light = false, blobs 
           // At the edge it pivots to face the sea before it goes (its
           // heading is turned, never set: QA-04's 63° snap).
           const facing = Math.abs(wrap(s.spot.out - s.heading));
-          const aim = td < 0.2 ? s.spot.out : Math.atan2(tx, tz);
+          const aim = td < 0.2 && !s.sliding ? s.spot.out : Math.atan2(tx, tz);
           s.heading = turnToward(s.heading, aim, dt * 4);
-          s.speed += (1.3 * Math.min(1, td / 0.2 + 0.2) * (td < 0.2 ? 0 : 1) - s.speed) * Math.min(1, dt * 8);
+          s.speed += (1.3 * Math.min(1, td / 0.2 + 0.2) * (td < 0.2 && !s.sliding ? 0 : 1) - s.speed) * Math.min(1, dt * 8);
           crawl(s, s.x + Math.sin(s.heading) * s.speed * dt, s.z + Math.cos(s.heading) * s.speed * dt, 2, dt);
           s.gait += dt * 9;
           gaitAmp = 1;
           lift = 0.35 + Math.sin(s.gait) * 0.12;
           pitch = 0.2;
           s.y = s.foot + Math.max(0, Math.sin(s.gait)) * 0.06;
-          if (td < 0.2 && facing < 0.35) {
+          const level = levelAt(s.x, s.z);
+          if (s.sliding && (level - s.draft >= surface(s.x, s.z) - 0.02 || td < 0.2)) {
+            // Down the rock into the water: it swims on from the way it had.
+            s.sliding = false;
+            s.state = "swim";
+            s.wet = 1;
+            s.target = sea(s, 8 + random() * 6);
+            s.sea.x = s.y - level;
+            s.sea.v = -s.fall;
+            s.arc = false;
+            say("splash", s, dc, 0.7);
+            spray?.emit({ x: s.x, y: level + 0.1, z: s.z, count: light ? 6 : 12, vx: Math.sin(s.heading) * s.speed * 0.2, vy: 1.6, vz: Math.cos(s.heading) * s.speed * 0.2, spread: 1.1, size: 0.16, grow: 0.5, life: 0.9, fall: 0.85, drag: 0.6, opacity: 0.8 });
+          } else if (td < 0.2 && facing < 0.35 && !s.sliding && !clearLeap(s)) {
+            // A ledge under the way out: it goes down the rock instead.
+            s.sliding = true;
+            s.target = s.spot.water;
+          } else if (td < 0.2 && facing < 0.35 && !s.sliding) {
             // Off the edge, head first, the way it faces: a flight that
             // carries it out to the water it swims in.
             s.state = "leap";
             s.leapT = 0;
-            const out = s.spot.water;
-            const reach = Math.hypot(out.x - s.x, out.z - s.z);
-            const vy = 1.2;
-            const drop = s.y - (levelAt(out.x, out.z) - 0.1);
-            const flight = (vy + Math.sqrt(vy * vy + 19.6 * Math.max(0, drop))) / 9.8;
-            const v = Math.min(3, reach / Math.max(0.3, flight));
-            s.vx = Math.sin(s.heading) * v;
-            s.vz = Math.cos(s.heading) * v;
-            s.vy = vy;
+            launch(s);
           }
         } else if (s.state === "leap") {
           moved = true;
@@ -496,9 +517,11 @@ export function createSeals(group, { seed, domes, cluster, light = false, blobs 
               s.state = "climb-swim";
               s.target = s.spot.water;
             }
+            // Low in the water, the neck raised and the head up, watching
+            // the cat (not the chest-up pose of a seal on its rock).
             yaw = clamp(wrap(toCat - s.heading), -1.3, 1.3) * (dc < 25 ? 1 : 0);
-            lift = 0.75;
-            pitch = 0.3;
+            lift = 0.22;
+            pitch = 0.4;
             speed = 0.6;
           } else if (s.state === "play") {
             // Play: tricks in the surf, and a swimming cat is irresistible.
@@ -514,7 +537,8 @@ export function createSeals(group, { seed, domes, cluster, light = false, blobs 
               }
               speed = 1.1;
               yaw = clamp(wrap(toCat - s.heading), -1.3, 1.3);
-              lift = 0.8;
+              lift = 0.25;
+              pitch = 0.35;
             } else {
               if (s.trick === "circle") s.trick = "swim";
               if (s.trickTimer < 0) {
@@ -538,13 +562,15 @@ export function createSeals(group, { seed, domes, cluster, light = false, blobs 
                 s.sideRoll += (Math.round(s.sideRoll / (Math.PI * 2)) * Math.PI * 2 - s.sideRoll) * Math.min(1, dt * 3);
                 speed = s.trick === "porpoise" ? 2.2 : 0.8;
               }
-              lift = s.trick === "jughandle" ? lift : 0.5;
+              lift = s.trick === "jughandle" ? lift : 0.18;
+              if (s.trick !== "jughandle") pitch = 0.25;
             }
             roll = s.sideRoll;
           }
           if (s.state === "climb-swim") {
             speed = 0.8;
-            lift = 0.6;
+            lift = 0.18;
+            pitch = 0.3;
             const td = Math.hypot(s.target.x - s.x, s.target.z - s.z);
             // At its water, or held off it by a stone close by: it hauls
             // out from where it is (the climb finds its own way up).
@@ -559,12 +585,31 @@ export function createSeals(group, { seed, domes, cluster, light = false, blobs 
           }
           if (s.state !== "climb" && !moved) {
             moved = true;
+            // Each its own way: toward its target, kept apart from the
+            // others afloat (they bunched into one clump), at its own pace.
+            let ax = 0;
+            let az = 0;
+            for (const o of seals) {
+              if (o === s || !(o.state === "swim" || o.state === "play" || o.state === "climb-swim")) continue;
+              const ox = s.x - o.x;
+              const oz = s.z - o.z;
+              const d = Math.hypot(ox, oz);
+              if (d > 1e-3 && d < 4) {
+                const w = (4 - d) / 4;
+                ax += (ox / d) * w;
+                az += (oz / d) * w;
+              }
+            }
             if (s.target) {
               const tx = s.target.x - s.x;
               const tz = s.target.z - s.z;
-              s.heading = turnToward(s.heading, Math.atan2(tx, tz), dt * 1.6);
+              const td = Math.hypot(tx, tz) || 1;
+              s.heading = turnToward(s.heading, Math.atan2(tx / td + ax * 1.6, tz / td + az * 1.6), dt * 1.6);
             }
-            s.speed += (speed - s.speed) * Math.min(1, dt * 1.5);
+            s.speed += (speed * s.pace - s.speed) * Math.min(1, dt * 1.5);
+            // Swimming strokes: the fore flippers row, slowly.
+            s.gait += dt * (1.6 + 2.2 * s.speed);
+            gaitAmp = s.trick === "jughandle" && s.state === "play" ? 0 : 0.45;
             const nx = s.x + Math.sin(s.heading) * s.speed * dt;
             const nz = s.z + Math.cos(s.heading) * s.speed * dt;
             // Stay in water deep enough to swim, off the rocks (a seal
@@ -588,25 +633,35 @@ export function createSeals(group, { seed, domes, cluster, light = false, blobs 
             // Height: a spring toward swimming depth; ballistic while a
             // porpoising arc is out of the water. Launched only from depth,
             // so a change of trick never cuts an arc short.
-            if (s.state === "play" && s.trick === "porpoise" && !s.arc && Math.abs(s.sea.x + 0.16) < 0.06 && s.sea.v > -0.3) {
+            if (s.state === "play" && s.trick === "porpoise" && !s.arc && Math.abs(s.sea.x + s.draft) < 0.08 && s.sea.v > -0.3) {
               s.arc = true;
-              s.sea.v = 3;
+              s.sea.v = 3.6;
             }
+            // Now and then it rolls under for a few seconds and comes up
+            // again (not while playing on its back or in the air).
+            s.next -= dt;
+            if (s.next < 0 && !s.arc && !(s.state === "play" && s.trick !== "swim")) {
+              s.dive = 1.5 + random() * 2;
+              s.next = 7 + random() * 10;
+            }
+            s.dive -= dt;
+            const depth = s.dive > 0 ? -s.draft - 0.55 * s.size : -s.draft + 0.03 * s.size * Math.sin(clock * 1.3 + s.breath);
             if (s.arc) {
               s.sea.v -= 9.8 * dt;
               s.sea.x += s.sea.v * dt;
-              if (s.sea.v < 0 && s.sea.x < -0.16) {
+              if (s.sea.v < 0 && s.sea.x < -s.draft) {
                 s.arc = false;
                 say("splash", s, dc, 0.35);
               }
-            } else spring(s.sea, -0.16, 3.5, dt);
+            } else spring(s.sea, depth, s.dive > 0 ? 2.2 : 3.5, dt);
             // Never down through the bed or a ledge on a plunge: the
             // shallows brake it over the last quarter metre.
             const bed = surface(s.x, s.z) + 0.1 - level;
             const room = s.sea.x - bed;
             if (s.sea.v < 0 && room < 0.25) s.sea.v *= Math.exp(-dt * 30 * (1 - Math.max(0, room) / 0.25));
+            // (A step in the bed under it lifts it over a few frames.)
             if (s.sea.x < bed) {
-              s.sea.x = bed;
+              s.sea.x = Math.min(bed, s.sea.x + 1.5 * dt);
               s.sea.v = Math.max(0, s.sea.v);
             }
             s.pitchTarget = clamp(-s.sea.v * 0.22, -0.7, 0.7);
@@ -627,7 +682,7 @@ export function createSeals(group, { seed, domes, cluster, light = false, blobs 
           const tz = e.z - s.z;
           const td = Math.hypot(tx, tz);
           const level = levelAt(s.x, s.z);
-          const afloat = level - 0.16 > surface(s.x, s.z) - 0.02;
+          const afloat = level - s.draft > surface(s.x, s.z) - 0.02;
           const lunge = afloat ? 1 : Math.max(0, Math.sin(s.heave)) ** 1.5;
           s.heading = turnToward(s.heading, Math.atan2(tx, tz), dt * 2);
           s.speed += ((afloat ? 0.7 : 1.5 * lunge) - s.speed) * Math.min(1, dt * 10);
@@ -728,7 +783,7 @@ export function createSeals(group, { seed, domes, cluster, light = false, blobs 
   // under it, 0.7 m up or down a ledge in a frame). Returns true while it
   // is rising.
   function crawl(s, nx, nz, rise, dt) {
-    const support = Math.max(surface(nx, nz) - 0.02, levelAt(nx, nz) - 0.16);
+    const support = Math.max(surface(nx, nz) - 0.02, levelAt(nx, nz) - s.draft);
     if (support > s.foot + 0.01) {
       s.foot = Math.min(support, s.foot + rise * dt);
       s.fall = 0;
@@ -742,8 +797,36 @@ export function createSeals(group, { seed, domes, cluster, light = false, blobs 
     s.z = nz;
     return false;
   }
+  // A leap off the edge toward its water: velocity along its heading.
+  function launch(s) {
+    const out = s.spot.water;
+    const reach = Math.hypot(out.x - s.x, out.z - s.z);
+    const vy = 1.2;
+    const drop = s.y - (levelAt(out.x, out.z) - 0.1);
+    const flight = (vy + Math.sqrt(vy * vy + 19.6 * Math.max(0, drop))) / 9.8;
+    const v = Math.min(3, reach / Math.max(0.3, flight));
+    s.vx = Math.sin(s.heading) * v;
+    s.vz = Math.cos(s.heading) * v;
+    s.vy = vy;
+  }
+  // Whether that leap clears the rock all the way down into the water (a
+  // ledge under it would stop it dead): once per leap, a few dozen samples.
+  function clearLeap(s) {
+    launch(s);
+    let x = s.x, y = s.y, z = s.z, vy = s.vy;
+    for (let k = 0; k < 60; k++) {
+      const h = 1 / 30;
+      vy -= 9.8 * h;
+      x += s.vx * h;
+      z += s.vz * h;
+      y += vy * h;
+      if (y < levelAt(x, z) - 0.1) return true;
+      if (y < surface(x, z) - 0.02) return false;
+    }
+    return false;
+  }
   function sea(s, out) {
-    return islandPoint(rockTheta + (random() - 0.5) * 0.3, -out);
+    return islandPoint(rockTheta + (random() - 0.5) * 0.5, -out);
   }
   function playSpot() {
     return islandPoint(rockTheta + (random() - 0.5) * 0.35, -(3.5 + random() * 9));
