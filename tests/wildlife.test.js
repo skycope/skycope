@@ -199,12 +199,59 @@ test("the dolphin pod submits only surfacing members with smooth outward normals
   fauna.dispose();
 });
 
-test("a nearby boat moves the colony away from the slipway at world creation", () => {
-  const { wild } = world();
-  const boatPlace = wild.penguins.centre;
-  const other = createWildlife(new THREE.Group(), 1847, { obstacles: forest.obstacles, boatPlace });
-  for (const bird of other.penguins.birds) assert.ok(Math.hypot(bird.x - boatPlace.x, bird.z - boatPlace.z) > 4);
+test("a boat beside the colony keeps the colony: only the launch corridor is given up", async () => {
+  const { createLaunch } = await import("../src/boat-launch.js");
+  const { wild, pose } = world();
+  const { centre } = wild.penguins;
+  // The boat lies in the middle of the colony (an 18 m exclusion round it
+  // once moved every bird 30–40 m down the shore: seeds 889 and 755).
+  const other = createWildlife(new THREE.Group(), 1847, { obstacles: forest.obstacles, boatPlace: centre });
+  assert.equal(other.penguins.birds.length, wild.penguins.birds.length);
+  assert.ok(Math.hypot(other.penguins.centre.x - centre.x, other.penguins.centre.z - centre.z) < 0.01, "the colony stays on its beach");
+  const slipway = createLaunch({ landmark: { ...centre, facing: 0 }, to: { x: centre.x, z: centre.z + 8 }, bed: () => 0, water: () => -Infinity });
+  const inside = other.penguins.birds.filter((b) => slipway.clearance(b.home.x, b.home.z) < 0).length;
+  assert.ok(inside > 0, "some nests lie in the corridor");
+  pose.x = centre.x + 40;
+  pose.z = centre.z;
+  other.update({ dt: 1 / 30, time: 0, night: 0, wind: [3, 1], pose, water, slipway });
+  for (const b of other.penguins.birds) {
+    assert.ok(slipway.clearance(b.home.x, b.home.z) >= 0.9, `nest ${b.i} left in the corridor`);
+    assert.ok(slipway.clearance(b.x, b.z) >= 0.35, `bird ${b.i} left in the corridor`);
+    // Moved no further than the corridor is wide.
+    assert.ok(Math.hypot(b.home.x - centre.x, b.home.z - centre.z) < 12, `nest ${b.i} still by the boat`);
+  }
   other.dispose();
+  wild.dispose();
+});
+
+test("birds see a moving hull coming, step out of its way and come home", () => {
+  const { wild, pose } = world();
+  const { centre, birds } = wild.penguins;
+  pose.x = centre.x + 40;
+  pose.z = centre.z;
+  // A hull driven through the middle of the colony at a slide's pace, then gone.
+  const hull = { x: 0, z: 0, heading: 0, vx: 0, vz: 1.2 };
+  const gapTo = (b) => {
+    const u = Math.abs(b.z - hull.z) - 2.3, v = Math.abs(b.x - hull.x) - 0.78;
+    return Math.hypot(Math.max(u, 0), Math.max(v, 0)) + Math.min(0, Math.max(u, v)) - 0.17 * b.size;
+  };
+  let worst = Infinity, stepped = 0;
+  for (let i = 0; i < 30 * 14; i++) {
+    hull.x = centre.x;
+    hull.z = centre.z - 9 + (i / 30) * 1.2;
+    wild.update({ dt: 1 / 30, time: i / 30, night: 0, wind: [3, 1], pose, water, hull });
+    for (const b of birds) worst = Math.min(worst, gapTo(b));
+    if (i === 30 * 8) stepped = birds.filter((b) => b.mode === "away").length;
+  }
+  assert.ok(stepped > 0, "birds in its path walked aside");
+  assert.ok(worst > 0, `a bird was run through by ${(-worst).toFixed(2)} m`);
+  for (let i = 0; i < 30 * 40; i++) wild.update({ dt: 1 / 30, time: 14 + i / 30, night: 0, wind: [3, 1], pose, water, hull: null });
+  // (Some will have gone to sea on an outing of their own by now.)
+  for (const b of birds) {
+    assert.ok(b.mode !== "away" && b.mode !== "flee", `bird ${b.i} never came back (${b.mode})`);
+    if (b.mode === "colony") assert.ok(Math.hypot(b.x - b.home.x, b.z - b.home.z) < 1, `bird ${b.i} is not home`);
+  }
+  assert.ok(birds.filter((b) => b.mode === "colony").length >= birds.length / 2);
   wild.dispose();
 });
 

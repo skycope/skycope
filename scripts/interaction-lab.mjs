@@ -50,6 +50,10 @@ function run(seed) {
   const arms = [control, current].map(wild => ({
     wild, lane: Infinity, launching: Infinity, afloat: Infinity,
     birds: wild.penguins.birds.length,
+    // How far the colony lives from the boat, and how many birds are within
+    // 15 m of it when the run ends (the beach must keep its animals).
+    colony: Math.hypot(wild.penguins.centre.x - landmark.x, wild.penguins.centre.z - landmark.z),
+    near: 0,
   }));
   for (let i = 0; i < 18 * hz; i++) {
     const time = i / hz;
@@ -60,7 +64,7 @@ function run(seed) {
     if (r.afloat) float ??= time;
     for (const arm of arms) {
       const slipway = arm.wild === current && !r.afloat ? r.launcher : null;
-      arm.wild.update({ dt: 1 / hz, time, wind, night: 0, pose: cat, water: walker.water, eye: camera, slipway });
+      arm.wild.update({ dt: 1 / hz, time, wind, night: 0, pose: cat, water: walker.water, eye: camera, slipway, hull: arm.wild === current ? r.hull : null });
       for (const b of arm.wild.penguins.birds) {
         const radius = 0.17 * b.size;
         if (!r.afloat) arm.lane = Math.min(arm.lane, r.launcher.clearance(b.x, b.z) - radius);
@@ -78,6 +82,7 @@ function run(seed) {
     }
   }
   for (const arm of arms) {
+    arm.near = arm.wild.penguins.birds.filter(b => Math.hypot(b.x - landmark.x, b.z - landmark.z) < 15).length;
     arm.wild.dispose();
     delete arm.wild;
   }

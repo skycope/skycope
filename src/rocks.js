@@ -322,12 +322,24 @@ export function softMin(a, b, k = 9) {
 //    shadows on the water and boulders seen through it;
 //  - its true waterline, sliced from the mesh at sea level, as 16 radii
 //    around its centre, so lapping ripples and the foam collar hug the rock;
-// and a 2 m lookup grid of the (up to 8) rocks that can affect each cell.
+// and a 2 m lookup grid of every rock that can affect each cell: a table of
+// (first texel, count) per cell, then the lists themselves.
 export const SHORE_ROCK_FLOATS = 40;
 export const SHORE_GRID = { cells: 100, cell: 2, x0: ISLAND.x - 100, z0: ISLAND.z - 100 };
 export const SHORE_ROCK_MAX = 160;
 // Metres beyond a rock's outline where its ripples, foam and reflection can reach.
 const REACH = 3.2;
+// The most rocks one cell may list (rocks.wgsl walks the whole list). The
+// seed panel's densest cell holds far fewer; a cell over the limit keeps its
+// nearest, and tests/coastal.test.js fails so the limit is raised instead.
+export const SHORE_CELL_MAX = 48;
+// No rock has any weight further offshore than this (rocks.wgsl
+// ROCK_SUPPORT): the sea reads the grid only inside it. The gate stood at
+// 14 m while tall rocks' shadows and reflections reached 21 m, and were cut
+// along that contour.
+export const SHORE_SUPPORT = 22;
+// Rock indices per list texel: eight 16-bit halves of an RGBA32Uint texel.
+const LIST_PACK = 8;
 
 export function shoreRockData(rocks) {
   const geometries = Array.from({ length: ROCK_VARIANTS }, (_, v) => rockGeometry(6, v));
@@ -406,7 +418,16 @@ export function shoreRockData(rocks) {
     data.set([cx, cz, waterline, phase], base + 12);
     data.set(radii, base + 16);
     const height = Math.max(0, rock.position.y + rock.scale.y);
-    const r = Math.max(rock.scale.x, rock.scale.z) + Math.min(REACH + height * 2.2, 10);
+    // ...and never past SHORE_SUPPORT offshore, where the sea stops looking.
+    let r = Math.max(rock.scale.x, rock.scale.z) + Math.min(REACH + height * 2.2, 10);
+    const outside = (radius) => {
+      for (let k = 0; k < 32; k++) {
+        const a = (k / 32) * Math.PI * 2;
+        if (-shoreDistance(rock.position.x + Math.cos(a) * radius, rock.position.z + Math.sin(a) * radius) > SHORE_SUPPORT - 0.5) return true;
+      }
+      return false;
+    };
+    while (r > 4 && outside(r - 0.3)) r -= 0.25;
     // Long enough for a boulder's shadow in a low sun. The reach goes to the
     // shader too: shadows and reflections fade out
     // before it ends, or they would stop dead at the edge of a grid cell.
@@ -418,36 +439,67 @@ export function shoreRockData(rocks) {
     reach.push({ x: rock.position.x, z: rock.position.z, r });
   });
   for (const g of geometries) g.dispose();
-  // The grid: each cell lists the nearest 8 rocks whose reach overlaps it,
-  // as 16-bit (index + 1) pairs; 0 is empty.
+  // The grid. Rows 0..cells-1 hold each cell's (first list texel, count);
+  // the rows after hold the lists, eight 16-bit rock indices to a texel,
+  // each list starting on a texel. A cell lists EVERY rock with any weight
+  // somewhere in it, in index order: a rock's traced shadow and reflection
+  // fade to nothing `r` from its centre, its ripples and foam REACH from
+  // its waterline, and it is listed wherever either circle touches the
+  // cell. (The lists once kept only the nearest eight, so a ninth rock's
+  // shadow or collar stopped dead along a cell edge.)
   const { cells, cell, x0, z0 } = SHORE_GRID;
-  const grid = new Uint32Array(cells * cells * 4);
   const lists = new Map();
-  reach.forEach(({ x, z, r }, n) => {
-    const i0 = Math.max(0, Math.floor((x - r - x0) / cell));
-    const i1 = Math.min(cells - 1, Math.floor((x + r - x0) / cell));
-    const j0 = Math.max(0, Math.floor((z - r - z0) / cell));
-    const j1 = Math.min(cells - 1, Math.floor((z + r - z0) / cell));
+  let overfull = 0;
+  reach.forEach((circle, n) => {
+    const wx = data[n * SHORE_ROCK_FLOATS + 12], wz = data[n * SHORE_ROCK_FLOATS + 13];
+    const wr = data[n * SHORE_ROCK_FLOATS + 14] > 0 ? data[n * SHORE_ROCK_FLOATS + 14] + REACH : -1;
+    const lo = (c, r, o) => Math.max(0, Math.floor((c - r - o) / cell));
+    const hi = (c, r, o) => Math.min(cells - 1, Math.floor((c + r - o) / cell));
+    const i0 = Math.min(lo(circle.x, circle.r, x0), lo(wx, wr, x0)), i1 = Math.max(hi(circle.x, circle.r, x0), hi(wx, wr, x0));
+    const j0 = Math.min(lo(circle.z, circle.r, z0), lo(wz, wr, z0)), j1 = Math.max(hi(circle.z, circle.r, z0), hi(wz, wr, z0));
+    // Distance from a point to the nearest point of the cell.
+    const gap = (x, z, i, j) => Math.hypot(Math.max(x0 + i * cell - x, 0, x - (x0 + (i + 1) * cell)), Math.max(z0 + j * cell - z, 0, z - (z0 + (j + 1) * cell)));
     for (let j = j0; j <= j1; j++)
       for (let i = i0; i <= i1; i++) {
-        // Distance from the rock to the nearest point of the cell.
-        const dx = Math.max(x0 + i * cell - x, 0, x - (x0 + (i + 1) * cell));
-        const dz = Math.max(z0 + j * cell - z, 0, z - (z0 + (j + 1) * cell));
-        const d = Math.hypot(dx, dz);
-        if (d > r) continue;
+        const d = gap(circle.x, circle.z, i, j);
+        if (d > circle.r && gap(wx, wz, i, j) > wr) continue;
         const key = j * cells + i;
         if (!lists.has(key)) lists.set(key, []);
-        lists.get(key).push([d - r, n]);
+        lists.get(key).push([d - circle.r, n]);
       }
   });
+  let texels = 0;
   for (const [key, list] of lists) {
-    list.sort((a, b) => a[0] - b[0]);
-    for (let s = 0; s < Math.min(8, list.length); s++) {
-      const word = key * 4 + (s >> 1);
-      grid[word] |= (list[s][1] + 1) << ((s & 1) * 16);
+    if (list.length > SHORE_CELL_MAX) {
+      overfull++;
+      list.sort((a, b) => a[0] - b[0]);
+      list.length = SHORE_CELL_MAX;
+      list.sort((a, b) => a[1] - b[1]);
     }
+    texels += Math.ceil(list.length / LIST_PACK);
   }
-  return { rocks: data, grid, count: selected.length };
+  const rows = cells + Math.max(1, Math.ceil(texels / cells));
+  const grid = new Uint32Array(cells * rows * 4);
+  let next = cells * cells;
+  for (const [key, list] of lists) {
+    grid[key * 4] = next;
+    grid[key * 4 + 1] = list.length;
+    list.forEach(([, n], s) => {
+      grid[(next + Math.floor(s / LIST_PACK)) * 4 + ((s % LIST_PACK) >> 1)] |= n << ((s & 1) * 16);
+    });
+    next += Math.ceil(list.length / LIST_PACK);
+  }
+  return { rocks: data, grid, gridSize: [cells, rows], count: selected.length, overfull };
+}
+
+// The rocks one grid cell lists, read back the way rocks.wgsl reads them.
+export function shoreCellRocks(shore, i, j) {
+  const { cells } = SHORE_GRID;
+  if (i < 0 || j < 0 || i >= cells || j >= cells) return [];
+  const key = (j * cells + i) * 4;
+  const start = shore.grid[key], count = shore.grid[key + 1];
+  return Array.from({ length: count }, (_, s) =>
+    (shore.grid[(start + Math.floor(s / LIST_PACK)) * 4 + ((s % LIST_PACK) >> 1)] >>> ((s & 1) * 16)) & 65535);
 }
 
 function fract(x) {
