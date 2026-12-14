@@ -5,7 +5,7 @@ import { spring } from "./walker.js";
 import { groundOf } from "./footing.js";
 import {
   sculpt, ellipsoid, capsule, animalMaterial, animalMesh, DEFORM_GLSL, placeInstance, formGeometry, herdBounds,
-  surfaceOf, domeHeight, wrap, clamp, smooth, turnToward, noise3, WORLD_SCALE,
+  surfaceOf, domeHeight, wrap, clamp, smooth, turnToward, noise3, WORLD_SCALE, waterMark,
 } from "./animal-forms.js";
 
 // African penguins, as at Boulders Beach: a small colony on the sand among
@@ -306,7 +306,7 @@ export function createPenguins(group, { seed, domes, cluster, light = false, blo
     entry,
     // slipway: the launch corridor, while the boat is ashore; hull: the boat
     // once it moves ({ x, z, heading, vx, vz }), launching or afloat.
-    update({ dt, time, night, pose, water, eye = null, slipway = null, hull = null }) {
+    update({ dt, time, night, pose, water, eye = null, slipway = null, hull = null, wake = null }) {
       lane = slipway;
       // The colony keeps its beach and gives the boat only its way down to
       // the water: a nest in the corridor moves just outside it, once.
@@ -723,7 +723,6 @@ export function createPenguins(group, { seed, domes, cluster, light = false, blo
             if (b.sea.v < 0 && b.sea.x < -draft) {
               b.arc = false;
               b.porpoise = 0;
-              say("splash", b, dc, 0.25);
             }
           } else spring(b.sea, -draft, 4, dt);
           // Over a shelving bed it is lifted, over a few frames.
@@ -758,6 +757,9 @@ export function createPenguins(group, { seed, domes, cluster, light = false, blo
         const back = Math.sin(b.pitch) * 0.28 * b.size;
         const bob = b.swim < 0.5 ? Math.abs(Math.cos(b.gait)) * 0.012 * b.gaitAmp : 0;
         placeInstance(mesh, b.i, b.x - Math.sin(b.heading) * back, y + bob, b.z - Math.cos(b.heading) * back, b.heading + yawWobble, b.pitch, roll, b.size * grow);
+        // The water: a wake swimming, rings and spray as it porpoises back in (heard on the same frame), a ring per footfall wading (animal-forms.js).
+        const splashed = waterMark(wake, b, { x: b.x, z: b.z, y: b.swim > 0.5 ? y : y + 0.28 * b.size, heading: b.heading, level, time, radius: 0.085 * b.size, length: 0.5 * b.size, bed: ground, standing: b.swim < 0.5, eye: eye ?? pose, spray, light });
+        if (splashed && b.swim > 0.5) say("splash", b, dc, Math.min(0.5, splashed));
         bounds.add(b.x - Math.sin(b.heading) * back, y + bob, b.z - Math.cos(b.heading) * back, 0.6 * b.size);
         attrs.pose.setXYZW(b.i, b.headYaw, b.headPitch, b.flipper, b.gait);
         attrs.pose2.setXYZW(b.i, b.gaitAmp * Math.min(1, b.speed / 0.2 + 0.3), b.beat, b.jitter ?? 0, 0);
