@@ -100,3 +100,14 @@ test('the interaction matrix was measured for every actor', () => {
   assert.match(cell('cat', 'surf').responds, /ripple/);
   assert.match(cell('cat', 'deep water').responds, /wake/);
 });
+
+// QA-01: the pool is water (place-kit stillWater): the cat wades, wets,
+// ripples it and is heard in it. QA-02: a swimming seal or whale lays a
+// wake (wake.js sources, animal-forms.js waterMark).
+test('the cat answers in the tide pool, and seals and the whale mark the sea', () => {
+  const cell = (actor, medium) => tables.matrix.find((r) => r.actor === actor && r.medium === medium);
+  for (const ch of ['ripple', 'wet', 'pose', 'sound']) assert.match(cell('cat', 'tide pool').responds, new RegExp(ch), `cat × tide pool: ${ch}`);
+  for (const medium of ['surf', 'deep water']) assert.match(cell('seals', medium).responds, /wake/, `seals × ${medium}`);
+  assert.match(cell('whale', 'deep water').responds, /wake/);
+  assert.match(cell('whale', 'deep water').responds, /ripple/);
+});

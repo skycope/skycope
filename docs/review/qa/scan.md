@@ -1,6 +1,6 @@
 # QA scan
 
-Seeds 1847, 1, 42, 128, 755, 889, 2026. 66 distinct findings (14 severity 3, 32 severity 2), all severity 2 and 3 findings are in the register (tests/qa-known.js). Regenerate: `node scripts/qa-scan.mjs`.
+Seeds 1847, 1, 42, 128, 755, 889, 2026. 63 distinct findings (13 severity 3, 30 severity 2), 2 not in the known list. Regenerate: `node scripts/qa-scan.mjs`.
 
 ## Findings, worst first
 
@@ -8,7 +8,6 @@ Seeds 1847, 1, 42, 128, 755, 889, 2026. 66 distinct findings (14 severity 3, 32 
 |---|---|---|---|---|
 | 3 | grounding/shoots | 7/7 | QA-08 | 2007 of 88067 shoots instances touch neither ground, rock, wood at any vertex (worst 0.46 m clear) (seed 128 at 11.9, 10.8, 72.5) |
 | 3 | heading-snap/standing-gull | 7/7 @30,60,120Hz | QA-07 | standing-gull turned more than 50° in a single frame 61× at 60 Hz (first: -57° at t=5.68s) (seed 1847 at 25.5, 0.0, 7.6) |
-| 3 | interaction/cat × tide pool | 7/7 | QA-01 | cat in tide pool: nothing answers at all (no ripple, wake, spray, wetness or sound) |
 | 3 | parts/milkwood | 7/7 | QA-08 | milkwood: a 0.85 m part (4 piece(s), places-foliage) touches nothing: 25 cm from the rest, 7.94 m above the ground (seed 1847 at 26.9, 16.9, 78.3) |
 | 3 | teleport/seal | 7/7 @60,120Hz | QA-04 | seal jumped 1 m in one frame 4× at 60 Hz (first: instance 2 at t=95.23s, 139.6,-0.15,85.5 → 138.7,-0.01,85.9, 131 m from the eye) (seed 1847 at 138.7, -0.0, 85.9) |
 | 3 | camera-hitch/camera:past-trunks | 5/7 @60,120Hz | QA-03 | past-trunks @60 Hz: the lens jolted (over 54 m/s²) 6× (worst 1.58 m/s in one frame at t=4.55s, when the cat itself stepped 0.057 m) |
@@ -25,10 +24,6 @@ Seeds 1847, 1, 42, 128, 755, 889, 2026. 66 distinct findings (14 severity 3, 32 
 | 2 | interaction/penguins × shallows | 7/7 | QA-02 | penguins in shallows: nothing answers at all (no ripple, wake, spray, wetness or sound) |
 | 2 | interaction/penguins × surf | 7/7 | QA-02 | penguins in surf: answers with pose, wet but not wake, spray, sound (it leaves no mark on the water itself) |
 | 2 | interaction/penguins × wet sand | 7/7 | QA-02 | penguins in wet sand: nothing answers at all (no ripple, wake, spray, wetness or sound) |
-| 2 | interaction/seals × deep water | 7/7 | QA-02 | seals in deep water: answers with pose, wet, sound but not wake (it leaves no mark on the water itself) |
-| 2 | interaction/seals × shallows | 7/7 | QA-02 | seals in shallows: answers with pose, wet but not ripple, spray, sound (it leaves no mark on the water itself) |
-| 2 | interaction/seals × surf | 7/7 | QA-02 | seals in surf: answers with pose, wet, sound, spray but not wake (it leaves no mark on the water itself) |
-| 2 | interaction/whale × deep water | 7/7 | QA-02 | whale in deep water: answers with spray, sound, pose but not ripple (it leaves no mark on the water itself) |
 | 2 | jitter/penguin | 7/7 @30,60,120Hz | QA-05 | penguin heading trembles (reverses every frame at over 90°/s for 4+ frames) 27.5× a minute per animal at 60 Hz |
 | 2 | parts/boat | 7/7 | QA-09 | boat: a 0.20 m part (1 piece(s), places-limewash) touches nothing: 10 cm from the rest, 1.11 m above the ground (seed 1847 at 74.8, 2.4, 41.1) |
 | 2 | scale/oystercatcher | 7/7 | QA-07 | oystercatcher length is 0.35 m at life size (0.49 m drawn); a real African oystercatcher is 0.42–0.5 m |
@@ -37,7 +32,9 @@ Seeds 1847, 1, 42, 128, 755, 889, 2026. 66 distinct findings (14 severity 3, 32 
 | 2 | speed/standing-gull | 7/7 @60,120Hz | QA-07 | standing-gull reached 64.1 m/s at 60 Hz (instance 3 at t=283.9s, -8.8,1.13,39.29 → -8.81,0.06,39.31 in one frame); a real one tops out near 16.0 m/s (22.4 drawn) (seed 1847 at -8.8, 0.1, 39.3) |
 | 2 | speed/penguin | 6/7 @60,120Hz | QA-05 | penguin reached 13.4 m/s at 60 Hz (instance 9 at t=254.28s, -14.99,-0.44,30.85 → -15,-0.22,30.86 in one frame); a real one tops out near 6.0 m/s (8.4 drawn) (seed 1847 at -15.0, -0.2, 30.9) |
 | 2 | buried/oystercatcher | 5/7 @30,60,120Hz | QA-07 | oystercatcher was 3.05 m inside the ground or a rock (8.6% of frames): it walks through what the cat walks over (seed 1847 at 3.6, 0.1, 13.0) |
-| 2 | buried/seal | 3/7 @60Hz | QA-04 | seal was 2.06 m inside the ground or a rock (2.0% of frames): it walks through what the cat walks over (seed 1 at 136.8, -0.4, 95.1) |
+| 2 | interaction/seals × shallows | 5/7 | **NEW** | seals in shallows: answers with pose, wet but not ripple, spray, sound (it leaves no mark on the water itself) |
+| 2 | buried/seal | 2/7 @60Hz | QA-04 | seal was 3.20 m inside the ground or a rock (1.8% of frames): it walks through what the cat walks over (seed 42 at 66.5, -0.5, 21.7) |
+| 2 | interaction/seals × surf | 2/7 | **NEW** | seals in surf: answers with pose, wet but not wake, spray, sound (it leaves no mark on the water itself) |
 | 2 | buried/penguin | 1/7 @60Hz | QA-05 | penguin was 1.47 m inside the ground or a rock (7.2% of frames): it walks through what the cat walks over (seed 42 at -9.1, -0.1, 28.6) |
 | 2 | buried/standing-gull | 1/7 @120Hz | QA-07 | standing-gull was 2.03 m inside the ground or a rock (1.7% of frames): it walks through what the cat walks over (seed 1847 at -5.3, 0.2, 35.7) |
 | 2 | camera-hitch/camera:downhill-run | 1/7 @60Hz | QA-03 | downhill-run @60 Hz: the lens jolted (over 54 m/s²) 3× (worst 1.24 m/s in one frame at t=0.23s, when the cat itself stepped 0.029 m) |
@@ -53,7 +50,7 @@ Seeds 1847, 1, 42, 128, 755, 889, 2026. 66 distinct findings (14 severity 3, 32 
 | 2 | pop-in/succulents | 1/7 | QA-10 | succulents: 27% of instances are dropped at 75 m, where one is 13 px across (the largest 22 px): they fill in over 4 m (0.74 s at a run) as the cat approaches, on a screen-door dissolve |
 | 2 | pop-in/turf | 1/7 | QA-10 | turf: 75% of instances are dropped at 42 m, where one is 35 px across (the largest 57 px): they fill in over 4 m (0.74 s at a run) as the cat approaches, on a screen-door dissolve |
 | 1 | bulk/dolphin | 7/7 |  | dolphin body is 56.0 litres at life size; a real dusky / common dolphin weighs 70–150 kg: thin (0.89× the least it should displace) |
-| 1 | buried/crab | 7/7 @30,60,120Hz |  | crab was 3.92 m inside the ground or a rock (19.8% of frames): it walks through what the cat walks over (seed 1847 at 127.0, 0.5, 69.8) |
+| 1 | buried/crab | 7/7 @30,60,120Hz |  | crab was 3.92 m inside the ground or a rock (19.7% of frames): it walks through what the cat walks over (seed 1847 at 127.0, 0.5, 69.8) |
 | 1 | buried/flowers | 7/7 |  | 17 of 19109 flowers instances lie wholly under a walkable surface (deepest 0.16 m): swallowed by a rock or a landmark's tile (seed 1847 at 81.8, 0.0, 46.7) |
 | 1 | buried/ground-detail | 7/7 |  | 12 of 3730 ground-detail instances lie wholly under a walkable surface (deepest 13.08 m): swallowed by a rock or a landmark's tile (seed 1847 at 125.0, 0.0, 60.1) |
 | 1 | interaction/boat × surf | 7/7 |  | boat in surf: answers with wake, sound, pose but not spray |
@@ -65,13 +62,13 @@ Seeds 1847, 1, 42, 128, 755, 889, 2026. 66 distinct findings (14 severity 3, 32 
 | 1 | under-gap/lighthouse | 7/7 |  | lighthouse: 20% of its base outline (203 of 996 columns) hangs above the terrain, worst 0.44 m (a candidate: an overhang reads the same; look at the sheet) (seed 1847 at 121.6, 0.0, 54.5) |
 | 1 | under-gap/wreck | 7/7 |  | wreck: 27% of its base outline (236 of 873 columns) hangs above the terrain, worst 0.45 m (a candidate: an overhang reads the same; look at the sheet) (seed 1847 at -6.4, 0.0, 34.4) |
 | 1 | buried/needles | 6/7 |  | 3 of 7878 needles instances lie wholly under a walkable surface (deepest 0.11 m): swallowed by a rock or a landmark's tile (seed 1847 at 81.8, 0.0, 46.5) |
+| 1 | interaction/cat × wet sand | 5/7 |  | cat never met wet sand in the probe (not measured) |
 | 1 | buried/blades | 4/7 |  | 1 of 11047 blades instances lie wholly under a walkable surface (deepest 0.42 m): swallowed by a rock or a landmark's tile (seed 42 at 24.3, 0.0, 67.3) |
 | 1 | buried/succulents | 3/7 |  | 1 of 2869 succulents instances lie wholly under a walkable surface (deepest 0.02 m): swallowed by a rock or a landmark's tile (seed 42 at 64.7, 0.0, 118.3) |
-| 1 | interaction/cat × shallows | 3/7 |  | cat never met shallows in the probe (not measured) |
-| 1 | interaction/cat × wet sand | 3/7 |  | cat never met wet sand in the probe (not measured) |
 | 1 | speed/butterfly | 3/7 @60,120Hz |  | butterfly reached 26.7 m/s at 120 Hz (instance 9 at t=757.39s, 64.45,9.23,35.06 → 64.23,9.23,35.06 in one frame); a real one tops out near 5.0 m/s (7.0 drawn) (seed 1847 at 64.2, 9.2, 35.1) |
 | 1 | buried/turf | 2/7 |  | 2 of 12607 turf instances lie wholly under a walkable surface (deepest 1.02 m): swallowed by a rock or a landmark's tile (seed 1847 at 17.9, 0.0, 74.2) |
 | 1 | buried/shrubs | 1/7 |  | 1 of 6555 shrubs instances lie wholly under a walkable surface (deepest 0.04 m): swallowed by a rock or a landmark's tile (seed 128 at 76.1, 0.0, 115.0) |
+| 1 | interaction/cat × shallows | 1/7 |  | cat never met shallows in the probe (not measured) |
 
 ### Scale (seed 1847; the island is drawn 1.4× life)
 
@@ -94,19 +91,19 @@ Seeds 1847, 1, 42, 128, 755, 889, 2026. 66 distinct findings (14 severity 3, 32 
 
 | actor | medium | reached | responds | missing | notes |
 |---|---|---|---|---|---|
-| cat | tide pool | true | — | ripple wet pose sound | 13 paw steps, 0 counted as in water; the pool's drawn water stands 0.29 m over its floor (the cat's leg is 0.28 m) but walker.water() there is dry: the pool is a painted mesh (place-shore.js buildPool), unknown to the walker, the wake and the coat |
+| cat | tide pool | true | sound ripple pose spray wet |  | 15 paw steps, 9 in water; the drawn water stands 0.29 m over the floor's middle (leg 0.28 m); declared still body pool, level 0.76; walker.water() there 0.76 |
 | cat | shallows | true | pose spray sound ripple |  |  |
-| cat | surf | true | pose spray sound ripple wake wet |  |  |
+| cat | surf | true | sound ripple pose spray wake wet |  |  |
 | cat | deep water | true | pose spray wake wet ripple sound |  |  |
 | cat | wet sand | false | — | print sound |  |
 | seals | shallows | false | — | ripple spray sound |  |
-| seals | surf | true | pose wet sound spray | wake | events here: splash, blow; spray bursts 4; rings 0 |
-| seals | deep water | true | pose wet sound | wake | events here: splash; spray bursts 0; rings 0 |
-| penguins | wet sand | true | pose | print sound |  |
-| penguins | shallows | true | pose | ripple spray sound |  |
-| penguins | surf | true | pose wet | wake spray sound | events here: none; spray bursts 0; rings 0 |
-| penguins | deep water | true | pose wet | wake | events here: none; spray bursts 0; rings 0 |
-| whale | deep water | true | spray sound pose | ripple | whale.js blow/splash/splashTail → spray.emit; events blow, breach, crash, slap, fluke; no mark on the sea surface itself (wake.js takes only the cat and the boat) |
+| seals | surf | true | pose wet sound spray ripple wake |  | events here: splash, blow; spray bursts 9; rings 15; wake frames 1760 |
+| seals | deep water | true | pose wet sound spray ripple wake |  | events here: splash; spray bursts 2; rings 4; wake frames 1620 |
+| penguins | wet sand | true | pose | print sound | events here: none; spray bursts 0; rings 0; wake frames 0 |
+| penguins | shallows | true | pose | ripple spray sound | events here: honk; spray bursts 0; rings 0; wake frames 0 |
+| penguins | surf | true | pose wet | wake spray sound | events here: none; spray bursts 0; rings 0; wake frames 0 |
+| penguins | deep water | true | pose wet | wake | events here: none; spray bursts 0; rings 0; wake frames 0 |
+| whale | deep water | true | pose spray sound ripple wake |  | 48 s at the surface; events slap, blow; spray bursts 42; rings 2; wake frames 2250 |
 | boat | wet sand | true | sound pose | print | launch slides on the logs (boat-launch.js); no keel groove or wet trail in the sand |
 | boat | shallows | true | wake ripple sound pose |  | boat.js: wake.boat() each frame afloat; wake.ring on launch (boat.js:245) |
 | boat | surf | true | wake sound pose | spray | boat-dynamics.js rides the drawn swell; wake.boat() trail; no bow spray |
@@ -215,7 +212,7 @@ Seeds 1847, 1, 42, 128, 755, 889, 2026. 66 distinct findings (14 severity 3, 32 
 | 1847 | milkwood | 12848 | 3 | 0.85 | 27 | 0 | 0 | 0 |
 | 1847 | wreck | 24 | 0 | 0 | 873 | 236 | 0.27 | 0.45 |
 | 1847 | boat | 22 | 3 | 0.2 | 284 | 206 | 0.73 | 0.45 |
-| 1847 | pool | 1004 | 0 | 0 | 394 | 0 | 0 | 0 |
+| 1847 | pool | 1015 | 0 | 0 | 394 | 0 | 0 | 0 |
 | 1847 | home-lantern | 11 | 0 | 0 | 11 | 1 | 0.09 | 0.09 |
 | 1847 | boat-afloat | 84 | 0 | 0 | 0 | 0 | 0 | 0 |
 | 1 | lighthouse | 177 | 1 | 3 | 991 | 138 | 0.14 | 0.32 |
@@ -223,7 +220,7 @@ Seeds 1847, 1, 42, 128, 755, 889, 2026. 66 distinct findings (14 severity 3, 32 
 | 1 | milkwood | 12885 | 2 | 2.41 | 15 | 0 | 0 | 0 |
 | 1 | wreck | 23 | 0 | 0 | 801 | 223 | 0.28 | 0.45 |
 | 1 | boat | 22 | 2 | 0.2 | 348 | 272 | 0.78 | 0.45 |
-| 1 | pool | 1010 | 0 | 0 | 393 | 0 | 0 | 0 |
+| 1 | pool | 1035 | 0 | 0 | 393 | 0 | 0 | 0 |
 | 1 | home-lantern | 11 | 0 | 0 | 11 | 1 | 0.09 | 0.09 |
 | 1 | boat-afloat | 84 | 0 | 0 | 0 | 0 | 0 | 0 |
 | 42 | lighthouse | 177 | 1 | 3 | 997 | 198 | 0.2 | 0.42 |
@@ -231,7 +228,7 @@ Seeds 1847, 1, 42, 128, 755, 889, 2026. 66 distinct findings (14 severity 3, 32 
 | 42 | milkwood | 12630 | 1 | 0.35 | 22 | 0 | 0 | 0 |
 | 42 | wreck | 25 | 0 | 0 | 925 | 245 | 0.26 | 0.45 |
 | 42 | boat | 22 | 2 | 0.2 | 326 | 252 | 0.77 | 0.45 |
-| 42 | pool | 1031 | 0 | 0 | 394 | 0 | 0 | 0 |
+| 42 | pool | 1026 | 0 | 0 | 394 | 0 | 0 | 0 |
 | 42 | home-lantern | 11 | 0 | 0 | 11 | 1 | 0.09 | 0.09 |
 | 42 | boat-afloat | 84 | 0 | 0 | 0 | 0 | 0 | 0 |
 | 128 | lighthouse | 177 | 1 | 3 | 993 | 139 | 0.14 | 0.32 |
@@ -239,7 +236,7 @@ Seeds 1847, 1, 42, 128, 755, 889, 2026. 66 distinct findings (14 severity 3, 32 
 | 128 | milkwood | 12867 | 5 | 2.12 | 18 | 0 | 0 | 0 |
 | 128 | wreck | 23 | 0 | 0 | 605 | 166 | 0.27 | 0.45 |
 | 128 | boat | 22 | 2 | 0.2 | 353 | 262 | 0.74 | 0.45 |
-| 128 | pool | 1045 | 0 | 0 | 393 | 0 | 0 | 0 |
+| 128 | pool | 1027 | 0 | 0 | 393 | 0 | 0 | 0 |
 | 128 | home-lantern | 11 | 0 | 0 | 11 | 1 | 0.09 | 0.09 |
 | 128 | boat-afloat | 84 | 0 | 0 | 0 | 0 | 0 | 0 |
 | 755 | lighthouse | 177 | 1 | 3 | 997 | 202 | 0.2 | 0.45 |
@@ -247,7 +244,7 @@ Seeds 1847, 1, 42, 128, 755, 889, 2026. 66 distinct findings (14 severity 3, 32 
 | 755 | milkwood | 12842 | 2 | 0.89 | 38 | 0 | 0 | 0 |
 | 755 | wreck | 23 | 0 | 0 | 772 | 211 | 0.27 | 0.45 |
 | 755 | boat | 22 | 2 | 0.2 | 253 | 171 | 0.68 | 0.45 |
-| 755 | pool | 1034 | 0 | 0 | 394 | 0 | 0 | 0 |
+| 755 | pool | 1025 | 0 | 0 | 394 | 0 | 0 | 0 |
 | 755 | home-lantern | 11 | 0 | 0 | 11 | 1 | 0.09 | 0.09 |
 | 755 | boat-afloat | 84 | 0 | 0 | 0 | 0 | 0 | 0 |
 | 889 | lighthouse | 177 | 1 | 3 | 980 | 196 | 0.2 | 0.45 |
@@ -255,7 +252,7 @@ Seeds 1847, 1, 42, 128, 755, 889, 2026. 66 distinct findings (14 severity 3, 32 
 | 889 | milkwood | 12897 | 2 | 0.87 | 26 | 1 | 0.04 | 0.42 |
 | 889 | wreck | 24 | 0 | 0 | 685 | 189 | 0.28 | 0.45 |
 | 889 | boat | 22 | 2 | 0.2 | 289 | 211 | 0.73 | 0.45 |
-| 889 | pool | 1007 | 0 | 0 | 393 | 0 | 0 | 0 |
+| 889 | pool | 1016 | 0 | 0 | 393 | 0 | 0 | 0 |
 | 889 | home-lantern | 11 | 0 | 0 | 11 | 1 | 0.09 | 0.09 |
 | 889 | boat-afloat | 84 | 0 | 0 | 0 | 0 | 0 | 0 |
 | 2026 | lighthouse | 177 | 1 | 3 | 1004 | 197 | 0.2 | 0.41 |
@@ -263,7 +260,7 @@ Seeds 1847, 1, 42, 128, 755, 889, 2026. 66 distinct findings (14 severity 3, 32 
 | 2026 | milkwood | 12856 | 2 | 2.63 | 37 | 0 | 0 | 0 |
 | 2026 | wreck | 23 | 0 | 0 | 764 | 211 | 0.28 | 0.45 |
 | 2026 | boat | 22 | 2 | 0.2 | 347 | 270 | 0.78 | 0.45 |
-| 2026 | pool | 1020 | 0 | 0 | 394 | 0 | 0 | 0 |
+| 2026 | pool | 1019 | 0 | 0 | 394 | 0 | 0 | 0 |
 | 2026 | home-lantern | 11 | 0 | 0 | 11 | 1 | 0.09 | 0.09 |
 | 2026 | boat-afloat | 84 | 0 | 0 | 0 | 0 | 0 | 0 |
 
@@ -315,7 +312,7 @@ Seeds 1847, 1, 42, 128, 755, 889, 2026. 66 distinct findings (14 severity 3, 32 
 | 1847 | cormorant-flock | 60 | 409697.5 | 19.04 | 30.8 | 0.317 | 0 | 1.5 | 24.5 | 4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | 1847 | dolphin | 60 | 0 | 0 | 15.4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | 1847 | butterfly | 60 | 2378.5 | 2.26 | 7 | 0.038 | 0 | 1.1 | 3.4 | 10787 | 51 | 0 | 0 | 0 | 0 | 0 | 0 |
-| 1847 | crab | 60 | 181.7 | 1.72 | 5.6 | 0.029 | 0 | 0.2 | 97.9 | 2062 | 0 | 0 | 0 | 0 | 0 | 3.92 | 0.198 |
+| 1847 | crab | 60 | 181.7 | 1.72 | 5.6 | 0.029 | 0 | 0.2 | 97.9 | 2062 | 0 | 0 | 0 | 0 | 0 | 3.92 | 0.197 |
 | 1847 | standing-gull | 60 | 204.5 | 64.06 | 22.4 | 1.068 | 0 | 3.7 | 3843.8 | 9443 | 61 | 0 | 0 | 0.02 | 0.2 | 0.84 | 0.001 |
 | 1847 | penguin | 60 | 566.9 | 13.42 | 8.4 | 0.224 | 0 | 14.9 | 793.6 | 550 | 0 | 27.5 | 0 | 0 | 0 | 0 | 0 |
 | 1847 | seal | 60 | 338.8 | 40.83 | 11.2 | 0.998 | 4 | 7.4 | 2568.8 | 1790 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
@@ -351,7 +348,7 @@ Seeds 1847, 1, 42, 128, 755, 889, 2026. 66 distinct findings (14 severity 3, 32 
 | 1 | crab | 60 | 175.5 | 0.26 | 5.6 | 0.004 | 0 | 0 | 15.3 | 2062 | 0 | 0 | 0 | 0 | 0 | 2.64 | 0.328 |
 | 1 | standing-gull | 60 | 190.3 | 66.16 | 22.4 | 1.103 | 0 | 1.7 | 3969.3 | 9215 | 56 | 0 | 0 | 0.02 | 0.17 | 0 | 0 |
 | 1 | penguin | 60 | 638.5 | 22.51 | 8.4 | 0.375 | 0 | 23.4 | 2469.9 | 533 | 0 | 23.9 | 0 | 0 | 0 | 0 | 0 |
-| 1 | seal | 60 | 442.9 | 40.61 | 11.2 | 1 | 8 | 8.2 | 2568 | 2931 | 0 | 0 | 0 | 0 | 0 | 2.06 | 0.02 |
+| 1 | seal | 60 | 431.5 | 40.61 | 11.2 | 1.013 | 8 | 8.2 | 2567.9 | 2931 | 0 | 0 | 0 | 0 | 0 | 0.98 | 0.001 |
 | 1 | whale | 60 | 129.4 | 2.23 | 6 | 0.037 | 0 | 1.7 | 80.8 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | 1 | tortoise | 60 | 11.1 | 0.06 | 0.3 | 0.001 | 0 | 0 | 0.2 | 34 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | 1 | oystercatcher | 60 | 259.9 | 7.47 | 22.4 | 0.125 | 0 | 12.6 | 104.6 | 286 | 0 | 0.5 | 0 | 0 | 0 | 2.64 | 0.145 |
@@ -395,9 +392,9 @@ Seeds 1847, 1, 42, 128, 755, 889, 2026. 66 distinct findings (14 severity 3, 32 
 | 889 | crab | 60 | 181.5 | 0.26 | 5.6 | 0.004 | 0 | 0.1 | 15.3 | 2056 | 0 | 0 | 0 | 0 | 0 | 2.41 | 0.173 |
 | 889 | standing-gull | 60 | 127.7 | 64.85 | 22.4 | 1.081 | 0 | 0.2 | 3891 | 4475 | 54 | 0 | 0 | 0.17 | 0.24 | 0 | 0 |
 | 889 | penguin | 60 | 543.8 | 17.91 | 8.4 | 0.299 | 0 | 16.9 | 1069.4 | 418 | 0 | 30.5 | 0 | 0.15 | 0.27 | 0 | 0 |
-| 889 | seal | 60 | 290.1 | 40.68 | 11.2 | 1 | 2 | 6.9 | 2567.7 | 3755 | 1 | 0 | 0 | 0.17 | 0.56 | 0 | 0 |
+| 889 | seal | 60 | 289.8 | 40.68 | 11.2 | 1 | 2 | 6.9 | 2567.7 | 3755 | 1 | 0 | 0 | 0.17 | 0.56 | 0 | 0 |
 | 889 | whale | 60 | 117.8 | 4.56 | 6 | 0.076 | 0 | 4.9 | 192 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| 889 | tortoise | 60 | 14.6 | 0.11 | 0.3 | 0.002 | 0 | 0 | 6.5 | 34 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| 889 | tortoise | 60 | 14.7 | 0.11 | 0.3 | 0.002 | 0 | 0 | 6.5 | 34 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | 889 | oystercatcher | 60 | 326.9 | 7.46 | 22.4 | 0.124 | 0 | 12.6 | 91 | 286 | 0 | 0 | 0 | 0.15 | 0.24 | 0.39 | 0.004 |
 | 2026 | gull-flock | 60 | 30296.5 | 7.3 | 28 | 0.122 | 0 | 1.8 | 1.9 | 15 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | 2026 | cormorant-flock | 60 | 390870.1 | 16.96 | 30.8 | 0.283 | 0 | 1.3 | 29.7 | 4 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
@@ -406,10 +403,10 @@ Seeds 1847, 1, 42, 128, 755, 889, 2026. 66 distinct findings (14 severity 3, 32 
 | 2026 | crab | 60 | 180.2 | 1.77 | 5.6 | 0.03 | 0 | 0.1 | 96.5 | 2062 | 0 | 0 | 0 | 0 | 0 | 0.53 | 0.019 |
 | 2026 | standing-gull | 60 | 180.3 | 64.62 | 22.4 | 1.077 | 0 | 1.8 | 3877.2 | 10767 | 46 | 0 | 0 | 0.02 | 0.18 | 0 | 0 |
 | 2026 | penguin | 60 | 931.3 | 13.8 | 8.4 | 0.23 | 0 | 71.2 | 800.5 | 420 | 0 | 43.8 | 0 | 0 | 0 | 0 | 0 |
-| 2026 | seal | 60 | 492.3 | 40.87 | 11.2 | 1.001 | 7 | 9.2 | 2568.2 | 1304 | 0 | 0 | 0 | 0.03 | 0.43 | 1.27 | 0.017 |
+| 2026 | seal | 60 | 491 | 40.87 | 11.2 | 1.001 | 7 | 8.7 | 2568.2 | 1304 | 0 | 0 | 0 | 0.03 | 0.43 | 1.27 | 0.017 |
 | 2026 | whale | 60 | 107.7 | 2.22 | 6 | 0.037 | 0 | 1.7 | 80.8 | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 | 2026 | tortoise | 60 | 14.9 | 0.07 | 0.3 | 0.001 | 0 | 0 | 0.2 | 34 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
-| 2026 | oystercatcher | 60 | 296.3 | 7.46 | 22.4 | 0.124 | 0 | 12.3 | 110.6 | 286 | 0 | 0 | 0 | 0 | 0 | 0.89 | 0.068 |
+| 2026 | oystercatcher | 60 | 293 | 7.46 | 22.4 | 0.124 | 0 | 12.2 | 110.6 | 286 | 0 | 0 | 0 | 0 | 0 | 0.66 | 0.045 |
 
 ### Gait: travel against stride
 
@@ -445,12 +442,12 @@ Seeds 1847, 1, 42, 128, 755, 889, 2026. 66 distinct findings (14 severity 3, 32 
 | 755 | oystercatcher | 60 | 195.2 | 0.002 | 0.251 | 0.56 |
 | 889 | penguin | 60 | 173.1 | 0.021 | 0.163 | 0.23 |
 | 889 | seal | 60 | 19.3 | 0.033 | 0.951 | 0.37 |
-| 889 | tortoise | 60 | 14.4 | 0.001 | 0.114 | 0.27 |
+| 889 | tortoise | 60 | 14.5 | 0.001 | 0.114 | 0.27 |
 | 889 | oystercatcher | 60 | 243.8 | 0.002 | 0.251 | 0.56 |
 | 2026 | penguin | 60 | 295.5 | 0.077 | 0.151 | 0.22 |
 | 2026 | seal | 60 | 49.4 | 0.015 | 0.94 | 0.37 |
 | 2026 | tortoise | 60 | 14.5 | 0.001 | 0.114 | 0.27 |
-| 2026 | oystercatcher | 60 | 226.6 | 0.002 | 0.251 | 0.56 |
+| 2026 | oystercatcher | 60 | 223.4 | 0.002 | 0.251 | 0.56 |
 
 ### Camera traces
 
@@ -656,7 +653,7 @@ Seeds 1847, 1, 42, 128, 755, 889, 2026. 66 distinct findings (14 severity 3, 32 
 | 889 | round-boat | 60 | 4.3 | 5.3 | 6.2 | 47 | 111 | 164 | 173 | 0 | 0 | 0.1 | 11.07 | 2.9 | 7.5 | 0 | 0 |
 | 889 | round-pool | 60 | 1.5 | 2.9 | 3.1 | 11 | 12 | 80 | 89 | 0 | 0 | 0.05 | 0.28 | 1.5 | 0.3 | 0 | 0 |
 | 889 | through-penguins | 60 | 6.9 | 11.1 | 16.6 | 218 | 406 | 279 | 288 | 0 | 0 | 0.28 | 3.37 | 4.8 | 19.9 | 0 | 0 |
-| 2026 | walk-beach | 60 | 6.3 | 8.8 | 9.8 | 43 | 114 | 178 | 193 | 0 | 0 | 0.16 | 7.92 | 3.2 | 0.8 | 0 | 0 |
+| 2026 | walk-beach | 60 | 3.3 | 4.4 | 4.6 | 68 | 103 | 107 | 110 | 0 | 0 | 0.08 | 7.68 | 1.8 | 3.9 | 0 | 0 |
 | 2026 | run-beach | 60 | 9.1 | 13.8 | 16.2 | 208 | 362 | 246 | 260 | 0 | 0 | 0.27 | 2.13 | 4.3 | 23.5 | 0 | 0 |
 | 2026 | reverse | 60 | 5.7 | 7.1 | 7.2 | 23 | 25 | 138 | 139 | 0 | 0 | 0.12 | 2.93 | 2.3 | 0.4 | 0 | 0 |
 | 2026 | strafe-turn | 60 | 6.8 | 7.4 | 7.4 | 30 | 32 | 190 | 192 | 0 | 0 | 0.12 | 2.37 | 3.2 | 0.4 | 0 | 0 |

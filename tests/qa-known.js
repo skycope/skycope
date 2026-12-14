@@ -11,15 +11,13 @@
 export const keyOf = (f) => `${f.rule}/${f.class}`;
 
 export const KNOWN = [
-  { key: "interaction/cat × tide pool", id: 'QA-01', title: "the tide pool is a painted mesh: the cat gets no water response in it" },
-  { key: "interaction/penguins × deep water", id: 'QA-02', title: "seals, penguins and the whale leave no mark on the water" },
-  { key: "interaction/penguins × shallows", id: 'QA-02', title: "seals, penguins and the whale leave no mark on the water" },
-  { key: "interaction/penguins × surf", id: 'QA-02', title: "seals, penguins and the whale leave no mark on the water" },
-  { key: "interaction/penguins × wet sand", id: 'QA-02', title: "seals, penguins and the whale leave no mark on the water" },
-  { key: "interaction/seals × deep water", id: 'QA-02', title: "seals, penguins and the whale leave no mark on the water" },
-  { key: "interaction/seals × shallows", id: 'QA-02', title: "seals, penguins and the whale leave no mark on the water" },
-  { key: "interaction/seals × surf", id: 'QA-02', title: "seals, penguins and the whale leave no mark on the water" },
-  { key: "interaction/whale × deep water", id: 'QA-02', title: "seals, penguins and the whale leave no mark on the water" },
+  // Penguins: the shared helper (animal-forms.js waterMark) is ready; the
+  // call goes into penguins.js with the penguin lane. Wet sand needs a
+  // webbed-foot print, which the print system (the cat's paw) has not got.
+  { key: "interaction/penguins × deep water", id: 'QA-02', title: "penguins leave no mark on the water until penguins.js calls waterMark" },
+  { key: "interaction/penguins × shallows", id: 'QA-02', title: "penguins leave no mark on the water until penguins.js calls waterMark" },
+  { key: "interaction/penguins × surf", id: 'QA-02', title: "penguins leave no mark on the water until penguins.js calls waterMark" },
+  { key: "interaction/penguins × wet sand", id: 'QA-02', title: "penguins leave no prints on wet sand (no webbed-foot print stamp)" },
   { key: "camera-hitch/camera:downhill-run", id: 'QA-03', title: "the camera jolts where the boom meets trunks, timbers and walls" },
   { key: "camera-hitch/camera:orbit-while-running", id: 'QA-03', title: "the camera jolts where the boom meets trunks, timbers and walls" },
   { key: "camera-hitch/camera:past-trunks", id: 'QA-03', title: "the camera jolts where the boom meets trunks, timbers and walls" },

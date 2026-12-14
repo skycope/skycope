@@ -209,13 +209,16 @@ export function createWake() {
       if (stillAt(o.x, o.z)) return false;
       let slot = sources.find((s) => s.key === key);
       if (!slot) {
-        // A free source (nobody's, its trail gone), else the weakest one
-        // not claimed by something much more worth seeing.
+        // A free source (nobody's, its trail gone), else the weakest one,
+        // if this body is much more worth seeing. A holder keeps its worth
+        // for a moment between claims, so the order bodies are updated in
+        // never decides who holds a source.
         slot = sources.find((s) => s.key === null || (s.seen !== now && !s.trail.length));
         if (!slot) {
+          const worth = (s) => (now - s.seen < 0.25 ? s.priority : 0);
           let weakest = null;
-          for (const s of sources) if (!weakest || (s.seen === now ? s.priority : 0) < (weakest.seen === now ? weakest.priority : 0)) weakest = s;
-          if ((weakest.seen === now ? weakest.priority : 0) * 1.3 >= o.priority) return false;
+          for (const s of sources) if (!weakest || worth(s) < worth(weakest)) weakest = s;
+          if (worth(weakest) * 1.3 >= o.priority) return false;
           slot = weakest;
         }
         slot.key = key;
