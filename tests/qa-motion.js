@@ -306,7 +306,14 @@ function createGaitMeter(world) {
 // A hitch: an acceleration no spring makes (m/s², °/s²) that also moves the
 // picture (a change of m/s, °/s within the frame).
 const HITCH = { accel: 54, dv: 0.4, alpha: 1680, dw: 14 };
-function traces(world) {
+// The camera's motion bounds (QA-03), on every trace the player does not
+// drive the boom on (orbits and zooms are the player's own): the lens never
+// faster than `speed` m/s, never accelerating harder than `accel` m/s², its
+// jerk's 99th percentile under `jerk` m/s³, at 30, 60 and 120 Hz. (Before the
+// continuous boom: 2,900 m/s², 2.6 million m/s³ at the wreck; after, on seed
+// 1847, under 40 m/s² and 410 m/s³.)
+const BOUND = { speed: 15, accel: 60, jerk: 800 };
+export function traces(world) {
   const { walker } = world;
   const home = HOME_START;
   const inland = Math.atan2(ISLAND.x - home.x, ISLAND.z - home.z);
@@ -326,7 +333,7 @@ function traces(world) {
     { id: 'swim-turn', start: () => { const p = islandPoint(HOME_THETA, -14); placeCat(walker, p.x, p.z, along); }, seconds: 12, input: (t) => ({ move: [t % 6 < 3 ? 0.7 : -0.7, 1], run: false, jump: false }) },
     { id: 'orbit-fast', orbits: true, start: at(home.x, home.z, along), seconds: 6, input: () => ({ move: [0, 0], run: false, jump: false }), each: (t, dt) => { if (t > 1 && t < 2.5) walker.orbit(3.0 * dt, 0); if (t > 3 && t < 3.4) walker.orbit(-6 * dt, 0.5 * dt); } },
     { id: 'orbit-while-running', start: at(home.x, home.z, along), seconds: 8, input: () => walk({ run: true }), each: (t, dt) => { if (t > 1 && t < 5) walker.orbit(1.2 * dt, 0); } },
-    { id: 'zoom', start: at(home.x, home.z, along), seconds: 6, input: () => walk(), each: (t, dt, f, hz) => { if (f % Math.round(hz / 6) === 0 && t > 1 && t < 2) walker.zoom(1.15); if (f % Math.round(hz / 6) === 0 && t > 3 && t < 4) walker.zoom(0.85); } },
+    { id: 'zoom', zooms: true, start: at(home.x, home.z, along), seconds: 6, input: () => walk(), each: (t, dt, f, hz) => { if (f % Math.round(hz / 6) === 0 && t > 1 && t < 2) walker.zoom(1.15); if (f % Math.round(hz / 6) === 0 && t > 3 && t < 4) walker.zoom(0.85); } },
     { id: 'idle-sit', start: at(home.x, home.z, along), seconds: 26, input: () => ({ move: [0, 0], run: false, jump: false }) },
   ];
   // Past trunks: the line through the densest stand near home.
@@ -362,7 +369,7 @@ function traces(world) {
   return list;
 }
 
-export function cameraCensus(world, { hz = 60, only = null } = {}) {
+export function cameraCensus(world, { hz = 60, only = null, onFrame = null } = {}) {
   const dt = 1 / hz;
   const { walker } = world;
   const rows = [], findings = [];
@@ -374,7 +381,7 @@ export function cameraCensus(world, { hz = 60, only = null } = {}) {
     const cam = walker.camera, cat = walker.cat;
     let prev = null, prev2 = null;
     const lin = [], jerk = [], ang = [], wobble = [];
-    let linHitch = 0, angHitch = 0, worstLin = 0, worstAng = 0, worstAt = null, inside = 0, under = 0, worstWobble = 0;
+    let linHitch = 0, angHitch = 0, worstLin = 0, worstAng = 0, worstAt = null, inside = 0, under = 0, worstWobble = 0, topSpeed = 0;
     let angWorstAt = null, worstCat = 0;
     const catWas = [cat.x, cat.z, cat.y];
     const frames = Math.round(trace.seconds * hz);
@@ -385,6 +392,7 @@ export function cameraCensus(world, { hz = 60, only = null } = {}) {
       const now = { x: cam.x, y: cam.y, z: cam.z, az: cam.azimuth, pitch: cam.pitch, off: wrap(Math.atan2(cat.x - cam.x, cat.z - cam.z) - cam.azimuth) };
       if (prev) {
         now.v = [(now.x - prev.x) / dt, (now.y - prev.y) / dt, (now.z - prev.z) / dt];
+        topSpeed = Math.max(topSpeed, Math.hypot(now.v[0], now.v[1], now.v[2]));
         now.w = [wrap(now.az - prev.az) / dt, (now.pitch - prev.pitch) / dt];
         now.woff = wrap(now.off - prev.off) / dt;
         if (prev.v) {
@@ -403,6 +411,7 @@ export function cameraCensus(world, { hz = 60, only = null } = {}) {
           if (dw > worstAng) { worstAng = dw; angWorstAt = +t.toFixed(2); }
         }
       }
+      onFrame?.({ trace: trace.id, f, t, now, prev });
       prev2 = prev; prev = now;
       catWas[0] = cat.x; catWas[1] = cat.z; catWas[2] = cat.y;
       // The lens inside something, or under the ground.
@@ -415,7 +424,7 @@ export function cameraCensus(world, { hz = 60, only = null } = {}) {
       trace: trace.id, hz, accelP50: +quantile(lin, 0.5).toFixed(2), accelP95: +quantile(lin, 0.95).toFixed(1), accelP99: +quantile(lin, 0.99).toFixed(1), accelMax: +(lin.at(-1) ?? 0).toFixed(1),
       jerkP95: +quantile(jerk, 0.95).toFixed(0), jerkP99: +quantile(jerk, 0.99).toFixed(0), jerkMax: +(jerk.at(-1) ?? 0).toFixed(0),
       angAccelP95: +quantile(ang, 0.95).toFixed(0), angAccelP99: +quantile(ang, 0.99).toFixed(0), angAccelMax: +(ang.at(-1) ?? 0).toFixed(0),
-      linearHitches: linHitch, angularHitches: angHitch, worstDv: +worstLin.toFixed(2), worstDvAt: worstAt, catStepThen: worstCat, worstDw: +worstAng.toFixed(1), worstDwAt: angWorstAt, catWobbleP99: +quantile(wobble, 0.99).toFixed(1), insideSolid: inside, underGround: under,
+      lensSpeedMax: +topSpeed.toFixed(1), linearHitches: linHitch, angularHitches: angHitch, worstDv: +worstLin.toFixed(2), worstDvAt: worstAt, catStepThen: worstCat, worstDw: +worstAng.toFixed(1), worstDwAt: angWorstAt, catWobbleP99: +quantile(wobble, 0.99).toFixed(1), insideSolid: inside, underGround: under,
     };
     rows.push(row);
     const F = (rule, severity, message) => findings.push({ rule, class: `camera:${trace.id}`, seed: world.seed, hz, severity, message });
@@ -423,6 +432,11 @@ export function cameraCensus(world, { hz = 60, only = null } = {}) {
     if (angHitch) F('camera-hitch', angHitch > 5 ? 3 : 2, `${trace.id} @${hz} Hz: the view's turn rate jolted (over ${HITCH.alpha}°/s²) ${angHitch}× (worst ${worstAng.toFixed(0)}°/s in one frame at t=${angWorstAt}s)`);
     if (inside) F('camera-inside', 3, `${trace.id} @${hz} Hz: the lens was inside a solid for ${inside} frame(s)`);
     if (under) F('camera-inside', 3, `${trace.id} @${hz} Hz: the lens was under the ground for ${under} frame(s)`);
+    if (!trace.orbits && !trace.zooms) {
+      if (topSpeed > BOUND.speed) F('camera-bound', 3, `${trace.id} @${hz} Hz: the lens moved at ${topSpeed.toFixed(1)} m/s (bound ${BOUND.speed}): a cut`);
+      if (row.accelMax > BOUND.accel) F('camera-bound', row.accelMax > 2 * BOUND.accel ? 3 : 2, `${trace.id} @${hz} Hz: the lens accelerated at ${row.accelMax} m/s² (bound ${BOUND.accel})`);
+      if (row.jerkP99 > BOUND.jerk) F('camera-bound', 2, `${trace.id} @${hz} Hz: the lens's jerk reached ${row.jerkP99} m/s³ at the 99th percentile (bound ${BOUND.jerk})`);
+    }
   }
   return { rows, findings };
 }
@@ -529,24 +543,31 @@ export function interactionMatrix(world, { hz = 30 } = {}) {
   const cells = {};
   const cell = (actor, medium) => ((cells[actor] ??= {})[medium] ??= { reached: false, channels: new Set(), notes: [] });
   // Count what the wake receives and what the animals emit.
-  const rings = [], sprays = [];
+  // Rings carry the size of the body that made them (0: the cat's own);
+  // sources are other bodies' wakes (wake.js source), counted when the body
+  // cuts the water and its trail is being laid.
+  const rings = [], sprays = [], claims = [];
   const ring0 = wake.ring.bind(wake);
-  wake.ring = (x, z, s) => { rings.push({ x, z }); return ring0(x, z, s); };
+  wake.ring = (x, z, s, size = 0) => { rings.push({ x, z, size, m: size > 0 ? mediumAt(world, x, z) : null }); return ring0(x, z, s, size); };
+  const source0 = wake.source.bind(wake);
+  wake.source = (key, o) => { const held = source0(key, o); if (held && o.mark > 0.02 && o.strength > 0.03) claims.push({ x: o.x, z: o.z, m: mediumAt(world, o.x, o.z) }); return held; };
   const spray = world.wildlife.spray;
   const emit0 = spray.emit.bind(spray);
-  spray.emit = (o) => { sprays.push({ x: o.x, z: o.z }); return emit0(o); };
+  spray.emit = (o) => { sprays.push({ x: o.x, z: o.z, m: mediumAt(world, o.x, o.z) }); return emit0(o); };
   const light = { night: 0, direct: 1, sun: new THREE.Vector3(0.3, 0.8, 0.3), sunX: 0.3, sunZ: 0.3, eye: new THREE.Vector3(), pixelScale: 900, wind: [4, 2], rain: 0, aboard: false, lamp: null };
   const cat = walker.cat;
 
   // --- The cat, walked through each medium.
   const pool = world.places.layout.find((p) => p.kind === 'pool');
+  const still = pool && (world.obstacles.waters ?? []).find((w) => w.contains(pool.x, pool.z));
   const poolWater = pool && world.places.blockers.find((b) => b.body === false && Math.hypot(b.x - pool.x, b.z - pool.z) < 0.05);
   // The pool (the cat is set down in its basin and walks about in it), then
   // one walk from the dry sand straight out to sea: every frame is filed
   // under the medium the cat is in at that moment.
   const out = islandPoint(HOME_THETA, 3);
   const legs = [];
-  if (pool) legs.push({ x: pool.x, z: pool.z, heading: 0, seconds: 4, move: [0, 0.35], pool: true });
+  // From the middle (deep enough to swim) out to the margin, where it wades.
+  if (pool) legs.push({ x: pool.x, z: pool.z, heading: 0, seconds: 4, move: [0, 1], pool: true });
   legs.push({ x: out.x, z: out.z, heading: Math.atan2(out.x - ISLAND.x, out.z - ISLAND.z), seconds: 55, move: [0, 1] });
   for (const leg of legs) {
     placeCat(walker, leg.x, leg.z, leg.heading);
@@ -569,6 +590,8 @@ export function interactionMatrix(world, { hz = 30 } = {}) {
       }, light, wake);
       if (c) {
         if (rings.length > before) c.channels.add('ripple');
+        // Rings the pool's own surface took this frame (the body's path).
+        if (leg.pool && still?.rings.some((g) => g[2] === wake.now)) c.channels.add('ripple');
         if (cat.water > 0.01) { c.channels.add('pose'); c.channels.add('spray'); } // wading/swimming posture; cat.js throws spray on the same depth
         if (wake.body.immersion > 0.02 && wake.body.strength > 0.03) c.channels.add('wake');
         if (cat.soak > 0) c.channels.add('wet');
@@ -578,8 +601,9 @@ export function interactionMatrix(world, { hz = 30 } = {}) {
     }
     if (leg.pool && poolWater) {
       const level = poolWater.y1 - 0.05, floor = walker.surface(pool.x, pool.z);
-      const sea = walker.water(pool.x, pool.z).level;
-      cell('cat', 'tide pool').notes.push(`${steps} paw steps, ${wetSteps} counted as in water; the pool's drawn water stands ${(level - floor).toFixed(2)} m over its floor (the cat's leg is ${(0.2 * 1.4).toFixed(2)} m) but walker.water() there is ${Number.isFinite(sea) ? `the sea's level ${sea.toFixed(2)}, under the floor at ${floor.toFixed(2)}` : 'dry'}: the pool is a painted mesh (place-shore.js buildPool), unknown to the walker, the wake and the coat`);
+      const here = walker.water(pool.x, pool.z).level;
+      const declared = still ? `declared still body ${still.id}, level ${still.level.toFixed(2)}` : 'NO declared still body (place-kit stillWater)';
+      cell('cat', 'tide pool').notes.push(`${steps} paw steps, ${wetSteps} in water; the drawn water stands ${(level - floor).toFixed(2)} m over the floor's middle (leg ${(0.2 * 1.4).toFixed(2)} m); ${declared}; walker.water() there ${Number.isFinite(here) ? here.toFixed(2) : 'dry'}${still && Math.abs(here - still.level) > 1e-6 ? ' (NOT the pool: the walker does not see it)' : ''}`);
     }
   }
 
@@ -587,19 +611,19 @@ export function interactionMatrix(world, { hz = 30 } = {}) {
   const watch = (actor, list, afloat, centre, seconds) => {
     const toSea = Math.atan2(centre.x - ISLAND.x, centre.z - ISLAND.z);
     placeCat(walker, centre.x - Math.sin(toSea) * 7, centre.z - Math.cos(toSea) * 7, toSea);
-    const r0 = rings.length, s0 = sprays.length;
+    const r0 = rings.length, s0 = sprays.length, c0 = claims.length;
     const seen = new Set();
     const events = [];
     const spots = [];
     for (let f = 0; f < seconds * hz; f++) {
       stepWorld(world, dt, { move: [0, f < 5 * hz ? 1 : 0], run: true, jump: f % hz === 3 && f < 5 * hz });
-      for (const e of world.wildlife.events) if (e.source === actor) events.push({ type: e.type, x: e.x, z: e.z });
+      for (const e of world.wildlife.events) if (e.source === actor) events.push({ type: e.type, x: e.x, z: e.z, m: mediumAt(world, e.x, e.z) });
       for (const a of list) {
         const m = mediumAt(world, a.x, a.z);
         if (m === 'dry') continue;
         // Ashore on the wet sand or standing in the wash: it is there, and
         // nothing in these modules prints or rings for it.
-        if (!afloat(a)) { if (m === 'wet sand' || m === 'shallows') { cell(actor, m).reached = true; cell(actor, m).channels.add('pose'); spots.push({ x: a.x, z: a.z }); } continue; }
+        if (!afloat(a)) { if (m === 'wet sand' || m === 'shallows') { cell(actor, m).reached = true; cell(actor, m).channels.add('pose'); spots.push({ x: a.x, z: a.z }); seen.add(m); } continue; }
         if (m === 'wet sand') continue;
         spots.push({ x: a.x, z: a.z });
         seen.add(m);
@@ -612,28 +636,63 @@ export function interactionMatrix(world, { hz = 30 } = {}) {
     const near = (list2, a, r) => list2.some((p) => Math.hypot(p.x - a.x, p.z - a.z) < r);
     for (const m of seen) {
       const c = cell(actor, m);
-      const here = (p) => mediumAt(world, p.x, p.z) === m;
+      // The medium where and when it happened (the surf moves).
+      const here = (p) => (p.m ?? mediumAt(world, p.x, p.z)) === m;
       const ev = events.filter(here);
       if (ev.some((e) => e.type === 'splash' || e.type === 'blow')) c.channels.add('sound');
       const mine = (p) => here(p) && spots.some((q) => Math.hypot(q.x - p.x, q.z - p.z) < 4);
       if (sprays.slice(s0).some(mine)) c.channels.add('spray');
-      if (rings.slice(r0).some((p) => here(p) && Math.hypot(p.x - cat.x, p.z - cat.z) > 2)) c.channels.add('ripple');
-      c.notes.push(`events here: ${[...new Set(ev.map((e) => e.type))].join(', ') || 'none'}; spray bursts ${sprays.slice(s0).filter(mine).length}; rings ${rings.slice(r0).filter(here).length}`);
+      const theirs = rings.slice(r0).filter((p) => p.size > 0 && mine(p));
+      if (theirs.length) c.channels.add('ripple');
+      // A wake laid here: froth at the waterline, a trail, and rings from
+      // each point of it (wake.wgsl movers_sea).
+      const laid = claims.slice(c0).filter(mine);
+      if (laid.length) { c.channels.add('wake'); c.channels.add('ripple'); }
+      c.notes.push(`events here: ${[...new Set(ev.map((e) => e.type))].join(', ') || 'none'}; spray bursts ${sprays.slice(s0).filter(mine).length}; rings ${theirs.length}; wake frames ${laid.length}`);
     }
     void near;
-    return { events: events.length, sprays: sprays.length - s0, rings: rings.length - r0 };
+    return { events: events.length, sprays: sprays.length - s0, rings: rings.length - r0, wake: claims.length - c0 };
   };
   const w = world.wildlife;
   const seals = watch('seals', w.seals.seals, (s) => s.state === 'swim' || s.state === 'play' || s.state === 'leap', w.seals.rock, 30);
   const penguins = watch('penguins', w.penguins.birds, (b) => b.swim > 0.5 || b.mode === 'sea', w.penguins.centre, 40);
+
+  // --- The whale, alone (it is 100 m out): its own module stepped on the
+  // sea's clock until it has surfaced and dived again, everything it
+  // leaves counted.
+  {
+    const wm = w.whale, body = wm.whale;
+    const r1 = rings.length, s1 = sprays.length, c1 = claims.length;
+    const types = new Set();
+    let surfaced = 0;
+    const eye = { x: body.x, y: 6, z: body.z };
+    const whaleDt = 1 / 15;
+    for (let f = 0; f < 150 * 15; f++) {
+      world.time += whaleDt;
+      world.tick(world.time);
+      eye.x = body.x - 30; eye.z = body.z;
+      wm.update({ dt: whaleDt, time: world.time, night: 0, wind: [4, 2], pose: { x: eye.x, y: 0, z: eye.z, sit: 0, speed: 0 }, water: world.water, wake, eye });
+      for (const e of wm.events) types.add(e.type);
+      wm.events.length = 0;
+      wake.pack();
+      if (body.state !== 'under') surfaced++;
+      else if (surfaced > 20 * 15) break;
+    }
+    const c = cell('whale', 'deep water');
+    c.reached = true;
+    c.channels.add('pose');
+    if (sprays.length > s1) c.channels.add('spray');
+    if (types.size) c.channels.add('sound');
+    if (rings.slice(r1).some((p) => p.size > 0)) c.channels.add('ripple');
+    if (claims.length > c1) { c.channels.add('wake'); c.channels.add('ripple'); }
+    c.notes.push(`${(surfaced / 15).toFixed(0)} s at the surface; events ${[...types].join(', ') || 'none'}; spray bursts ${sprays.length - s1}; rings ${rings.length - r1}; wake frames ${claims.length - c1}`);
+  }
   wake.ring = ring0;
+  wake.source = source0;
   spray.emit = emit0;
 
-  // --- Whale and boat: from the source (they cannot be driven here cheaply;
-  // the boat's own tests belong to the boat lane).
-  cells.whale = {
-    'deep water': { reached: true, channels: new Set(['spray', 'sound', 'pose']), notes: ['whale.js blow/splash/splashTail → spray.emit; events blow, breach, crash, slap, fluke; no mark on the sea surface itself (wake.js takes only the cat and the boat)'] },
-  };
+  // --- The boat: from the source (the boat's own tests belong to the boat
+  // lane).
   cells.boat = {
     shallows: { reached: true, channels: new Set(['wake', 'ripple', 'sound', 'pose']), notes: ['boat.js: wake.boat() each frame afloat; wake.ring on launch (boat.js:245)'] },
     surf: { reached: true, channels: new Set(['wake', 'sound', 'pose']), notes: ['boat-dynamics.js rides the drawn swell; wake.boat() trail; no bow spray'] },
@@ -660,7 +719,7 @@ export function interactionMatrix(world, { hz = 30 } = {}) {
       if (!have.filter((ch) => ch !== 'pose').length) findings.push({ rule: 'interaction', class: `${actor} × ${medium}`, seed: world.seed, severity: actor === 'cat' ? 3 : 2, message: `${actor} in ${medium}: nothing answers at all (no ripple, wake, spray, wetness or sound)` });
       else if (missing.length) findings.push({ rule: 'interaction', class: `${actor} × ${medium}`, seed: world.seed, severity: (missing.includes('ripple') || missing.includes('wake')) && !have.includes('wake') && !have.includes('ripple') ? 2 : 1, message: `${actor} in ${medium}: answers with ${have.join(', ')} but not ${missing.join(', ')}${medium !== 'wet sand' && !have.includes('wake') && !have.includes('ripple') ? ' (it leaves no mark on the water itself)' : ''}` });
     }
-  return { rows, findings, probe: { seals, penguins, rings: rings.length, sprays: sprays.length } };
+  return { rows, findings, probe: { seals, penguins, rings: rings.length, sprays: sprays.length, wake: claims.length } };
 }
 
 // ---------------------------------------------------------------------------

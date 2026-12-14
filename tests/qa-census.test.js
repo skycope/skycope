@@ -23,12 +23,12 @@ import { KNOWN, keyOf } from './qa-known.js';
 const RULES = {
   coverage: ['every drawable in the scene belongs to a census class', ['coverage']],
   scale: ['every animal is the size and bulk of the real one, against the cat', ['scale', 'bulk']],
-  grounding: ['no rock, plant or piece of wood floats or is swallowed', ['grounding', 'buried']],
+  grounding: ['no rock, plant or piece of wood floats or is swallowed, and every leaf grows from wood at every level of detail', ['grounding', 'buried', 'anchoring']],
   seam: ['bark and radius carry across every trunk segment join', ['seam']],
   parts: ['no part of a landmark, the boat or the lantern hangs in the air', ['parts', 'under-gap']],
   'pop-in': ['no plant or rock class fills in at a size the eye resolves', ['pop-in']],
   movers: ['no animal (nor the wisp) teleports, snaps round, trembles, slides, floats or sinks', ['teleport', 'speed', 'heading-snap', 'jitter', 'jolt', 'accel', 'jerk', 'pop', 'floating', 'foot-slide', 'overlap', 'placement']],
-  camera: ['the camera never jolts, enters a solid or goes under the ground on the input traces', ['camera-hitch', 'camera-inside']],
+  camera: ['the camera never jolts, enters a solid, goes under the ground or passes its speed, acceleration and jerk bounds on the input traces', ['camera-hitch', 'camera-inside', 'camera-bound']],
   solidity: ['the cat is never inside anything and can always get away', ['trap', 'penetration']],
   interaction: ['everything that meets water or wet sand leaves a mark on it', ['interaction']],
 };
@@ -46,7 +46,7 @@ if (process.env.QA_CENSUS) {
   for (const [n, seed] of seeds.entries()) {
     const world = buildWorld(seed);
     for (let i = 0; i < 10; i++) stepWorld(world, 1 / 30);
-    findings.push(...motion.placement(world).findings, ...census.coverage(world).findings, ...census.rockGrounding(world).findings, ...census.vegetationGrounding(world).findings, ...census.barkSeams(world).findings, ...census.assetParts(world).findings);
+    findings.push(...motion.placement(world).findings, ...census.coverage(world).findings, ...census.rockGrounding(world).findings, ...census.vegetationGrounding(world).findings, ...census.lodAnchoring(world).findings, ...census.barkSeams(world).findings, ...census.assetParts(world).findings);
     if (n === 0) findings.push(...census.popIn(world).findings);
     if (!simSeeds.includes(seed)) continue;
     const movers = motion.moverCensus(world, { hz: 60 });
@@ -100,4 +100,15 @@ test('the interaction matrix was measured for every actor', () => {
   // The cat in the sea answers on every channel: the rule can tell a response from none.
   assert.match(cell('cat', 'surf').responds, /ripple/);
   assert.match(cell('cat', 'deep water').responds, /wake/);
+});
+
+// QA-01: the pool is water (place-kit stillWater): the cat wades, wets,
+// ripples it and is heard in it. QA-02: a swimming seal or whale lays a
+// wake (wake.js sources, animal-forms.js waterMark).
+test('the cat answers in the tide pool, and seals and the whale mark the sea', () => {
+  const cell = (actor, medium) => tables.matrix.find((r) => r.actor === actor && r.medium === medium);
+  for (const ch of ['ripple', 'wet', 'pose', 'sound']) assert.match(cell('cat', 'tide pool').responds, new RegExp(ch), `cat × tide pool: ${ch}`);
+  for (const medium of ['surf', 'deep water']) assert.match(cell('seals', medium).responds, /wake/, `seals × ${medium}`);
+  assert.match(cell('whale', 'deep water').responds, /wake/);
+  assert.match(cell('whale', 'deep water').responds, /ripple/);
 });

@@ -902,6 +902,91 @@ export function createSpray(parent, capacity, random) {
 }
 
 // ---------------------------------------------------------------------------
+// Water: what a body does to the sea or a pool, for any animal, in one call
+// a frame. It reads the body's real motion (from where it was last frame on
+// the wake's clock), so nothing is declared and nothing answers at rest:
+//   swimming (moving, cutting or just under the surface): a wake source
+//     (wake.js `source`): froth at its waterline, water heaped at its head,
+//     a short trail and rings sized to the body;
+//   entering (falling through the surface): rings, a spray burst sized to
+//     the body and how fast it came down, and the return value, so the
+//     caller's splash sound is the same frame (one event clock);
+//   surfacing (leaving the water rising): rings only;
+//   wading (standing on the bed in water): a small ring at each footfall.
+// Distant bodies leave no marks: past 12 m + 25 lengths from the eye.
+//   waterMark(wake, body, { x, z, y, heading, level, radius, length,
+//     time, bed = -Infinity, standing = false, eye = null, spray = null,
+//     light = false }) → splash strength (0 when there is none)
+// (time: the frame's clock, used only when there is no wake.)
+// y is the body's middle and radius its half thickness (and half breadth
+// at the waterline); level the water over it (−∞ dry); bed the ground
+// under it. `body` keys its state and its source (any object that lives as
+// long as the animal).
+const WATER_MARKS = new WeakMap();
+const SOURCE = { x: 0, z: 0, heading: 0, mark: 0, speed: 0, half: 0, radius: 0, strength: 0, priority: 0 };
+export function waterMark(wake, body, { x, z, y, heading, level, radius, length, time = NaN, bed = -Infinity, standing = false, eye = null, spray = null, light = false }) {
+  if (!body || ![x, z, y, heading, radius, length].every(Number.isFinite)) return 0;
+  // The wake's clock, or the frame's where there is no sea drawn (tests):
+  // the splash is still returned, so it is still heard.
+  const now = wake ? wake.now : time;
+  if (!Number.isFinite(now)) return 0;
+  let st = WATER_MARKS.get(body);
+  if (!st) WATER_MARKS.set(body, (st = { x, z, y, t: now, air: true, stride: 0, foot: 1 }));
+  const dt = now - st.t;
+  // A first frame, a paused clock or a jump: no velocities, no events.
+  const fresh = !(dt > 1e-4 && dt < 0.5);
+  const vx = fresh ? 0 : (x - st.x) / dt, vz = fresh ? 0 : (z - st.z) / dt, vy = fresh ? 0 : (y - st.y) / dt;
+  const speed = Math.hypot(vx, vz);
+  const wasAir = st.air;
+  // How much it marks the surface: cutting it, or a body's depth under it.
+  const wet = Number.isFinite(level);
+  const bottom = y - radius, top = y + radius;
+  const mark = !wet || bottom >= level ? 0 : top >= level ? Math.min(1, (level - bottom) / (radius * 0.6)) : 0.6 * Math.exp(-(level - top) / (radius * 0.75));
+  const air = !wet || bottom >= level;
+  st.x = x; st.z = z; st.y = y; st.t = now; st.air = air;
+  if (fresh) return 0;
+  // The splash is returned at any distance (a sound, a far plume);
+  // the marks on the water only where they can be seen.
+  const entering = wasAir && !air && vy < -0.3;
+  const splash = entering ? clamp(-vy / 3, 0.15, 1.5) : 0;
+  const d = eye ? Math.hypot(x - eye.x, z - eye.z) : 0;
+  if (!wake || d > 12 + 25 * length) return splash;
+  if (entering) {
+    // In: rings and a burst of spray as big as the body and the fall.
+    wake.ring(x, z, splash, radius);
+    const scale = Math.sqrt(radius / 0.3);
+    spray?.emit({
+      x, y: level + 0.05, z, count: Math.round(clamp((light ? 5 : 10) * splash * Math.sqrt(radius / 0.15), 2, light ? 14 : 28)),
+      vx: vx * 0.2, vy: 1.2 + 1.4 * splash * scale, vz: vz * 0.2, spread: 0.4 + radius * 3.5,
+      size: 0.06 + radius * 0.5, grow: 0.5, life: 0.6 + radius * 1.8, fall: 0.85, drag: 0.6, opacity: 0.8,
+    });
+  } else if (air && !wasAir && vy > 0.3) {
+    // Out: the water it sheds rings away.
+    wake.ring(x, z, clamp(vy / 6, 0.1, 0.6), radius);
+  }
+  if (standing && wet && level > bed + 0.008 && mark < 0.05) {
+    // Wading: a ring at each footfall, as deep and quick as the step.
+    st.stride += speed * dt;
+    const step = Math.max(0.12, length * 0.25);
+    if (st.stride > step) {
+      st.stride = 0;
+      st.foot = -st.foot;
+      const side = radius * 0.5 * st.foot;
+      wake.ring(x + Math.cos(heading) * side, z - Math.sin(heading) * side, clamp(0.3 + (level - bed) * 8 + speed * 0.4, 0.2, 1.2), Math.max(0.03, radius * 0.4));
+    }
+  } else st.stride = 0;
+  // Swimming: a source while it moves through the surface.
+  if (mark > 0.02 && speed > 0.08) {
+    SOURCE.x = x; SOURCE.z = z; SOURCE.heading = heading; SOURCE.mark = mark; SOURCE.speed = speed;
+    SOURCE.half = Math.max(0, length * 0.5 - radius); SOURCE.radius = radius;
+    SOURCE.strength = Math.min(1.5, 0.3 + speed / (0.6 + radius));
+    SOURCE.priority = length / Math.max(1, d);
+    wake.source?.(body, SOURCE);
+  }
+  return splash;
+}
+
+// ---------------------------------------------------------------------------
 // Small maths.
 
 export function wrap(a) {

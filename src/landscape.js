@@ -22,7 +22,7 @@ import { createFireflies } from "./fireflies.js"; // land-magic:
 import { groundHeight } from "./terrain.js"; // land-magic:
 import { createBoat } from "./boat.js"; // boat: the fisherman's boat afloat
 import { horizonRadiance, skyDomeRatio, skyDomeMean, skyEnvironmentKey } from "./sunlight.js";
-import { LAND_FIELD, SAND_TINT, LEAF_TINT } from "./land-field.js";
+import { LAND_FIELD, SAND_TINT, LEAF_TINT, addLandFieldDomes } from "./land-field.js";
 import toneSource from "./shaders/tone.wgsl?raw";
 import { customToneMapping, toneAdapt } from "./tone-glsl.js";
 import { note } from "./stability-log.js"; // stability: `?perf` event log
@@ -111,7 +111,14 @@ export function createLandscape(canvas, seed, { light = false, worldFactory = nu
   const places = createPlaces(land, seed, { light, shared: land.userData.forestShared });
   forest.obstacles.trunks.push(...places.obstacles.trunks);
   forest.obstacles.domes.push(...places.obstacles.domes);
+  // The sea's mirror of the island holds the boulders and landmark tops too.
+  {
+    const trunks = new Set(forest.obstacles.trunks.map((t) => `${t.x},${t.z}`));
+    const shrubs = (forest.obstacles.canopies ?? []).filter((c) => !trunks.has(`${c.x},${c.z}`));
+    addLandFieldDomes(forest.landField, forest.obstacles.domes, { shrubs });
+  }
   forest.obstacles.blockers = places.blockers; // solid: camera and body solids (blockers.js)
+  forest.obstacles.waters = places.obstacles.waters; // still water: the pool (walker.js waterAt, wake.js still)
   // story: the home lantern on the beach, the first light (place-home.js).
   const homeSite = homeLanternSite(forest.obstacles);
   const home = buildHomeLantern(homeSite, { light });
@@ -548,7 +555,7 @@ export function createLandscape(canvas, seed, { light = false, worldFactory = nu
       interest = critters.update(dt, time, pose, night);
       // wildlife: update, and the nearer of a critter and an animal holds the cat's eye.
       wildEye.x = flight.x; wildEye.y = flight.y; wildEye.z = flight.z;
-      const wild = wildlife.update({ dt, time, night, wind, pose, water, eye: wildEye, slipway: boat?.ride && !boat.ride.afloat ? boat.ride.launcher : null, hull: boat?.ride?.hull ?? null });
+      const wild = wildlife.update({ dt, time, night, wind, pose, water, wake, eye: wildEye, slipway: boat?.ride && !boat.ride.afloat ? boat.ride.launcher : null, hull: boat?.ride?.hull ?? null });
       if (wild && (!interest || wild.d < Math.hypot(interest.x - pose.x, interest.z - pose.z))) interest = wild;
       // Motes glow only in daylight, dimmed by cloud like the direct sun.
       moteLight.copy(sun.color).multiplyScalar(sun.intensity * THREE.MathUtils.smoothstep(sunWorld.y, 0.0, 0.1) * (1 - night));

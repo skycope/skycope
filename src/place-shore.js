@@ -3,7 +3,7 @@ import { groundHeight } from "./terrain.js";
 import { box, capsule, cylinder, setCapsule } from "./blockers.js";
 import { seededRandom } from "./random.js";
 import { part, merge, sweep, lathe, place, smooth01, srgb, staticMesh, glowMaterial, prop } from "./place-kit.js";
-import { heightTile, discTile, timberTile } from "./place-kit.js";
+import { heightTile, discTile, timberTile, stillWater } from "./place-kit.js";
 import { POOL } from "./place-rocks.js";
 import { HULL, hullPoint as boatPoint, halfBreadth, outerColour } from "./boat-forms.js";
 import { restPose } from "./boat-launch.js";
@@ -198,12 +198,17 @@ export function buildBoat(p, materials, { light = false, seed = 1 } = {}) {
   const postTop = new THREE.Vector3(lx + 0.05, ground(lx, lz) + 1.55, lz + 0.03);
   wood.push(part(sweep([postBase, postTop.clone().lerp(postBase, 0.5), postTop], [0.07, 0.06, 0.05], 6), { colour: DRIFTWOOD, anchor }));
   const [ax, az] = at(-1.9 + 0.32, 1.2);
-  wood.push(part(sweep([postTop.clone().add(new THREE.Vector3(0, -0.1, 0)), new THREE.Vector3(ax, postTop.y - 0.06, az)], [0.03, 0.025], 4), { colour: DRIFTWOOD }));
-  const lamp = new THREE.Vector3(ax, postTop.y - 0.42, az);
-  glow.push(part(new THREE.CylinderGeometry(0.09, 0.1, 0.22, 10), { matrix: place(lamp.x, lamp.y, lamp.z), colour: LANTERN }));
-  paint.push(part(new THREE.CylinderGeometry(0.03, 0.1, 0.07, 10), { matrix: place(lamp.x, lamp.y + 0.12, lamp.z), colour: srgb("#26241f") }));
-  paint.push(part(new THREE.CylinderGeometry(0.1, 0.1, 0.04, 10), { matrix: place(lamp.x, lamp.y - 0.105, lamp.z), colour: srgb("#26241f") }));
-  paint.push(part(new THREE.TorusGeometry(0.06, 0.006, 3, 10), { matrix: place(lamp.x, lamp.y + 0.24, lamp.z, { pitch: Math.PI / 2 }), colour: srgb("#26241f") }));
+  const ARM = 0.025;
+  const armStart = postTop.clone().add(new THREE.Vector3(0, -0.1, 0));
+  const armEnd = new THREE.Vector3(ax, postTop.y - 0.06, az);
+  wood.push(part(sweep([armStart, armEnd], [0.03, ARM], 4), { colour: DRIFTWOOD }));
+  // Hung from the arm's underside a little in from its end, its globe
+  // 0.42 m under the post's top.
+  const hook = armEnd.clone().lerp(armStart, 0.1);
+  hook.y -= ARM;
+  const lantern = hurricaneLantern(paint, hook, { hang: hook.y - (postTop.y - 0.42) });
+  const lamp = lantern.centre;
+  glow.push(part(lantern.globe.geometry, { matrix: lantern.globe.matrix, colour: LANTERN }));
   trunks.push({ x: p.x + lx, z: p.z + lz, r: 0.1 });
   // The lamp's pool of light on the sand and the boat's flank: a small
   // ground-hugging disc, additive, fading with distance from the lamp.
@@ -438,6 +443,9 @@ export function buildPool(p, materials, { light = false, seed = 1 } = {}) {
   const level = shelf - 0.07; // still water
   const wob = (a, k) => Math.sin(a * 3 + k) * 0.18 + Math.sin(a * 5 + k * 2.3) * 0.1 + Math.sin(a * 9 + k) * 0.05;
   const basinR = (a) => POOL.basin + wob(a, 1.3);
+  // The basin is a bowl, not a tub: 0.29 m of water in the middle (a cat
+  // swims there), shelving to 0.15 m under the wall (it wades).
+  const floorAt = (r, a) => floor + 0.14 * smooth01(0.3, 1, r / (basinR(a) - 0.12));
   const outerR = (a) => POOL.shelf + wob(a, 4.1) * 1.2;
   // Height of the shelf at (r, a): the floor, the basin wall, the worn top,
   // and the outer flank running down under the sand.
@@ -459,8 +467,9 @@ export function buildPool(p, materials, { light = false, seed = 1 } = {}) {
   };
   const height = (r, a) => {
     const rb = basinR(a), ro = outerR(a);
-    if (r < rb - 0.12) return floor;
-    if (r < rb + 0.12) return floor + (shelf - cut(r, a) - floor) * smooth01(rb - 0.12, rb + 0.12, r);
+    if (r < rb - 0.12) return floorAt(r, a);
+    const foot = floorAt(rb - 0.12, a);
+    if (r < rb + 0.12) return foot + (shelf - cut(r, a) - foot) * smooth01(rb - 0.12, rb + 0.12, r);
     if (r < ro - 0.5) return shelf + Math.sin(a * 7 + r * 3) * 0.04 + Math.sin(a * 13 + r * 5) * 0.025 + Math.sin(a * 23 - r * 7) * 0.012 - 0.06 * smooth01(rb, ro, r) - cut(r, a);
     return shelf - 0.06 - cut(r, a) + (gmin - 0.35 - shelf) * smooth01(ro - 0.5, ro + 0.25, r);
   };
@@ -498,12 +507,12 @@ export function buildPool(p, materials, { light = false, seed = 1 } = {}) {
   const floorPositions = [];
   const floorIndex = [];
   const fr = 10, fa = light ? 32 : 48;
-  floorPositions.push(0, floor + 0.01, 0);
+  floorPositions.push(0, floorAt(0, 0) + 0.01, 0);
   for (let i = 1; i <= fr; i++)
     for (let j = 0; j < fa; j++) {
       const a = (j / fa) * Math.PI * 2;
       const r = (basinR(a) - 0.05) * (i / fr);
-      floorPositions.push(Math.cos(a) * r, floor + 0.01 + Math.sin(a * 4 + r * 5) * 0.012, Math.sin(a) * r);
+      floorPositions.push(Math.cos(a) * r, floorAt(r, a) + 0.01 + Math.sin(a * 4 + r * 5) * 0.012, Math.sin(a) * r);
     }
   for (let j = 0; j < fa; j++) floorIndex.push(0, 1 + ((j + 1) % fa), 1 + j);
   for (let i = 1; i < fr; i++)
@@ -533,7 +542,7 @@ export function buildPool(p, materials, { light = false, seed = 1 } = {}) {
       const a = random() * Math.PI * 2;
       const edge = random() < 0.6;
       const r = (basinR(a) - 0.05) * (edge ? 0.75 + random() * 0.2 : random() * 0.7);
-      fn(Math.cos(a) * r, floor + 0.01, Math.sin(a) * r, a, i);
+      fn(Math.cos(a) * r, floorAt(r, a) + 0.01, Math.sin(a) * r, a, i);
     }
   };
   scatter(light ? 7 : 11, (x, y, z, a, i) => {
@@ -598,6 +607,9 @@ export function buildPool(p, materials, { light = false, seed = 1 } = {}) {
   water.setAttribute("position", new THREE.Float32BufferAttribute(waterPositions, 3));
   water.setIndex(waterIndex);
   water.computeVertexNormals();
+  // The same water as a body the walker wades in and the wake ripples: its
+  // edge is the drawn film's.
+  const still = stillWater({ id: p.id, x: p.x, z: p.z, level, outline: (a) => basinR(a) + 0.06, ripples: materials.ripples });
 
   // Klipfish: small, mottled, darting.
   const fishCount = light ? 3 : 5;
@@ -635,7 +647,7 @@ export function buildPool(p, materials, { light = false, seed = 1 } = {}) {
     lod: { near, far, farDistance: 30, cullDistance: 115 },
     // solid: the camera keeps above the pool's still water (it slid under
     // the surface and saw it as a flat green board).
-    surfaces: { tiles: domes, solids: [cylinder(p.x, p.z, POOL.basin + 0.15, floor - 0.3, level + 0.05, { body: false })] },
+    surfaces: { tiles: domes, waters: [still], solids: [cylinder(p.x, p.z, POOL.basin + 0.15, floor - 0.3, level + 0.05, { body: false })] },
     affordances: (() => {
       // The rim on the landward side, looking into the water: where a cat
       // sits still and the anemones and klipfish come back.
@@ -662,7 +674,7 @@ export function buildPool(p, materials, { light = false, seed = 1 } = {}) {
         f.a += (speed / f.r) * f.dir * dt;
         if (near2) f.a += Math.sin(away - f.a) * dt * 2;
         const rr = Math.min(f.r, basinR(f.a) - 0.25);
-        o.position.set(Math.cos(f.a) * rr, f.y, Math.sin(f.a) * rr);
+        o.position.set(Math.cos(f.a) * rr, Math.max(f.y, floorAt(rr, f.a) + 0.045), Math.sin(f.a) * rr);
         o.rotation.set(0, -f.a - (f.dir > 0 ? 0 : Math.PI), Math.sin(time * 9 + f.i) * 0.15 * (0.3 + f.dart));
         o.updateMatrix();
         fish.setMatrixAt(f.i, o.matrix);
@@ -672,21 +684,49 @@ export function buildPool(p, materials, { light = false, seed = 1 } = {}) {
   });
 }
 
-// land-magic: a hurricane lantern like the boat's (a glass globe in a wire
-// guard under a vented cap, on a tin font), hung at (x, y, z) local: parts
-// go into `metal` and `glow`; it is lit with the lighthouse's gift.
-export function hurricaneLantern(metal, glow, x, y, z, { scale = 1 } = {}) {
-  const s = scale;
-  const TIN = srgb("#26241f");
-  glow.push(part(new THREE.SphereGeometry(0.1 * s, 12, 9), { matrix: place(x, y, z, { sy: 1.25 }), colour: LANTERN }));
-  metal.push(part(new THREE.CylinderGeometry(0.035 * s, 0.1 * s, 0.08 * s, 10), { matrix: place(x, y + 0.15 * s, z), colour: TIN }));
-  metal.push(part(new THREE.CylinderGeometry(0.11 * s, 0.1 * s, 0.06 * s, 12), { matrix: place(x, y - 0.13 * s, z), colour: TIN }));
+// A hurricane lantern (a glass globe in a wire guard under a vented cap, on
+// a tin font), hung by its bail on a short chain from `hook`, the underside
+// of whatever it hangs from, `hang` metres above the globe's middle. The
+// boat's lamp and the home lantern are both this one form.
+//
+// Every piece is placed from one column of stations up the lamp's axis, so
+// each meets the next by construction rather than by tuned offsets (the
+// boat's lamp was built from its own numbers and came out as three pieces
+// 5 to 10 cm apart): the font's top is the globe's foot, the cap's rim its
+// shoulder, the guard wires run from the font's rim to the cap's, the bail
+// stands on the cap's crown and the chain runs from the bail to the hook.
+// Tin parts go into `tin`; returns the lamp's centre and its globe (a
+// geometry and matrix, for the caller's glass or glow).
+// (The wires stand at the cap's rim, inside the font's and just clear of
+// the glass.)
+const LAMP = { globe: 0.1, shoulder: 0.12, font: 0.06, cap: 0.08, crown: 0.035, wire: 0.1, bail: 0.06, gauge: 0.006 };
+export function hurricaneLantern(tin, hook, { hang = 0.42, segments = 10, colour = srgb("#26241f") } = {}) {
+  const L = LAMP;
+  // The stations, up from the globe's middle.
+  const foot = -L.shoulder, shoulder = L.shoulder - 0.01;
+  const crown = shoulder + L.cap;
+  const bailMiddle = crown - 0.002 + L.bail + L.gauge;
+  const bailTop = bailMiddle + L.bail + L.gauge;
+  // (Never hung so close that the bail would pass through the hook.)
+  const drop = Math.max(hang, bailTop + 0.01);
+  const x = hook.x, y = hook.y - drop, z = hook.z;
+  tin.push(part(new THREE.CylinderGeometry(L.globe * 1.05, L.globe, L.font, segments), { matrix: place(x, y + foot - L.font / 2, z), colour }));
+  tin.push(part(new THREE.CylinderGeometry(L.crown, L.globe, L.cap, segments), { matrix: place(x, y + shoulder + L.cap / 2, z), colour }));
   for (let k = 0; k < 4; k++) {
     const a = (k / 4) * Math.PI * 2 + 0.4;
-    metal.push(part(new THREE.CylinderGeometry(0.005 * s, 0.005 * s, 0.27 * s, 3), { matrix: place(x + Math.cos(a) * 0.112 * s, y, z + Math.sin(a) * 0.112 * s), colour: TIN }));
+    const length = shoulder - foot + 0.02;
+    tin.push(part(new THREE.CylinderGeometry(0.005, 0.005, length, 3, 1, true), { matrix: place(x + Math.cos(a) * L.wire, y + (shoulder + foot) / 2, z + Math.sin(a) * L.wire), colour }));
   }
-  metal.push(part(new THREE.TorusGeometry(0.07 * s, 0.006 * s, 3, 10), { matrix: place(x, y + 0.27 * s, z, { pitch: Math.PI / 2 }), colour: TIN }));
-  return { x, y, z };
+  // (The bail is an upright loop, as a carrying handle hangs: lying flat it
+  // was a ring round the chain that touched nothing.)
+  tin.push(part(new THREE.TorusGeometry(L.bail, L.gauge, 3, segments), { matrix: place(x, y + bailMiddle, z), colour }));
+  // The chain, from inside the bail's top to inside the hook.
+  const chain = drop - bailTop + 0.008;
+  tin.push(part(new THREE.CylinderGeometry(0.004, 0.004, chain, 3, 1, true), { matrix: place(x, y + bailTop - 0.004 + chain / 2, z), colour }));
+  return {
+    centre: new THREE.Vector3(x, y, z),
+    globe: { geometry: new THREE.SphereGeometry(L.globe * 0.95, segments, 7), matrix: place(x, y, z, { sy: L.shoulder / (L.globe * 0.95) }) },
+  };
 }
 
 // Lantern halos: a soft camera-facing glow round each lamp, flickering a

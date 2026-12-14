@@ -237,6 +237,9 @@ export function chunkClasses(world) {
 
 // Wood (trunks, boughs, twigs) as segments, in a hash for "is this leaf
 // attached to anything".
+// Each segment keeps its chunk and index there, so a level's `kept` bits
+// can say whether it is drawn; `distance(x, y, z, ok)` counts only the
+// segments `ok(segment)` allows.
 function woodIndex(world) {
   const cell = 1;
   const grid = new Map();
@@ -250,7 +253,7 @@ function woodIndex(world) {
       a.set(0, -0.5, 0).applyMatrix4(m);
       b.set(0, 0.5, 0).applyMatrix4(m);
       s.setFromMatrixScale(m);
-      const seg = { ax: a.x, ay: a.y, az: a.z, bx: b.x, by: b.y, bz: b.z, r: Math.max(s.x, s.z) };
+      const seg = { ax: a.x, ay: a.y, az: a.z, bx: b.x, by: b.y, bz: b.z, r: Math.max(s.x, s.z), chunk, i, n: segments.length };
       segments.push(seg);
       const x0 = Math.floor((Math.min(a.x, b.x) - seg.r - 0.5) / cell), x1 = Math.floor((Math.max(a.x, b.x) + seg.r + 0.5) / cell);
       const z0 = Math.floor((Math.min(a.z, b.z) - seg.r - 0.5) / cell), z1 = Math.floor((Math.max(a.z, b.z) + seg.r + 0.5) / cell);
@@ -261,11 +264,12 @@ function woodIndex(world) {
       }
     }
   }
-  const distance = (x, y, z) => {
+  const distance = (x, y, z, ok = null) => {
     const list = grid.get(Math.floor(x / cell) * 4096 + Math.floor(z / cell));
     if (!list) return Infinity;
     let best = Infinity;
     for (const g of list) {
+      if (ok && !ok(g)) continue;
       const dx = g.bx - g.ax, dy = g.by - g.ay, dz = g.bz - g.az;
       const l2 = dx * dx + dy * dy + dz * dz || 1e-9;
       const t = Math.min(1, Math.max(0, ((x - g.ax) * dx + (y - g.ay) * dy + (z - g.az) * dz) / l2));
@@ -319,40 +323,7 @@ export function vegetationGrounding(world, { tolerance = 0.12 } = {}) {
   // Wood: flood up from the segments that reach the ground.
   {
     const segs = wood.segments;
-    const reach = (g, x, y, z) => {
-      const dx = g.bx - g.ax, dy = g.by - g.ay, dz = g.bz - g.az;
-      const l2 = dx * dx + dy * dy + dz * dz || 1e-9;
-      const t = Math.min(1, Math.max(0, ((x - g.ax) * dx + (y - g.ay) * dy + (z - g.az) * dz) / l2));
-      return Math.hypot(x - g.ax - dx * t, y - g.ay - dy * t, z - g.az - dz * t) - g.r;
-    };
-    const cell = new Map();
-    segs.forEach((g, i) => {
-      for (const [x, z] of [[g.ax, g.az], [g.bx, g.bz], [(g.ax + g.bx) / 2, (g.az + g.bz) / 2]]) {
-        const k = Math.floor(x) * 4096 + Math.floor(z);
-        if (!cell.has(k)) cell.set(k, new Set());
-        cell.get(k).add(i);
-      }
-    });
-    const near = (g) => {
-      const out = new Set();
-      for (const [x, z] of [[g.ax, g.az], [g.bx, g.bz], [(g.ax + g.bx) / 2, (g.az + g.bz) / 2]])
-        for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) for (const j of cell.get((Math.floor(x) + dx) * 4096 + Math.floor(z) + dz) ?? []) out.add(j);
-      return out;
-    };
-    const rooted = new Uint8Array(segs.length);
-    const queue = [];
-    segs.forEach((g, i) => {
-      if (Math.min(g.ay - surface(g.ax, g.az), g.by - surface(g.bx, g.bz)) < g.r + tolerance) { rooted[i] = 1; queue.push(i); }
-    });
-    while (queue.length) {
-      const i = queue.pop(), g = segs[i];
-      for (const j of near(g)) {
-        if (rooted[j]) continue;
-        const h = segs[j];
-        const d = Math.min(reach(g, h.ax, h.ay, h.az), reach(g, h.bx, h.by, h.bz), reach(h, g.ax, g.ay, g.az), reach(h, g.bx, g.by, g.bz));
-        if (d < Math.min(g.r, h.r) + tolerance) { rooted[j] = 1; queue.push(j); }
-      }
-    }
+    const rooted = rootWood(woodGraph(segs, surface, tolerance));
     let loose = 0, worst = { gap: 0 };
     segs.forEach((g, i) => {
       if (rooted[i]) return;
@@ -374,7 +345,10 @@ export function vegetationGrounding(world, { tolerance = 0.12 } = {}) {
     for (let i = 0; i < pos.count; i += stride) probes.push([pos.getX(i), pos.getY(i), pos.getZ(i)]);
     probes.push([0, bb.min.y, 0], [0, 0, 0]);
     const onPlants = c.label === 'flowers';
-    let floatingN = 0, buriedN = 0, worst = { gap: 0 }, deepest = { gap: 0 };
+    // Leafy shoots grow from wood (vegetation.js colonizeCrown): held to
+    // their petiole, not to the 12 cm any other plant is allowed.
+    const petioles = c.label === 'shoots';
+    let floatingN = 0, buriedN = 0, worst = { gap: 0 }, deepest = { gap: 0 }, petioleN = 0, petiole = { gap: 0 };
     for (const chunk of c.chunks) {
       const matrix = chunk.fields.find((f) => f.name === 'matrix').data;
       for (let i = 0; i < chunk.count; i++) {
@@ -390,15 +364,144 @@ export function vegetationGrounding(world, { tolerance = 0.12 } = {}) {
         }
         const at = () => ({ x: chunk.positions[i * 3], y: chunk.positions[i * 3 + 1], z: chunk.positions[i * 3 + 2] });
         if (gap > tolerance) { floatingN++; if (gap > worst.gap) worst = { gap, ...at() }; }
+        if (petioles) {
+          const off = wood.distance(chunk.positions[i * 3], chunk.positions[i * 3 + 1], chunk.positions[i * 3 + 2]);
+          if (off > PETIOLE) { petioleN++; if (off > petiole.gap) petiole = { gap: off, ...at() }; }
+        }
         // The whole instance under the surface: every vertex below it.
         if (top < -0.02) { buriedN++; if (-top > deepest.gap) deepest = { gap: -top, ...at() }; }
       }
     }
-    rows.push({ class: c.label, count: c.count, floating: floatingN, worstGap: +worst.gap.toFixed(2), at: worst.x === undefined ? null : [+worst.x.toFixed(1), +worst.y.toFixed(1), +worst.z.toFixed(1)], buried: buriedN, deepest: +deepest.gap.toFixed(2), buriedAt: deepest.x === undefined ? null : [+deepest.x.toFixed(1), +deepest.z.toFixed(1)] });
+    rows.push({ class: c.label, count: c.count, floating: floatingN, worstGap: +worst.gap.toFixed(2), at: worst.x === undefined ? null : [+worst.x.toFixed(1), +worst.y.toFixed(1), +worst.z.toFixed(1)], buried: buriedN, deepest: +deepest.gap.toFixed(2), buriedAt: deepest.x === undefined ? null : [+deepest.x.toFixed(1), +deepest.z.toFixed(1)], ...(petioles ? { offWood: petioleN } : {}) });
+    if (petioleN)
+      findings.push({ rule: 'grounding', class: 'shoots:petiole', seed: world.seed, severity: petiole.gap > tolerance ? 3 : 2, message: `${petioleN} of ${c.count} leaf shoots do not grow from wood: the petiole is off the twig (worst ${(petiole.gap * 100).toFixed(1)} cm clear)`, at: [petiole.x, petiole.y, petiole.z] });
     if (floatingN)
       findings.push({ rule: 'grounding', class: c.label, seed: world.seed, severity: worst.gap > 0.4 ? 3 : 2, message: `${floatingN} of ${c.count} ${c.label} instances touch neither ground, rock, wood${onPlants ? ' nor plant' : ''} at any vertex (worst ${worst.gap.toFixed(2)} m clear)`, at: [worst.x, worst.y, worst.z] });
     if (buriedN)
       findings.push({ rule: 'buried', class: c.label, seed: world.seed, severity: 1, message: `${buriedN} of ${c.count} ${c.label} instances lie wholly under a walkable surface (deepest ${deepest.gap.toFixed(2)} m): swallowed by a rock or a landmark's tile`, at: [deepest.x, 0, deepest.z] });
+  }
+  return { rows, findings };
+}
+
+// The wood as a graph: which segments touch (either one's end within the
+// thinner one's radius plus `tolerance` of the other's axis), and which
+// stand on the ground. Built once; `rootWood` floods it.
+function woodGraph(segs, surface, tolerance) {
+  const reach = (g, x, y, z) => {
+    const dx = g.bx - g.ax, dy = g.by - g.ay, dz = g.bz - g.az;
+    const l2 = dx * dx + dy * dy + dz * dz || 1e-9;
+    const t = Math.min(1, Math.max(0, ((x - g.ax) * dx + (y - g.ay) * dy + (z - g.az) * dz) / l2));
+    return Math.hypot(x - g.ax - dx * t, y - g.ay - dy * t, z - g.az - dz * t) - g.r;
+  };
+  const cell = new Map();
+  segs.forEach((g, i) => {
+    for (const [x, z] of [[g.ax, g.az], [g.bx, g.bz], [(g.ax + g.bx) / 2, (g.az + g.bz) / 2]]) {
+      const k = Math.floor(x) * 4096 + Math.floor(z);
+      if (!cell.has(k)) cell.set(k, new Set());
+      cell.get(k).add(i);
+    }
+  });
+  const adjacent = segs.map((g, i) => {
+    const near = new Set();
+    for (const [x, z] of [[g.ax, g.az], [g.bx, g.bz], [(g.ax + g.bx) / 2, (g.az + g.bz) / 2]])
+      for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) for (const j of cell.get((Math.floor(x) + dx) * 4096 + Math.floor(z) + dz) ?? []) if (j !== i) near.add(j);
+    const out = [];
+    for (const j of near) {
+      const h = segs[j];
+      const d = Math.min(reach(g, h.ax, h.ay, h.az), reach(g, h.bx, h.by, h.bz), reach(h, g.ax, g.ay, g.az), reach(h, g.bx, g.by, g.bz));
+      if (d < Math.min(g.r, h.r) + tolerance) out.push(j);
+    }
+    return out;
+  });
+  // (Either end may find the other: joined both ways.)
+  const both = segs.map(() => []);
+  adjacent.forEach((list, i) => { for (const j of list) { both[i].push(j); both[j].push(i); } });
+  const grounded = new Uint8Array(segs.length);
+  segs.forEach((g, i) => { if (Math.min(g.ay - surface(g.ax, g.az), g.by - surface(g.bx, g.bz)) < g.r + tolerance) grounded[i] = 1; });
+  return { adjacent: both, grounded };
+}
+
+// Which wood segments chain down to the ground (1 rooted, 0 not), flooding
+// only through the segments `include` marks (all when null).
+function rootWood(graph, include = null) {
+  const n = graph.grounded.length;
+  const rooted = new Uint8Array(n);
+  const queue = [];
+  for (let i = 0; i < n; i++) if (graph.grounded[i] && (!include || include[i])) { rooted[i] = 1; queue.push(i); }
+  while (queue.length) {
+    const i = queue.pop();
+    for (const j of graph.adjacent[i]) {
+      if (rooted[j] || (include && !include[j])) continue;
+      rooted[j] = 1;
+      queue.push(j);
+    }
+  }
+  return rooted;
+}
+
+// A leafy shoot's petiole (its instance origin) must lie in wood: no
+// tolerance beyond the rounding of a float32 instance matrix.
+export const PETIOLE = 0.005;
+
+// The level an lod chunk draws for an instance `d` metres from the eye
+// (LOD bias 1), and whether instance i is drawn there.
+const levelAt = (chunk, d) => { let l = 0; for (let k = 1; k < chunk.levels.length; k++) if (chunk.levels[k].start <= d) l = k; return l; };
+const drawnAt = (chunk, i, d) => ((chunk.kept[i] >> levelAt(chunk, d)) & 1) === 1;
+// How wide a piece of wood of radius r is on the 1080 px screen at d.
+const pixelsAcross = (r, d) => (d > 0 ? (2 * r / d) * VIEW.height * VIEW.focal : Infinity);
+
+// rule: anchoring, at every level of detail. At each distance where a
+// level of wood or of leafy shoots begins, take what is drawn there: every
+// drawn piece of wood must chain to the ground through drawn wood, and
+// every drawn shoot's petiole must lie in drawn wood that does. Wood a
+// level leaves out but that would be under `pixel` wide there counts as
+// drawn (leaving it out changes no pixel: the twig under a shoot at 40 m is
+// half a pixel wide, and so is the gap it leaves). What fails is a twig or
+// a shoot drawn on wood the eye could see, but which is not there.
+export function lodAnchoring(world, { pixel = 1, tolerance = 0.12 } = {}) {
+  const wood = woodIndex(world);
+  const segs = wood.segments;
+  const graph = woodGraph(segs, world.surface, tolerance);
+  const shoots = chunkClasses(world).get('shoots');
+  const starts = new Set([0]);
+  for (const c of [chunkClasses(world).get('wood'), shoots]) for (const chunk of c?.chunks ?? []) for (const level of chunk.levels) starts.add(level.start);
+  const rows = [], findings = [];
+  const worst = { wood: null, shoots: null };
+  for (const d of [...starts].sort((a, b) => a - b)) {
+    const include = new Uint8Array(segs.length);
+    let woodDrawn = 0;
+    segs.forEach((g, n) => {
+      const drawn = drawnAt(g.chunk, g.i, d);
+      if (drawn) woodDrawn++;
+      if (drawn || pixelsAcross(g.r, d) < pixel) include[n] = 1;
+    });
+    const rooted = rootWood(graph, include);
+    let woodLoose = 0, thickest = 0, woodAt = null;
+    segs.forEach((g, n) => {
+      if (rooted[n] || !drawnAt(g.chunk, g.i, d)) return;
+      woodLoose++;
+      if (g.r > thickest) { thickest = g.r; woodAt = [g.ax, g.ay, g.az]; }
+    });
+    let shootsDrawn = 0, shootsLoose = 0, gap = 0, shootAt = null;
+    for (const chunk of shoots?.chunks ?? [])
+      for (let i = 0; i < chunk.count; i++) {
+        if (!drawnAt(chunk, i, d)) continue;
+        shootsDrawn++;
+        const x = chunk.positions[i * 3], y = chunk.positions[i * 3 + 1], z = chunk.positions[i * 3 + 2];
+        const off = wood.distance(x, y, z, (g) => rooted[g.n] === 1);
+        if (off > PETIOLE) { shootsLoose++; if (off > gap) { gap = off; shootAt = [x, y, z]; } }
+      }
+    rows.push({ distance: d, woodDrawn, woodLoose, thickestLoose: +thickest.toFixed(3), shootsDrawn, shootsLoose, worstGap: Number.isFinite(gap) ? +gap.toFixed(2) : 'no wood' });
+    if (woodLoose && (!worst.wood || thickest > worst.wood.thickest)) worst.wood = { d, n: woodLoose, of: woodDrawn, thickest, at: woodAt };
+    if (shootsLoose && (!worst.shoots || shootsLoose > worst.shoots.n)) worst.shoots = { d, n: shootsLoose, of: shootsDrawn, gap, at: shootAt };
+  }
+  if (worst.wood) {
+    const w = worst.wood;
+    findings.push({ rule: 'anchoring', class: 'wood', seed: world.seed, severity: 2, message: `from ${w.d} m, ${w.n} of ${w.of} drawn wood pieces hang from wood the level leaves out though it would be ${pixelsAcross(w.thickest, w.d).toFixed(1)} px wide (thickest loose ${(w.thickest * 200).toFixed(1)} cm across)`, at: w.at });
+  }
+  if (worst.shoots) {
+    const s = worst.shoots;
+    findings.push({ rule: 'anchoring', class: 'shoots', seed: world.seed, severity: 2, message: `from ${s.d} m, ${s.n} of ${s.of} drawn leaf shoots grow from no drawn wood that reaches the ground (worst ${Number.isFinite(s.gap) ? `${(s.gap * 100).toFixed(0)} cm` : 'far'} from any)`, at: s.at });
   }
   return { rows, findings };
 }
@@ -442,8 +545,9 @@ export function assetParts(world, { tolerance = 0.06 } = {}) {
     const ps = pieces(list);
     // The boat afloat is its own space (it sits on water): the hull is the body.
     const f = floating(ps, { ground: asset.own ? null : world.surface, tolerance });
-    // (A leaf clump a hand's breadth off its twig is a leaf, not a floating part.)
-    const real = f.groups.filter((g) => g.size > 0.04 && !(g.labels.every((l) => /foliage|lichen/.test(l)) && g.gap <= 0.15));
+    // (Leaf clumps are held to the same rule as any part: they grow from
+    // the bark, place-milkwood.js. They were let off up to 15 cm.)
+    const real = f.groups.filter((g) => g.size > 0.04);
     const u = asset.own ? { columns: 0, hanging: 0, worst: { gap: 0, x: 0, z: 0 }, share: 0 } : underGap(ps, groundHeight);
     rows.push({ asset: asset.id, pieces: ps.length, detached: real.length, largest: real[0] ? +real[0].size.toFixed(2) : 0, baseColumns: u.columns, hanging: u.hanging, hangShare: +u.share.toFixed(2), worstHang: +u.worst.gap.toFixed(2), groups: real.slice(0, 12) });
     for (const g of real.slice(0, 6)) {
