@@ -14,7 +14,7 @@ import * as THREE from 'three';
 import { groundHeight, terrainHeight, shoreDistance } from '../src/terrain.js';
 import { WORLD_SCALE } from '../src/animal-forms.js';
 import { CAT_SCALE, STAND_HEIGHT } from '../src/cat-rig.js';
-import { fadeWidth } from '../src/instance-lod.js';
+import { fadeWidth, levelStart } from '../src/instance-lod.js';
 import { drawables, pieces, floating, underGap, materialKey } from './qa-parts.js';
 import { rockHang, rockBuried } from './grounding.js';
 
@@ -471,40 +471,63 @@ export function formParts(label, geometry, { stands = false, tolerance = 0.02, v
 }
 
 // ---------------------------------------------------------------------------
-// rule: pop-in. For every lod class: where each level begins, what share of
-// the instances the next level drops, and how big one is on screen at that
-// distance (1080 px tall view, the game's 58° lens). A dropped or swapped
-// instance that is more than a few pixels across is a visible fill-in when
-// walking toward it; the fade band says how long the dissolve lasts at a run.
-export const VIEW = { height: 1080, focal: 0.9, run: 3.4 * 1.6 };
-export function popIn(world, { pixels = 6 } = {}) {
+// rule: pop-in. Nothing may appear or vanish while it is bigger than about
+// a pixel or two on screen (the reference view: 1080 px tall, the game's
+// 58° lens; instance-lod.js). For every instance set (one forest.js
+// addInstances call) and every level that drops instances, each dropped
+// instance's size on screen where it drops: its own `size` where the set
+// follows each instance's (wood: its thickness), else its bounding radius
+// at the set's shared start. The 99th percentile of the dropped must be
+// under DROP_PX; under THIN_PX where the level is thinning that pays the
+// area back (the survivors' share times their growth in area covers at
+// least 90% of what the level before covered). Rows give every level: where
+// it begins for the median instance, its pixels, what it drops, whether it
+// changes geometry, and how long its dissolve lasts at a run.
+export const VIEW = { height: 1080, run: 3.4 * 1.6 };
+export const DROP_PX = 2, THIN_PX = 5;
+export function popIn(world) {
   const rows = [], findings = [];
-  for (const c of chunkClasses(world).values()) {
-    const levels = c.levels;
-    // Median instance radius.
-    const radii = [];
-    for (const chunk of c.chunks) for (let i = 0; i < chunk.count; i += 7) radii.push(chunk.radii[i]);
-    radii.sort((a, b) => a - b);
-    const radius = radii[Math.floor(radii.length / 2)] ?? 0;
-    const big = radii[Math.floor(radii.length * 0.95)] ?? radius;
+  const sets = new Map();
+  for (const chunk of world.land.userData.lodChunks ?? []) {
+    let s = sets.get(chunk.levels);
+    if (!s) sets.set(chunk.levels, (s = { label: (chunk.levels.set ?? chunk.meshes.find(Boolean)?.name ?? 'unnamed').replace(/#\d+$/, ''), chunks: [] }));
+    s.chunks.push(chunk);
+  }
+  // Several sets may share a name (rock variants): report each name once,
+  // its worst level.
+  const worst = new Map();
+  for (const { label, chunks } of sets.values()) {
+    const levels = chunks[0].levels;
+    const own = levels.sizing === 'own';
+    const sizes = [];
+    for (const chunk of chunks) for (let i = 0; i < chunk.count; i++) sizes.push(chunk.sizes[i]);
+    sizes.sort((a, b) => a - b);
+    const median = sizes[Math.floor(sizes.length / 2)] ?? 0;
     for (let l = 1; l < levels.length; l++) {
       let kept0 = 0, kept1 = 0;
-      for (const chunk of c.chunks) for (let i = 0; i < chunk.count; i++) {
-        if (chunk.kept[i] & (1 << (l - 1))) kept0++;
-        if (chunk.kept[i] & (1 << l)) kept1++;
+      const seen = [];
+      for (const chunk of chunks) for (let i = 0; i < chunk.count; i++) {
+        const before = chunk.kept[i] & (1 << (l - 1)), after = chunk.kept[i] & (1 << l);
+        if (before) kept0++;
+        if (after) kept1++;
+        if (before && !after) seen.push(own ? levels[l].px : levels[l].px * chunk.radii[i] / chunk.sizes[i]);
       }
-      const start = levels[l].start;
-      const px = (2 * radius / start) * VIEW.height * VIEW.focal;
-      const pxBig = (2 * big / start) * VIEW.height * VIEW.focal;
+      seen.sort((a, b) => a - b);
       const dropped = kept0 ? 1 - kept1 / kept0 : 0;
+      const ends = kept1 === 0;
+      const g0 = levels[l - 1].grow ?? 1, g1 = levels[l].grow ?? 1;
+      const repaid = !ends && (kept1 / Math.max(1, kept0)) * g1 * g1 >= 0.9 * g0 * g0;
+      const px = seen.length ? seen[Math.min(seen.length - 1, Math.floor(seen.length * 0.99))] : 0;
+      const start = levelStart(levels, l, median);
       const band = fadeWidth(start);
-      const sameGeometry = levels[l].geometry === levels[l - 1].geometry;
-      const row = { class: c.label, level: l, start, grow: levels[l].grow, dropped: +dropped.toFixed(2), ends: kept1 === 0, pixels: +px.toFixed(1), pixelsBig: +pxBig.toFixed(1), fadeMetres: +band.toFixed(1), fadeSeconds: +(band / VIEW.run).toFixed(2), swaps: !sameGeometry };
+      const row = { class: label, level: l, px: +levels[l].px.toFixed(1), start: +start.toFixed(1), grow: +g1.toFixed(2), dropped: +dropped.toFixed(2), ends, repaid, droppedPx: +px.toFixed(1), fadeMetres: +band.toFixed(1), fadeSeconds: +(band / VIEW.run).toFixed(2), swaps: levels[l].geometry !== levels[l - 1].geometry };
       rows.push(row);
-      if (dropped > 0.1 && px > pixels)
-        findings.push({ rule: 'pop-in', class: c.label, seed: world.seed, severity: px > 20 && start <= 30 ? 3 : px > 12 ? 2 : 1, message: `${c.label}: ${(dropped * 100).toFixed(0)}% of instances ${row.ends ? 'end' : 'are dropped'} at ${start} m, where one is ${px.toFixed(0)} px across (the largest ${pxBig.toFixed(0)} px): they fill in over ${band} m (${row.fadeSeconds} s at a run) as the cat approaches, on a screen-door dissolve` });
+      const limit = repaid ? THIN_PX : DROP_PX;
+      if (dropped > 0.01 && px > limit && px > (worst.get(label)?.px ?? 0))
+        worst.set(label, { px, finding: { rule: 'pop-in', class: label, seed: world.seed, severity: px > 20 ? 3 : px > 8 ? 2 : 1, message: `${label}: ${(dropped * 100).toFixed(0)}% of instances ${ends ? 'end' : repaid ? 'are thinned (the rest grow to cover)' : 'are dropped'} below ${levels[l].px} px (from ${start.toFixed(0)} m for the median one), the largest of them ${px.toFixed(1)} px across, over the ${limit} px the rule allows` } });
     }
   }
+  for (const { finding } of worst.values()) findings.push(finding);
   return { rows, findings };
 }
 
