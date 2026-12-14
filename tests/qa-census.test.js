@@ -28,7 +28,7 @@ const RULES = {
   parts: ['no part of a landmark, the boat or the lantern hangs in the air', ['parts', 'under-gap']],
   'pop-in': ['no plant or rock class fills in at a size the eye resolves', ['pop-in']],
   movers: ['no animal (nor the wisp) teleports, snaps round, trembles, slides, floats or sinks', ['teleport', 'speed', 'heading-snap', 'jitter', 'jolt', 'pop', 'floating', 'foot-slide', 'overlap', 'placement']],
-  camera: ['the camera never jolts, enters a solid or goes under the ground on the input traces', ['camera-hitch', 'camera-inside']],
+  camera: ['the camera never jolts, enters a solid, goes under the ground or passes its speed, acceleration and jerk bounds on the input traces', ['camera-hitch', 'camera-inside', 'camera-bound']],
   solidity: ['the cat is never inside anything and can always get away', ['trap', 'penetration']],
   interaction: ['everything that meets water or wet sand leaves a mark on it', ['interaction']],
 };

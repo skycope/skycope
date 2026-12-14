@@ -34,7 +34,7 @@ Every fix adds an invariant to the census and removes its line from `tests/qa-kn
 | form parts | nine plant forms, five animal bodies, five rock variants | no part further than 3% of the form's size from the rest (rest pose) |
 | pop-in | every level-of-detail class | share of instances dropped at each level against their size on a 1080 px screen |
 | movers | every instanced animal, read back from its instance matrices each frame | teleports, impossible speed, heading snaps, tremor, size pops, floating, inside rock; gait against ground covered |
-| camera | 27 scripted input traces per seed | acceleration and jerk percentiles, jolts, lens inside a solid or under the ground |
+| camera | 27 scripted input traces per seed | acceleration and jerk percentiles, jolts, lens inside a solid or under the ground; on traces the player does not drive the boom on, the lens under 15 m/s, 60 m/s² and a 99th-percentile jerk of 800 m/s³ (`camera-bound`) |
 | solidity | 40 random walks per seed | inside a solid, trunk or animal; under the terrain; trapped at the end |
 | interaction | cat, seals, penguins, whale, boat against tide pool, shallows, surf, deep water, wet sand | which of ripple, wake, spray, wetness, print, sound and pose answers |
 
@@ -151,7 +151,7 @@ Each batch touches files no other batch touches.
 |---|---|---|---|
 | A. Standing water | QA-01 | `src/place-shore.js` (pool only), `src/place-kit.js` (prop contract), `src/places.js`, `src/walker.js` (`waterAt` only) | Coordinate with batch C on `walker.js`: A touches `waterAt`, C touches `updateCamera`. |
 | B. Animals on water | QA-02 | `src/wake.js`, `src/shaders/wake.wgsl`, `src/wildlife.js` (pass the wake), `src/animal-forms.js` (helper), one call each in `src/seals.js`, `src/whale.js` | `penguins.js` and `wildlife.js` are being edited by the penguin lane: give that agent the penguin call and the `wildlife.js` line. |
-| C. Camera | QA-03 | `src/walker.js` (`updateCamera`, `armReach`, guards) | Largest single win for "jerky". |
+| C. Camera | QA-03 | `src/walker.js` (`updateCamera`, `placeCamera`, `solveBoom`, `moveLens`), `src/blockers.js` | Done: see QA-03. |
 | D. Seal motion and swimming | QA-04, QA-18 | `src/seals.js` | After batch B's one-line call lands, or in the same hands. |
 | E. Penguin motion | QA-05 | `src/penguins.js` | Penguin lane. |
 | F. Small animals | QA-07, crabs in QA-13 | `src/critters.js`, `src/shore-life.js`, `src/fauna.js` | |

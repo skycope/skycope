@@ -1269,8 +1269,15 @@ export function createWalker(obstacles, sea = null, wake = null) {
       const gy = lensField(p.x, p.y + e, p.z, slabs) - lensField(p.x, p.y - e, p.z, slabs);
       const gz = lensField(p.x, p.y, p.z + e, slabs) - lensField(p.x, p.y, p.z - e, slabs);
       const g = Math.sqrt(gx * gx + gy * gy + gz * gz);
-      if (!(g > 1e-9)) return;
       const push = want - d;
+      // A true distance has a gradient of length 1. Far longer, the field
+      // steps here (a crown's cells, each its own height): its way out is
+      // straight up or down, never across the step.
+      if (g > 3 * e) {
+        p.y += (gy < 0 ? -1 : 1) * push;
+        continue;
+      }
+      if (!(g > 1e-9)) return;
       p.x += (gx / g) * push;
       p.y += (gy / g) * push;
       p.z += (gz / g) * push;
