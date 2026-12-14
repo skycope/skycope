@@ -27,6 +27,7 @@ import toneSource from "./shaders/tone.wgsl?raw";
 import { customToneMapping, toneAdapt } from "./tone-glsl.js";
 import { note } from "./stability-log.js"; // stability: `?perf` event log
 import { easeBias } from "./quality.js";
+import { screenScale, followScale } from "./instance-lod.js"; // lod: detail by size on the real screen
 import { prewarmWork, runPrewarm } from "./prewarm.js"; // stability: sliced compile
 
 // The mesh layer tonemaps with the WebGPU sky and sea's own curve, so land,
@@ -497,7 +498,11 @@ export function createLandscape(canvas, seed, { light = false, worldFactory = nu
       // slice sees a different set of plants (`shadowRefreshing`).
       const midRefresh = shadows.pending && shadows.slice > 0;
       if (!midRefresh) lodEase.drawn = bias.drawn;
-      if (debug?.lod !== false) forest.updateLod(camera.position, lodEase.drawn ?? bias.drawn);
+      // lod: levels follow each instance's size in pixels on the land's own
+      // render (instance-lod.js): a sharper render keeps detail farther out.
+      // The screen is held unless it changes by more than 6% (followScale).
+      if (!midRefresh) lodEase.screen = followScale(lodEase.screen, screenScale(native?.height ?? renderer.domElement.height, camera.fov));
+      if (debug?.lod !== false) forest.updateLod(camera.position, (lodEase.drawn ?? bias.drawn) * (lodEase.screen ?? 1));
       if (perf) watchLod();
       boat?.render({ time, night, camera }); // boat: before the cat (its lantern lights it)
       const far = archipelago.camera;
