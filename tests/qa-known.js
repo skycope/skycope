@@ -37,7 +37,6 @@ export const KNOWN = [
   // the merged tree; their register rows existed without lines here.
   // Plant forms and organ placement (flora lane, stage 0).
   { key: "stem/shoots", id: 'QA-F1', title: "plant forms are loose pieces round an undrawn axis (floating diamonds)" },
-  { key: "stem/needles", id: 'QA-F1', title: "plant forms are loose pieces round an undrawn axis (floating diamonds)" },
   { key: "stem/bell", id: 'QA-F1', title: "plant forms are loose pieces round an undrawn axis (floating diamonds)" },
   { key: "stem/spike", id: 'QA-F1', title: "plant forms are loose pieces round an undrawn axis (floating diamonds)" },
   { key: "stem/daisy", id: 'QA-F1', title: "plant forms are loose pieces round an undrawn axis (floating diamonds)" },

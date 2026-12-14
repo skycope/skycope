@@ -17,6 +17,9 @@ function mesher() {
   const flutter = [];
   const indices = [];
   return {
+    positions,
+    colours,
+    flutter,
     indices,
     vertex(p, colour, phase = 0, hinge = 0) {
       positions.push(p.x, p.y, p.z);
@@ -31,6 +34,37 @@ function mesher() {
       return finish(positions, indices, colours, flutter);
     },
   };
+}
+
+// An open tapered tube of `sides` faces from `a` to `b`, radius `r0` to
+// `r1` (0: it closes to a point at `b`): a twig, culm, rachis or stalk drawn
+// by construction, so every organ on it has something to grow from. Its
+// colour runs from `c0` to `c1`; it flutters with its organs from `hinge0`
+// to `hinge1`. `roll` turns the section about the axis.
+// `cap` closes the base (where it sits in its host's wood, so the
+// attachment point is on the drawn form).
+export function tube(m, a, b, r0, r1, c0, c1, { sides = 3, phase = 0, hinge0 = 0, hinge1 = 0, roll = 0, cap = false } = {}) {
+  const axis = b.clone().sub(a).normalize();
+  const u = Math.abs(axis.y) < 0.9 ? new THREE.Vector3(0, 1, 0).cross(axis).normalize() : new THREE.Vector3(1, 0, 0).cross(axis).normalize();
+  const v = axis.clone().cross(u);
+  const ring = (centre, r, colour, hinge) => Array.from({ length: sides }, (_, k) => {
+    const angle = roll + (k / sides) * Math.PI * 2;
+    return m.vertex(centre.clone().addScaledVector(u, Math.cos(angle) * r).addScaledVector(v, Math.sin(angle) * r), colour, phase, hinge);
+  });
+  const lower = ring(a, r0, c0, hinge0);
+  if (cap) for (let k = 1; k + 1 < sides; k++) m.tri(lower[0], lower[k + 1], lower[k]);
+  if (r1 > 0) {
+    const upper = ring(b, r1, c1, hinge1);
+    for (let k = 0; k < sides; k++) {
+      const k1 = (k + 1) % sides;
+      m.tri(lower[k], lower[k1], upper[k]);
+      m.tri(lower[k1], upper[k1], upper[k]);
+    }
+    return upper;
+  }
+  const tip = m.vertex(b, c1, phase, hinge1);
+  for (let k = 0; k < sides; k++) m.tri(lower[k], lower[(k + 1) % sides], tip);
+  return [tip];
 }
 
 export function finish(positions, indices, colours = null, flutter = null) {
@@ -436,25 +470,40 @@ export function shrubMassGeometry(detail = 3) {
 }
 
 // A heath shoot (erica, fine-leaved fynbos): needle leaves in a tight spiral
-// up a short twig, splayed at the base and hugging it toward the tip.
+// up a short twig, splayed at the base and hugging it toward the tip. The
+// twig is drawn (a three-sided taper from the attachment, where the shoot
+// sits on its wood, to a point past the last needle) and every needle
+// springs from it. Far off (10 needles) the twig is one sliver; farthest
+// (4) the needles fan from the attachment itself.
 export function needleGeometry(count = 26) {
   const m = mesher();
   const random = seededRandom(41);
   const enlarge = Math.sqrt(26 / count);
+  const bark = [0.62, 0.5, 0.36], green = [0.8, 0.85, 0.6];
+  const top = new THREE.Vector3(0, 0.8, 0);
+  const fan = count < 8;
+  if (count >= 20) tube(m, new THREE.Vector3(0, 0, 0), top, 0.018, 0, bark, green, { hinge1: 0.5, cap: true });
+  else if (!fan) {
+    const w = 0.014 * enlarge;
+    m.tri(m.vertex(new THREE.Vector3(-w, 0, 0), bark), m.vertex(top, green, 0, 0.5), m.vertex(new THREE.Vector3(w, 0, 0), bark));
+  }
   for (let i = 0; i < count; i++) {
     const t = (i + 0.5) / count;
     const azimuth = i * GOLDEN_ANGLE;
     const tilt = 1.0 - t * 0.65 + (random() - 0.5) * 0.2;
     const dir = new THREE.Vector3(Math.sin(tilt) * Math.cos(azimuth), Math.cos(tilt), Math.sin(tilt) * Math.sin(azimuth));
     const side = new THREE.Vector3(-Math.sin(azimuth), 0, Math.cos(azimuth)).multiplyScalar(0.02 * enlarge);
-    const base = new THREE.Vector3(0, 0.05 + t * 0.7, 0);
+    // On the twig's axis (inside it): the needle grows out of the bark.
+    const on = new THREE.Vector3(0, 0.05 + t * 0.7, 0);
     const length = 0.26 * (1 - t * 0.4) * enlarge;
+    const tip = on.clone().addScaledVector(dir, length);
+    const base = fan ? new THREE.Vector3(0, 0, 0) : on;
     const phase = random();
     const shade = 0.75 + t * 0.3;
     const a = m.vertex(base.clone().sub(side), [shade * 0.85, shade * 0.85, shade * 0.85], phase, 0);
     const b = m.vertex(base.clone().add(side), [shade * 0.85, shade * 0.85, shade * 0.85], phase, 0);
-    const tip = m.vertex(base.clone().addScaledVector(dir, length), [shade * (1 + t * 0.15), shade, shade * (1 - t * 0.2)], phase, 0.5);
-    m.tri(a, tip, b);
+    const c = m.vertex(tip, [shade * (1 + t * 0.15), shade, shade * (1 - t * 0.2)], phase, 0.5);
+    m.tri(a, c, b);
   }
   return m.finish();
 }
