@@ -200,9 +200,13 @@ export function createForest(scene, seed, { light = false } = {}) {
   // (vegetation.js `inner`) go with the first thinning: the outer ones
   // grow to cover them too.
   const oneLeaf = shootGeometry(1, 0);
+  // The radius a shoot reads at (the levels' sizes were set by it): the
+  // ten-leaf shoot's bound. The drawn twig pulled the leaves in to the axis,
+  // which shrank the bound a tenth and would have moved every level nearer.
+  const SHOOT_READS = 1.01;
   const SHOOT_FAR = 1.9;
   const thinShoots = (share) => ({ geometry: oneLeaf, keep: (c) => !c.inner && shootShare(c) < share, grow: SHOOT_FAR * Math.sqrt(1 / (0.85 * share)) });
-  addInstances(scene, shootGeometry(10, 1), clusterMaterial, clusters, true, [
+  addInstances(scene, shootGeometry(9, 1), clusterMaterial, clusters, true, [
     { geometry: shootGeometry(6, 0), grow: 1.12, px: 117 },
     { geometry: shootGeometry(4, 0), grow: 1.2, px: 58.6 },
     { geometry: shootGeometry(3, 0), grow: 1.35, px: 45 },
@@ -210,7 +214,7 @@ export function createForest(scene, seed, { light = false } = {}) {
     { geometry: oneLeaf, grow: SHOOT_FAR, px: 16 },
     { ...thinShoots(0.5), px: THIN_PX },
     { ...thinShoots(0.25), px: THIN_PX / 2 },
-  ], { shadowGrow: SHADOW_GROW });
+  ], { shadowGrow: SHADOW_GROW, size: (c) => SHOOT_READS * Math.max(c.scale.x, c.scale.y, c.scale.z) });
   const bladeMaterial = new THREE.MeshStandardMaterial({
     color: 0xffffff,
     roughness: 0.62,

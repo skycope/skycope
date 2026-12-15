@@ -628,9 +628,15 @@ export function daisyGeometry(petals = 12) {
 // bud. Each leaf is folded along its midrib (a shallow V catches light on
 // one half and shade on the other), droops under its own weight and curls
 // a little sideways, and no two share proportions. `detail` 1 is a 6-triangle
-// folded leaf; 0 is a 2-triangle card, fewer and larger, for distance.
+// folded leaf on a drawn twig (a three-sided taper from the petiole, where
+// the shoot sits on its wood: nine leaves and the twig are the old ten
+// leaves' sixty triangles); 0 is a 2-triangle card, fewer and larger, for
+// distance, each drawn from the petiole itself (no twig to hang it on), its
+// narrow foot standing in for the stalk.
 export function shootGeometry(leafCount = 14, detail = 1) {
-  const out = { positions: [], colours: [], indices: [], flutter: [] };
+  const out = mesher();
+  const origin = new THREE.Vector3(0, 0, 0);
+  if (detail) tube(out, origin, new THREE.Vector3(0, 0.74, 0), 0.02, 0, [0.6, 0.55, 0.36], [0.95, 1, 0.7], { cap: true, hinge1: 0.4 });
   const random = seededRandom(7);
   const dir = new THREE.Vector3();
   const side = new THREE.Vector3();
@@ -648,7 +654,9 @@ export function shootGeometry(leafCount = 14, detail = 1) {
     const grown = (0.5 + 0.5 * Math.sin(Math.PI * Math.min(1, 0.25 + t * 0.9))) * (0.85 + random() * 0.3);
     const length = 0.36 * grown * enlarge;
     smallLeaf(out, {
-      base: new THREE.Vector3(0, 0.06 + t * 0.62, 0).addScaledVector(dir, 0.025),
+      // On the twig's axis: the petiole grows out of it.
+      base: new THREE.Vector3(0, 0.06 + t * 0.62, 0),
+      stalk: detail ? null : origin,
       dir: dir.clone(),
       side: side.clone(),
       lift: lift.clone(),
@@ -679,7 +687,7 @@ export function shootGeometry(leafCount = 14, detail = 1) {
   return geometry;
 }
 
-function smallLeaf(out, { base, dir, side, lift, length, width, widest, droop, curl, fold, detail, shade, hue, dry = false, phase, reach }) {
+function smallLeaf(out, { base, dir, side, lift, length, width, widest, droop, curl, fold, detail, shade, hue, dry = false, phase, reach, stalk = null }) {
   const { positions, colours, indices, flutter } = out;
   const first = positions.length / 3;
   const point = (t, across) => {
@@ -704,7 +712,7 @@ function smallLeaf(out, { base, dir, side, lift, length, width, widest, droop, c
     flutter.push(phase, t * reach);
   };
   if (detail === 0) {
-    push(point(0, 0), 0, 1.08);
+    push(stalk ?? point(0, 0), 0, 1.08);
     push(point(0.45, -1), 0.45, 0.9);
     push(point(0.45, 1), 0.45, 0.9);
     push(point(1, 0), 1, 1.06);
