@@ -456,7 +456,13 @@ export function createLandscape(canvas, seed, { light = false, worldFactory = nu
       const beamKey = `${Math.round(pose.x / 3)}:${Math.round(pose.z / 3)}:${cloudDirection.map(v => v.toFixed(2))}:${weather?.low}:${weather?.mid}:${weather?.high}:${cover.toFixed(2)}`;
       if (beamKey !== cloudKey || time - cloudTime >= .25 || time < cloudTime) {
         cloudKey = beamKey; cloudTime = time;
-        cloudTarget = weather ? .07 + .93 * cloudTransmission(seed, { ...weather, x: pose.x, y: pose.y + 1, z: pose.z, sun: cloudDirection, wind, time }) : 1 - Math.pow(cover, 1.5) * .93;
+        // (The 7% floor is a broken sky's: light through thin edges and
+        // gaps the coarse ray misses. Under a closed deck there are none:
+        // kept there, 7% of the sun was half the land's light in a storm,
+        // with cast shadows, sunlit gold sand, a turquoise sea lit from
+        // above and a glitter path under full overcast.)
+        const beamFloor = .07 * (1 - THREE.MathUtils.smoothstep(cover, .6, .95));
+        cloudTarget = weather ? beamFloor + (1 - beamFloor) * cloudTransmission(seed, { ...weather, x: pose.x, y: pose.y + 1, z: pose.z, sun: cloudDirection, wind, time }) : 1 - Math.pow(cover, 1.5) * .93;
       }
       const beamDt = Math.min(0.1, Math.max(0, (now - beamAt) / 1000));
       beamAt = now;
@@ -872,7 +878,12 @@ export function createLandscape(canvas, seed, { light = false, worldFactory = nu
     // the exposure uniform (tone.wgsl).
     if (renderer) renderer.toneMappingExposure = 1 + toneAdapt(night, cover);
     scene.environmentIntensity = exposure * nightFill;
-    const sky = lighting.sky.map((v, i) => v * (domeMean[i] * (1 - uniform) + uniform) * (1 + cover * 0.45));
+    // Under a closed deck the sun's beam is gone (see the beam floor in
+    // update): what the cloud passes of it is the deck's own diffuse light,
+    // so the dome lights the land that much more (shade +20%, open ground
+    // about two thirds of what the old 7% beam gave it, and no shadows).
+    const deckSky = 1 + cover * 0.45 + 0.3 * THREE.MathUtils.smoothstep(cover, 0.6, 0.95);
+    const sky = lighting.sky.map((v, i) => v * (domeMean[i] * (1 - uniform) + uniform) * deckSky);
     // Ground bounce: the island's mean albedo (sand, soil and leaves) under
     // sun and sky, at its true brightness relative to the sky, so undersides
     // stay darker than tops instead of being lifted to match them.
@@ -893,7 +904,7 @@ export function createLandscape(canvas, seed, { light = false, worldFactory = nu
     // (Held until the average has moved 6%, so it does not hover on a step.)
     if (envBeam.held === undefined || domeFresh || Math.abs(envBeam.value - envBeam.held) > 0.06) envBeam.held = envBeam.value;
     const quantise = (v) => Math.exp(Math.round(Math.log(Math.max(v, 1e-6)) * 40) / 40);
-    const skyUnit = lighting.sky.map((v) => quantise((v * (1 + cover * 0.45)) / exposure));
+    const skyUnit = lighting.sky.map((v) => quantise((v * deckSky) / exposure));
     const bounceUnit = lighting.direct.map(
       (v, i) => quantise(((v * Math.max(sunWorld.y, 0) * envBeam.held / Math.PI + sky[i]) * [0.21, 0.2, 0.165][i]) / exposure),
     );
