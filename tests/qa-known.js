@@ -36,7 +36,6 @@ export const KNOWN = [
   // The sweep's new rules (draft, overlap, placement, seam) found these on
   // the merged tree; their register rows existed without lines here.
   // Plant forms and organ placement (flora lane, stage 0).
-  { key: "stem/bell", id: 'QA-F1', title: "plant forms are loose pieces round an undrawn axis (floating diamonds)" },
   { key: "stem/spike", id: 'QA-F1', title: "plant forms are loose pieces round an undrawn axis (floating diamonds)" },
   { key: "stem/daisy", id: 'QA-F1', title: "plant forms are loose pieces round an undrawn axis (floating diamonds)" },
   { key: "stem/protea", id: 'QA-F1', title: "plant forms are loose pieces round an undrawn axis (floating diamonds)" },
@@ -44,7 +43,6 @@ export const KNOWN = [
   { key: "stem/succulents", id: 'QA-F1', title: "plant forms are loose pieces round an undrawn axis (floating diamonds)" },
   { key: "stem/fronds", id: 'QA-F1', title: "plant forms are loose pieces round an undrawn axis (floating diamonds)" },
   { key: "stem/milkwood-shoot", id: 'QA-F1', title: "plant forms are loose pieces round an undrawn axis (floating diamonds)" },
-  { key: "host/bell", id: 'QA-F2', title: "organs placed beside their host instead of on it" },
   { key: "host/spike", id: 'QA-F2', title: "organs placed beside their host instead of on it" },
   { key: "host/daisy", id: 'QA-F2', title: "organs placed beside their host instead of on it" },
   { key: "host/blades", id: 'QA-F2', title: "organs placed beside their host instead of on it" },

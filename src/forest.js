@@ -34,7 +34,7 @@ import {
   proteaGeometry,
   daisyGeometry,
   shrubMassGeometry, shootMap,
-  shootGeometry, leafGeometry, spikeGeometry, bellGeometry, white,
+  shootGeometry, leafGeometry, spikeGeometry, bellGeometry,
 } from "./plant-forms.js";
 
 // Reuse the sky's seeded random bytes. One filtered lookup replaces the
@@ -323,7 +323,7 @@ export function createForest(scene, seed, { light = false } = {}) {
   addInstances(scene, proteaGeometry(1), petalMaterial, flowers.protea, true, [{ geometry: proteaGeometry(0), px: 20.2 }, gone], { chunk: 40, set: "protea" });
   addInstances(scene, pincushionGeometry(36, 1), petalMaterial, flowers.pincushion, true, [{ geometry: pincushionGeometry(14, 0), px: 19.9 }, gone], { chunk: 40, set: "pincushion" });
   addInstances(scene, spikeGeometry(), petalMaterial, flowers.spike, true, [{ geometry: spikeGeometry(14), px: 19.3 }, gone], { chunk: 40, set: "spike" });
-  addInstances(scene, white(bellGeometry()), petalMaterial, flowers.bell, false, [gone], { chunk: 40, set: "bell" });
+  addInstances(scene, bellGeometry(), petalMaterial, flowers.bell, false, [gone], { chunk: 40, set: "bell" });
   // move: the cat's trail through the plants (pushAt).
   const trail = { at: 0, head: 0, age: [9, 9, 9], from: [0, 0, 0] };
   return {

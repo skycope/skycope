@@ -880,20 +880,49 @@ export function white(geometry) {
   return geometry;
 }
 
-// An erica bell: a tiny urn, closed at the stalk and flared a little at
-// the mouth. Indexed, 11 vertices (the old icosahedron was 60 unshared).
+// An erica bell: a small urn hanging from its pedicel. The origin is where
+// the pedicel leaves the sprig (the instance sits there, on the twig); the
+// bell hangs along +y: a closed rounded top, a three-sided body widening to
+// a flared mouth turned a sixth from the shoulders (it reads round), deep
+// at the top and pale at the lip. Ten triangles (the old gem was fifteen,
+// set at the bell's middle, beside nothing).
 export function bellGeometry() {
-  const positions = [0, 0.5, 0];
-  const indices = [];
-  for (const [radius, y] of [[0.42, 0.1], [0.3, -0.5]])
-    for (let i = 0; i < 5; i++) {
-      const a = (i / 5) * Math.PI * 2;
-      positions.push(Math.cos(a) * radius, y, Math.sin(a) * radius);
-    }
-  for (let i = 0; i < 5; i++) {
-    const a = 1 + i;
-    const b = 1 + ((i + 1) % 5);
-    indices.push(0, b, a, a, b, b + 5, a, b + 5, a + 5);
+  const m = mesher();
+  const pedicel = [0.55, 0.62, 0.45], deep = [0.78, 0.7, 0.78], lip = [1.12, 1.08, 1.08];
+  // The pedicel: a sliver from the twig into the bell's crown.
+  m.tri(m.vertex(new THREE.Vector3(-0.05, 0, 0), pedicel), m.vertex(new THREE.Vector3(0.05, 0, 0), pedicel), m.vertex(new THREE.Vector3(0, 0.3, 0), deep));
+  const top = m.vertex(new THREE.Vector3(0, 0.3, 0), deep, 0.3, 0.2);
+  const ring = (r, y, turn, c, hinge) => Array.from({ length: 3 }, (_, k) => {
+    const a = turn + (k / 3) * Math.PI * 2;
+    return m.vertex(new THREE.Vector3(Math.cos(a) * r, y, Math.sin(a) * r), c, 0.3, hinge);
+  });
+  const shoulder = ring(0.36, 0.5, 0, [0.9, 0.85, 0.9], 0.4);
+  const mouth = ring(0.4, 1.15, Math.PI / 3, lip, 1);
+  for (let k = 0; k < 3; k++) {
+    const k1 = (k + 1) % 3;
+    m.tri(top, shoulder[k1], shoulder[k]);
+    m.tri(shoulder[k], shoulder[k1], mouth[k]);
+    m.tri(shoulder[k1], mouth[k1], mouth[k]);
   }
-  return finish(positions, indices);
+  return m.finish();
+}
+
+// Where the shrub's stems end (shrubMassGeometry), in its unit space: the
+// midline of each stem's leading spray a little short of its tip, on the
+// drawn card of the nearest level. Flowers hang from these.
+export function shrubTips() {
+  const up = new THREE.Vector3(0, 1, 0);
+  return Array.from({ length: 11 }, (_, j) => {
+    const random = seededRandom(67 + 541 * j);
+    const angle = j * GOLDEN_ANGLE + random() * .33;
+    const out = new THREE.Vector3(Math.cos(angle), 0, Math.sin(angle));
+    const radius = .08 + Math.sqrt(j / 10) * .78;
+    const height = (1.08 - radius ** 2 * .73) * (.86 + .19 * random());
+    const crown = out.clone().multiplyScalar(radius).setY(height);
+    const foot = out.clone().multiplyScalar(.12 * radius).setY(-.10);
+    const joint = foot.clone().lerp(crown, .35);
+    // (The near spray is two segments, its midline straight between them.)
+    const spine = (v) => joint.clone().lerp(crown, v).addScaledVector(up, .08 * Math.sin(Math.PI * v));
+    return spine(0.5).lerp(spine(1), 0.7);
+  });
 }

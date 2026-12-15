@@ -201,8 +201,9 @@ function pickPlants() {
 }
 
 function plantSheet() {
-  const C = 230, LABEL = 18;
-  const plants = pickPlants();
+  const C = Number(arg("cell", 230)), LABEL = 18;
+  const pick = arg("plants", null)?.split(",");
+  const plants = pickPlants().filter((p) => !pick || pick.includes(p.label));
   const cols = ["CAT EYE 1.5 M", "CLOSE", "ABOVE", "8 M", "25 M"];
   const img = new Image(cols.length * C + 24, plants.length * (C + LABEL + 8) + 40, BG);
   text(img, 12, 10, `whole plants, seed ${seed}. ${tag}. ${cols.join(" / ")}`, INK, 2);
@@ -253,4 +254,4 @@ function save(img, name) {
 }
 
 for (const [family, names] of Object.entries(FAMILIES)) if (!only || only === family) save(formSheet(family, names), `${tag}-forms-${family}`);
-if (!only || only === "plants") save(plantSheet(), `${tag}-plants`);
+if (!only || only === "plants") save(plantSheet(), `${tag}-plants${arg("plants", null) ? `-${arg("plants").replace(/[^a-z]+/g, "-")}` : ""}`);

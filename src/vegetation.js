@@ -13,6 +13,10 @@ import { groundCover, shoreClear } from "./ground-detail.js";
 import { foliageDemand, demandRadius } from "./plant-growth.js";
 import { MATERIAL_HEX } from "./material-palette.js";
 import { plantClear } from "./place-layout.js"; // places:
+import { shrubTips } from "./plant-forms.js";
+
+// Where a shrub's stems end, in its unit space (flowers hang there).
+const SHRUB_TIPS = shrubTips();
 
 // Plant colours are chosen as sRGB hue/saturation/lightness, as a painter
 // would pick them. (three's setHSL defaults to the linear working space,
@@ -756,12 +760,15 @@ function growMass(plant, random, { masses, flowers }) {
   if (!sp.flowers || random() > sp.bloom) return;
   const tint = sp.flowers[Math.floor(random() * sp.flowers.length)];
   const count = 3 + Math.floor(random() * 6);
+  // Each bell hangs from the end of one of the bush's stems (plant-forms.js
+  // shrubTips), on the drawn spray: it was set on an ideal dome, and nine
+  // in ten hung in the air beside the sprays.
+  const turn = new THREE.Quaternion().setFromEuler(rotation);
+  const scale = new THREE.Vector3(spread * squash, height, spread / squash);
+  const start = Math.floor(random() * SHRUB_TIPS.length);
   for (let i = 0; i < count; i++) {
-    const a = random() * Math.PI * 2;
-    const r = Math.sqrt(random()) * 0.8;
-    const at = new THREE.Vector3(Math.cos(a) * r * spread, height * Math.sqrt(1 - r * r) * 0.98, Math.sin(a) * r * spread)
-      .applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), up))
-      .add(new THREE.Vector3(plant.x, seat, plant.z));
+    const tip = SHRUB_TIPS[3 + ((start + i * 3) % (SHRUB_TIPS.length - 3))];
+    const at = tip.clone().multiply(scale).applyQuaternion(turn).add(new THREE.Vector3(plant.x, seat, plant.z));
     head(flowers.bell, at, 0.018 + random() * 0.012, new THREE.Vector3((random() - 0.5) * 0.6, -1, (random() - 0.5) * 0.6), random() * 6.28,
       hslColour(tint[0] + (random() - 0.5) * 0.02, tint[1], tint[2] + (random() - 0.5) * 0.08));
   }
@@ -1433,23 +1440,26 @@ function growErica(root, height, random, { wood, needles, flowers }) {
     const tilt = 0.15 + Math.sqrt((s + 0.5) / sprigs) * 1.1;
     let dir = new THREE.Vector3(Math.cos(angle) * Math.sin(tilt), Math.cos(tilt), Math.sin(angle) * Math.sin(tilt));
     let point = root;
+    let outer = null;
     const length = height * (0.75 + random() * 0.35) * (1 - tilt * 0.25);
     for (let k = 1; k <= 2; k++) {
       dir = dir.clone().lerp(new THREE.Vector3(0, 1, 0), 0.2).normalize();
       const next = point.clone().addScaledVector(dir, length / 2);
       branch(wood, point, next, 0.009 * (1.3 - k * 0.4), bark, 0.009 * (1.3 - (k + 1) * 0.4));
-      const outer = k === 2;
-      cluster(needles, next, height * (outer ? 0.34 : 0.28), 1, dir, random() * 6.28,
-        green.clone().multiplyScalar(0.75 + random() * 0.4), heart, outer ? 1 : 0.6);
-      if (!outer) cluster(needles, point.clone().lerp(next, 0.5), height * 0.26, 1, dir, random() * 6.28,
+      const last = k === 2;
+      cluster(needles, next, height * (last ? 0.34 : 0.28), 1, dir, random() * 6.28,
+        green.clone().multiplyScalar(0.75 + random() * 0.4), heart, last ? 1 : 0.6);
+      if (last) outer = { at: next, dir, size: height * 0.34 };
+      if (!last) cluster(needles, point.clone().lerp(next, 0.5), height * 0.26, 1, dir, random() * 6.28,
         green.clone().multiplyScalar(0.7 + random() * 0.3), heart, 0.5);
       point = next;
     }
+    // Bells hang from the outer shoot's twig (needleGeometry's axis, y 0 to
+    // 0.8 of the shoot), among its needles: they were scattered round the
+    // sprig's tip, most of them in the air.
     for (let b = 0; b < 3; b++) {
-      const at = point.clone().addScaledVector(dir, -height * (0.05 + random() * 0.15)).add(
-        new THREE.Vector3((random() - 0.5) * height * 0.12, 0, (random() - 0.5) * height * 0.12),
-      );
-      head(flowers.bell, at, 0.016 + random() * 0.012, new THREE.Vector3(0, -1, 0), random() * 6.28,
+      const at = outer.at.clone().addScaledVector(outer.dir, outer.size * (0.12 + b * 0.17 + random() * 0.08));
+      head(flowers.bell, at, 0.016 + random() * 0.012, new THREE.Vector3((random() - 0.5) * 0.5, -1, (random() - 0.5) * 0.5), random() * 6.28,
         bloom.clone().offsetHSL(0, 0, (random() - 0.5) * 0.1));
     }
   }
