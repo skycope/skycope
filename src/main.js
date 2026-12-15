@@ -22,7 +22,10 @@ import { swellUniform } from "./swell.js";
 import { createShoreTextures, createLandTexture } from "./shore-textures.js";
 import { createCloudNoise } from "./cloud-noise.js";
 import { createStarAtlas, createStarCatalog } from "./stars.js";
-import { sceneSeed } from "./random.js";
+// arrival: this visit's seed, hour and weather, as the veil drew them.
+import { arrivalNow, currentArrival } from "./arrival.js";
+// visits: memory across visits (the counter, islands, what was seen).
+import { rememberVisit } from "./visits.js";
 import {
   capeTime,
   capeMinutes,
@@ -69,6 +72,7 @@ import { SCENES } from "./scenes.js";
 const BOAT_HALF = BOAT.length / 2;
 
 const review = reviewFixture(window.location.search);
+const arrival = currentArrival();
 const PERF = new URLSearchParams(window.location.search).has("perf");
 
 // You are a cat: WASD/arrows walk (relative to the camera), shift runs,
@@ -112,8 +116,11 @@ const weatherLabel = document.querySelector("#conditions");
 const motionPreference = window.matchMedia("(prefers-reduced-motion: reduce)");
 const events = new AbortController();
 const state = {
-  seed: sceneSeed(window.location.search),
+  seed: arrival.seed,
   date: new Date(),
+  // The arrival's clock (arrival.js): ms added to the real time while the
+  // world runs on this visit's hour; 0 is Cape Town's live sky.
+  clockOffset: arrival.offset,
   debugMinutes: review?.minutes ?? storyFixture(window.location.search)?.minutes ?? null,
   celestial: null,
   pointer: [0.5, 0.5],
@@ -197,6 +204,8 @@ const state = {
   gpuMs: null,
   refreshHz: 0,
   disposed: false,
+  // visits.js: this browser's memory of its visits, once recorded.
+  memory: null,
 };
 
 // The score is seeded by the world's seed, so a permalink plays the same.
@@ -230,23 +239,39 @@ async function start() {
   // thread: before the controls, so its keys come first.
   state.thread = createThread({ state, signal: events.signal, reduced: motionPreference, capture: capturePhoto, preview: previewAt, light: LIGHT });
   connectControls();
-  // `?weather=clear|cloudy|overcast|rain|storm` opens on that preset.
+  // `?weather=clear|cloudy|overcast|rain|storm` opens on that preset; a
+  // visit without one on its arrival's weather.
   state.weatherPanel = createWeatherPanel({
     toggle: document.querySelector("#weather-toggle"),
     panel: document.querySelector("#weather-panel"),
-    initial: new URLSearchParams(window.location.search).get("weather"),
+    initial: new URLSearchParams(window.location.search).get("weather") ?? (arrival.deck ? arrival.weather : null),
     signal: events.signal,
     onChange(override) {
       state.weatherOverride = override;
+      // Live weather is the live sky: the arrival's hour goes too.
+      if (!override && state.clockOffset !== 0) toLiveClock();
       applyWeather();
     },
   });
-  state.weatherOverride = state.weatherPanel.initial;
+  state.weatherOverride = state.weatherPanel.initial && arrival.deck ? { ...state.weatherPanel.initial, arrival: true } : state.weatherPanel.initial;
   applyWeather();
+  // QA and captures read which arrival this visit drew.
+  if (arrival.deck) canvas.dataset.arrival = `${arrival.hour} ${arrival.weather}`;
   updateTime();
   refreshWeather();
   state.clockTimer = setInterval(updateTime, 1000);
   state.weatherTimer = setInterval(refreshWeather, WEATHER_REFRESH_MS);
+  // This visit into the memory, and old islands' keys tidied, once the
+  // browser has a quiet moment (a few small storage reads, off the load).
+  (window.requestIdleCallback ?? ((f) => setTimeout(f, 4000)))(() => {
+    let storage = null;
+    try {
+      storage = window.localStorage;
+    } catch {
+      storage = null;
+    }
+    state.memory = rememberVisit({ storage, seed: state.seed, arrival });
+  }, { timeout: 10000 });
   try {
     await startAtmosphere();
   } catch (error) {
@@ -270,8 +295,9 @@ function connectControls() {
     "click",
     () => {
       state.debugMinutes = null;
-      resetSkyHistory();
-      updateTime();
+      toLiveClock();
+      // The live sky: the arrival's weather goes too (a chosen one stays).
+      if (state.weatherOverride?.arrival) state.weatherPanel?.select("live");
     },
     options,
   );
@@ -519,21 +545,35 @@ function dismissHint() {
   state.thread?.did("walk");
 }
 
+// Back to Cape Town's real clock from the arrival's.
+function toLiveClock() {
+  state.clockOffset = 0;
+  resetSkyHistory();
+  updateTime();
+}
+
+// Now on the clock the world runs on: the real one, or the arrival's.
+function clockNow() {
+  return arrivalNow({ offset: state.clockOffset });
+}
+
 function updateTime() {
-  const live = state.debugMinutes === null;
+  const running = state.debugMinutes === null;
+  // Live: the real sky, not a preview and not the arrival's hour.
+  const live = running && state.clockOffset === 0;
   // Preview minutes may be fractional and run past midnight (the dawn lapse).
-  state.date = live ? new Date() : previewDate(state.debugMinutes, review?.date ?? new Date());
+  state.date = running ? clockNow() : previewDate(state.debugMinutes, review?.date ?? clockNow());
   state.celestial = skyAt(state.date);
   timeLabel.textContent = capeTime(state.date);
-  timeToggle.querySelector("span").textContent = `${capeTime(state.date)}${live ? "" : " · preview"}`;
-  slider.value = String(live ? capeMinutes(state.date) : Math.round(state.debugMinutes) % 1440);
+  timeToggle.querySelector("span").textContent = `${capeTime(state.date)}${running ? "" : " · preview"}`;
+  slider.value = String(running ? capeMinutes(state.date) : Math.round(state.debugMinutes) % 1440);
   slider.setAttribute(
     "aria-valuetext",
-    `${capeTime(state.date)} Cape Town time${live ? ", live" : ", preview"}`,
+    `${capeTime(state.date)} Cape Town time${live ? ", live" : running ? ", this visit's hour" : ", preview"}`,
   );
   liveButton.setAttribute("aria-pressed", String(live));
   liveButton.textContent = live ? "live" : "back to live";
-  document.body.dataset.preview = String(!live);
+  document.body.dataset.preview = String(!running);
   document.body.dataset.scene = String(Math.round(state.celestial.scene));
   document.querySelector('meta[name="theme-color"]').content = [
     "#8fc4e3",
@@ -586,8 +626,10 @@ function applyWeather() {
   );
   if (override) {
     const temperature = override.temperature ?? live?.temperature;
-    weatherLabel.textContent = `${temperature != null ? `${temperature}° · ` : ""}${override.description} · set`;
-    weatherLabel.title = "Chosen weather, not the live forecast. Open to return to live.";
+    weatherLabel.textContent = `${temperature != null ? `${temperature}° · ` : ""}${override.description}${override.arrival ? "" : " · set"}`;
+    weatherLabel.title = override.arrival
+      ? "This visit's weather, not the live forecast. Open to return to live."
+      : "Chosen weather, not the live forecast. Open to return to live.";
     document.body.dataset.weather = "set";
   } else if (live) {
     const delayed = state.liveStatus === "delayed";
@@ -1561,7 +1603,7 @@ function previewAt(minutes, labels = true) {
   state.debugMinutes = minutes;
   if (labels) updateTime();
   else {
-    state.date = previewDate(minutes, review?.date ?? new Date());
+    state.date = previewDate(minutes, review?.date ?? clockNow());
     state.celestial = skyAt(state.date);
   }
 }

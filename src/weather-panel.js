@@ -153,6 +153,10 @@ export function createWeatherPanel({ toggle, panel, onChange, initial, signal })
   sync(first);
   return {
     initial: first,
+    // Choose a preset, or "live", as its button would.
+    select(name) {
+      sync(choose(name) ?? panelLive());
+    },
     // Keep the sliders showing live values while following the forecast.
     setLive(weather) {
       liveWeather = weather;

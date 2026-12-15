@@ -33,6 +33,7 @@ import { HALF, HOME_VIEW, LAMPS, STAGES, TABLE_W, cssSky, driftAfter, horizonAt,
 import toneSource from "./shaders/tone.wgsl?raw";
 import { toneBlock, wgslToGlsl } from "./tone-glsl.js";
 import { presetWeather } from "./weather-panel.js";
+import { arrivalNow, currentArrival } from "./arrival.js";
 
 export { STAGES, progressAt };
 
@@ -187,10 +188,12 @@ const WEATHER_AGE_MS = 3 * 3600 * 1000;
 // The temporary gradient sky overlaps the first full-resolution game frame.
 const MAX_PIXELS = 2560000;
 
-export function createLoadingScreen({ document: doc = globalThis.document, storage = safeStorage() } = {}) {
+export function createLoadingScreen({ document: doc = globalThis.document, storage = safeStorage(), arrival = null } = {}) {
   const root = doc?.querySelector?.("#loading-screen");
   const noop = { progress() {}, scene() {}, ready(options) { options?.onShown?.(); }, fail() {}, dispose() {} };
   if (!root) return noop;
+  // This visit's arrival (arrival.js): the hour and weather the world opens on.
+  arrival ??= currentArrival();
   const view = doc.defaultView;
   const body = doc.body;
   const reduced = Boolean(view?.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
@@ -204,16 +207,17 @@ export function createLoadingScreen({ document: doc = globalThis.document, stora
   // that takes its place (index.html writes the first one before this
   // module has loaded).
   const stamp = () => {
-    const hour = ` · ${capeTime(new Date())}`;
+    const hour = ` · ${capeTime(arrivalNow(arrival))}`;
     for (const el of doc.querySelectorAll?.(".cape-time") ?? []) if (el.textContent !== hour) el.textContent = hour;
   };
   stamp();
   const params = new URLSearchParams(view?.location?.search ?? "");
   const scene = {
-    celestial: skyAt(new Date()),
-    // `?weather=` opens on that preset; otherwise the last live forecast
-    // seen here, if it is recent, until main.js has the current one.
-    weather: presetWeather(params.get("weather")) ?? recentWeather(storage),
+    celestial: skyAt(arrivalNow(arrival)),
+    // `?weather=` opens on that preset, an arrival on its own; otherwise the
+    // last live forecast seen here, if it is recent, until main.js has the
+    // current one.
+    weather: presetWeather(params.get("weather")) ?? (arrival.deck ? presetWeather(arrival.weather) : recentWeather(storage)),
     view: { azimuth: HOME_VIEW.azimuth, pitch: HOME_VIEW.pitch },
   };
   let painter = null;
@@ -463,7 +467,8 @@ export function createLoadingScreen({ document: doc = globalThis.document, stora
       if (next.celestial) scene.celestial = next.celestial;
       if (next.weather) {
         scene.weather = next.weather;
-        if (next.weather.observedAt) remember(storage, next.weather);
+        // Only a forecast: a chosen sky is not "the weather here lately".
+        if (next.weather.observedAt && !next.weather.preset) remember(storage, next.weather);
       }
       safePaint();
       if (next.view) {
