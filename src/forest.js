@@ -252,7 +252,7 @@ export function createForest(scene, seed, { light = false } = {}) {
     { keep: () => false, px: END_PX },
   ]);
   // Restio clumps share the tufts' pliant, vertex-coloured material.
-  addInstances(scene, reedGeometry(30, 1), turfMaterial, reeds, true, [
+  addInstances(scene, reedGeometry(18, 1), turfMaterial, reeds, true, [
     { geometry: reedGeometry(14, 0), px: 132 },
     { keep: () => false, px: END_PX },
   ], { chunk: 40, label: "reeds" });

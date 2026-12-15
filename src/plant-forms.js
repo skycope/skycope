@@ -162,10 +162,14 @@ export function tuftGeometry(blades = 24, levels = 3, heads = 0) {
 }
 
 // Restio (Cape reed): a dense clump of fine, leafless culms. The centre
-// culms stand straight, the outer ones lean; each has a dark sheathed base,
-// grey-green length and a tan tip, and a third end in brown spikelet
-// clusters.
-export function reedGeometry(culms = 30, detail = 1) {
+// culms stand straight, the outer ones lean and bow outward; each is a
+// three-sided stem (it reads round, not as a flat ribbon) with a dark
+// sheathed base, grey-green length and a tan tip, and a third carry a brown
+// spikelet cluster hugging the stem below the tip: a spindle swelling of the
+// culm itself (the old ones were loose brown rhombi on the straight line
+// from base to tip, beside the bowed culm). Far off, each culm is one flat
+// triangle from the soil to the same tip.
+export function reedGeometry(culms = 18, detail = 1) {
   const m = mesher();
   const organIds = [];
   for (let c = 0; c < culms; c++) {
@@ -183,40 +187,31 @@ export function reedGeometry(culms = 30, detail = 1) {
     const sheath = [0.42, 0.32, 0.22];
     const culm = [0.85, 0.9, 0.8];
     const tan = [1.3, 1.05, 0.7];
+    const brown = [0.7, 0.45, 0.27];
     // Slender stems arch outward near the tip. Keep their tips identical
     // to the simple far version, where the bow is subpixel.
     const mid = base.clone().addScaledVector(dir, length * 0.5);
     mid.x -= dir.x * length * 0.14;
     mid.z -= dir.z * length * 0.14;
     const tip = base.clone().addScaledVector(dir, length);
+    const budded = random() < 0.35;
     if (detail) {
-      const a = m.vertex(base.clone().sub(side), sheath, phase, 0);
-      const b = m.vertex(base.clone().add(side), sheath, phase, 0);
-      const e = m.vertex(mid.clone().sub(side), culm, phase, 0.25);
-      const f = m.vertex(mid.clone().add(side), culm, phase, 0.25);
-      const t = m.vertex(tip, tan, phase, 1);
-      m.tri(a, e, b);
-      m.tri(b, e, f);
-      m.tri(e, t, f);
+      const roll = azimuth;
+      const o = { phase, roll };
+      // Sunk a little: the clump's base is in the soil, not on it.
+      const foot = base.clone().setY(-0.01);
+      tube(m, foot, mid, 0.0055, 0.0034, sheath, culm, { ...o, hinge1: 0.25 });
+      if (budded) {
+        // The spikelets: a spindle of brown scales round the top of the culm.
+        const swell = mid.clone().lerp(tip, 0.72);
+        tube(m, mid, swell, 0.0034, 0.0085, culm, brown, { ...o, hinge0: 0.25, hinge1: 0.8 });
+        tube(m, swell, tip, 0.0085, 0, brown, tan, { ...o, hinge0: 0.8, hinge1: 1 });
+      } else tube(m, mid, tip, 0.0034, 0, culm, tan, { ...o, hinge0: 0.25, hinge1: 1 });
     } else {
       const a = m.vertex(base.clone().addScaledVector(side, -1.6), sheath, phase, 0);
       const b = m.vertex(base.clone().addScaledVector(side, 1.6), sheath, phase, 0);
       const t = m.vertex(tip, culm, phase, 1);
       m.tri(a, t, b);
-    }
-    if (detail && random() < 0.35) {
-      // Spikelets: a few small brown scales clustered at the culm's tip.
-      const brown = [0.75, 0.48, 0.28];
-      for (let s = 0; s < 3; s++) {
-        const up = tip.clone().addScaledVector(dir, -0.02 - s * 0.03);
-        const spread = new THREE.Vector3(Math.cos(azimuth + s * 2.1), 0, Math.sin(azimuth + s * 2.1)).multiplyScalar(0.018);
-        const p0 = m.vertex(up.clone().addScaledVector(dir, -0.025), brown, phase, 1);
-        const p1 = m.vertex(up.clone().add(spread), brown, phase, 1);
-        const p2 = m.vertex(up.clone().addScaledVector(dir, 0.025), brown, phase, 1);
-        const p3 = m.vertex(up.clone().sub(spread), brown, phase, 1);
-        m.tri(p0, p1, p2);
-        m.tri(p0, p2, p3);
-      }
     }
   }
   const geometry = m.finish();
