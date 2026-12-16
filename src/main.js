@@ -74,6 +74,8 @@ const BOAT_HALF = BOAT.length / 2;
 const review = reviewFixture(window.location.search);
 const arrival = currentArrival();
 const PERF = new URLSearchParams(window.location.search).has("perf");
+// `?perf&seaoff=1`: no water pass at all (the ceiling of any saving on it).
+const SEA_OFF = PERF && new URLSearchParams(window.location.search).has("seaoff");
 
 // You are a cat: WASD/arrows walk (relative to the camera), shift runs,
 // space jumps, M meows. Click or tap the ground to walk there; drag orbits
@@ -1014,7 +1016,7 @@ async function startAtmosphere() {
     }
     if (passes.clouds) currentFrame.pass(timedPass("clouds", cloudTarget), cloudPass);
     if (passes.sky) currentFrame.pass(timedPass("sky", skyTarget.write), skyPass);
-    if (passes.water) currentFrame.pass(timedPass("water", output), waterPass);
+    if (passes.water && !SEA_OFF) currentFrame.pass(timedPass("water", output), waterPass);
     skyTarget.swap();
     state.skyFrames++;
     if (stepFoam) {
