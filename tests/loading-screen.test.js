@@ -413,8 +413,9 @@ test("the invitation: shown once the world is up, gone at the first input, not a
 test("loading scene: shader integrity, stall-proof progress clock, and 3D framing across devices", async () => {
   const {
     VERTEX_SHADER, fragmentShader, createProgressClock, wispDepthAt, wispLocalAt,
-    projectLocal, projectWorld, screenToSeaWorld,
+    projectLocal, projectWorld, screenToSeaWorld, REVEAL_SECONDS,
   } = await import("../src/loading-scene.js");
+  assert.ok(REVEAL_SECONDS > 0.5 && REVEAL_SECONDS <= 0.85, `fast reveal: ${REVEAL_SECONDS}s`);
   const { toneBlock, wgslToGlsl } = await import("../src/tone-glsl.js");
   const toneGlsl = wgslToGlsl(toneBlock(shader("tone.wgsl")));
   const frag = fragmentShader(toneGlsl);
@@ -422,6 +423,9 @@ test("loading scene: shader integrity, stall-proof progress clock, and 3D framin
   assert.ok(frag.startsWith("#version 300 es"));
   assert.match(frag, /tone_curve\(/);
   assert.doesNotMatch(frag.replace(/\/\/.*$/gm, ""), /\b(?:vec[234]f|f32|fn )\b/);
+  // Reveal opening must cross the horizon as one unified shape (no sky/sea alpha split).
+  const revealBlock = frag.slice(frag.indexOf("if (uReveal > 0.0005)"), frag.indexOf("vec3 full ="));
+  assert.doesNotMatch(revealBlock, /\bab\b/, "reveal shape must not split at the horizon");
   let braces = 0, parens = 0;
   for (const ch of frag) {
     if (ch === "{") braces++; else if (ch === "}") braces--;
@@ -547,4 +551,72 @@ test("WebGL2 ocean painter: draws immediately, caps at 30fps, hands over in alph
   assert.equal(rPage.root.dataset.state, "leaving");
   assert.equal(uniforms.uReveal, 0, "reduced motion uses plain CSS fade, not aperture reveal");
   rVeil.dispose();
+});
+
+test("OffscreenCanvas worker: keeps rendering off main thread, syncs milestones/reveal, falls back and terminates cleanly", async () => {
+  const workers = [];
+  const PrevWorker = globalThis.Worker;
+  globalThis.Worker = class FakeWorker {
+    constructor(url, opts) {
+      this.url = String(url);
+      this.opts = opts;
+      this.sent = [];
+      this.terminated = 0;
+      workers.push(this);
+    }
+    postMessage(msg, transfer) { this.sent.push({ msg, transfer }); }
+    terminate() { this.terminated++; }
+  };
+  try {
+    const page = fakePage();
+    const offscreen = { kind: "offscreen" };
+    const canvas = page.root.querySelector("canvas");
+    canvas.transferControlToOffscreen = () => offscreen;
+    canvas.cloneNode = () => ({ dataset: {}, style: { setProperty() {} }, getContext: () => null });
+    canvas.replaceWith = () => {};
+
+    const veil = createLoadingScreen({ document: page.document, storage: null });
+    assert.equal(workers.length, 1);
+    const w = workers[0];
+    assert.match(w.url, /loading-worker\.js$/);
+    assert.equal(w.sent[0].msg.type, "init");
+    assert.equal(w.sent[0].msg.canvas, offscreen);
+    assert.ok(w.sent[0].transfer.includes(offscreen), "transfers OffscreenCanvas");
+    assert.equal(page.root.dataset.painted, undefined, "waits for worker first frame before showing canvas");
+    w.onmessage({ data: { type: "ready" } });
+    assert.equal(page.root.dataset.painted, "");
+
+    veil.progress("gpu");
+    const mGpu = w.sent.find((e) => e.msg.type === "milestone" && e.msg.name === "gpu");
+    assert.ok(mGpu && Number.isFinite(mGpu.msg.at), "forwards milestone with shared epoch timestamp");
+
+    const walker = createWalker({ trunks: [], domes: [] });
+    veil.ready({ view: walker.camera, cat: walker.cat });
+    page.flush();
+    page.flush();
+    const leaveMsg = w.sent.find((e) => e.msg.type === "leave");
+    assert.ok(leaveMsg && Array.isArray(leaveMsg.msg.target), "forwards wisp reveal target to worker");
+
+    await new Promise((r) => setTimeout(r, 900));
+    assert.equal(page.root.hidden, true, "veil clears within ~0.85s after ready");
+    assert.ok(w.sent.some((e) => e.msg.type === "dispose"), "asks worker to release WebGL2 context");
+    w.onmessage({ data: { type: "disposed" } });
+    assert.equal(w.terminated, 1, "worker terminated after GPU context release");
+
+    // Worker failure falls back cleanly to CSS/main-thread without throwing.
+    const fPage = fakePage();
+    const fCanvas = fPage.root.querySelector("canvas");
+    fCanvas.transferControlToOffscreen = () => ({ kind: "offscreen2" });
+    fCanvas.cloneNode = () => ({ dataset: {}, style: { setProperty() {} }, getContext: () => null });
+    fCanvas.replaceWith = () => {};
+    const fVeil = createLoadingScreen({ document: fPage.document, storage: null });
+    const fw = workers[1];
+    fw.onmessage({ data: { type: "fail" } });
+    assert.equal(fPage.root.dataset.fallback, "", "falls back cleanly when worker WebGL2 fails");
+    fVeil.dispose();
+    await new Promise((r) => setTimeout(r, 80));
+    assert.ok(fw.terminated >= 1, "failed worker terminated");
+  } finally {
+    globalThis.Worker = PrevWorker;
+  }
 });

@@ -54,3 +54,36 @@ The old screen (`LOADING-NOW.jpg`) was flat because 68% of the viewport was a mo
 3. **Meniscus rim & sky hand-over timing during `leaving`:** The tide-aperture expands from `uWispTarget` over `1.55 s` while the sky dissolves over `0.06..0.76`. Watch the filmed hand-over frame-by-frame to verify (a) no visible seam where the sea meniscus meets the horizon line, (b) the meniscus sheen reads as translucent receding water rather than a ring graphic, and (c) the veil's wisp hands off smoothly to the real Three.js wisp without a brief double-dot or early fade.
 4. **Cloud deck & raindrop tuning:** The zero-mean 3-octave sky cloud modulation (`0.09..0.15`) and raindrop ripple amplitude (`0.16`) should read as subtle natural atmosphere without looking procedural or noisy on overcast/storm frames.
 5. **Fast-load ring overlap:** On a ~2.6 s load, `gpu`, `island`, `world`, `shaders`, and `ready` may land within ~2 s of each other; verify the five wave-rings and bobbing wake-sparks look gracefully spaced rather than crowded when the real camera pitch arrives at `world`.
+
+## Round 2 Refinement (From Filmed Frames)
+
+Filmed evidence in `LOADING-FRAMES/1-four-skies-and-reveal.jpg`, `2-dusk-every-100ms.jpg`, and `3-noon-every-100ms.jpg` showed five specific defects; each is addressed directly:
+
+1. **Crisp near rings & real lantern optics (no fried-egg plates):**
+   - Removed the broad `pow(16)` specular lobe, the 3 m diffuse water puddle (`subW`), the wide milky additive ring glow (`ringCrest`), and the diffuse wake puddles (`wakePool`) that turned rings inside ~10 m into milky beige plates.
+   - Kept the lantern's water reflection strictly sharp (`pow(480)` primary crest glint + `pow(140)` tight shoulder, fast falloff `1 / (1 + 0.30 d + 0.028 d^2)`) so only thin ripple crests facing the lantern catch warm gold, with dark water between every crest.
+   - Scaled ring packet width with distance (`clamp(0.11 + 0.014 * dist, 0.12, 0.48)` m) and faded near rings faster (`smoothstep(4.5 + 0.25 * dist, 1.2, d)`) so rings at 5–8 m hold the same crisp, slender concentric standard as the far rings at 400–1000 ms. Tightened the wisp core scale (`0.0085..0.015`) so nothing larger than a few percent of the frame approaches white.
+
+2. **Foreground ripple texture & broken reflection slivers (no pale moon wedge):**
+   - Expanded the ocean from 6 waves (stopping at `lambda = 1.1 m`) to an 8-octave golden-angle (`137.5°`) Phillips-like dispersion cascade down to `~28 cm` capillary wind-ripples (`k = 22.5`, band-limited by pixel footprint `k^2 * fp^2`). This fills the lower half of the frame with live moving wind-ripples right up to the lens and breaks the reflection column into a chain of horizontal golden slivers instead of a smooth smear.
+   - Replaced the night moon's broad `pow(28)` cone (which lifted out of the dark-adapted tone toe as a hard-edged pale wedge) with sharp micro-glint specular (`pow(480) * 1.15 + pow(120) * 0.05`) so moonlight breaks into delicate silver slivers across dark ripples.
+
+3. **OffscreenCanvas Web Worker (`src/loading-worker.js`) so stalls never freeze the sea:**
+   - Added `src/loading-worker.js` and shared `createSceneLoop` in `src/loading-scene.js`. When `Worker` and `canvas.transferControlToOffscreen` are available (and not under reduced motion), the veil runs its 30 fps WebGL2 loop off the main thread so the ocean, ripples, and approaching wisp keep moving smoothly right through the ~1 s island build stall.
+   - Main thread sends only small messages (`init`, `table`, `milestone`, `view`, `resize`, `leave`, `dispose`) stamped with a shared monotonic epoch clock (`performance.timeOrigin + performance.now()`) so milestones and hand-over stay in exact step.
+   - On completion (`finish`), main thread sends `dispose` so the worker cancels its loop, calls `WEBGL_lose_context`, replies `disposed`, and closes (`self.close()` + `worker.terminate()` with a 60 ms safety fallback). Where OffscreenCanvas/Worker is missing or fails, falls back cleanly to main-thread `createSceneLoop` or the CSS veil.
+
+4. **Faster, unified, crisp hand-over (`0.78 s`):**
+   - **One unified shape across the horizon:** Removed the separate `skyA` / `seaA` split in the reveal block (`ab` no longer splits reveal alpha), so the opening crosses the horizon as a single continuous fluid boundary with zero horizontal seam across boulders and trees.
+   - **Clear water edge with thin light line, sharp world inside:** Tightened the transition band from `0.16..0.30` (a dark blurry smudge) down to `0.022..0.038` with subtle continuous angular water undulation and a crisp ~8 px horizon/gold meniscus line right on the receding edge — leaving the world immediately razor-sharp inside the opening.
+   - **~0.8 s reveal & unblocked input:** Shortened `REVEAL_SECONDS` from `1.55 s` to `0.78 s`, `finish` from `1.6 s` to `0.84 s`, the shader-settle safety cap in `ready()` from `650 ms` to `300 ms`, `.veil-title` hand-off delay to `0.50 s`, `.loading-screen::after` vignette fade to `0.5 s`, and `invite` delay to `800 ms`; `pointer-events: none` applies the instant `leaving` starts so first input is never held back.
+
+5. **Source size trimmed cleanly under budget:**
+   - Removed features the eye did not miss in the filmed frames: procedural 3-octave sky cloud noise, spherical Moon disc normal shading, procedural star grid, 2-layer raindrop grid (rain now roughens ocean wind-chop directly), wisp trail segment, and floating wake-spark dots (`uWakes`). Replaced fixed wave tables with the 8-octave golden-angle loop and packed colour uniforms into `uC[4]`.
+   - Total production source across `src/loading-scene.js` (~18.9 KB), `src/loading-worker.js` (~1.6 KB), `src/loading-screen.js` (~16.5 KB, down ~11.1 KB from original), `src/loading-sky.js` (+0.5 KB), and `index.html` (+0.1 KB) is **~10.0 KB net added** over the original baseline (within the ~12 KB limit), even with the full OffscreenCanvas Worker added.
+
+### Remaining Round-2 Worries (Check in Next Film)
+- **Worker first-paint latency on cold load:** Transferring `OffscreenCanvas` and booting a module Worker adds a small startup hop (~20–60 ms) while the matching `--veil-sky` CSS gradient holds the screen. Watch frames `100–300 ms` to verify the hand-in from `--veil-sky` to the worker's first living-ocean frame feels immediate and seamless.
+- **Foreground ripple steepness & shimmer:** Going down to `28 cm` ripples (`k = 22.5`) adds crisp foreground texture; verify in motion at 30 fps that foreground wind-ripples read as fluid water rather than busy high-frequency flicker on 1x DPR displays, and tune `0.65` in the footprint filter or `a *= 0.62` if needed.
+- **Reveal rim brightness at noon vs. night:** The crisp meniscus highlight (`mix(0.55, 0.95, night)`) is ~8 px thin; check noon (is the water edge clearly visible against bright sand?) and night (does it stay delicate and photographic?).
+

@@ -984,7 +984,7 @@
       .way i[data-lit] { opacity: 1; }
       .way i[data-lit]::after { opacity: 1; }
       .loading-screen[data-state="leaving"] .way { opacity: 0; }
-      .loading-screen[data-state="leaving"] .veil-title { opacity: 0; transition: opacity 0.3s ease 1.25s; }
+      .loading-screen[data-state="leaving"] .veil-title { opacity: 0; transition: opacity 0.25s ease 0.5s; }
       .wisp-bob { animation: wisp-bob 4.6s ease-in-out infinite; }
       .wisp-light {
         width: 30px; height: 30px; margin: -15px; border-radius: 50%;
@@ -1007,7 +1007,7 @@
          corner vignette yields to .vignette underneath; without WebGL2 (or
          with reduced motion) CSS cross-fades the veil. */
       .loading-screen canvas { transition: opacity 0.35s ease-out; }
-      .loading-screen::after { transition: opacity 0.7s cubic-bezier(0.4, 0, 0.6, 1); }
+      .loading-screen::after { transition: opacity 0.5s cubic-bezier(0.4, 0, 0.6, 1); }
       .loading-screen[data-state="leaving"] { background: none; pointer-events: none; }
       .loading-screen[data-state="leaving"]::after { opacity: 0; }
       .loading-screen[data-state="leaving"]:not([data-painted]) { opacity: 0; }

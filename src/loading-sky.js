@@ -361,7 +361,6 @@ export function skyTable(celestial, weather = null) {
     disc,
     glow,
     direct: field.light.direct,
-    skyLight: field.light.sky,
     waterBody: field.body,
     night: field.night,
     cover: field.cover,
