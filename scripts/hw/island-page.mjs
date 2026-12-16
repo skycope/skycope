@@ -60,7 +60,8 @@ async function run(sites) {
     let start=0;
     while(start<orig.count&&core[split.array[start]]&&core[split.array[start+1]]&&core[split.array[start+2]])start+=3;
     const depthSort=(a,b)=>a.groupOrder-b.groupOrder||a.renderOrder-b.renderOrder||a.z-b.z||a.id-b.id;
-    const variants=new URLSearchParams(location.search).has('split');
+    const params=new URLSearchParams(location.search);
+    const variants=params.has('split'),range=params.has('range');
     function layout(mode){
       const on=mode==='split'||mode==='both';
       R.setOpaqueSort(mode==='front'||mode==='both'?depthSort:null);
@@ -80,7 +81,7 @@ async function run(sites) {
         m.visible=visible&&mode!=='hide'&&!parts[mode]?.includes(m);
         m.customProgramCacheKey=key;
         m.onBeforeCompile=compile;
-        if(mode==='flat'||mode==='solid'||(mode==='floorFlat'&&m===mat)||(mode==='leafFlat'&&(parts.trees.includes(m)||parts.understory.includes(m)))){
+        if(mode==='flat'||mode==='solid'||(mode==='floorFlat'&&m===mat)||((mode==='leafFlat'||mode.startsWith('far'))&&(parts.trees.includes(m)||parts.understory.includes(m)))){
           m.customProgramCacheKey=()=>cache+'|island-'+mode;
           m.onBeforeCompile=function(shader,r){
             compile.call(this,shader,r);
@@ -88,7 +89,8 @@ async function run(sites) {
             const cut=mode!=='solid'?/#include <alphatest_fragment>/:/void\s+main\s*\(\s*\)\s*\{/;
             if(!cut.test(src)) throw Error('missing hook '+m.name);
             cuts.add(m.name);
-            shader.fragmentShader=src.replace(cut,'$&\n gl_FragColor=vec4(.26,.43,.28,1.);return;\n');
+            const gate=mode.startsWith('far')?'if (vViewPosition.z > '+mode.slice(3)+'.0)':'';
+            shader.fragmentShader=src.replace(cut,'$&\n '+gate+' {gl_FragColor=vec4(.26,.43,.28,1.);return;}\n');
           };
         }
         m.needsUpdate=true;
@@ -101,7 +103,7 @@ async function run(sites) {
     };
     const q=(a,p=.5)=>[...a].sort((x,y)=>x-y)[Math.floor((a.length-1)*p)].toFixed(2);
     say(s.gpu.gpu.adapterInfo?.vendor+' land '+s.sizes.land+' · '+mats.map(m=>m.name));
-    const modes=variants?['base','front','split','both','floorFlat','leafFlat','flat']:['base','solid','flat','trees','understory','ground','rocks','hide','compact'];
+    const modes=range?['base','far40','far20','far10','far5','leafFlat','flat']:variants?['base','front','split','both','floorFlat','leafFlat','flat']:['base','solid','flat','trees','understory','ground','rocks','hide','compact'];
     for(const {name,x,z,yaw} of sites) {
       kit.place(x,z,yaw,.24,3.4);
       await wait(1600);
