@@ -425,7 +425,7 @@ test("loading scene: shader integrity, stall-proof progress clock, and 3D framin
   assert.doesNotMatch(frag.replace(/\/\/.*$/gm, ""), /\b(?:vec[234]f|f32|fn )\b/);
   // Reveal: sky cross-fades cleanly with no outline; sea recedes as a sheet with broken foam lace.
   assert.match(frag, /float skyA = uReveal > 0\.0005 \? \(1\.0 - smoothstep/);
-  assert.match(frag, /float lace = smoothstep\(/);
+  assert.match(frag, /\blace = smoothstep\(/);
   assert.doesNotMatch(frag, /pow\(\(od -/, "no negative-base pow() in reveal foam");
   let braces = 0, parens = 0;
   for (const ch of frag) {
@@ -621,5 +621,101 @@ test("OffscreenCanvas worker: keeps rendering off main thread, syncs milestones/
     assert.ok(fw.terminated >= 1, "failed worker terminated");
   } finally {
     globalThis.Worker = PrevWorker;
+  }
+});
+
+test("ocean waves: no dominant period near lens, balanced left/right at noon & overcast, wisp stays >= 0.15 m above crests", async () => {
+  const {
+    WISP_CAM_H, sampleOcean, swellBuildAt, seaStateFor, wispCrestHeight, wispWorldAt, createProgressClock,
+  } = await import("../src/loading-scene.js");
+
+  // 1. Spectral check: slope along a 12 m line near the lens has no dominant periodic spike.
+  const N = 256, span = 12;
+  for (const angle of [0, 0.7, 1.57]) {
+    const cx = Math.cos(angle), cz = Math.sin(angle);
+    const series = [];
+    for (let i = 0; i < N; i++) {
+      const s = (i / N) * span;
+      const [gx, gz] = sampleOcean(-6 + s * cx, s * cz, 0.02, 4.2, 1.0, 1.0);
+      series.push(gx * cx + gz * cz);
+    }
+    const mean = series.reduce((a, b) => a + b, 0) / N;
+    const ac = series.map((v) => v - mean);
+    let totalPow = 0, maxPow = 0;
+    for (let k = 1; k < N / 2; k++) {
+      let re = 0, im = 0;
+      for (let n = 0; n < N; n++) {
+        const a = (2 * Math.PI * k * n) / N;
+        re += ac[n] * Math.cos(a);
+        im -= ac[n] * Math.sin(a);
+      }
+      const p = re * re + im * im;
+      totalPow += p;
+      if (p > maxPow) maxPow = p;
+    }
+    assert.ok(totalPow > 0, "near-lens slope is alive");
+    assert.ok(maxPow / totalPow < 0.16, `no dominant periodic spike (angle ${angle}): ${(maxPow / totalPow).toFixed(3)}`);
+  }
+
+  // Far-distance band-limiting: fine ripples fade cleanly near the horizon.
+  let nearVar = 0, farVar = 0;
+  for (let i = 0; i < 64; i++) {
+    const [ngx, ngz] = sampleOcean(-6 - i * 0.1, i * 0.13, 0.015, 3.0, 1.0, 1.0);
+    const [fgx, fgz] = sampleOcean(-80 - i * 0.5, i * 0.6, 3.5, 3.0, 1.0, 1.0);
+    nearVar += ngx * ngx + ngz * ngz;
+    farVar += fgx * fgx + fgz * fgz;
+  }
+  assert.ok(farVar < nearVar * 0.15, `far ripples damped cleanly: far=${farVar.toFixed(4)} vs near=${nearVar.toFixed(4)}`);
+
+  // 2. Left vs. right fifth brightness at noon and under overcast cloud: within 4%.
+  for (const [label, weather] of [["noon-clear", null], ["noon-overcast", presetWeather("overcast")]]) {
+    const field = skyField(at(750), weather);
+    const ss = seaStateFor(weather), asp = 16 / 10;
+    const meanBand = (u0, u1) => {
+      let sum = 0, count = 0;
+      for (const t of [1.5, 4.5, 8.0]) {
+        const build = swellBuildAt(t);
+        for (let iv = 0; iv < 8; iv++) {
+          const v = 0.42 + (iv / 7) * 0.20;
+          for (let iu = 0; iu < 8; iu++) {
+            const u = u0 + (iu / 7) * (u1 - u0);
+            const ray = viewRay(HOME_VIEW, u, v, asp);
+            const ny = Math.max(-ray[1], 0.0015), dist = WISP_CAM_H / ny;
+            const fp = dist / (0.9 * 900 * ny);
+            const [gx, gz] = sampleOcean(ray[0] * dist, ray[2] * dist, fp, t, ss, build);
+            const len = Math.hypot(-gx, 1, -gz);
+            const nx = -gx / len, nyN = 1 / len, nz = -gz / len;
+            const ndotv = Math.max(0, Math.min(1, -(nx * ray[0] + nyN * ray[1] + nz * ray[2])));
+            const rx = ray[0] + 2 * ndotv * nx, ry = Math.max(0.0025, ray[1] + 2 * ndotv * nyN), rz = ray[2] + 2 * ndotv * nz;
+            const rLen = Math.hypot(rx, ry, rz);
+            const sky = field.sky([rx / rLen, ry / rLen, rz / rLen]);
+            const fr = (0.02 + 0.98 * Math.pow(1 - ndotv, 5)) * 0.62;
+            const hdr = [0, 1, 2].map((c) => field.body[c] * (1 - fr) + sky[c] * fr);
+            const mapped = toneCurve(hdr, field.adapt);
+            sum += mapped[0] * 0.2126 + mapped[1] * 0.7152 + mapped[2] * 0.0722;
+            count++;
+          }
+        }
+      }
+      return sum / count;
+    };
+    const left = meanBand(0.02, 0.20), right = meanBand(0.80, 0.98);
+    const diff = Math.abs(left - right) / ((left + right) * 0.5);
+    assert.ok(diff < 0.04, `${label}: left (${left.toFixed(4)}) vs right (${right.toFixed(4)}) diff ${(diff * 100).toFixed(2)}% < 4%`);
+  }
+
+  // 3. Wisp crest-riding: over 30 s and all milestones, always >= 0.15 m above highest water within 0.5 m & sightline.
+  const clock = createProgressClock(0);
+  const schedule = [[500, "start"], [2000, "gpu"], [7000, "island"], [15000, "world"], [22000, "shaders"], [28000, "ready"]];
+  let idx = 0;
+  for (let ms = 0; ms <= 30000; ms += 100) {
+    while (idx < schedule.length && ms >= schedule[idx][0]) {
+      clock.mark(schedule[idx][1], schedule[idx][0]);
+      idx++;
+    }
+    const t = ms * 0.001, p = clock.progressAt(ms), dip = clock.dipAt(ms);
+    const pos = wispWorldAt(HOME_VIEW, p, t, dip, presetWeather("overcast"));
+    const peak = wispCrestHeight(HOME_VIEW, pos[0], pos[2], t, presetWeather("overcast"), swellBuildAt(t));
+    assert.ok(pos[1] - peak >= 0.15 - 1e-9, `t=${t.toFixed(1)}s dip=${dip.toFixed(2)} clearance=${(pos[1] - peak).toFixed(3)}m`);
   }
 });

@@ -16,7 +16,7 @@ const WEATHER_KEY = "skycope.veil-weather";
 const WEATHER_AGE_MS = 3 * 3600 * 1000;
 const MAX_PIXELS = 1000000;
 const epochNow = () => (performance.timeOrigin || 0) + performance.now();
-const packWeather = (w) => (w ? { rain: w.rain ?? 0, wind: w.wind ?? [2.5, 1.5] } : null);
+const packWeather = (w) => (w ? { cover: w.cover ?? 0, rain: w.rain ?? 0, wind: w.wind ?? [2.5, 1.5] } : null);
 
 export const createPainter = (canvas) => createScenePainter(canvas, TONE_GLSL);
 
