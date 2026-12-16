@@ -2090,7 +2090,15 @@ export function patchMaterial(material, shared, { sway = false, flutter = 0, fol
              if ( inland < 1.2 ) edge += ( mottled - 0.5 ) * 0.7 + ( dNoise( coast * 4.0 ) - 0.5 ) * 0.3;
              diffuseColor.a *= smoothstep( -0.35, 0.7, edge );
              #include <alphatest_fragment>`
-          : `diffuseColor.a *= smoothstep( -0.08, 0.18, vWorld.y + ( dNoise( vec2( vWorld.x, -vWorld.z ) * 3.0 ) - 0.5 ) * 0.12 );
+          : `{
+               // The rock's waterline goes by alpha-to-coverage. A fade
+               // 26 cm tall became a band of screen-door dots (two or four
+               // MSAA samples a pixel), the sea's glitter showing through
+               // them. Sharpened to a pixel's width about its middle, the
+               // coverage antialiases the ragged waterline instead.
+               float waterline = smoothstep( -0.08, 0.18, vWorld.y + ( dNoise( vec2( vWorld.x, -vWorld.z ) * 3.0 ) - 0.5 ) * 0.12 );
+               diffuseColor.a *= clamp( ( waterline - 0.5 ) / max( fwidth( waterline ), 1e-4 ) + 0.5, 0.0, 1.0 );
+             }
              #include <alphatest_fragment>`,
       );
     if (grounded) groundShader(shader, shared, true);
