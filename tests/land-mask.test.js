@@ -1,11 +1,11 @@
 // land-mask (src/land-mask.js): the mask never claims a pixel the land
-// leaves open. These check its two geometric premises against the ground
-// mesh's own heights (terrain.js: the mesh samples terrainHeight on GROUND's
-// grid): the eroded surface, ball and all, stays under the ground, and
-// ground at the mask's floor height is past the waterline fade.
+// leaves open. These check its geometric premises against the ground mesh's
+// own heights (terrain.js: the mesh samples terrainHeight on GROUND's grid,
+// split as groundHeight splits it): a kept point's ball lies under the
+// ground, and ground at the mask's floor height is past the waterline fade.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildLandMask, cellReach, maskMargin, RHO, MASK, GROUND_OPAQUE_INLAND } from "../src/land-mask.js";
+import { buildLandMask, maskVertex, maskMargin, MASK, GROUND_OPAQUE_INLAND } from "../src/land-mask.js";
 import { GROUND, ISLAND, groundHeight, terrainHeight, shoreDistance } from "../src/terrain.js";
 
 const step = GROUND.size / GROUND.segments, vertices = GROUND.segments + 1;
@@ -14,68 +14,68 @@ const heights = new Float32Array(vertices * vertices);
 for (let j = 0; j < vertices; j++) for (let i = 0; i < vertices; i++) heights[j * vertices + i] = terrainHeight(x0 + i * step, z0 + j * step);
 const mask = buildLandMask({ heights, vertices, step, x0, z0 });
 
-// A tiny seeded generator, so a failure repeats.
 let seed = 12345;
 const rand = () => ((seed = (seed * 1103515245 + 12345) >>> 0) / 4294967296);
 
-// The mask surface at (u, v) within cell (ci, cj), as the vertex stage
-// draws it: the cell's level at its corners, lowered by the reach, on the
-// (1,0)–(0,1) diagonal split.
-function maskAt(ci, cj, u, v, level, reach) {
-  const L = mask.levels[level], n = mask.corners;
-  const at = (di, dj) => L[(cj + dj) * n + ci + di] - reach;
-  if (u + v <= 1) return at(0, 0) + u * (at(1, 0) - at(0, 0)) + v * (at(0, 1) - at(0, 0));
-  return at(1, 1) + (1 - u) * (at(0, 1) - at(1, 1)) + (1 - v) * (at(1, 0) - at(1, 1));
+// A random point of a random drawn triangle, as the GPU draws and keeps it:
+// barycentric over the lowered corners, δ and f interpolated, and the
+// fragment stage's tests. Returns null where the fragment is discarded.
+function fragment(eye, k) {
+  const t = Math.floor(rand() * mask.index.length / 3) * 3;
+  const corners = [0, 1, 2].map((c) => {
+    const v = mask.index[t + c], i = v % vertices, j = Math.floor(v / vertices);
+    const { h, f, delta } = maskVertex(mask, i, j, eye, k);
+    return { x: x0 + i * step, z: z0 + j * step, y: h - delta, delta, f };
+  });
+  let a = rand(), b = rand();
+  if (a + b > 1) { a = 1 - a; b = 1 - b; }
+  const w = [1 - a - b, a, b];
+  const mix = (key) => w[0] * corners[0][key] + w[1] * corners[1][key] + w[2] * corners[2][key];
+  const p = { x: mix("x"), y: mix("y"), z: mix("z"), delta: mix("delta"), f: mix("f") };
+  const r = k * Math.hypot(p.x - eye[0], p.y - eye[1], p.z - eye[2]);
+  if (r > mask.reach - 0.75 * step || p.delta < r * p.f) return null;
+  if (p.y - r < MASK.floor) return null;
+  if (eye[1] < MASK.lowEye && p.y + r >= eye[1]) return null;
+  return { ...p, r };
 }
 
-test("the mask covers the island's interior and nothing at the shore", () => {
-  assert.ok(mask.count > 8000 && mask.count < 16000, `cells ${mask.count}`);
-  for (let k = 0; k < mask.count; k++) {
-    const [ci, cj] = [mask.instances[k * 12], mask.instances[k * 12 + 1]];
-    const cx = x0 + (ci + 0.5) * mask.cell, cz = z0 + (cj + 0.5) * mask.cell;
-    assert.ok(shoreDistance(cx, cz) > GROUND_OPAQUE_INLAND, `cell ${ci},${cj} at the shore`);
+test("the mask is the island's interior and nothing at the shore", () => {
+  assert.ok(mask.cells > 30000 && mask.cells < 60000, `cells ${mask.cells}`);
+  for (let t = 0; t < mask.index.length; t += 6) {
+    const v = mask.index[t], i = v % vertices, j = Math.floor(v / vertices);
+    assert.ok(shoreDistance(x0 + (i + 0.5) * step, z0 + (j + 0.5) * step) > GROUND_OPAQUE_INLAND, `cell ${i},${j} at the shore`);
   }
 });
 
-test("a claimed point's ball lies under the real ground (the cone argument)", () => {
-  let checked = 0;
-  for (let trial = 0; trial < 4000; trial++) {
+test("a kept point's ball lies under the real ground (the cone argument)", () => {
+  let kept = 0, tried = 0;
+  for (let trial = 0; trial < 30000; trial++) {
     const k = [0.0035, 0.006, 0.012][trial % 3];
-    const eye = [ISLAND.x + (rand() - 0.5) * 220, 0.3 + rand() * 25, ISLAND.z + (rand() - 0.5) * 220];
-    const index = Math.floor(rand() * mask.count);
-    const ci = mask.instances[index * 12], cj = mask.instances[index * 12 + 1];
-    const { level, reach } = cellReach(mask, ci, cj, eye, k);
-    if (level >= RHO.length) continue;
-    const u = rand(), v = rand();
-    const px = x0 + (ci + u) * mask.cell, pz = z0 + (cj + v) * mask.cell;
-    const py = maskAt(ci, cj, u, v, level, reach);
-    const R = k * Math.hypot(px - eye[0], py - eye[1], pz - eye[2]);
-    // The fragment stage keeps only points whose own ball fits the reach and
-    // that stand above the floor.
-    if (R > reach || py - reach < MASK.floor) continue;
-    // Every point of the ball is under the ground: its top under the lowest
-    // ground across the disc.
-    for (let s = 0; s < 24; s++) {
-      const a = (s / 24) * Math.PI * 2, r = s % 3 === 0 ? 0 : R * (s % 3) / 2;
-      const gx = px + Math.cos(a) * r, gz = pz + Math.sin(a) * r;
-      assert.ok(py + R <= groundHeight(gx, gz) + 1e-4, `ball above ground at ${gx.toFixed(2)},${gz.toFixed(2)}: ${(py + R).toFixed(3)} > ${groundHeight(gx, gz).toFixed(3)} (k ${k}, eye ${eye.map((e) => e.toFixed(1))})`);
+    const eye = [ISLAND.x + (rand() - 0.5) * 200, 0.3 + rand() * 25, ISLAND.z + (rand() - 0.5) * 200];
+    if (eye[1] < groundHeight(eye[0], eye[2]) + MASK.clearance) continue;
+    tried++;
+    const p = fragment(eye, k);
+    if (!p) continue;
+    kept++;
+    // Points over the ball: its top under the ground across the disc, and
+    // points round its rim at every height.
+    for (let s = 0; s < 40; s++) {
+      const az = (s / 40) * Math.PI * 2, el = ((s % 5) / 4 - 0.5) * Math.PI;
+      const q = [p.x + Math.cos(az) * Math.cos(el) * p.r, p.y + Math.sin(el) * p.r, p.z + Math.sin(az) * Math.cos(el) * p.r];
+      const g = groundHeight(q[0], q[2]);
+      assert.ok(q[1] <= g + 1e-5, `ball point above ground at ${q.map((v) => v.toFixed(3))}: ground ${g.toFixed(3)} (k ${k}, r ${p.r.toFixed(3)}, δ ${p.delta.toFixed(3)}, f ${p.f.toFixed(2)})`);
     }
-    checked++;
+    const top = groundHeight(p.x, p.z);
+    assert.ok(p.y + p.r <= top + 1e-5, `ball top above ground: ${(p.y + p.r).toFixed(3)} > ${top.toFixed(3)}`);
   }
-  assert.ok(checked > 2000, `only ${checked} points checked`);
+  assert.ok(kept > tried * 0.5, `only ${kept} of ${tried} points kept`);
 });
 
-test("the mask surface lies under the ground mesh everywhere, unlowered", () => {
-  for (let trial = 0; trial < 20000; trial++) {
-    const index = Math.floor(rand() * mask.count);
-    const ci = mask.instances[index * 12], cj = mask.instances[index * 12 + 1];
-    const u = rand(), v = rand();
-    for (let level = 0; level < RHO.length; level++) {
-      const h = maskAt(ci, cj, u, v, level, 0);
-      const g = groundHeight(x0 + (ci + u) * mask.cell, z0 + (cj + v) * mask.cell);
-      assert.ok(h <= g + 1e-4, `level ${level} above ground: ${h} > ${g}`);
-    }
-  }
+test("near the eye the mask hugs the ground (centimetres, not metres)", () => {
+  const eye = [77, 12.7, 56.8], k = maskMargin([1549, 968], [1762, 1101]);
+  const i = Math.round((77.6 - x0) / step), j = Math.round((52.8 - z0) / step);
+  const { delta } = maskVertex(mask, i, j, eye, k);
+  assert.ok(delta < 0.25, `lowered ${delta.toFixed(3)} m at 4 m`);
 });
 
 test("ground at the floor height is past the waterline fade", () => {

@@ -10,115 +10,88 @@
 //
 // It must never claim a pixel through which any sea or sky can show. The
 // argument (docs/review/handback/land-mask.md has it in full):
-//  1. The mask surface lies under the real ground mesh: each 1 m cell's
-//     corners hold the lowest real vertex over a box round them, and a plane
-//     over three corners is never above the lowest of them.
-//  2. It is eroded by a ball whose angular radius `k` covers the half-size
-//     sample, the browser's bilinear scaling of both canvases and the land's
-//     multisampled edges: lowered by R = k·distance, and its corners take the
-//     lowest real vertex over a box R wider. Every ray within k of a claimed
-//     pixel's ray then passes under the real ground, so it crossed the ground
-//     on its way there.
+//  1. The mask is the ground mesh itself (its own 0.5 m grid, heights and
+//     diagonals), lowered at each point by δ. Where the ground's facets
+//     within W of a point are no steeper than secant f, the ground there
+//     lies above a cone of that slope, so the ball of radius δ/f round the
+//     lowered point lies wholly under the ground.
+//  2. The ball must hold every ray within an angle k of a claimed pixel's
+//     ray: k covers the half-size sample, the browser's bilinear scaling of
+//     both canvases and the land's multisampled edges. The fragment stage
+//     keeps a point only if δ ≥ f·k·distance (δ and f as drawn there; f
+//     interpolated is never below the lowest corner's, which already bounds
+//     the facets round the point). Every such ray then passed under the
+//     ground, so it crossed the ground on its way there.
 //  3. The ground is translucent only within 1.2 m of the shore (its waterline
-//     fade, forest.js), all of it below 0.09 m. A claimed point stands at
-//     least FLOOR + R high, so every ray in the cone met the ground above
+//     fade, forest.js), all of it below 0.09 m. A kept point's ball stands
+//     at least FLOOR high, so every ray in the cone met the ground above
 //     0.25 m: opaque. (A camera below LOW_EYE only claims rays going down.)
 //  4. Near and far: the mask is off with the camera within CLEARANCE of the
 //     ground; points beyond the land camera's far plane are not claimed.
-// tests/land-mask.test.js checks 1 and 3 against the ground mesh's own
-// heights; scripts/hw/land-mask-holes.mjs counts holes on the GPU.
+// tests/land-mask.test.js checks 1 to 3 against the ground mesh's heights;
+// scripts/hw/land-mask-holes.mjs counts holes on the GPU.
 import { shoreDistance } from "./terrain.js";
 
-// Erosion radii (m) of the eight levels; a corner's level L holds the lowest
-// real vertex over the cells within RHO[L] + 1 of it.
-export const RHO = [1, 2, 3, 4, 6, 8, 16, 32];
-export const MASK = { cell: 1, floor: 0.25, lowEye: 0.3, clearance: 0.15, outside: -100 };
+export const MASK = { floor: 0.25, lowEye: 0.3, clearance: 0.15, reach: 4 };
 // The ground's waterline fade ends this far inland (forest.js, ground fade:
 // smoothstep(-0.35, 0.7, inland + noise within ±0.5)).
 export const GROUND_OPAQUE_INLAND = 1.2;
-const INSTANCE_FLOATS = 4 + RHO.length;
 
 // grid: the real ground mesh's vertex heights, row-major (j along z, i along
 // x), `vertices` per side, `step` metres apart, vertex (0, 0) at (x0, z0) in
-// coast metres. Returns the coarse grid: cellMin per cell, the eight levels
-// per corner (two RGBA32F images), and the cells to draw.
-export function buildLandMask({ heights, vertices, step, x0, z0 }, { cell = MASK.cell, floor = MASK.floor, inland = shoreDistance } = {}) {
-  const per = Math.round(cell / step);
-  const cells = Math.floor((vertices - 1) / per);
-  const corners = cells + 1;
-  const OUT = MASK.outside;
-  const cellMin = new Float32Array(cells * cells);
-  for (let cj = 0; cj < cells; cj++)
-    for (let ci = 0; ci < cells; ci++) {
-      let lo = Infinity;
-      for (let dj = 0; dj <= per; dj++)
-        for (let di = 0; di <= per; di++) lo = Math.min(lo, heights[(cj * per + dj) * vertices + ci * per + di]);
-      // Belt and braces for 3: a cell that reaches the waterline fade is
-      // never drawn, whatever its height.
-      if (lo >= floor) {
-        const cx = x0 + ci * cell, cz = z0 + cj * cell;
-        const near = Math.min(inland(cx, cz), inland(cx + cell, cz), inland(cx, cz + cell), inland(cx + cell, cz + cell));
-        if (near < GROUND_OPAQUE_INLAND + cell) lo = OUT;
-      }
-      cellMin[cj * cells + ci] = lo;
+// coast metres. Returns per vertex its height and the steepest facet's
+// secant within MASK.reach (m), and the triangles of every cell that stands
+// clear of the shore, split as the ground mesh splits them.
+export function buildLandMask({ heights, vertices, step, x0, z0 }, { floor = MASK.floor, inland = shoreDistance, reach = MASK.reach } = {}) {
+  const n = vertices, cells = n - 1;
+  // Each cell's steeper facet (PlaneGeometry splits it along (0,1)–(1,0)).
+  const steep = new Float32Array(cells * cells);
+  for (let j = 0; j < cells; j++)
+    for (let i = 0; i < cells; i++) {
+      const h00 = heights[j * n + i], h10 = heights[j * n + i + 1], h01 = heights[(j + 1) * n + i], h11 = heights[(j + 1) * n + i + 1];
+      const a = Math.hypot(h10 - h00, h01 - h00) / step, b = Math.hypot(h11 - h01, h11 - h10) / step;
+      steep[j * cells + i] = Math.sqrt(1 + Math.max(a, b) ** 2);
     }
-  // Level L at corner v: min of cellMin over cells [v − n, v + n − 1]², n =
-  // RHO[L] + 1 (all cells meeting the box of half-width n round v); off the
-  // grid counts as sea. Separable: rows, then columns.
-  const levels = RHO.map((rho) => {
-    const n = Math.ceil(rho + cell) / cell;
-    const rows = new Float32Array(cells * corners);
-    for (let j = 0; j < cells; j++) slide(cellMin, j * cells, 1, cells, rows, j * corners, 1, n, OUT);
-    const out = new Float32Array(corners * corners);
-    for (let i = 0; i < corners; i++) slide(rows, i, corners, cells, out, i, corners, n, OUT);
-    return out;
-  });
-  const low = new Float32Array(corners * corners * 4), high = new Float32Array(corners * corners * 4);
-  for (let k = 0; k < corners * corners; k++)
-    for (let l = 0; l < 4; l++) {
-      low[k * 4 + l] = levels[l][k];
-      high[k * 4 + l] = levels[l + 4][k];
+  // Per vertex: the largest secant over the cells within `reach` (a box).
+  const w = Math.ceil(reach / step);
+  const rows = new Float32Array(cells * n);
+  for (let j = 0; j < cells; j++)
+    for (let i = 0; i < n; i++) {
+      let hi = 1;
+      for (let c = Math.max(0, i - w); c <= Math.min(cells - 1, i + w - 1); c++) hi = Math.max(hi, steep[j * cells + c]);
+      rows[j * n + i] = hi;
     }
-  // One instance per drawn cell: its index, its lowest real vertex, and per
-  // level the lowest of its four corners (so the vertex stage chooses the
-  // level without reading the textures).
-  const drawn = [];
-  for (let cj = 0; cj < cells; cj++)
-    for (let ci = 0; ci < cells; ci++) {
-      const lo = cellMin[cj * cells + ci];
-      if (lo < floor) continue;
-      drawn.push(ci, cj, lo, 0);
-      for (const L of levels) drawn.push(Math.min(L[cj * corners + ci], L[cj * corners + ci + 1], L[(cj + 1) * corners + ci], L[(cj + 1) * corners + ci + 1]));
+  const data = new Float32Array(n * n * 2);
+  for (let j = 0; j < n; j++)
+    for (let i = 0; i < n; i++) {
+      let hi = 1;
+      for (let r = Math.max(0, j - w); r <= Math.min(cells - 1, j + w - 1); r++) hi = Math.max(hi, rows[r * n + i]);
+      // Off the grid's edge nothing bounds the ground: never claimed.
+      const edge = i < w || j < w || i > cells - w || j > cells - w;
+      data[(j * n + i) * 2] = heights[j * n + i];
+      data[(j * n + i) * 2 + 1] = edge ? 1e6 : hi;
     }
-  return { cells, corners, cell, x0, z0, cellMin, levels, low, high, instances: new Float32Array(drawn), count: drawn.length / INSTANCE_FLOATS };
+  const index = [];
+  for (let j = 0; j < cells; j++)
+    for (let i = 0; i < cells; i++) {
+      const k00 = j * n + i, k10 = k00 + 1, k01 = k00 + n, k11 = k01 + 1;
+      if (Math.min(heights[k00], heights[k10], heights[k01], heights[k11]) < floor) continue;
+      // Belt and braces for 3: a cell reaching the waterline fade is never drawn.
+      const x = x0 + i * step, z = z0 + j * step;
+      if (Math.min(inland(x, z), inland(x + step, z), inland(x, z + step), inland(x + step, z + step)) < GROUND_OPAQUE_INLAND + step) continue;
+      index.push(k00, k10, k01, k11, k01, k10);
+    }
+  return { vertices: n, step, x0, z0, reach, data, index: new Uint32Array(index), cells: index.length / 6 };
 }
 
-// out[v] = min of src over indices [v − n, v + n − 1] (length `len`, stride
-// `stride`); out has len + 1 entries; anything off the ends is `outside`.
-function slide(src, start, stride, len, out, outStart, outStride, n, outside) {
-  for (let v = 0; v <= len; v++) {
-    let lo = Infinity;
-    const a = v - n, b = v + n - 1;
-    if (a < 0 || b >= len) lo = outside;
-    else for (let c = a; c <= b; c++) lo = Math.min(lo, src[start + c * stride]);
-    out[outStart + v * outStride] = lo;
-  }
-}
-
-// The CPU twin of the vertex stage's level choice (land-mask.wgsl): the
-// erosion reach for one cell, and its level (RHO.length: none fits).
-export function cellReach(mask, ci, cj, eye, k) {
-  const { cells, corners, cell, x0, z0, cellMin, levels } = mask;
-  const top = cellMin[cj * cells + ci];
-  const cx = x0 + (ci + 0.5) * cell, cz = z0 + (cj + 0.5) * cell;
-  const d = Math.hypot(cx - eye[0], top - eye[1], cz - eye[2]);
-  for (let l = 0; l < RHO.length; l++) {
-    const L = levels[l];
-    const lo = Math.min(L[cj * corners + ci], L[cj * corners + ci + 1], L[(cj + 1) * corners + ci], L[(cj + 1) * corners + ci + 1]);
-    const reach = (k * (d + 0.75 * cell + (top - lo))) / (1 - k);
-    if (RHO[l] >= reach) return { level: l, reach };
-  }
-  return { level: RHO.length, reach: Infinity };
+// The CPU twin of the vertex stage (land-mask.wgsl): the lowering δ and the
+// secant f at vertex (i, j) for an eye (coast metres) and margin k.
+export function maskVertex(mask, i, j, eye, k) {
+  const { vertices: n, step, x0, z0, data } = mask;
+  const h = data[(j * n + i) * 2], f = data[(j * n + i) * 2 + 1];
+  const d = Math.hypot(x0 + i * step - eye[0], h - eye[1], z0 + j * step - eye[2]);
+  const R = (k * (d + 1 + 0.71 * step * (1 + Math.sqrt(Math.max(0, f * f - 1))))) / Math.max(1e-3, 1 - 2 * k * f);
+  return { h, f, delta: R * f * 1.5 };
 }
 
 // The margin k (radians): every ray within k of a claimed sample's ray must
@@ -133,48 +106,34 @@ export function maskMargin(sea, land) {
 }
 
 // The GPU half: `vgpu` (draw, geometry, target) and the device, the built
-// grid. `draw(frame, view)` renders the mask for this frame's land camera
-// (view: { viewProj (coast → GL clip, 16 floats), eye (coast), far }) at half
-// the sea's size and returns its texture; `off` is the 1×1 empty stand-in.
-export function createLandMaskPass(gpu, vgpu, shader, mask, { show = false } = {}) {
-  const device = gpu.gpu;
-  const levelTexture = (data, label) => {
-    const t = device.createTexture({ label, size: [mask.corners, mask.corners], format: "rgba32float", usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST });
-    device.queue.writeTexture({ texture: t }, data, { bytesPerRow: mask.corners * 16 }, [mask.corners, mask.corners]);
-    return t;
-  };
-  const low = levelTexture(mask.low, "skycope-land-mask-low");
-  const high = levelTexture(mask.high, "skycope-land-mask-high");
-  const empty = device.createTexture({ label: "skycope-land-mask-off", size: [1, 1], format: "r8unorm", usage: GPUTextureUsage.TEXTURE_BINDING });
+// mesh. `draw(frame, view)` renders the mask for this frame's land camera
+// (viewProj: coast → GL clip, 16 floats; eye in coast metres; far) at half
+// the sea's size into an r8 target and returns its texture.
+export function createLandMaskPass(gpu, vgpu, shader, mask, { show = false, all = false } = {}) {
   const shape = vgpu.geometry(gpu, {
-    buffers: [{ attributes: { cell: "float32x4", lowest: "float32x4", lowestFar: "float32x4" }, data: mask.instances, stepMode: "instance" }],
-    vertexCount: 6,
-    instanceCount: mask.count,
-    label: "skycope-land-mask-cells",
+    buffers: [{ attributes: { ground: "float32x2" }, data: mask.data }],
+    indices: mask.index,
+    label: "skycope-land-mask-ground",
   });
   const out = vgpu.target(gpu, { size: [1, 1], format: "r8unorm", label: "skycope-land-mask" });
-  const view = { viewProj: new Float32Array(16), eye: [0, 0, 0, 0], grid: [mask.x0, mask.z0, mask.cell, 230], out: [show ? 0.6 : 1, MASK.floor, MASK.lowEye, 0] };
-  const pass = vgpu.draw(gpu, {
-    shader,
-    geometry: shape,
-    label: "skycope-land-mask",
-    set: { view, levelsLow: low.createView(), levelsHigh: high.createView() },
-    targets: [out],
-  });
+  const view = {
+    viewProj: new Float32Array(16), eye: [0, 0, 0, 0],
+    grid: [mask.x0, mask.z0, mask.step, 230],
+    out: [show ? 0.6 : 1, MASK.floor, MASK.lowEye, mask.vertices],
+    limits: [mask.reach - 0.75 * mask.step, 0, 0, 0],
+  };
+  const pass = vgpu.draw(gpu, { shader, geometry: shape, label: "skycope-land-mask", set: { view }, targets: [out] });
   return {
-    off: empty.createView(),
     target: out,
-    count: mask.count,
-    // Encodes the mask pass into `frame` for the sea's `size`; returns the
-    // texture the water pass reads.
+    count: mask.cells,
     draw(frame, { viewProj, eye, far, k, size }, timer = null) {
       const want = [Math.max(1, Math.ceil(size[0] / 2)), Math.max(1, Math.ceil(size[1] / 2))];
       if (out.size[0] !== want[0] || out.size[1] !== want[1]) out.resize(want);
       view.viewProj.set(viewProj);
       view.eye = [eye[0], eye[1], eye[2], k];
-      view.grid = [mask.x0, mask.z0, mask.cell, far];
+      view.grid = [mask.x0, mask.z0, mask.step, far];
       pass.set({ view });
-      frame.pass({ ...(timer ? { timer } : {}), target: out, clear: [0, 0, 0, 0], viewport: { x: 0, y: 0, width: size[0] / 2, height: size[1] / 2 } }, pass);
+      frame.pass({ ...(timer ? { timer } : {}), target: out, clear: [all ? 1 : 0, 0, 0, 0], viewport: { x: 0, y: 0, width: size[0] / 2, height: size[1] / 2 } }, pass);
       return out.color;
     },
     compile() { return pass.compile(out); },

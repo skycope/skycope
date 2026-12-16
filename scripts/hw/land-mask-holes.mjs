@@ -85,6 +85,13 @@ __kit.holes = async () => {
   const open = new Uint32Array((lw + 1) * (lh + 1));
   for (let y = 0; y < lh; y++) { let row = 0; for (let x = 0; x < lw; x++) { row += alpha[((lh - 1 - y) * lw + x) * 4 + 3] < 255 ? 1 : 0; open[(y + 1) * (lw + 1) + x + 1] = open[y * (lw + 1) + x + 1] + row; } }
   const openIn = (x0, y0, x1, y1) => { x0 = Math.max(0, x0); y0 = Math.max(0, y0); x1 = Math.min(lw - 1, x1); y1 = Math.min(lh - 1, y1); if (x1 < x0 || y1 < y0) return 0; return open[(y1 + 1) * (lw + 1) + x1 + 1] - open[y0 * (lw + 1) + x1 + 1] - open[(y1 + 1) * (lw + 1) + x0] + open[y0 * (lw + 1) + x0]; };
+  // Every block whose footprint the land covers opaquely: the most any
+  // mask could skip.
+  let ideal = 0;
+  for (let j = 0; j < mh; j++) for (let i = 0; i < mw; i++) {
+    const u0 = (2 * i - 1) / sw, u1 = (Math.min(2 * i + 2, sw) + 1) / sw, v0 = (2 * j - 1) / sh, v1 = (Math.min(2 * j + 2, sh) + 1) / sh;
+    if (!openIn(Math.floor(u0 * lw - 0.5), Math.floor(v0 * lh - 0.5), Math.ceil(u1 * lw - 0.5), Math.ceil(v1 * lh - 0.5))) ideal++;
+  }
   for (let j = 0; j < mh; j++) for (let i = 0; i < mw; i++) {
     if (m[j * mw + i] < 77) continue;
     set++;
@@ -108,7 +115,8 @@ __kit.holes = async () => {
       }
     }
   }
-  return { on, sw, sh, lw, lh, mw, mh, set, holes, worst, list, share: set * 4 / (sw * sh) };
+  const skipped = __kit.overlay ? Array.from(m) : null;
+  return { on, sw, sh, lw, lh, mw, mh, set, holes, worst, list, skipped, share: set * 4 / (sw * sh), ideal: ideal * 4 / (sw * sh) };
 };
 true`;
 
@@ -122,7 +130,7 @@ try {
       await tab.navigate(`http://127.0.0.1:${PORT}${PATH}?perf&seed=${seed}&weather=clear&minutes=750&magic=boat${show ? "&landmask=show" : ""}${EXTRA ? "&" + EXTRA : ""}`);
       await tab.waitFor("!!(window.skycope && skycope.revealedAt !== undefined && skycope.boat)", 900, 100);
       await tab.waitFor("!!skycope.landMask?.ready", 200, 100);
-      await tab.evaluate(`(${pageKit})(); ${KIT}; ${QUALITY !== null ? `skycope.budget.pin(${QUALITY})` : "skycope.budget.pin(0)"}; true`);
+      await tab.evaluate(`(${pageKit})(); ${KIT}; __kit.overlay = ${!!arg("overlay", null)}; ${QUALITY !== null ? `skycope.budget.pin(${QUALITY})` : "skycope.budget.pin(0)"}; true`);
       await sleep(800);
       for (const [name, js, live] of views()) {
         await tab.evaluate(`__kit.resume(); __kit.keys([]); ${js}; true`);
@@ -158,9 +166,21 @@ try {
           }
           await writeFile(join(MARKS, `${seed}-${name}.png`), PNG.sync.write(png));
         }
-        delete r.list;
+        if (arg("overlay", null) && r.skipped) {
+          // The page with the skipped blocks tinted blue: what the mask takes.
+          const shot = await tab.send("Page.captureScreenshot", { format: "png" });
+          const png = PNG.sync.read(Buffer.from(shot.result.data, "base64"));
+          for (let y = 0; y < png.height; y++) for (let x = 0; x < png.width; x++) {
+            const i = Math.min(r.mw - 1, Math.floor((x / png.width) * r.sw / 2)), j = Math.min(r.mh - 1, Math.floor((y / png.height) * r.sh / 2));
+            if (r.skipped[j * r.mw + i] < 77) continue;
+            const o = (y * png.width + x) * 4; png.data[o] *= 0.55; png.data[o + 1] *= 0.55; png.data[o + 2] = png.data[o + 2] * 0.55 + 115;
+          }
+          await mkdir(arg("overlay"), { recursive: true });
+          await writeFile(join(arg("overlay"), `${seed}-${name}.png`), PNG.sync.write(png));
+        }
+        delete r.list; delete r.skipped;
         results.push({ seed, name, ...r, eye: cam });
-        console.log(`${seed} ${name.padEnd(14)} ${r.on ? `skipped ${(100 * r.share).toFixed(1)}%  holes ${r.holes}${r.worst ? ` (worst at ${r.worst.u},${r.worst.v}: ${r.worst.n} open land px, least ${JSON.stringify(r.worst.at)}${r.who ? " ray " + JSON.stringify(r.who) : ""})` : ""}` : "mask off"}  eye ${cam.join(",")}  sea ${r.sw}x${r.sh} land ${r.lw}x${r.lh}`);
+        console.log(`${seed} ${name.padEnd(14)} ${r.on ? `skipped ${(100 * r.share).toFixed(1)}% of ${(100 * r.ideal).toFixed(1)}% hidden  holes ${r.holes}${r.worst ? ` (worst at ${r.worst.u},${r.worst.v}: ${r.worst.n} open land px, least ${JSON.stringify(r.worst.at)}${r.who ? " ray " + JSON.stringify(r.who) : ""})` : ""}` : "mask off"}  eye ${cam.join(",")}  sea ${r.sw}x${r.sh} land ${r.lw}x${r.lh}`);
       }
       if (tab.errors.length) console.log("page errors:", tab.errors.slice(0, 4));
       await browser.send("Target.closeTarget", { targetId: tab.targetId });
@@ -171,6 +191,6 @@ try {
 }
 const total = results.reduce((a, r) => a + (r.holes ?? 0), 0);
 const on = results.filter((r) => r.on);
-console.log(`views ${results.length}, mask on in ${on.length}, holes ${total}, mean skipped ${(100 * on.reduce((a, r) => a + r.share, 0) / Math.max(1, on.length)).toFixed(1)}%  load ${load()}`);
+console.log(`views ${results.length}, mask on in ${on.length}, holes ${total}, mean skipped ${(100 * on.reduce((a, r) => a + r.share, 0) / Math.max(1, on.length)).toFixed(1)}% of ${(100 * on.reduce((a, r) => a + r.ideal, 0) / Math.max(1, on.length)).toFixed(1)}% hidden  load ${load()}`);
 await writeFile(join(OUT, "holes.json"), JSON.stringify(results, null, 1));
 process.exit(total ? 1 : 0);

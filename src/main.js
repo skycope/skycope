@@ -1041,7 +1041,8 @@ async function startAtmosphere() {
         landMask = mask.pass.draw(currentFrame, { ...v, k: maskMargin(state.output.size, state.sizes.land) * LAND_MASK_K, size: state.output.size }, spans?.mask);
       }
     }
-    // (`?perf&landmask=draw`: the mask is drawn but not used, its own cost.)
+    // (`?perf&landmask=draw`: the mask is drawn but not used, its own cost;
+    // `?perf&landmask=all`: every pixel skipped, what a skipped one costs.)
     if (!state.landscape.native) waterPass.set({ coverageLayer: PERF && LAND_MASK === "draw" ? maskOff : landMask });
     if (passes.water && !SEA_OFF) currentFrame.pass(timedPass("water", output), waterPass);
     skyTarget.swap();
@@ -1091,7 +1092,7 @@ async function startAtmosphere() {
               const grid = state.landscape.groundGrid();
               if (!grid) return;
               const started = performance.now();
-              const pass = createLandMaskPass(gpu, { draw, geometry, target }, landMaskShader, buildLandMask(grid), { show: LAND_MASK === "show" });
+              const pass = createLandMaskPass(gpu, { draw, geometry, target }, landMaskShader, buildLandMask(grid), { show: LAND_MASK === "show", all: PERF && LAND_MASK === "all" });
               const mask = state.landMask = { pass, ready: false };
               note("land-mask", { cells: pass.count, ms: Math.round(performance.now() - started) });
               pass.compile().then(() => { if (state.landMask === mask) mask.ready = true; }, (error) => console.warn("land mask:", error));
