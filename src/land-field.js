@@ -12,6 +12,9 @@ import { terrainHeight, shoreDistance, ISLAND } from "./terrain.js";
 // lets a ray over open water leap to the shore in one read.
 // Keep LAND_FIELD, SAND_TINT and LEAF_TINT in step with ocean.wgsl.
 export const LAND_FIELD = { size: 256, span: 200, x0: ISLAND.x - 100, z0: ISLAND.z - 100 };
+// How far out (m) the field keeps the beach's own slope under the water.
+// Two texels at least, so the bilinear waterline never meets the −1 m sea.
+export const SHELF = 1.5;
 
 // Shared linear material reflectances; lighting is evaluated by the water pass.
 const { sand: SAND, wetSand: WET_SAND, dune: DUNE, moss: MOSS } = MATERIAL_LINEAR;
@@ -60,7 +63,14 @@ export function landFieldData(shoots) {
       const z = z0 + (j + 0.5) * cell;
       const inland = shoreDistance(x, z);
       const k = (j * size + i) * 4;
-      if (inland < -0.3) {
+      // The beach runs on under the water at its own slope for a metre and
+      // a half (to 0.22 m deep), so the field's waterline is the terrain's,
+      // interpolated, wherever the sea stands within that. It was a flat
+      // 0 m shelf to 0.3 m out and then a 1 m cliff on the texel grid
+      // (0.78 m): sea points under that shelf mirrored the beach at full
+      // cover, in steps along the texels, right where the ground fades
+      // into the sea (feedback 2026-12-16-shore-edge.png).
+      if (inland < -SHELF) {
         data[k] = -1;
         continue;
       }
@@ -68,7 +78,7 @@ export function landFieldData(shoots) {
       colour = lerp3(colour, DUNE, smooth(2.5, 6.5, inland) * 0.7);
       colour = lerp3(colour, LITTER, smooth(5.5, 11, inland));
       colour = lerp3(colour, MOSS, smooth(9, 17, inland) * 0.6);
-      data[k] = Math.max(terrainHeight(x, z), 0);
+      data[k] = terrainHeight(x, z);
       encode(data, k, colour);
     }
   }
