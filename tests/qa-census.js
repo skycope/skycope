@@ -17,6 +17,7 @@ import { CAT_SCALE, STAND_HEIGHT } from '../src/cat-rig.js';
 import { fadeWidth, levelStart, levelAt as lodLevelAt, projectedPixels } from '../src/instance-lod.js';
 import { drawables, pieces, floating, underGap, materialKey } from './qa-parts.js';
 import { rockHang, rockBuried } from './grounding.js';
+import { SPIKE_STALK } from '../src/plant-forms.js';
 
 // ---------------------------------------------------------------------------
 // The table of real things. Sizes in metres, masses in kilograms, of the
@@ -817,7 +818,7 @@ export function formStem(geometry, { tol, origin = [0, 0, 0], ground = false } =
 // the milkwood's shoots and the near-ground clumps are built here).
 // origin: the attachment in the form's own units; ground: rooted in soil.
 export const PLANT_FORMS = {
-  shoots: {}, needles: {}, bell: {}, spike: {}, daisy: {}, protea: {}, pincushion: {},
+  shoots: {}, needles: {}, bell: {}, spike: { origin: [0, -SPIKE_STALK / 2, 0] }, daisy: {}, protea: {}, pincushion: {},
   blades: { origin: [0, -1, 0] }, fronds: {}, succulents: {},
   turf: { ground: true }, reeds: { ground: true }, shrubs: { ground: true },
 };
@@ -881,10 +882,24 @@ export async function plantStems(world) {
 // not buried deeper than a root), 'wood' (within HOST of bark), or another
 // set's drawn surface (its nearest level's triangles).
 export const HOSTS = {
-  needles: ['wood'], bell: ['wood', 'shrubs', 'needles'], spike: ['blades', 'wood'], daisy: ['blades'],
+  needles: ['wood'], bell: ['wood', 'shrubs', 'needles'], spike: ['wood', 'succulents'], daisy: ['blades'],
   protea: ['wood'], pincushion: ['wood'], blades: ['ground', 'wood', 'succulents'], fronds: ['ground', 'wood'],
   succulents: ['ground', 'wood', 'succulents'], turf: ['ground'], reeds: ['ground'], shrubs: ['ground'],
 };
+// rule: carrier. At every distance, an organ that is drawn has its carrier
+// drawn too: no organ's last level reaches past the farthest level of every
+// carrier it sits on, unless that carrier is too short to see there (an aloe's candle kept to 200 m on a peduncle gone at
+// 16 m hung in the air). Each instance is dropped where its first level
+// that leaves it out begins, for its own size (instance-lod.js levelStart),
+// measured to its centre.
+// A carrier may go first only where the gap it leaves is under CARRIER_PX
+// (a daisy's 8 cm stalk at 52 m): then nothing is seen to hang.
+export const CARRIER_SLACK = 1.05, CARRIER_PX = 2;
+export function dropDistance(chunk, i) {
+  const { levels, kept, sizes, radii } = chunk;
+  for (let l = 1; l < levels.length; l++) if (!(kept[i] & (1 << l))) return levelStart(levels, l, sizes[i]) + radii[i];
+  return Infinity;
+}
 export function plantHosts(world) {
   const wood = woodIndex(world);
   const surface = world.surface;
@@ -905,7 +920,7 @@ export function plantHosts(world) {
       const matrix = chunk.fields.find((f) => f.name === 'matrix').data;
       for (let i = 0; i < chunk.count; i++) {
         const x = chunk.positions[i * 3], z = chunk.positions[i * 3 + 2], r = chunk.radii[i] + HOST;
-        const entry = { m: new THREE.Matrix4().fromArray(matrix, i * 16), x, y: chunk.positions[i * 3 + 1], z, r };
+        const entry = { m: new THREE.Matrix4().fromArray(matrix, i * 16), x, y: chunk.positions[i * 3 + 1], z, r, chunk, i };
         for (let gx = Math.floor(x - r); gx <= Math.floor(x + r); gx++) for (let gz = Math.floor(z - r); gz <= Math.floor(z + r); gz++) {
           const k = gx * 4096 + gz;
           if (!grid.has(k)) grid.set(k, []);
@@ -915,7 +930,9 @@ export function plantHosts(world) {
     }
     const pos = geometry?.attributes.position, idx = geometry?.index?.array;
     const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
-    const distance = (p, self) => {
+    // `found(e)`: each instance whose surface is within HOST (all of them,
+    // not only the first).
+    const distance = (p, self, found = null) => {
       let best = Infinity;
       for (const e of grid.get(Math.floor(p[0]) * 4096 + Math.floor(p[2])) ?? []) {
         if (e === self || Math.hypot(p[0] - e.x, p[1] - e.y, p[2] - e.z) > e.r) continue;
@@ -925,7 +942,7 @@ export function plantHosts(world) {
           c.fromBufferAttribute(pos, idx[t + 2]).applyMatrix4(e.m);
           const d = pointTriangle(p, [a.x, a.y, a.z], [b.x, b.y, b.z], [c.x, c.y, c.z]);
           if (d < best) best = d;
-          if (best <= HOST) return best;
+          if (d <= HOST) { if (found) { found(e); break; } return best; }
         }
       }
       return best;
@@ -941,7 +958,7 @@ export function plantHosts(world) {
     if (!chunks) continue;
     const origin = PLANT_FORMS[name]?.origin ?? [0, 0, 0];
     let count = 0, off = 0, worst = { gap: 0 };
-    const self = surfaces.get(name);
+    let outlive = 0, carried = 0, worstOut = { ratio: 1 };
     for (const chunk of chunks) {
       const matrix = chunk.fields.find((f) => f.name === 'matrix').data;
       for (let i = 0; i < chunk.count; i++) {
@@ -949,26 +966,56 @@ export function plantHosts(world) {
         m.fromArray(matrix, i * 16);
         o.set(origin[0], origin[1], origin[2]).applyMatrix4(m);
         const p = [o.x, o.y, o.z];
-        let gap = Infinity;
-        for (const h of hosts) {
-          if (h === 'ground') { const up = o.y - surface(o.x, o.z); gap = Math.min(gap, up < -0.6 ? Infinity : Math.max(0, up)); }
-          else if (h === 'wood') gap = Math.min(gap, Math.max(0, wood.distance(o.x, o.y, o.z)));
-          else {
-            const s = surfaceOf(h);
-            // (Not itself: a rosette leaf may sit on its neighbours, not on its own blade.)
-            const me = h === name ? s.grid.get(Math.floor(o.x) * 4096 + Math.floor(o.z))?.find((e) => Math.abs(e.x - chunk.positions[i * 3]) < 1e-6 && Math.abs(e.z - chunk.positions[i * 3 + 2]) < 1e-6 && Math.abs(e.y - chunk.positions[i * 3 + 1]) < 1e-6 && e.m.equals(m)) : null;
-            gap = Math.min(gap, s.distance(p, me));
+        // How far from a host the point `q` is, and the farthest any
+        // carrier within HOST of it is drawn (rule: carrier), with its length.
+        const seat = (q) => {
+          let gap = Infinity, reach = 0, span = 0;
+          const carry = (c, i2, length) => { const d = dropDistance(c, i2); if (d > reach) { reach = d; span = length; } };
+          for (const h of hosts) {
+            if (h === 'ground') {
+              const up = q.y - surface(q.x, q.z);
+              const g = up < -0.6 ? Infinity : Math.max(0, up);
+              gap = Math.min(gap, g);
+              if (g <= HOST) reach = Infinity;
+            } else if (h === 'wood') {
+              gap = Math.min(gap, Math.max(0, wood.distance(q.x, q.y, q.z, (g) => {
+                const dx = g.bx - g.ax, dy = g.by - g.ay, dz = g.bz - g.az;
+                const l2 = dx * dx + dy * dy + dz * dz || 1e-9;
+                const t = Math.min(1, Math.max(0, ((q.x - g.ax) * dx + (q.y - g.ay) * dy + (q.z - g.az) * dz) / l2));
+                if (Math.hypot(q.x - g.ax - dx * t, q.y - g.ay - dy * t, q.z - g.az - dz * t) - g.r <= HOST) carry(g.chunk, g.i, Math.sqrt(l2));
+                return true;
+              })));
+            } else {
+              const s = surfaceOf(h);
+              // (Not itself: a rosette leaf may sit on its neighbours, not on its own blade.)
+              const me = h === name ? s.grid.get(Math.floor(q.x) * 4096 + Math.floor(q.z))?.find((e) => Math.abs(e.x - chunk.positions[i * 3]) < 1e-6 && Math.abs(e.z - chunk.positions[i * 3 + 2]) < 1e-6 && Math.abs(e.y - chunk.positions[i * 3 + 1]) < 1e-6 && e.m.equals(m)) : null;
+              gap = Math.min(gap, s.distance([q.x, q.y, q.z], me, (e) => carry(e.chunk, e.i, 2 * e.chunk.radii[e.i])));
+            }
           }
-          if (gap <= HOST) break;
+          return { gap, reach, span };
+        };
+        let { gap, reach, span } = seat(o);
+        if (gap > HOST) { off++; if (gap > worst.gap) worst = { gap, at: p }; continue; }
+        carried++;
+        // Drawn beyond every carrier it sits on, where the carrier's length
+        // still spans CARRIER_PX or more: it hangs visibly in the air where
+        // the carrier has gone. (A margin for the fade bands.)
+        const own = dropDistance(chunk, i);
+        if (own > reach * CARRIER_SLACK && projectedPixels(span / 2, reach) >= CARRIER_PX) {
+          outlive++;
+          const ratio = own / reach;
+          if (ratio > worstOut.ratio) worstOut = { ratio, own, reach, span, at: p };
         }
-        if (gap > HOST) { off++; if (gap > worst.gap) worst = { gap, at: p }; }
       }
     }
-    void self;
-    rows.push({ class: name, count, off, worstCm: Number.isFinite(worst.gap) ? +(worst.gap * 100).toFixed(1) : 'far' });
+    rows.push({ class: name, count, off, worstCm: Number.isFinite(worst.gap) ? +(worst.gap * 100).toFixed(1) : 'far', carried, outlive, worstOutlive: worstOut.own ? `${worstOut.own === Infinity ? 'always' : worstOut.own.toFixed(1) + ' m'} vs ${worstOut.reach.toFixed(1)} m` : '-' });
     if (off) findings.push({
       rule: 'host', class: name, seed: world.seed, severity: worst.gap > 0.12 ? 3 : 2,
       message: `${off} of ${count} ${name} sit off their host (${hosts.join(', ')}) by more than ${HOST * 1000} mm (worst ${Number.isFinite(worst.gap) ? `${(worst.gap * 100).toFixed(1)} cm` : 'nothing near'})`, at: worst.at,
+    });
+    if (outlive) findings.push({
+      rule: 'carrier', class: name, seed: world.seed, severity: 2,
+      message: `${outlive} of ${carried} ${name} are drawn farther than anything they sit on (worst: drawn to ${worstOut.own === Infinity ? 'the far plane' : `${worstOut.own.toFixed(1)} m`}, its carrier, ${(worstOut.span * 100).toFixed(0)} cm long, to ${worstOut.reach.toFixed(1)} m)`, at: worstOut.at,
     });
   }
   return { rows, findings };

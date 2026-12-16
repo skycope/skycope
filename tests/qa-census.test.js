@@ -24,7 +24,7 @@ const RULES = {
   coverage: ['every drawable in the scene belongs to a census class', ['coverage']],
   scale: ['every animal is the size and bulk of the real one, against the cat', ['scale', 'bulk']],
   grounding: ['no rock, plant or piece of wood floats or is swallowed, and every leaf grows from wood at every level of detail', ['grounding', 'buried', 'anchoring']],
-  plants: ['every plant form is one organism at every level (stem), and every organ sits on its host (host)', ['stem', 'host']],
+  plants: ['every plant form is one organism at every level (stem), every organ sits on its host (host), and no organ is drawn farther than what carries it (carrier)', ['stem', 'host', 'carrier']],
   seam: ['bark and radius carry across every trunk segment join', ['seam']],
   parts: ['no part of a landmark, the boat or the lantern hangs in the air', ['parts', 'under-gap']],
   'pop-in': ['no plant or rock class fills in at a size the eye resolves', ['pop-in']],

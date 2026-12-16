@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import {
   terrainHeight,
+  groundHeight,
   shoreDistance,
   ISLAND,
   islandPoint,
@@ -13,7 +14,7 @@ import { groundCover, shoreClear } from "./ground-detail.js";
 import { foliageDemand, demandRadius } from "./plant-growth.js";
 import { MATERIAL_HEX } from "./material-palette.js";
 import { plantClear } from "./place-layout.js"; // places:
-import { shrubTips } from "./plant-forms.js";
+import { shrubTips, SPIKE_STALK } from "./plant-forms.js";
 
 // Where a shrub's stems end, in its unit space (flowers hang there).
 const SHRUB_TIPS = shrubTips();
@@ -96,9 +97,12 @@ export function createVegetation(seed, { avoid = null } = {}) {
   for (const plant of layout) {
     plant.habitat = sampleHabitat(habitat, plant.x, plant.z);
     const random = seededRandom(plant.seed);
+    // (Herbs root on the drawn soil: soilHeight. Woody plants keep the
+    // smooth terrain their growth is measured against.)
+    const herb = plant.kind === "fern" || plant.kind === "grass" || plant.kind === "daisies";
     const root = new THREE.Vector3(
       plant.x,
-      terrainHeight(plant.x, plant.z),
+      herb ? soilHeight(plant.x, plant.z) : terrainHeight(plant.x, plant.z),
       plant.z,
     );
     const before = lists().map((list) => list.length);
@@ -145,6 +149,14 @@ export function createVegetation(seed, { avoid = null } = {}) {
   growTurf(seed, layout, turf, masses);
   { let n = 0; for (const t of turf) if (plantClear(seed, "grass", t.position.x, t.position.z) && !avoid?.(t.position.x, t.position.z, 0)) turf[n++] = t; turf.length = n; } // places: move:
   return { ...parts, layout, habitat, producers: habitat.producers, plants: layout.length };
+}
+
+// Where a plant roots: the drawn ground (terrain.js groundHeight, the
+// mesh's triangles) where it lies below the smooth terrain function, so
+// nothing starts in the air over a convex patch (blades and fronds stood up
+// to 2 cm clear); never deeper than the function, where it was before.
+function soilHeight(x, z) {
+  return Math.min(terrainHeight(x, z), groundHeight(x, z));
 }
 
 // Poisson-style dart throwing modulated by a clustering field: trees clump into
@@ -1191,11 +1203,13 @@ function growGrass(root, height, dune, random, leaves, turf) {
     const pale = color.clone().offsetHSL(-0.05, -0.12, 0.1);
     for (let s = 0; s < 2; s++) {
       const up = new THREE.Vector3((random() - 0.5) * 0.35, 1, (random() - 0.5) * 0.35).normalize();
+      // (A blade spans twice its `length`: half, so a stalk stands 0.9 to
+      // 1.6 of the tuft's height, not twice that.)
       leaf(
         leaves,
         root,
-        0.01 + random() * 0.006,
-        height * (0.9 + random() * 0.7),
+        0.007 + random() * 0.004,
+        height * (0.9 + random() * 0.7) * 0.5,
         orient(up, new THREE.Vector3(up.z, 0, -up.x)),
         pale,
         random,
@@ -1382,14 +1396,17 @@ function growAloe(root, height, random, { wood, leaves, succulents, flowers }) {
     const top = crown.clone().add(
       new THREE.Vector3(Math.cos(angle) * height * 0.25, height * (0.75 + random() * 0.4), Math.sin(angle) * height * 0.25),
     );
-    // The peduncle: a real stalk (wood's tapered tube) from the crown to the
-    // candle, which sits on its tip. (A leaf blade stood in for it and
-    // stopped at 94% of the way, so every candle floated.)
+    // The candle and its peduncle are one form (plant-forms.js
+    // spikeGeometry), its foot on the crown and pointing at the candle's
+    // base, scaled to the stalk's length (a taller stalk carries a larger
+    // candle). A leaf blade stood in for the stalk and stopped at 94% of the
+    // way; a wood stalk went at a pixel's width, 16 m off, while the candle
+    // stayed to 200 m.
     const reach = top.distanceTo(crown);
-    branch(wood, crown, top, height * 0.012, colour.clone().offsetHSL(-0.2, 0.1, -0.04), height * 0.007);
+    const along = top.clone().sub(crown).divideScalar(reach);
     // (The blade drew one number for its shade: keep the plant's stream.)
     random();
-    head(flowers.spike, top, height * 0.15, top.clone().sub(crown).divideScalar(reach).lerp(new THREE.Vector3(0, 1, 0), 0.5), random() * 6.28,
+    head(flowers.spike, crown.clone().addScaledVector(along, reach / 2), reach / SPIKE_STALK, along, random() * 6.28,
       flame.clone().offsetHSL((random() - 0.5) * 0.03, 0, (random() - 0.5) * 0.08));
   }
 }
@@ -1487,10 +1504,15 @@ function growDaisies(root, height, random, leaves, flowers, palette) {
   const count = 5 + Math.floor(random() * 8);
   for (let i = 0; i < count; i++) {
     const base = root.clone().add(new THREE.Vector3((random() - 0.5) * 0.9, 0, (random() - 0.5) * 0.9));
-    base.y = terrainHeight(base.x, base.z);
+    base.y = soilHeight(base.x, base.z);
     const stalk = height * (0.6 + random() * 0.6);
     const up = new THREE.Vector3((random() - 0.5) * 0.2, 1, (random() - 0.5) * 0.2).normalize();
-    leaf(leaves, base, 0.01, stalk * 0.5, orient(up, new THREE.Vector3(up.z, 0, -up.x)), stem, random);
+    // The stalk: a slender blade (3 mm) from the soil to the head, which
+    // sits on its tip (it was set straight above the foot while the stalk
+    // leaned, up to 5 cm off it). It stays a blade, not wood: a wood stalk
+    // goes at a pixel's width, 3 m off, and the heads would hang in the air
+    // to 60 m (tests/qa-census.js, rule carrier).
+    leaf(leaves, base, 0.005, stalk * 0.5, orient(up, new THREE.Vector3(up.z, 0, -up.x)), stem, random);
     // A small basal rosette of narrow leaves at the foot of each stem.
     if (i % 2 === 0)
       for (let l = 0; l < 3; l++) {
@@ -1500,7 +1522,7 @@ function growDaisies(root, height, random, leaves, flowers, palette) {
       }
     // Heads face north-ish and up: toward the southern-hemisphere sun.
     const face = new THREE.Vector3((random() - 0.5) * 0.4, 1, -0.45 + (random() - 0.5) * 0.3).normalize();
-    head(flowers.daisy, base.clone().add(new THREE.Vector3(0, stalk, 0)), 0.035 + random() * 0.03, face,
+    head(flowers.daisy, base.clone().addScaledVector(up, stalk), 0.035 + random() * 0.03, face,
       random() * 6.28, hslColour(h + (random() - 0.5) * 0.02, sat, l + (random() - 0.5) * 0.06));
   }
 }
