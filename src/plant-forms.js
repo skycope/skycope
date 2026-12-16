@@ -17,6 +17,9 @@ function mesher() {
   const flutter = [];
   const indices = [];
   return {
+    positions,
+    colours,
+    flutter,
     indices,
     vertex(p, colour, phase = 0, hinge = 0) {
       positions.push(p.x, p.y, p.z);
@@ -31,6 +34,37 @@ function mesher() {
       return finish(positions, indices, colours, flutter);
     },
   };
+}
+
+// An open tapered tube of `sides` faces from `a` to `b`, radius `r0` to
+// `r1` (0: it closes to a point at `b`): a twig, culm, rachis or stalk drawn
+// by construction, so every organ on it has something to grow from. Its
+// colour runs from `c0` to `c1`; it flutters with its organs from `hinge0`
+// to `hinge1`. `roll` turns the section about the axis.
+// `cap` closes the base (where it sits in its host's wood, so the
+// attachment point is on the drawn form).
+export function tube(m, a, b, r0, r1, c0, c1, { sides = 3, phase = 0, hinge0 = 0, hinge1 = 0, roll = 0, cap = false } = {}) {
+  const axis = b.clone().sub(a).normalize();
+  const u = Math.abs(axis.y) < 0.9 ? new THREE.Vector3(0, 1, 0).cross(axis).normalize() : new THREE.Vector3(1, 0, 0).cross(axis).normalize();
+  const v = axis.clone().cross(u);
+  const ring = (centre, r, colour, hinge) => Array.from({ length: sides }, (_, k) => {
+    const angle = roll + (k / sides) * Math.PI * 2;
+    return m.vertex(centre.clone().addScaledVector(u, Math.cos(angle) * r).addScaledVector(v, Math.sin(angle) * r), colour, phase, hinge);
+  });
+  const lower = ring(a, r0, c0, hinge0);
+  if (cap) for (let k = 1; k + 1 < sides; k++) m.tri(lower[0], lower[k + 1], lower[k]);
+  if (r1 > 0) {
+    const upper = ring(b, r1, c1, hinge1);
+    for (let k = 0; k < sides; k++) {
+      const k1 = (k + 1) % sides;
+      m.tri(lower[k], lower[k1], upper[k]);
+      m.tri(lower[k1], upper[k1], upper[k]);
+    }
+    return upper;
+  }
+  const tip = m.vertex(b, c1, phase, hinge1);
+  for (let k = 0; k < sides; k++) m.tri(lower[k], lower[(k + 1) % sides], tip);
+  return [tip];
 }
 
 export function finish(positions, indices, colours = null, flutter = null) {
@@ -128,10 +162,14 @@ export function tuftGeometry(blades = 24, levels = 3, heads = 0) {
 }
 
 // Restio (Cape reed): a dense clump of fine, leafless culms. The centre
-// culms stand straight, the outer ones lean; each has a dark sheathed base,
-// grey-green length and a tan tip, and a third end in brown spikelet
-// clusters.
-export function reedGeometry(culms = 30, detail = 1) {
+// culms stand straight, the outer ones lean and bow outward; each is a
+// three-sided stem (it reads round, not as a flat ribbon) with a dark
+// sheathed base, grey-green length and a tan tip, and a third carry a brown
+// spikelet cluster hugging the stem below the tip: a spindle swelling of the
+// culm itself (the old ones were loose brown rhombi on the straight line
+// from base to tip, beside the bowed culm). Far off, each culm is one flat
+// triangle from the soil to the same tip.
+export function reedGeometry(culms = 18, detail = 1) {
   const m = mesher();
   const organIds = [];
   for (let c = 0; c < culms; c++) {
@@ -149,40 +187,31 @@ export function reedGeometry(culms = 30, detail = 1) {
     const sheath = [0.42, 0.32, 0.22];
     const culm = [0.85, 0.9, 0.8];
     const tan = [1.3, 1.05, 0.7];
+    const brown = [0.7, 0.45, 0.27];
     // Slender stems arch outward near the tip. Keep their tips identical
     // to the simple far version, where the bow is subpixel.
     const mid = base.clone().addScaledVector(dir, length * 0.5);
     mid.x -= dir.x * length * 0.14;
     mid.z -= dir.z * length * 0.14;
     const tip = base.clone().addScaledVector(dir, length);
+    const budded = random() < 0.35;
     if (detail) {
-      const a = m.vertex(base.clone().sub(side), sheath, phase, 0);
-      const b = m.vertex(base.clone().add(side), sheath, phase, 0);
-      const e = m.vertex(mid.clone().sub(side), culm, phase, 0.25);
-      const f = m.vertex(mid.clone().add(side), culm, phase, 0.25);
-      const t = m.vertex(tip, tan, phase, 1);
-      m.tri(a, e, b);
-      m.tri(b, e, f);
-      m.tri(e, t, f);
+      const roll = azimuth;
+      const o = { phase, roll };
+      // Sunk a little: the clump's base is in the soil, not on it.
+      const foot = base.clone().setY(-0.01);
+      tube(m, foot, mid, 0.0055, 0.0034, sheath, culm, { ...o, hinge1: 0.25 });
+      if (budded) {
+        // The spikelets: a spindle of brown scales round the top of the culm.
+        const swell = mid.clone().lerp(tip, 0.72);
+        tube(m, mid, swell, 0.0034, 0.0085, culm, brown, { ...o, hinge0: 0.25, hinge1: 0.8 });
+        tube(m, swell, tip, 0.0085, 0, brown, tan, { ...o, hinge0: 0.8, hinge1: 1 });
+      } else tube(m, mid, tip, 0.0034, 0, culm, tan, { ...o, hinge0: 0.25, hinge1: 1 });
     } else {
       const a = m.vertex(base.clone().addScaledVector(side, -1.6), sheath, phase, 0);
       const b = m.vertex(base.clone().addScaledVector(side, 1.6), sheath, phase, 0);
       const t = m.vertex(tip, culm, phase, 1);
       m.tri(a, t, b);
-    }
-    if (detail && random() < 0.35) {
-      // Spikelets: a few small brown scales clustered at the culm's tip.
-      const brown = [0.75, 0.48, 0.28];
-      for (let s = 0; s < 3; s++) {
-        const up = tip.clone().addScaledVector(dir, -0.02 - s * 0.03);
-        const spread = new THREE.Vector3(Math.cos(azimuth + s * 2.1), 0, Math.sin(azimuth + s * 2.1)).multiplyScalar(0.018);
-        const p0 = m.vertex(up.clone().addScaledVector(dir, -0.025), brown, phase, 1);
-        const p1 = m.vertex(up.clone().add(spread), brown, phase, 1);
-        const p2 = m.vertex(up.clone().addScaledVector(dir, 0.025), brown, phase, 1);
-        const p3 = m.vertex(up.clone().sub(spread), brown, phase, 1);
-        m.tri(p0, p1, p2);
-        m.tri(p0, p2, p3);
-      }
     }
   }
   const geometry = m.finish();
@@ -436,25 +465,40 @@ export function shrubMassGeometry(detail = 3) {
 }
 
 // A heath shoot (erica, fine-leaved fynbos): needle leaves in a tight spiral
-// up a short twig, splayed at the base and hugging it toward the tip.
+// up a short twig, splayed at the base and hugging it toward the tip. The
+// twig is drawn (a three-sided taper from the attachment, where the shoot
+// sits on its wood, to a point past the last needle) and every needle
+// springs from it. Far off (10 needles) the twig is one sliver; farthest
+// (4) the needles fan from the attachment itself.
 export function needleGeometry(count = 26) {
   const m = mesher();
   const random = seededRandom(41);
   const enlarge = Math.sqrt(26 / count);
+  const bark = [0.62, 0.5, 0.36], green = [0.8, 0.85, 0.6];
+  const top = new THREE.Vector3(0, 0.8, 0);
+  const fan = count < 8;
+  if (count >= 20) tube(m, new THREE.Vector3(0, 0, 0), top, 0.018, 0, bark, green, { hinge1: 0.5, cap: true });
+  else if (!fan) {
+    const w = 0.014 * enlarge;
+    m.tri(m.vertex(new THREE.Vector3(-w, 0, 0), bark), m.vertex(top, green, 0, 0.5), m.vertex(new THREE.Vector3(w, 0, 0), bark));
+  }
   for (let i = 0; i < count; i++) {
     const t = (i + 0.5) / count;
     const azimuth = i * GOLDEN_ANGLE;
     const tilt = 1.0 - t * 0.65 + (random() - 0.5) * 0.2;
     const dir = new THREE.Vector3(Math.sin(tilt) * Math.cos(azimuth), Math.cos(tilt), Math.sin(tilt) * Math.sin(azimuth));
     const side = new THREE.Vector3(-Math.sin(azimuth), 0, Math.cos(azimuth)).multiplyScalar(0.02 * enlarge);
-    const base = new THREE.Vector3(0, 0.05 + t * 0.7, 0);
+    // On the twig's axis (inside it): the needle grows out of the bark.
+    const on = new THREE.Vector3(0, 0.05 + t * 0.7, 0);
     const length = 0.26 * (1 - t * 0.4) * enlarge;
+    const tip = on.clone().addScaledVector(dir, length);
+    const base = fan ? new THREE.Vector3(0, 0, 0) : on;
     const phase = random();
     const shade = 0.75 + t * 0.3;
     const a = m.vertex(base.clone().sub(side), [shade * 0.85, shade * 0.85, shade * 0.85], phase, 0);
     const b = m.vertex(base.clone().add(side), [shade * 0.85, shade * 0.85, shade * 0.85], phase, 0);
-    const tip = m.vertex(base.clone().addScaledVector(dir, length), [shade * (1 + t * 0.15), shade, shade * (1 - t * 0.2)], phase, 0.5);
-    m.tri(a, tip, b);
+    const c = m.vertex(tip, [shade * (1 + t * 0.15), shade, shade * (1 - t * 0.2)], phase, 0.5);
+    m.tri(a, c, b);
   }
   return m.finish();
 }
@@ -571,4 +615,321 @@ export function daisyGeometry(petals = 12) {
     m.tri(p2, p4, p3);
   }
   return m.finish();
+}
+
+// A leafy shoot, grown the way a real one is: a short twig carrying leaves
+// in a golden-angle (2/5) spiral. Leaves near the base are mature and splay
+// wide; toward the tip they are younger, smaller and yellower and hug the
+// bud. Each leaf is folded along its midrib (a shallow V catches light on
+// one half and shade on the other), droops under its own weight and curls
+// a little sideways, and no two share proportions. `detail` 1 is a 6-triangle
+// folded leaf on a drawn twig (a three-sided taper from the petiole, where
+// the shoot sits on its wood: nine leaves and the twig are the old ten
+// leaves' sixty triangles); 0 is a 2-triangle card, fewer and larger, for
+// distance, each drawn from the petiole itself (no twig to hang it on), its
+// narrow foot standing in for the stalk.
+export function shootGeometry(leafCount = 14, detail = 1) {
+  const out = mesher();
+  const origin = new THREE.Vector3(0, 0, 0);
+  if (detail) tube(out, origin, new THREE.Vector3(0, 0.74, 0), 0.02, 0, [0.6, 0.55, 0.36], [0.95, 1, 0.7], { cap: true, hinge1: 0.4 });
+  const random = seededRandom(7);
+  const dir = new THREE.Vector3();
+  const side = new THREE.Vector3();
+  const lift = new THREE.Vector3();
+  // Fewer far leaves stand in for more near ones, so each covers more.
+  const enlarge = Math.sqrt(14 / leafCount) * (detail ? 1 : 0.92);
+  for (let i = 0; i < leafCount; i++) {
+    const t = (i + 0.5) / leafCount;
+    const azimuth = i * 2.39996 + (random() - 0.5) * 0.5;
+    const tilt = 1.3 - t * 0.75 + (random() - 0.5) * 0.3;
+    dir.set(Math.sin(tilt) * Math.cos(azimuth), Math.cos(tilt), Math.sin(tilt) * Math.sin(azimuth));
+    side.set(-Math.sin(azimuth), 0, Math.cos(azimuth));
+    // The upper face: up and out from the twig.
+    lift.crossVectors(side, dir).normalize();
+    const grown = (0.5 + 0.5 * Math.sin(Math.PI * Math.min(1, 0.25 + t * 0.9))) * (0.85 + random() * 0.3);
+    const length = 0.36 * grown * enlarge;
+    smallLeaf(out, {
+      // On the twig's axis: the petiole grows out of it.
+      base: new THREE.Vector3(0, 0.06 + t * 0.62, 0),
+      stalk: detail ? null : origin,
+      dir: dir.clone(),
+      side: side.clone(),
+      lift: lift.clone(),
+      length,
+      width: length * (0.34 + random() * 0.14),
+      widest: 0.38 + random() * 0.2,
+      droop: 0.1 + random() * 0.2 + (1 - t) * 0.1,
+      curl: (random() - 0.5) * 0.3,
+      fold: 0.12 + random() * 0.1,
+      detail,
+      // Mature leaves sit in the shoot's own shade; young ones are yellower.
+      shade: (0.82 + random() * 0.3) * (0.82 + t * 0.18),
+      hue: (t - 0.55) * 0.14 + (random() - 0.5) * 0.06,
+      // A few leaves on every shoot are going over: a dry, ochre tip.
+      dry: random() < 0.09,
+      phase: random(),
+      reach: 0.5 + t * 0.5,
+    });
+  }
+  const geometry = finish(out.positions, out.indices, out.colours, out.flutter);
+  // Local coordinates for the far leaf profile. Two triangles per leaf
+  // even when a crown occupies most of the horizon.
+  if (!detail) {
+    const profile = new Float32Array(leafCount * 8);
+    for (let i=0;i<leafCount;i++) profile.set([0,-1,-1,0,1,0,0,1],i*8);
+    geometry.setAttribute("leafProfile",new THREE.BufferAttribute(profile,2));
+  }
+  return geometry;
+}
+
+function smallLeaf(out, { base, dir, side, lift, length, width, widest, droop, curl, fold, detail, shade, hue, dry = false, phase, reach, stalk = null }) {
+  const { positions, colours, indices, flutter } = out;
+  const first = positions.length / 3;
+  const point = (t, across) => {
+    const halfWidth = t < widest
+      ? Math.sin((t / widest) * Math.PI * 0.5)
+      : Math.pow(Math.cos(((t - widest) / (1 - widest)) * Math.PI * 0.5), 0.8);
+    return base
+      .clone()
+      .addScaledVector(dir, length * t)
+      // Droop, and the fold: the blade halves rise from the midrib.
+      .addScaledVector(lift, -droop * length * t * t + fold * width * Math.abs(across))
+      .addScaledVector(side, across * width * halfWidth + curl * length * t * t);
+  };
+  // `rib`: the midrib (base, middle and tip) is paler than the blade's
+  // edges, so each leaf reads as a leaf, not a flat card.
+  const push = (p, t, rib = 1) => {
+    positions.push(p.x, p.y, p.z);
+    const k = shade * (0.72 + 0.28 * Math.min(1, t * 2.2)) * rib;
+    const sere = dry ? Math.max(0, t - 0.55) / 0.45 : 0;
+    colours.push(k * (1 + hue * 0.8) * (1 + sere * 0.6), k * (1 + hue * 0.2) * (1 + sere * 0.15), k * (1 - hue * 0.9) * (1 - sere * 0.4));
+    // Flutter hinges at the petiole; leaves near the twig's tip swing more.
+    flutter.push(phase, t * reach);
+  };
+  if (detail === 0) {
+    push(stalk ?? point(0, 0), 0, 1.08);
+    push(point(0.45, -1), 0.45, 0.9);
+    push(point(0.45, 1), 0.45, 0.9);
+    push(point(1, 0), 1, 1.06);
+    // Split along the midrib, base to tip, so it shades as a line.
+    indices.push(first, first + 1, first + 3, first, first + 3, first + 2);
+    return;
+  }
+  // Spend the same six triangles on three pairs of curved shoulders.
+  // Offset the two sides slightly so the leaf twists toward its tip.
+  push(point(0,0),0,1.07);
+  for(const t of [0.185, widest, 0.82]){
+    const twist = 0.028*Math.sin(phase*6.28+t*3);
+    push(point(t-twist,-1), t, 0.95);
+    push(point(t+twist, 1), t, 1.04);
+  }
+  push(point(1,0),1,1.1);
+  for (const k of [0,1,2, 1,3,2, 2,3,4, 3,5,4, 4,5,6, 5,7,6]) indices.push(first+k);
+}
+
+// One leaf (or petal, bract or style) from `base` along `dir`, bowed along
+// `lift` and spread along `side`. The outline is a smooth ovate curve with a
+// rounded tip; `detail` 0 is a 4-triangle rounded card for distance, 1 adds a
+// raised midrib, 2 is the full cupped blade.
+function blade(out, {
+  base,
+  dir,
+  side,
+  lift,
+  length,
+  width,
+  droop = 0.1,
+  widest = 0.4,
+  blunt = 0.7,
+  curl = 0,
+  cup = 0.14,
+  detail = 2,
+  shade = 1,
+  hue = 0,
+  colour = null,
+}) {
+  const { positions, colours, indices } = out;
+  const first = positions.length / 3;
+  // Half-width at t: zero at base and tip, peak at `widest`; `blunt` rounds
+  // the tip (1 = elliptic, lower = more pointed).
+  const halfWidth = (t) => {
+    const s = t < widest ? t / widest : 1 - (t - widest) / (1 - widest);
+    const shape = t < widest ? Math.sin((s * Math.PI) / 2) : Math.pow(Math.sin((s * Math.PI) / 2), blunt);
+    return width * Math.pow(Math.max(0, shape), 0.85);
+  };
+  const point = (t, across) => {
+    const bow = -droop * length * t * t;
+    // Cupped: edges curl up toward `lift` and the midrib is the low line.
+    const dish = cup * width * across * across;
+    return base
+      .clone()
+      .addScaledVector(dir, length * t)
+      .addScaledVector(lift, bow + dish)
+      .addScaledVector(side, across * halfWidth(t) + curl * length * t * t);
+  };
+  const tint = colour ?? [1, 1, 1];
+  const push = (p, t) => {
+    positions.push(p.x, p.y, p.z);
+    // The base sits in the shoot's shade. Hue shifts swing a leaf toward
+    // yellow (young, positive) or blue-green (old, negative).
+    const k = shade * (0.78 + 0.22 * Math.min(1, t * 2));
+    colours.push(
+      tint[0] * k * (1 + hue * 0.7),
+      tint[1] * k,
+      tint[2] * k * (1 - hue * 0.7),
+    );
+  };
+  const rows = detail === 0 ? [0.3, 0.68] : detail === 1 ? [0.22, 0.5, 0.78] : [0.12, 0.3, 0.5, 0.7, 0.87];
+  const midrib = detail > 0;
+  push(point(0, 0), 0);
+  for (const t of rows) {
+    push(point(t, -1), t);
+    if (midrib) push(point(t, 0), t);
+    push(point(t, 1), t);
+  }
+  push(point(1, 0), 1);
+  const stride = midrib ? 3 : 2;
+  const tip = first + 1 + rows.length * stride;
+  const row = (i, k) => first + 1 + i * stride + k;
+  const right = stride - 1;
+  // Base fan, bands, tip fan.
+  if (midrib) indices.push(first, row(0, 0), row(0, 1), first, row(0, 1), row(0, 2));
+  else indices.push(first, row(0, 0), row(0, 1));
+  for (let i = 0; i < rows.length - 1; i++)
+    for (let k = 0; k < right; k++)
+      indices.push(row(i, k), row(i + 1, k), row(i, k + 1), row(i, k + 1), row(i + 1, k), row(i + 1, k + 1));
+  const last = rows.length - 1;
+  if (midrib) indices.push(row(last, 0), tip, row(last, 1), row(last, 1), tip, row(last, 2));
+  else indices.push(row(last, 0), tip, row(last, 1));
+}
+
+// A unit leaf from y = -1 (attachment) to 1 (tip) for ferns, palms, aloes and
+// grasses: the same rounded, cupped outline as the shoot leaves.
+export function leafGeometry(detail = 2) {
+  const out = { positions: [], colours: [], indices: [] };
+  blade(out, {
+    base: new THREE.Vector3(0, -1, 0),
+    dir: new THREE.Vector3(0, 1, 0),
+    side: new THREE.Vector3(1, 0, 0),
+    lift: new THREE.Vector3(0, 0, 1),
+    length: 2,
+    width: 0.3,
+    droop: 0.1,
+    widest: 0.38,
+    blunt: 0.6,
+    cup: 0.3,
+    detail,
+  });
+  // Hinged at the attachment (y = -1), swinging most at the tip.
+  const flutter = [];
+  for (let i = 1; i < out.positions.length; i += 3) flutter.push(0, (out.positions[i] + 1) / 2);
+  return finish(out.positions, out.indices, out.colours, flutter);
+}
+
+// ---- Flower heads. Unit size, facing +y; instances scale, orient and tint.
+
+// An aloe candle: a raceme of drooping tubular florets spiralling up a
+// drawn rachis (a three-sided taper from the stalk's tip, where the
+// instance sits, to a point above the last bud). Each floret is a slim
+// three-sided tube from its pedicel on the rachis's axis out and down to an
+// open mouth, so it reads round from every side (the old ones were flat
+// kites round no stem). Open flowers below are paler and yellower, with a
+// pale lip; tight buds at the tip are deep red and stand closer. Vertex
+// colour carries that gradient; the instance tints it. 30 florets and the
+// rachis: 94 triangles (the old 44 kites were 88). Far off (9) the rachis
+// is one sliver: 28.
+export function spikeGeometry(florets = 30) {
+  const m = mesher();
+  const top = new THREE.Vector3(0, 1.58, 0);
+  const rachis = [0.55, 0.42, 0.3];
+  const near = florets > 12;
+  if (near) tube(m, new THREE.Vector3(0, 0, 0), top, 0.035, 0, rachis, rachis, { cap: true });
+  else m.tri(m.vertex(new THREE.Vector3(-0.03, 0, 0), rachis), m.vertex(top, rachis), m.vertex(new THREE.Vector3(0.03, 0, 0), rachis));
+  // Fewer far florets, each a little fuller, cover the same candle.
+  const fuller = near ? 1 : 1.35;
+  const axis = new THREE.Vector3();
+  const u = new THREE.Vector3();
+  const v = new THREE.Vector3();
+  for (let i = 0; i < florets; i++) {
+    const t = i / (florets - 1);
+    const azimuth = i * GOLDEN_ANGLE;
+    const open = 1 - t;
+    const out = new THREE.Vector3(Math.cos(azimuth), 0, Math.sin(azimuth));
+    const reach = (0.1 + open * 0.12) * fuller;
+    const droop = (0.05 + open * 0.3) * fuller;
+    // The pedicel leaves the rachis on its axis (inside the drawn stem).
+    const base = new THREE.Vector3(0, 0.04 + t * 1.46, 0);
+    const mouth = base.clone().addScaledVector(out, reach).add(new THREE.Vector3(0, -droop, 0));
+    axis.subVectors(mouth, base).normalize();
+    u.crossVectors(axis, out).normalize();
+    v.crossVectors(axis, u);
+    const w = 0.048 * (0.55 + open * 0.6) * fuller;
+    const c = [1.0 - t * 0.25, 0.95 - t * 0.6, 0.6 - t * 0.45];
+    const lip = [c[0] * 1.08, c[1] * (1.05 + open * 0.15), c[2] * 1.05];
+    const apex = m.vertex(base, [c[0] * 0.7, c[1] * 0.7, c[2] * 0.7], 0, 0);
+    const ring = [0, 1, 2].map((k) => {
+      const a = azimuth + (k / 3) * Math.PI * 2;
+      return m.vertex(mouth.clone().addScaledVector(u, Math.cos(a) * w).addScaledVector(v, Math.sin(a) * w), lip, 0, 1);
+    });
+    for (let k = 0; k < 3; k++) m.tri(apex, ring[k], ring[(k + 1) % 3]);
+  }
+  return m.finish();
+}
+
+// Petal geometries without their own gradient get white vertex colour, so
+// one vertex-coloured material serves every flower.
+export function white(geometry) {
+  if (!geometry.attributes.color)
+    geometry.setAttribute(
+      "color",
+      new THREE.Float32BufferAttribute(new Float32Array(geometry.attributes.position.count * 3).fill(1), 3),
+    );
+  return geometry;
+}
+
+// An erica bell: a small urn hanging from its pedicel. The origin is where
+// the pedicel leaves the sprig (the instance sits there, on the twig); the
+// bell hangs along +y: a closed rounded top, a three-sided body widening to
+// a flared mouth turned a sixth from the shoulders (it reads round), deep
+// at the top and pale at the lip. Ten triangles (the old gem was fifteen,
+// set at the bell's middle, beside nothing).
+export function bellGeometry() {
+  const m = mesher();
+  const pedicel = [0.55, 0.62, 0.45], deep = [0.78, 0.7, 0.78], lip = [1.12, 1.08, 1.08];
+  // The pedicel: a sliver from the twig into the bell's crown.
+  m.tri(m.vertex(new THREE.Vector3(-0.05, 0, 0), pedicel), m.vertex(new THREE.Vector3(0.05, 0, 0), pedicel), m.vertex(new THREE.Vector3(0, 0.3, 0), deep));
+  const top = m.vertex(new THREE.Vector3(0, 0.3, 0), deep, 0.3, 0.2);
+  const ring = (r, y, turn, c, hinge) => Array.from({ length: 3 }, (_, k) => {
+    const a = turn + (k / 3) * Math.PI * 2;
+    return m.vertex(new THREE.Vector3(Math.cos(a) * r, y, Math.sin(a) * r), c, 0.3, hinge);
+  });
+  const shoulder = ring(0.36, 0.5, 0, [0.9, 0.85, 0.9], 0.4);
+  const mouth = ring(0.4, 1.15, Math.PI / 3, lip, 1);
+  for (let k = 0; k < 3; k++) {
+    const k1 = (k + 1) % 3;
+    m.tri(top, shoulder[k1], shoulder[k]);
+    m.tri(shoulder[k], shoulder[k1], mouth[k]);
+    m.tri(shoulder[k1], mouth[k1], mouth[k]);
+  }
+  return m.finish();
+}
+
+// Where the shrub's stems end (shrubMassGeometry), in its unit space: the
+// midline of each stem's leading spray a little short of its tip, on the
+// drawn card of the nearest level. Flowers hang from these.
+export function shrubTips() {
+  const up = new THREE.Vector3(0, 1, 0);
+  return Array.from({ length: 11 }, (_, j) => {
+    const random = seededRandom(67 + 541 * j);
+    const angle = j * GOLDEN_ANGLE + random() * .33;
+    const out = new THREE.Vector3(Math.cos(angle), 0, Math.sin(angle));
+    const radius = .08 + Math.sqrt(j / 10) * .78;
+    const height = (1.08 - radius ** 2 * .73) * (.86 + .19 * random());
+    const crown = out.clone().multiplyScalar(radius).setY(height);
+    const foot = out.clone().multiplyScalar(.12 * radius).setY(-.10);
+    const joint = foot.clone().lerp(crown, .35);
+    // (The near spray is two segments, its midline straight between them.)
+    const spine = (v) => joint.clone().lerp(crown, v).addScaledVector(up, .08 * Math.sin(Math.PI * v));
+    return spine(0.5).lerp(spine(1), 0.7);
+  });
 }

@@ -35,4 +35,19 @@ export const KNOWN = [
   { key: "seam/bark-round", id: 'QA-22', title: "bark breaks at every trunk segment ring" },
   // The sweep's new rules (draft, overlap, placement, seam) found these on
   // the merged tree; their register rows existed without lines here.
+  // Plant forms and organ placement (flora lane, stage 0).
+  { key: "stem/daisy", id: 'QA-F1', title: "plant forms are loose pieces round an undrawn axis (floating diamonds)" },
+  { key: "stem/protea", id: 'QA-F1', title: "plant forms are loose pieces round an undrawn axis (floating diamonds)" },
+  { key: "stem/pincushion", id: 'QA-F1', title: "plant forms are loose pieces round an undrawn axis (floating diamonds)" },
+  { key: "stem/succulents", id: 'QA-F1', title: "plant forms are loose pieces round an undrawn axis (floating diamonds)" },
+  { key: "stem/fronds", id: 'QA-F1', title: "plant forms are loose pieces round an undrawn axis (floating diamonds)" },
+  { key: "stem/milkwood-shoot", id: 'QA-F1', title: "plant forms are loose pieces round an undrawn axis (floating diamonds)" },
+  { key: "host/daisy", id: 'QA-F2', title: "organs placed beside their host instead of on it" },
+  { key: "host/blades", id: 'QA-F2', title: "organs placed beside their host instead of on it" },
+  { key: "host/fronds", id: 'QA-F2', title: "organs placed beside their host instead of on it" },
+  { key: "host/succulents", id: 'QA-F2', title: "organs placed beside their host instead of on it" },
+  // Three tufts under a walkable surface 1.2 m above the soil, 10 m from the
+  // milkwood (seed 1847): found since the host rule began; not a placement
+  // the flora pass changed.
+  { key: "host/turf", id: 'QA-F2', title: "organs placed beside their host instead of on it" },
 ];

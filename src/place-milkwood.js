@@ -258,8 +258,8 @@ export function buildMilkwood(p, materials, { light = false, seed = 1 } = {}) {
   });
   const near = toInstances(clumps, "near");
   const far = toInstances(clumps.filter((_, i) => i % 3 === 0), "far", 1.7);
-  const leafNear = instanced(shootGeometry(7, 1), materials.foliage, near, true);
-  const leafFar = instanced(shootGeometry(3, 0), materials.foliage, far, true);
+  const leafNear = instanced(milkwoodShootGeometry(7, 1), materials.foliage, near, true);
+  const leafFar = instanced(milkwoodShootGeometry(3, 0), materials.foliage, far, true);
 
   // ---- Old man's beard -------------------------------------------------------
   const strands = [];
@@ -399,7 +399,7 @@ function instanced(geometry, material, list, cast) {
 // A milkwood shoot: small, oval, leathery leaves in opposite pairs, each
 // pair turned a quarter from the last, folded on the midrib and curving
 // down at the tip. `detail` 0: two broad cards for distance.
-function shootGeometry(leaves = 8, detail = 1) {
+export function milkwoodShootGeometry(leaves = 8, detail = 1) {
   const positions = [];
   const colours = [];
   const flutter = [];
