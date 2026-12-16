@@ -22,7 +22,10 @@ import { swellUniform } from "./swell.js";
 import { createShoreTextures, createLandTexture } from "./shore-textures.js";
 import { createCloudNoise } from "./cloud-noise.js";
 import { createStarAtlas, createStarCatalog } from "./stars.js";
-import { sceneSeed } from "./random.js";
+// arrival: this visit's seed, hour and weather, as the veil drew them.
+import { arrivalNow, currentArrival } from "./arrival.js";
+// visits: memory across visits (the counter, islands, what was seen).
+import { rememberVisit } from "./visits.js";
 import {
   capeTime,
   capeMinutes,
@@ -34,7 +37,7 @@ import {
   WEATHER_REFRESH_MS,
   WEATHER_MAX_AGE_MS,
 } from "./weather.js";
-import { groundHeight, shoreDistance, ISLAND } from "./terrain.js";
+import { groundHeight, shoreDistance, shoreDistance as islandShore, ISLAND } from "./terrain.js";
 import { lightingAt } from "./sunlight.js";
 // sky-events: rainbows, halos, rays, lightning, meteors (src/sky-events.js).
 import { createSkyEvents, parseSkyForce, skySpectacles } from "./sky-events.js";
@@ -63,9 +66,13 @@ import { storyInMotion, frameDue, intervalCost, baseSettings, qualityLadder, ren
 import { note, noteFrame, stabilityLog } from "./stability-log.js";
 import { previewDate } from "./moments.js";
 import { BOAT } from "./boat-dynamics.js"; // sound: the stem, for the painter coming taut
+// worlds: the scene host and the scenes (src/scene-host.js, src/scenes.js).
+import { createSceneHost, ALL_PASSES, PASSES } from "./scene-host.js";
+import { SCENES } from "./scenes.js";
 const BOAT_HALF = BOAT.length / 2;
 
 const review = reviewFixture(window.location.search);
+const arrival = currentArrival();
 const PERF = new URLSearchParams(window.location.search).has("perf");
 
 // You are a cat: WASD/arrows walk (relative to the camera), shift runs,
@@ -109,8 +116,11 @@ const weatherLabel = document.querySelector("#conditions");
 const motionPreference = window.matchMedia("(prefers-reduced-motion: reduce)");
 const events = new AbortController();
 const state = {
-  seed: sceneSeed(window.location.search),
+  seed: arrival.seed,
   date: new Date(),
+  // The arrival's clock (arrival.js): ms added to the real time while the
+  // world runs on this visit's hour; 0 is Cape Town's live sky.
+  clockOffset: arrival.offset,
   debugMinutes: review?.minutes ?? storyFixture(window.location.search)?.minutes ?? null,
   celestial: null,
   pointer: [0.5, 0.5],
@@ -194,6 +204,8 @@ const state = {
   gpuMs: null,
   refreshHz: 0,
   disposed: false,
+  // visits.js: this browser's memory of its visits, once recorded.
+  memory: null,
 };
 
 // The score is seeded by the world's seed, so a permalink plays the same.
@@ -227,23 +239,39 @@ async function start() {
   // thread: before the controls, so its keys come first.
   state.thread = createThread({ state, signal: events.signal, reduced: motionPreference, capture: capturePhoto, preview: previewAt, light: LIGHT });
   connectControls();
-  // `?weather=clear|cloudy|overcast|rain|storm` opens on that preset.
+  // `?weather=clear|cloudy|overcast|rain|storm` opens on that preset; a
+  // visit without one on its arrival's weather.
   state.weatherPanel = createWeatherPanel({
     toggle: document.querySelector("#weather-toggle"),
     panel: document.querySelector("#weather-panel"),
-    initial: new URLSearchParams(window.location.search).get("weather"),
+    initial: new URLSearchParams(window.location.search).get("weather") ?? (arrival.deck ? arrival.weather : null),
     signal: events.signal,
     onChange(override) {
       state.weatherOverride = override;
+      // Live weather is the live sky: the arrival's hour goes too.
+      if (!override && state.clockOffset !== 0) toLiveClock();
       applyWeather();
     },
   });
-  state.weatherOverride = state.weatherPanel.initial;
+  state.weatherOverride = state.weatherPanel.initial && arrival.deck ? { ...state.weatherPanel.initial, arrival: true } : state.weatherPanel.initial;
   applyWeather();
+  // QA and captures read which arrival this visit drew.
+  if (arrival.deck) canvas.dataset.arrival = `${arrival.hour} ${arrival.weather}`;
   updateTime();
   refreshWeather();
   state.clockTimer = setInterval(updateTime, 1000);
   state.weatherTimer = setInterval(refreshWeather, WEATHER_REFRESH_MS);
+  // This visit into the memory, and old islands' keys tidied, once the
+  // browser has a quiet moment (a few small storage reads, off the load).
+  (window.requestIdleCallback ?? ((f) => setTimeout(f, 4000)))(() => {
+    let storage = null;
+    try {
+      storage = window.localStorage;
+    } catch {
+      storage = null;
+    }
+    state.memory = rememberVisit({ storage, seed: state.seed, arrival });
+  }, { timeout: 10000 });
   try {
     await startAtmosphere();
   } catch (error) {
@@ -267,8 +295,9 @@ function connectControls() {
     "click",
     () => {
       state.debugMinutes = null;
-      resetSkyHistory();
-      updateTime();
+      toLiveClock();
+      // The live sky: the arrival's weather goes too (a chosen one stays).
+      if (state.weatherOverride?.arrival) state.weatherPanel?.select("live");
     },
     options,
   );
@@ -444,6 +473,8 @@ function meow() {
 // against the walkable surface (ground mesh and boulder tops).
 function tap(clientX, clientY) {
   if (!state.landscape || !state.walker || state.thread?.holdsCat) return;
+  // worlds: the shore of the world the cat is in (the island's own function).
+  const shoreDistance = state.walker.world?.shore ?? islandShore;
   const { origin, direction } = state.landscape.pick(
     (clientX / window.innerWidth) * 2 - 1,
     1 - (clientY / window.innerHeight) * 2,
@@ -514,21 +545,35 @@ function dismissHint() {
   state.thread?.did("walk");
 }
 
+// Back to Cape Town's real clock from the arrival's.
+function toLiveClock() {
+  state.clockOffset = 0;
+  resetSkyHistory();
+  updateTime();
+}
+
+// Now on the clock the world runs on: the real one, or the arrival's.
+function clockNow() {
+  return arrivalNow({ offset: state.clockOffset });
+}
+
 function updateTime() {
-  const live = state.debugMinutes === null;
+  const running = state.debugMinutes === null;
+  // Live: the real sky, not a preview and not the arrival's hour.
+  const live = running && state.clockOffset === 0;
   // Preview minutes may be fractional and run past midnight (the dawn lapse).
-  state.date = live ? new Date() : previewDate(state.debugMinutes, review?.date ?? new Date());
+  state.date = running ? clockNow() : previewDate(state.debugMinutes, review?.date ?? clockNow());
   state.celestial = skyAt(state.date);
   timeLabel.textContent = capeTime(state.date);
-  timeToggle.querySelector("span").textContent = `${capeTime(state.date)}${live ? "" : " · preview"}`;
-  slider.value = String(live ? capeMinutes(state.date) : Math.round(state.debugMinutes) % 1440);
+  timeToggle.querySelector("span").textContent = `${capeTime(state.date)}${running ? "" : " · preview"}`;
+  slider.value = String(running ? capeMinutes(state.date) : Math.round(state.debugMinutes) % 1440);
   slider.setAttribute(
     "aria-valuetext",
-    `${capeTime(state.date)} Cape Town time${live ? ", live" : ", preview"}`,
+    `${capeTime(state.date)} Cape Town time${live ? ", live" : running ? ", this visit's hour" : ", preview"}`,
   );
   liveButton.setAttribute("aria-pressed", String(live));
   liveButton.textContent = live ? "live" : "back to live";
-  document.body.dataset.preview = String(!live);
+  document.body.dataset.preview = String(!running);
   document.body.dataset.scene = String(Math.round(state.celestial.scene));
   document.querySelector('meta[name="theme-color"]').content = [
     "#8fc4e3",
@@ -581,8 +626,10 @@ function applyWeather() {
   );
   if (override) {
     const temperature = override.temperature ?? live?.temperature;
-    weatherLabel.textContent = `${temperature != null ? `${temperature}° · ` : ""}${override.description} · set`;
-    weatherLabel.title = "Chosen weather, not the live forecast. Open to return to live.";
+    weatherLabel.textContent = `${temperature != null ? `${temperature}° · ` : ""}${override.description}${override.arrival ? "" : " · set"}`;
+    weatherLabel.title = override.arrival
+      ? "This visit's weather, not the live forecast. Open to return to live."
+      : "Chosen weather, not the live forecast. Open to return to live.";
     document.body.dataset.weather = "set";
   } else if (live) {
     const delayed = state.liveStatus === "delayed";
@@ -799,6 +846,17 @@ async function startAtmosphere() {
   magicPipelines.water.set(waterSet);
   state.sea = createSea(state.seed, waveModes.data);
   state.walker = createWalker(state.landscape.obstacles, state.sea, state.wake);
+  // worlds: the scene host. It swaps state.walker, state.flight and
+  // state.time for a scene's own at the dip's black and puts the island's
+  // back coming out (scene-host.js). Not with the unified renderer, which
+  // has no scene path.
+  state.scenes = unified ? null : createSceneHost({
+    scenes: SCENES,
+    stage: state,
+    seed: state.seed,
+    onSwap: swapScene,
+    warm: (scene) => state.landscape.warmScene(scene.root),
+  });
   // boat: the fisherman's boat joins the walker (it carries the cat afloat).
   state.boat = state.landscape.boat?.attach({ walker: state.walker, sea: state.sea, magic: state.magic, wake: state.wake }) ?? null;
   applyReviewFixture(state.walker, review, state.landscape.obstacles);
@@ -857,6 +915,18 @@ async function startAtmosphere() {
     const dt = realDt * state.thread.timeScale;
     const weatherDt = (state.weatherFrame ? Math.max(0, Math.min(2, (cpuStarted - state.weatherFrame) / 1000)) : dt) * state.thread.timeScale;
     state.weatherFrame = cpuStarted;
+    // worlds: a dip through dark into or out of a scene; while a scene is in
+    // and keeps no WebGPU pass, its own frame (renderAway). On the island,
+    // with nothing under way, one test.
+    const host = state.scenes;
+    if (host && host.phase !== "island") {
+      dipVeil(host.update(realDt));
+      if (host.away && !PASSES.some((p) => host.passes[p])) return renderAway(dt, realDt, cpuStarted, gpuClock);
+    }
+    // (A scene that keeps some passes, as the sea below will, still runs
+    // the island's frame below with them masked: it will want its own
+    // uniforms and land render here first. None does yet.)
+    const passes = host?.passes ?? ALL_PASSES;
     if (!motionPreference.matches) {
       state.time += dt;
       const weather = state.weather;
@@ -934,15 +1004,17 @@ async function startAtmosphere() {
     updateIslandTable(islandTable, state.flight, state.celestial);
     const wake = state.wake.pack();
     if (wake) gpu.gpu.queue.writeTexture({ texture: state.wakeTexture }, wake, { bytesPerRow: WAKE.width * 16 }, [WAKE.width, 1]);
-    currentFrame.pass(timedPass("waves", wavesTarget), wavesPass);
-    if (stepFoam) currentFrame.pass(timedPass("foam", foamTarget.write), foamPass);
-    if (refreshTable) {
+    // worlds: each pass only where the world keeps it (scene-host.js
+    // passes: all six on the island).
+    if (passes.waves) currentFrame.pass(timedPass("waves", wavesTarget), wavesPass);
+    if (stepFoam && passes.foam) currentFrame.pass(timedPass("foam", foamTarget.write), foamPass);
+    if (refreshTable && passes.table) {
       currentFrame.pass(timedPass("table", skyTable), tablePass);
       tableSky = state.celestial;
     }
-    currentFrame.pass(timedPass("clouds", cloudTarget), cloudPass);
-    currentFrame.pass(timedPass("sky", skyTarget.write), skyPass);
-    currentFrame.pass(timedPass("water", output), waterPass);
+    if (passes.clouds) currentFrame.pass(timedPass("clouds", cloudTarget), cloudPass);
+    if (passes.sky) currentFrame.pass(timedPass("sky", skyTarget.write), skyPass);
+    if (passes.water) currentFrame.pass(timedPass("water", output), waterPass);
     skyTarget.swap();
     state.skyFrames++;
     if (stepFoam) {
@@ -984,6 +1056,9 @@ async function startAtmosphere() {
             state.revealedAt = performance.now();
             note("reveal", { ms: REVEAL_MS });
             state.thread.arrive();
+            // worlds: `?scene=<id>` goes straight into a scene (review).
+            const into = new URLSearchParams(window.location.search).get("scene");
+            if (into) state.scenes?.enter(into);
             if (warmup) state.resumeWarmup = setTimeout(() => {
               paused = false;
               if (!state.disposed && state.gpu === gpu) resume?.();
@@ -1277,6 +1352,106 @@ function footstep(leg, x, z, heading, front, gait, silent) {
   return landPaw(state, leg, x, z, heading, front, gait, silent);
 }
 
+// worlds: the scene host's swap, at the dip's black (scene-host.js). In:
+// the land layer draws the scene in place of the island, and the sky
+// canvas is hidden when the scene keeps none of its passes. Out: the
+// island's drawables and light come back exactly as they were.
+function swapScene(scene) {
+  if (scene) {
+    state.landscape.enterScene(scene);
+    state.keys.clear();
+    // (The sea and sky passes' last cost no longer applies: quality.js then
+    // weighs the scene's land layer alone.)
+    if (!PASSES.some((p) => scene.passes?.[p])) state.gpuMs = 0;
+    canvas.style.visibility = PASSES.some((p) => scene.passes?.[p]) ? "" : "hidden";
+  } else {
+    state.landscape.leaveScene();
+    state.keys.clear();
+    canvas.style.visibility = "";
+    // (The clouds' history is from before; rebuild it from fresh samples.)
+    resetSkyHistory();
+  }
+  note("scene", { id: scene?.id ?? "island" });
+}
+
+// worlds: the dip's black veil over both canvases (opacity 0…1, eased),
+// made the first time it is needed.
+function dipVeil(dark) {
+  const opacity = Math.round(dark * dark * (3 - 2 * dark) * 1000) / 1000;
+  if (!state.dip) {
+    if (opacity <= 0) return;
+    state.dip = document.createElement("div");
+    state.dip.setAttribute("aria-hidden", "true");
+    state.dip.style.cssText = "position:fixed;inset:0;z-index:1;pointer-events:none;background:#000;opacity:0";
+    document.body.append(state.dip);
+  }
+  if (state.dipOpacity !== opacity) {
+    state.dipOpacity = opacity;
+    state.dip.style.opacity = String(opacity);
+  }
+}
+
+// worlds: one frame while a scene with no WebGPU pass is in: the scene's
+// clock and walker, its sounds, and the land layer's scene render. Nothing
+// of the island (sea, wake, gifts, vegetation, wildlife, story) runs.
+function renderAway(dt, realDt, cpuStarted, gpuClock) {
+  if (!motionPreference.matches) {
+    state.time += dt;
+    updateAway(dt, realDt);
+  }
+  state.landscape.renderScene({
+    time: state.time,
+    dt: motionPreference.matches ? 0 : dt,
+    view: state.flight,
+    pose: state.walker.cat,
+    surface: state.walker.surface,
+    onStep: footstep,
+  });
+  const cpuMs = performance.now() - cpuStarted;
+  if (!motionPreference.matches) adaptQuality(gpuClock.deltaTime, cpuMs);
+  if (PERF) {
+    canvas.dataset.frameIntervalMs = (gpuClock.deltaTime * 1000).toFixed(2);
+    canvas.dataset.cpuFrameMs = cpuMs.toFixed(2);
+  }
+  state.inFrame = false;
+  noteFrame(state.flight, state.quality.level);
+}
+
+// worlds: the cat in a scene: the same keys as on the island (updateCat),
+// its jumps and landings heard, and a quiet soundscape (no sea, wind or
+// rain reach it).
+function updateAway(dt, realDt) {
+  const keys = state.keys;
+  const hold = state.thread.holdsCat;
+  const held = (...names) => !hold && names.some((name) => keys.has(name));
+  const move = [
+    (held("d", "arrowright") ? 1 : 0) - (held("a", "arrowleft") ? 1 : 0),
+    (held("w", "arrowup") ? 1 : 0) - (held("s", "arrowdown") ? 1 : 0),
+  ];
+  const walker = state.walker;
+  const cat = walker.update(dt, { move, held: hold, run: held("shift"), jump: state.jump && !hold, rain: false }, null, realDt);
+  state.jump = false;
+  for (const event of walker.events.splice(0)) {
+    if (event.type === "jump") state.sound.jump();
+    if (event.type === "shake") state.sound.shake();
+    if (event.type === "land") {
+      const kind = walker.world.kind(cat.x, cat.z, cat.onRock, false);
+      state.sound.land(event.speed, kind, { x: cat.x, z: cat.z, under: walker.surfaceAt(cat.x, cat.z) });
+      state.landscape.catLanded(state.time, Math.min(1.5, event.speed / 3), kind, walker.surface);
+    }
+  }
+  state.sound.setSwim(cat.swim, Math.abs(cat.speed));
+  state.sound.setPurr(cat.sit > 0.9 && cat.idle > 12);
+  state.sound.update({
+    time: state.time, swell: swellUniform(state.seed, [0, 0]), windVector: [0, 0],
+    sea: 0, seaPan: 0, wind: 0, rain: 0,
+    night: 1, trees: 0, shore: 1e3,
+    cat: { x: cat.x, y: cat.y, z: cat.z, speed: cat.speed, sit: cat.sit, swim: cat.swim, wade: cat.wade, air: cat.air },
+    camera: walker.camera, interest: null, boat: null,
+    levels: state.magic?.levels, lamp: null,
+  });
+}
+
 function smooth(a, b, x) {
   const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
   return t * t * (3 - 2 * t);
@@ -1428,7 +1603,7 @@ function previewAt(minutes, labels = true) {
   state.debugMinutes = minutes;
   if (labels) updateTime();
   else {
-    state.date = previewDate(minutes, review?.date ?? new Date());
+    state.date = previewDate(minutes, review?.date ?? clockNow());
     state.celestial = skyAt(state.date);
   }
 }

@@ -13,6 +13,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { HOME_VIEW, cssStops, skyTable } from "../src/loading-sky.js";
 import { skyAt } from "../src/astronomy.js";
 import { presetWeather } from "../src/weather-panel.js";
+import { arrivalFrom, drawArrival } from "../src/arrival.js";
 
 // Every 1.5° through twilight and the low sun (where the sky changes
 // fastest), every 6° above 12°.
@@ -69,7 +70,8 @@ export function greyDay(search, storage) {
   }
 }
 
-// The inlined script: the sun now, the two nearest rows, mixed.
+// The inlined script: this visit's arrival (src/arrival.js, drawn here once
+// for the whole page), the sun then, the two nearest rows, mixed.
 export function block() {
   const { stops, rows } = palette();
   return `<script>
@@ -78,10 +80,21 @@ export function block() {
         var P = ${JSON.stringify({ at: stops, ...rows })};
         ${capeSun.toString()}
         ${greyDay.toString()}
+        ${drawArrival.toString()}
+        ${arrivalFrom.toString()}
+        var arrival = null;
+        var now = new Date().getTime();
         try {
-          var sun = capeSun(new Date());
+          var store = null;
+          try { store = localStorage; } catch (e) {}
+          arrival = arrivalFrom(location.search, store, now, crypto.getRandomValues(new Uint32Array(1))[0]);
+          window.__skycopeArrival = arrival;
+        } catch (e) {}
+        try {
+          var sun = capeSun(new Date(now + (arrival ? arrival.offset : 0)));
           var grey = false;
-          try { grey = greyDay(location.search, localStorage); } catch (e) {}
+          if (arrival && arrival.deck) grey = arrival.weather === "overcast" || arrival.weather === "rain";
+          else try { grey = greyDay(location.search, localStorage); } catch (e) {}
           var rows = P[(grey ? "grey" : "clear") + (sun.morning ? "Morning" : "Evening")];
           var f = sun.altitude <= 12 ? (sun.altitude + 18) / 1.5 : 20 + (sun.altitude - 12) / 6;
           f = Math.max(0, Math.min(rows.length - 1.001, f));

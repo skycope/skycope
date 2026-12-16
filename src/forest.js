@@ -1,3 +1,4 @@
+import { occlusionField } from "./occlusion-index.js";
 import * as THREE from "three";
 import {
   terrainHeight,
@@ -112,23 +113,23 @@ export function createForest(scene, seed, { light = false } = {}) {
   const rocks = addRocks(scene, random, shared, rockList); // places:
   const surf = createSurf(scene, rocks, shared, { light });
   const obstacles = obstaclesFor(layout, rocks);
-  const groundOccluders = occludersFor(layout, rocks);
+  const shade = occlusionField(occludersFor(layout, rocks));
   const groundCover = coverFor(layout, turf);
-  const groundField = addGround(scene, shared, groundOccluders, groundCover, rocks);
-  addGroundDetails(scene, shared, groundDetailData(seed, producers, { light }), groundOccluders);
+  const groundField = addGround(scene, shared, shade.ground, groundCover, rocks);
+  addGroundDetails(scene, shared, groundDetailData(seed, producers, { light }), shade.ground);
   // Sward, sprigs and fallen leaves round the cat (near-ground.js).
   const nearGround = createNearGround(scene, groundField, (material) =>
     patchMaterial(material, shared, { sway: true, foliage: true, bent: 0.55, pliant: true, rooted: 0.06, sheen: 0.3 }), { light });
   // Sky occlusion for every plant part the generator did not bake one for:
   // the canopy field at its foot (trunks feel less of it than the grass).
-  const visible = occlusionField(occludersFor(layout, []));
+  const visible = shade.plants;
   const shadeFrom = (list, k = 1, field = visible) => {
     for (const p of list) if (p.shade === undefined) p.shade = (1 - field(p.position.x, p.position.z)) * k;
   };
   // Wood takes the broad canopy only. The tight shade at each tree's foot
   // falls off within a trunk's own lean, so a stem's segments each took a
   // different share of sky and the trunk was lit in bands.
-  shadeFrom(trunks, 0.6, occlusionField(occludersFor(layout, []).filter((o) => !o.foot)));
+  shadeFrom(trunks, 0.6, shade.wood);
   shadeFrom(leaves);
   shadeFrom(clusters, 0.8);
   shadeFrom(turf);
@@ -2182,29 +2183,6 @@ function rockSurfaces(rocks) {
 // soil around it, broadly under a canopy and tightly at the base, so things
 // sit in the ground instead of on it. This is most of what keeps an overcast
 // scene from looking flat.
-function occlusionField(occluders) {
-  const cell = 6;
-  const grid = new Map();
-  for (const o of occluders) {
-    const key = Math.floor(o.x / cell) * 4096 + Math.floor(o.z / cell);
-    if (!grid.has(key)) grid.set(key, []);
-    grid.get(key).push(o);
-  }
-  return (x, z) => {
-    let visible = 1;
-    const cx = Math.floor(x / cell);
-    const cz = Math.floor(z / cell);
-    for (let dx = -1; dx <= 1; dx++)
-      for (let dz = -1; dz <= 1; dz++)
-        for (const o of grid.get((cx + dx) * 4096 + cz + dz) ?? []) {
-          const d2 = (x - o.x) ** 2 + (z - o.z) ** 2;
-          if (d2 > o.r * o.r * 4) continue;
-          visible *= 1 - o.k * Math.exp(-d2 / (o.r * o.r));
-        }
-    return 0.3 + 0.7 * visible;
-  };
-}
-
 function occludersFor(layout, rocks) {
   const list = [];
   for (const p of layout) {
@@ -2223,7 +2201,7 @@ function occludersFor(layout, rocks) {
     }
   }
   for (const r of rocks)
-    list.push({ x: r.position.x, z: r.position.z, r: r.scale.x * 1.1, k: 0.55 });
+    list.push({ x: r.position.x, z: r.position.z, r: r.scale.x * 1.1, k: 0.55, rock: true });
   return list;
 }
 
@@ -2310,10 +2288,9 @@ function coverFor(layout, turf) {
   };
 }
 
-function addGround(scene, shared, occluders, cover, rocks = []) {
+function addGround(scene, shared, occlusion, cover, rocks = []) {
   const { size, segments } = GROUND;
   const geometry = new THREE.PlaneGeometry(size, size, segments, segments);
-  const occlusion = occlusionField(occluders);
   geometry.rotateX(-Math.PI / 2);
   geometry.translate(ISLAND.x, 0, ISLAND.z);
   const position = geometry.attributes.position;
@@ -2615,8 +2592,7 @@ function bakeGroundContact(shared, land, roots) {
   texture.needsUpdate = true;
 }
 
-function addGroundDetails(scene, shared, details, occluders) {
-  const visible = occlusionField(occluders);
+function addGroundDetails(scene, shared, details, visible) {
   for (const list of Object.values(details))
     for (const part of list) part.shade = (1 - visible(part.position.x, part.position.z)) * 0.65;
   const woodMaterial = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.95 });
