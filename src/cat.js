@@ -48,6 +48,8 @@ const POSTURE = {
 const GAIT_CENTRE = 0.045;
 const lerp = THREE.MathUtils.lerp;
 const smooth = THREE.MathUtils.smoothstep;
+// The steepest a planted sole lies (rad from level).
+const SOLE = 0.6, SOLE_COS = Math.cos(SOLE), SOLE_SIN = Math.sin(SOLE);
 const clamp = THREE.MathUtils.clamp;
 
 export function createCat(parent, { light = false, sync = typeof Worker === "undefined" } = {}) {
@@ -856,6 +858,17 @@ export function createCat(parent, { light = false, sync = typeof Worker === "und
         if (planted > 0.01) {
           const e = 0.03;
           up.set(ground(wx - e, wz) - ground(wx + e, wz), 2 * e, ground(wx, wz - e) - ground(wx, wz + e)).normalize();
+          // (No steeper than SOLE: on a stone's rim the samples straddle the
+          // step and the "slope" there is a wall, which stood a sole on its
+          // edge and flipped it 90° in a frame as the paw settled.)
+          if (up.y < SOLE_COS) {
+            const k = SOLE_SIN / (Math.hypot(up.x, up.z) || 1);
+            up.set(up.x * k, SOLE_COS, up.z * k);
+          }
+          // (And it turns to a new slope over a few frames, not in one.)
+          if (!leg.sole) leg.sole = up.clone();
+          else leg.sole.lerp(up, Math.min(1, step * 14)).normalize();
+          up.copy(leg.sole);
           // Coast → the cat's frame → the paw's parent frame.
           up.applyQuaternion(quat.copy(root.quaternion).invert());
           basis.copy(root.matrixWorld).invert().multiply(leg.foot.matrixWorld);
