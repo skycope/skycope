@@ -29,6 +29,8 @@ const ROUTES = {
   shore: { pre: `__kit.weather("clear"); __kit.time(750)`, at: (i) => `(() => { const p = __kit.shore(${HOME} - 0.7 + ${(i % 8) * 0.06}, 3); __kit.place(p.x, p.z, p.along, 0.22, 4); })()` },
   sea: { pre: `__kit.weather("clear"); __kit.time(750)`, at: () => `(() => { const p = __kit.shore(${HOME}, 2); __kit.place(p.x, p.z, p.out, 0.25, 3.4); })()` },
   storm: { pre: `__kit.weather("storm"); __kit.time(750)`, at: (i) => { const t = (i % 8) * 3; return `__kit.place(${73 + 0.78 * t}, ${49 + 0.62 * t}, 0.9, 0.22, 4.2)`; } },
+  // In the water 20 m off, looking back at the whole island (budget.mjs).
+  seaback: { pre: `__kit.weather("clear"); __kit.time(1050)`, at: (i) => `(() => { const p = __kit.shore(-1.2, -20); __kit.place(p.x, p.z, p.out + Math.PI + ${(i % 4) * 0.04}, 0.2, 3.4); })()` },
   // Swimming: the cat is left where it is, paddling (keys held), so the wake
   // trail is full; frames before each bench run in real time.
   swim: { pre: `__kit.weather("clear"); __kit.time(750); (() => { const p = __kit.shore(${HOME}, -9); __kit.place(p.x, p.z, p.along, 0.3, 3.4); })(); __kit.keys(["w"])`, live: 2500, at: () => `__kit.keys(["w", "d"])` },

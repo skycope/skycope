@@ -1508,7 +1508,7 @@ function applyQuality() {
 }
 
 function currentSizes() {
-  return renderSizes({
+  const sizes = renderSizes({
     unified,
     width: window.innerWidth,
     height: window.innerHeight,
@@ -1518,6 +1518,12 @@ function currentSizes() {
     photo: state.photoPixels,
     grid: UNIFIED_GRID,
   }, state.settings);
+  // `?perf&px=0.5`: land and sea at that share of their pixels, to measure
+  // what rendering fewer (and reconstructing the rest) could save at most.
+  const share = PERF ? Number(new URLSearchParams(location.search).get("px")) : 0;
+  if (share > 0 && share < 1 && state.reveal >= 1 && !state.photoPixels)
+    for (const key of ["land", "sea"]) sizes[key] = sizes[key].map((n) => Math.max(1, Math.round(n * Math.sqrt(share))));
+  return sizes;
 }
 
 // Resizes only the layers whose size changed: a land or sea step keeps the
