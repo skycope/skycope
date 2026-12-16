@@ -36,14 +36,19 @@ fn level(corner: vec2i, l: u32) -> f32 {
 // and reach (src/land-mask.js cellReach is the CPU twin).
 struct MaskCell {
   @builtin(vertex_index) vi: u32,
-  @location(0) cell: vec3f,
+  // The cell's index (x, z) and its lowest real vertex.
+  @location(0) cell: vec4f,
+  // Per level, the lowest of its four corners (levels 0-3, 4-7).
+  @location(1) lowest: vec4f,
+  @location(2) lowestFar: vec4f,
 };
 
 @vertex fn vs_main(input: MaskCell) -> MaskVertex {
-  let vi = input.vi;
-  let cell = input.cell;
   var rho = array<f32, 8>(1.0, 2.0, 3.0, 4.0, 6.0, 8.0, 16.0, 32.0);
+  var lows = array<f32, 8>(input.lowest.x, input.lowest.y, input.lowest.z, input.lowest.w,
+    input.lowestFar.x, input.lowestFar.y, input.lowestFar.z, input.lowestFar.w);
   var corners = array<vec2i, 6>(vec2i(0, 0), vec2i(1, 0), vec2i(0, 1), vec2i(1, 0), vec2i(1, 1), vec2i(0, 1));
+  let cell = input.cell;
   let c = vec2i(cell.xy);
   let size = view.grid.z;
   let k = view.eye.w;
@@ -52,17 +57,17 @@ struct MaskCell {
   var chosen = 8u;
   var reach = 0.0;
   for (var l = 0u; l < 8u; l++) {
-    let lo = min(min(level(c, l), level(c + vec2i(1, 0), l)), min(level(c + vec2i(0, 1), l), level(c + vec2i(1, 1), l)));
     // Any point of this cell's eroded surface is within 0.71 cell across and
-    // (cell.z − lo) + reach up or down of the centre: its own ball radius
-    // never exceeds the reach.
-    let r = k * (d + 0.75 * size + (cell.z - lo)) / (1.0 - k);
+    // (cell.z − lowest) + reach up or down of the centre: its own ball
+    // radius never exceeds the reach.
+    let r = k * (d + 0.75 * size + (cell.z - lows[l])) / (1.0 - k);
     if (rho[l] >= r) {
       chosen = l;
       reach = r;
       break;
     }
   }
+  let vi = input.vi;
   var out: MaskVertex;
   out.reach = reach;
   if (chosen == 8u) {

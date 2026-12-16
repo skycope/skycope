@@ -36,6 +36,7 @@ export const MASK = { cell: 1, floor: 0.25, lowEye: 0.3, clearance: 0.15, outsid
 // The ground's waterline fade ends this far inland (forest.js, ground fade:
 // smoothstep(-0.35, 0.7, inland + noise within ±0.5)).
 export const GROUND_OPAQUE_INLAND = 1.2;
+const INSTANCE_FLOATS = 4 + RHO.length;
 
 // grid: the real ground mesh's vertex heights, row-major (j along z, i along
 // x), `vertices` per side, `step` metres apart, vertex (0, 0) at (x0, z0) in
@@ -78,13 +79,18 @@ export function buildLandMask({ heights, vertices, step, x0, z0 }, { cell = MASK
       low[k * 4 + l] = levels[l][k];
       high[k * 4 + l] = levels[l + 4][k];
     }
+  // One instance per drawn cell: its index, its lowest real vertex, and per
+  // level the lowest of its four corners (so the vertex stage chooses the
+  // level without reading the textures).
   const drawn = [];
   for (let cj = 0; cj < cells; cj++)
     for (let ci = 0; ci < cells; ci++) {
       const lo = cellMin[cj * cells + ci];
-      if (lo >= floor) drawn.push(ci, cj, lo);
+      if (lo < floor) continue;
+      drawn.push(ci, cj, lo, 0);
+      for (const L of levels) drawn.push(Math.min(L[cj * corners + ci], L[cj * corners + ci + 1], L[(cj + 1) * corners + ci], L[(cj + 1) * corners + ci + 1]));
     }
-  return { cells, corners, cell, x0, z0, cellMin, levels, low, high, instances: new Float32Array(drawn), count: drawn.length / 3 };
+  return { cells, corners, cell, x0, z0, cellMin, levels, low, high, instances: new Float32Array(drawn), count: drawn.length / INSTANCE_FLOATS };
 }
 
 // out[v] = min of src over indices [v − n, v + n − 1] (length `len`, stride
@@ -141,7 +147,7 @@ export function createLandMaskPass(gpu, vgpu, shader, mask, { show = false } = {
   const high = levelTexture(mask.high, "skycope-land-mask-high");
   const empty = device.createTexture({ label: "skycope-land-mask-off", size: [1, 1], format: "r8unorm", usage: GPUTextureUsage.TEXTURE_BINDING });
   const shape = vgpu.geometry(gpu, {
-    buffers: [{ attributes: { cell: "float32x3" }, data: mask.instances, stepMode: "instance" }],
+    buffers: [{ attributes: { cell: "float32x4", lowest: "float32x4", lowestFar: "float32x4" }, data: mask.instances, stepMode: "instance" }],
     vertexCount: 6,
     instanceCount: mask.count,
     label: "skycope-land-mask-cells",
