@@ -666,6 +666,12 @@ async function startAtmosphere() {
     alphaMode: "opaque",
   });
   state.output = output;
+  // Local A/B only. The classic renderer's unused coverage binding can
+  // transport distant radiance without increasing the 16 texture budget.
+  const farLab = !unified && PERF && new URLSearchParams(location.search).get("farwater") === "1";
+  state.farWater = farLab ? { enabled: true, active: false } : null;
+  const farSize = () => output.size.map(n => Math.ceil(n / 2));
+  const farTarget = farLab && target(gpu, { size: farSize(), format: "rgba16float" });
   // The resolved sky alternates between two MRT targets: colour 0 is the sky
   // the water reads, colour 1 the cloud layer the next frame reprojects.
   const [skyWidth, skyHeight] = state.sizes.sky;
@@ -760,6 +766,10 @@ async function startAtmosphere() {
   };
   const water = effect(gpu, magicVariant(waterShader, false), { label: "skycope-water", set: waterSet });
   state.water = water;
+  const farPasses = farLab && [false, true].map(awake =>
+    effect(gpu, magicVariant(waterShader, awake), {
+      label: "far-sea-" + awake, set: { ...waterSet, atmosphere: createUniforms() },
+    }));
   // Let the loading veil paint before synchronous seeded geometry preparation.
   await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   const [{ createLandscape }, world] = await Promise.all([
@@ -789,6 +799,7 @@ async function startAtmosphere() {
   // compile independently and only need to meet before the first draw.
   let warmup, paused = false, resume;
   await Promise.all([
+    ...(farLab ? farPasses.map(pass => pass.compile(farTarget)) : []),
     magicPipelines.sky.compile(skyTarget.write),
     magicPipelines.water.compile({ colors: [output.format] }),
     tablePass.compile(skyTable),
@@ -844,6 +855,7 @@ async function startAtmosphere() {
   waterSet.coverageLayer = state.landscape.native?.coverage ?? waterSet.worldLayer;
   water.set(waterSet);
   magicPipelines.water.set(waterSet);
+  if (farLab) for (const pass of farPasses) pass.set(waterSet);
   state.sea = createSea(state.seed, waveModes.data);
   state.walker = createWalker(state.landscape.obstacles, state.sea, state.wake);
   // worlds: the scene host. It swaps state.walker, state.flight and
@@ -892,7 +904,7 @@ async function startAtmosphere() {
   const gpuClock = clock(gpu);
   // quality: one span per WebGPU pass; their sum is the sky and sea's cost.
   const passTimer = timed ? timer(gpu) : null;
-  const spans = passTimer ? Object.fromEntries(["waves", "foam", "table", "clouds", "sky", "water"].map((name) => [name, passTimer.span(name)])) : null;
+  const spans = passTimer ? Object.fromEntries(["waves", "foam", "table", "clouds", "sky", "water", "far"].map((name) => [name, passTimer.span(name)])) : null;
   passTimer?.onResults((results) => {
     let total = 0;
     for (const name in results) total += results[name];
@@ -978,7 +990,18 @@ async function startAtmosphere() {
     });
     if (stepFoam) foamPass.set({ atmosphere: seaUniforms, foamHistory: foamTarget.read.color });
     // Between steps the water reads the history last written.
-    waterPass.set({ coverageLayer: state.landscape.native?.coverage ?? waterSet.coverageLayer, worldLayer: state.landscape.native?.view ?? waterSet.worldLayer, atmosphere: seaUniforms, skyTexture: skyTarget.write.color, foamLayer: stepFoam ? foamTarget.write.color : foamTarget.read.color });
+    const far = farLab && state.farWater.enabled && passes.water;
+    if (farLab) state.farWater.active = Boolean(far);
+    const bindings = { coverageLayer: state.landscape.native?.coverage ?? waterSet.coverageLayer, worldLayer: state.landscape.native?.view ?? waterSet.worldLayer, atmosphere: seaUniforms, skyTexture: skyTarget.write.color, foamLayer: stepFoam ? foamTarget.write.color : foamTarget.read.color };
+    const coarse = far && farPasses[awake.water ? 1 : 0];
+    if (far) {
+      const size = farSize();
+      if (size[0] !== farTarget.size[0] || size[1] !== farTarget.size[1]) farTarget.resize(size);
+      coarse.set({ ...bindings, atmosphere: { ...seaUniforms, temporal: [0,0,0,1] } });
+      bindings.coverageLayer = farTarget.color;
+      bindings.atmosphere = { ...seaUniforms, temporal: [0,0,0,2] };
+    }
+    waterPass.set(bindings);
     state.landscape.render({
       celestial: state.celestial,
       cover: state.weather?.cover ?? 0,
@@ -1014,6 +1037,7 @@ async function startAtmosphere() {
     }
     if (passes.clouds) currentFrame.pass(timedPass("clouds", cloudTarget), cloudPass);
     if (passes.sky) currentFrame.pass(timedPass("sky", skyTarget.write), skyPass);
+    if (far) currentFrame.pass(timedPass("far", farTarget), coarse);
     if (passes.water) currentFrame.pass(timedPass("water", output), waterPass);
     skyTarget.swap();
     state.skyFrames++;

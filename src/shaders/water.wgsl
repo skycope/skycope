@@ -1,5 +1,5 @@
 import { Atmosphere, view_ray } from "./view.wgsl";
-import { ocean_view, OceanSettings } from "./ocean.wgsl";
+import { ocean_view, OceanSettings, shore_metrics } from "./ocean.wgsl";
 import { sun_radiance } from "./atmosphere.wgsl";
 import { tonemap, tone_adapt } from "./tone.wgsl";
 import { equatorial_from_local, catalog_stars, faint_stars, moon_disc } from "./night.wgsl";
@@ -40,8 +40,26 @@ fn fs_main(@location(0) uv: vec2f) -> @location(0) vec4f {
   let light = light_sum / max(length(light_sum), 0.00001);
   let sky_sample = textureSampleLevel(skyTexture, filtering, uv, 0.0);
   let sky = sky_sample.rgb;
+  // Derivatives must precede divergent exits. The first pass writes
+  // linear radiance and validity. The second only trusts four valid taps.
+  let sun_distance = length(ray - atmosphere.sun);
+  let edge = max(fwidth(sun_distance), 0.00001);
+  let horizon_edge = max(fwidth(ray.y), 0.00001);
+  let coarse = atmosphere.temporal.w == 1.0;
+  let resolve = atmosphere.temporal.w == 2.0;
+  if (coarse) {
+    let eye = atmosphere.flight.xyz;
+    if (ray.y >= -0.004 || eye.y < 0.21) { return vec4f(0.0); }
+    let distance = -eye.y / ray.y;
+    if (distance < 7.0) { return vec4f(0.0); }
+    let p = eye.xz + vec2f(ray.x + ray.z, ray.z - ray.x) * (0.707107 * distance);
+    let bound = textureLoad(catWake, vec2i(2, 0), 0);
+    if ((bound.z > 0.0 && length(p-bound.xy) < bound.z + 1.0) || shore_metrics(p).x < 7.0) {
+      return vec4f(0.0);
+    }
+  }
   let settings = OceanSettings(atmosphere.time, atmosphere.scene, atmosphere.wind,
-    atmosphere.weather.w, atmosphere.resolution, atmosphere.seed,
+    atmosphere.weather.w, atmosphere.resolution * select(1.0, 0.5, coarse), atmosphere.seed,
     atmosphere.flight.xyz, atmosphere.flight.w, atmosphere.pitch,
     atmosphere.light.rgb, atmosphere.ambient.rgb, atmosphere.swell, atmosphere.light.w, atmosphere.rain,
     atmosphere.ocean.y, atmosphere.ocean.z, atmosphere.ocean.w, atmosphere.pointer,
@@ -54,7 +72,14 @@ fn fs_main(@location(0) uv: vec2f) -> @location(0) vec4f {
   let extent = textureDimensions(worldLayer);
   let pixel = vec2i(min(vec2u(uv * vec2f(extent)), extent - 1u));
   // Unpremultiply both radiance and distance at multisampled silhouettes.
-  let mask = textureLoad(coverageLayer, pixel, 0);
+  var mask = vec4f(0.0);
+  var far = vec4f(0.0);
+  if (resolve) {
+    let pad = vec2f(0.5) / vec2f(textureDimensions(coverageLayer));
+    far = textureSampleLevel(coverageLayer, filtering, clamp(uv, pad, 1.0 - pad), 0.0);
+  } else if (!coarse) {
+    mask = textureLoad(coverageLayer, pixel, 0);
+  }
   let coverage = mask.r;
   var surface = textureLoad(worldLayer, pixel, 0) / max(coverage, 1.0/255.0);
   if (coverage < 0.02) { surface = vec4f(0.0); }
@@ -64,15 +89,16 @@ fn fs_main(@location(0) uv: vec2f) -> @location(0) vec4f {
   if (contact > 0.0 && surface.w > 0.0 && surface.w < 10.0) {
     surface = vec4f(surface.rgb * mix(1.0, contact_light(pixel, surface.w, vec2i(extent)), contact), surface.w);
   }
-  var color = ocean_view(ray, light, sky, settings, cloudNoise, filtering, skyTexture,
+  var color = far.rgb;
+  if (far.a < 0.9999) {
+    color = ocean_view(ray, light, sky, settings, cloudNoise, filtering, skyTexture,
     waves0, waves1, waves2, waves3, foamLayer, shoreRocks, shoreGrid, skyTable, landField, catWake, islandTable, surface, coverage, extent.x > 1u);
+  }
+  if (coarse) { return vec4f(color, 1.0); }
   // The direct disc is composited through cloud transmission. Water uses its
   // integrated BRDF instead of reflecting a low-resolution disc a second time.
-  let sun_distance = length(ray - atmosphere.sun);
-  let edge = max(fwidth(sun_distance), 0.00001);
   let disc = 1.0 - smoothstep(0.006 - edge, 0.006 + edge, sun_distance);
   // Clip each point of the disc against the actual sea horizon, not its centre.
-  let horizon_edge = max(fwidth(ray.y), 0.00001);
   let above_sea = smoothstep(-horizon_edge * 0.5, horizon_edge * 0.5, ray.y);
   if (surface.w == 0.0) {
     // The disc is the sun's true radiance through the air and clouds; the

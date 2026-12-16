@@ -1133,7 +1133,7 @@ fn foam_lace(q: vec2f, local: f32, cells_per_pixel: f32, fray: f32, tear: f32) -
 // Signed shore geometry for the island, matching terrain.js: (offshore
 // distance, unit radial x, unit radial z, tangential arc coordinate).
 // Offshore is positive out at sea and negative inland.
-fn shore_metrics(p: vec2f) -> vec4f {
+export fn shore_metrics(p: vec2f) -> vec4f {
   let d = p - vec2f(58.0, 70.0);
   let r = max(length(d), 0.001);
   let theta = atan2(d.y, d.x);
