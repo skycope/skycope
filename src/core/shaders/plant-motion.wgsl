@@ -108,24 +108,26 @@ export fn cat_push_offset(p: vec3f, rootXZ: vec2f, anchorY: f32, motion: MotionS
   );
 }
 
-// The gust underside flip of one leaf vertex, exactly as deform_instance_vertex
-// computes it, without the rest of the deformation.
-export fn leaf_flip(leafFlutter: vec2f, inst: InstanceData, setInfo: SetInfo, motion: MotionState, cullFlags: u32) -> f32 {
+// The gust underside flip of a triangle's three leaf vertices, exactly as
+// deform_instance_vertex computes it, without the rest of the deformation.
+// The gust and glint belong to the plant, so they are evaluated once.
+export fn leaf_flips(fl0: vec2f, fl1: vec2f, fl2: vec2f, inst: InstanceData, setInfo: SetInfo, motion: MotionState, cullFlags: u32) -> vec3f {
   let windOn = (cullFlags & CULL_WIND) != 0u && motion.windParams.w > 0.5;
   if (setInfo.flutter <= 0.0 || !windOn) {
-    return 0.0;
+    return vec3f(0.0);
   }
   let rootXZ = vec2f(inst.px, inst.pz);
   let glint = fract(sin(dot(rootXZ, vec2f(12.9898, 78.233))) * 43758.5453);
-  let leafPhase = leafFlutter.x * 6.2832 + glint * 37.0;
-  let leafRate = 3.0 + leafFlutter.x * 2.5 + glint * 1.5;
   let bTime = motion.windParams.y;
   let bStr = motion.windParams.x;
+  let lx = vec3f(fl0.x, fl1.x, fl2.x);
+  let leafPhase = lx * 6.2832 + glint * 37.0;
+  let leafRate = 3.0 + lx * 2.5 + glint * 1.5;
   let flap = sin(bTime * leafRate + leafPhase) * 0.7
            + sin(bTime * leafRate * 2.37 + leafPhase * 1.9) * 0.3;
   return smoothstep(0.55, 1.25, gust_at(rootXZ, motion))
        * min(1.0, bStr * 1.5)
-       * smoothstep(0.15, 0.85, flap);
+       * smoothstep(vec3f(0.15), vec3f(0.85), flap);
 }
 
 // Evaluates exact coast-space deformed position for a mesh vertex on an instance.

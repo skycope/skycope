@@ -11,7 +11,7 @@ import {
   SHADE_SUN, SHADE_SKY_SH, SHADE_LEAF_TRANS, CULL_MOTION,
   CULL_WIND, unpack_bary, oct_decode, unpack_quat, quat_rotate, set_rooted, set_sheen
 } from "./common.wgsl";
-import { deform_instance_vertex, leaf_flip } from "./plant-motion.wgsl";
+import { deform_instance_vertex, leaf_flips } from "./plant-motion.wgsl";
 import {
   INV_PI, calc_barycentrics, eval_sky_sh, sample_shadow_hook,
   direct_specular, apply_fog, compute_motion, coast_to_world_dir, position_from_depth
@@ -91,11 +91,7 @@ fn cs_shade_foliage(
   // current frame here; the corners' leaf flip is a few sines.
   let b = unpack_bary(textureLoad(baryTex, vec2i(px), 0).r);
   let posCoast = position_from_depth(frame, px, textureLoad(depthTex, vec2i(px), 0));
-  let flip = vec3f(
-    leaf_flip(fl0, inst, setInfo, frame.motionCurr, frame.switches.x),
-    leaf_flip(fl1, inst, setInfo, frame.motionCurr, frame.switches.x),
-    leaf_flip(fl2, inst, setInfo, frame.motionCurr, frame.switches.x),
-  );
+  let flip = leaf_flips(fl0, fl1, fl2, inst, setInfo, frame.motionCurr, frame.switches.x);
   var dbdx = vec3f(0.0);
   var dbdy = vec3f(0.0);
   if ((setInfo.flags & FLAG_CUTOUT) != 0u) {
@@ -136,10 +132,10 @@ fn cs_shade_foliage(
   let uv = uv0 * b.x + uv1 * b.y + uv2 * b.z;
   let dUVdx = uv0 * dbdx.x + uv1 * dbdx.y + uv2 * dbdx.z;
   let dUVdy = uv0 * dbdy.x + uv1 * dbdy.y + uv2 * dbdy.z;
-  // Unconditional textureSampleGrad keeps derivative control flow valid across lanes.
-  let leafTexel = textureSampleGrad(leafTex, leafSampler, uv, dUVdx, dUVdy);
+  // Explicit gradients: no uniform control flow needed, so only cutout
+  // leaves pay for the fetch.
   if ((setInfo.flags & FLAG_CUTOUT) != 0u) {
-    albedo *= leafTexel.rgb;
+    albedo *= textureSampleGrad(leafTex, leafSampler, uv, dUVdx, dUVdy).rgb;
   }
 
   // Gust underside flip lightening (forest.js:1957).
