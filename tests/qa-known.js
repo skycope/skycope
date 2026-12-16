@@ -36,16 +36,14 @@ export const KNOWN = [
   // The sweep's new rules (draft, overlap, placement, seam) found these on
   // the merged tree; their register rows existed without lines here.
   // Plant forms and organ placement (flora lane, stage 0).
-  { key: "stem/daisy", id: 'QA-F1', title: "plant forms are loose pieces round an undrawn axis (floating diamonds)" },
-  { key: "stem/protea", id: 'QA-F1', title: "plant forms are loose pieces round an undrawn axis (floating diamonds)" },
-  { key: "stem/pincushion", id: 'QA-F1', title: "plant forms are loose pieces round an undrawn axis (floating diamonds)" },
-  { key: "stem/succulents", id: 'QA-F1', title: "plant forms are loose pieces round an undrawn axis (floating diamonds)" },
-  { key: "stem/fronds", id: 'QA-F1', title: "plant forms are loose pieces round an undrawn axis (floating diamonds)" },
-  { key: "stem/milkwood-shoot", id: 'QA-F1', title: "plant forms are loose pieces round an undrawn axis (floating diamonds)" },
-  { key: "host/daisy", id: 'QA-F2', title: "organs placed beside their host instead of on it" },
-  { key: "host/blades", id: 'QA-F2', title: "organs placed beside their host instead of on it" },
-  { key: "host/fronds", id: 'QA-F2', title: "organs placed beside their host instead of on it" },
-  { key: "host/succulents", id: 'QA-F2', title: "organs placed beside their host instead of on it" },
+  // Organs drawn far beyond the wood or plant that carries them (rule
+  // carrier): wood goes at a pixel's width, foliage and heads at a pixel and a
+  // half of their own size. Needs the LOD tables (src/forest.js), not the forms.
+  { key: "carrier/needles", id: 'QA-F3', title: "organs drawn farther than what carries them (crowns and heads hang where their wood has gone)" },
+  { key: "carrier/protea", id: 'QA-F3', title: "organs drawn farther than what carries them (crowns and heads hang where their wood has gone)" },
+  { key: "carrier/pincushion", id: 'QA-F3', title: "organs drawn farther than what carries them (crowns and heads hang where their wood has gone)" },
+  { key: "carrier/fronds", id: 'QA-F3', title: "organs drawn farther than what carries them (crowns and heads hang where their wood has gone)" },
+  { key: "carrier/succulents", id: 'QA-F3', title: "organs drawn farther than what carries them (crowns and heads hang where their wood has gone)" },
   // Three tufts under a walkable surface 1.2 m above the soil, 10 m from the
   // milkwood (seed 1847): found since the host rule began; not a placement
   // the flora pass changed.
