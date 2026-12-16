@@ -1,0 +1,50 @@
+1847 run-up: worst 30% nearer, 11.4° up; 2 events, 1.9 s, cat hidden 0 s
+   7-8.57s 6% nearer 11.4° up, hidden 0s; at worst: ground clear 0.37 m, 0.17 m from cat / 2.59 m from lens (arm 0.94, tilt 11.4°, slope 0°)
+   8.7-9s 30% nearer 9.6° up, hidden 0s; at worst: ground clear 0.24 m, 0.17 m from cat / 2.59 m from lens (arm 0.7, tilt 9.6°, slope 0°)
+1847 run-down: worst 31% nearer, 37.2° up; 1 events, 7.5 s, cat hidden 0 s
+   1.45-9s 8% nearer 37.2° up, hidden 0s; at worst: ground clear -1.17 m, 2.89 m from cat / 0 m from lens (arm 0.92, tilt 37.2°, slope 0°)
+1847 run-contour: worst 7% nearer, 17.2° up; 2 events, 3.8 s, cat hidden 0 s
+   0-2.03s 4% nearer 17.1° up, hidden 0s; at worst: ground clear 0.42 m, 1.79 m from cat / 0.81 m from lens (arm 0.96, tilt 17.1°, slope 0°)
+   2.92-4.73s 7% nearer 15.1° up, hidden 0s; at worst: ground clear 0.36 m, 0.17 m from cat / 2.6 m from lens (arm 0.93, tilt 15.1°, slope 0°)
+1847 run-from-standing: worst 6% nearer, 7.9° up; 1 events, 0.9 s, cat hidden 0 s
+   9.12-10s 6% nearer 7.9° up, hidden 0s; at worst: ground clear 0.37 m, 0.17 m from cat / 2.54 m from lens (arm 0.94, tilt 7.9°, slope 0°)
+1847 run-trunks: worst 30% nearer, 34.9° up; 1 events, 6.5 s, cat hidden 0 s
+   0.68-7.2s 28% nearer 34.6° up, hidden 0s; at worst: ground clear 0.25 m, 0.17 m from cat / 2.61 m from lens (arm 0.72, tilt 34.6°, slope 0°)
+1847 run-boulder: worst 68% nearer, 29.4° up; 2 events, 6.4 s, cat hidden 0 s
+   0-3.42s 3% nearer 17° up, hidden 0s; at worst: rock or tile clear 0.42 m, 0.16 m from cat / 2.46 m from lens (arm 0.97, tilt 17°, slope 0°)
+   6.03-9s 67% nearer 25.1° up, hidden 0s; at worst: ground clear 0.21 m, 0.18 m from cat / 2.74 m from lens (arm 0.33, tilt 25.1°, slope 0°)
+1847 run-beach-rocks: worst 7% nearer, 11.7° up; 2 events, 2.5 s, cat hidden 0 s
+   0-0.93s 7% nearer 5.3° up, hidden 0s; at worst: rock or tile clear 0 m, 2.6 m from cat / 0 m from lens (arm 0.93, tilt 5.3°, slope 0°)
+   1.65-3.23s 4% nearer 11.7° up, hidden 0s; at worst: ground clear 0.39 m, 0.17 m from cat / 2.56 m from lens (arm 0.96, tilt 11.7°, slope 0°)
+42 run-up: worst 67% nearer, 11.6° up; 1 events, 2.8 s, cat hidden 0 s
+   6.18-9s 62% nearer 10.5° up, hidden 0s; at worst: ground clear 0.17 m, 0.17 m from cat / 2.59 m from lens (arm 0.38, tilt 10.5°, slope 0°)
+42 run-down: worst 19% nearer, 37.8° up; 2 events, 8.4 s, cat hidden 0 s
+   0-1.18s 17% nearer 4.4° up, hidden 0s; at worst: trunk r0.23 clear 0.36 m, 2.34 m from cat / 0 m from lens (arm 0.84, tilt 4.3°, slope 0°)
+   1.75-9s 7% nearer 37.2° up, hidden 0s; at worst: ground clear -1.06 m, 2.75 m from cat / 0 m from lens (arm 0.93, tilt 37.2°, slope 0°)
+42 run-contour: worst 59% nearer, 24.5° up; 2 events, 3.3 s, cat hidden 0.4 s
+   0.05-2.68s 43% nearer 24.4° up, hidden 0.4s; at worst: trunk r0.19 clear 0.34 m, 2.4 m from cat / 0 m from lens (arm 0.57, tilt 24.4°, slope 0°)
+   3.65-4.33s 4% nearer 4.4° up, hidden 0s; at worst: ground clear 0.48 m, 2.66 m from cat / 0 m from lens (arm 0.93, tilt 0.2°, slope 0°)
+42 run-from-standing: worst 68% nearer, 23° up; 1 events, 5.2 s, cat hidden 0 s
+   4.8-10s 59% nearer 23° up, hidden 0s; at worst: ground clear 0.3 m, 0.17 m from cat / 2.57 m from lens (arm 0.41, tilt 23°, slope 0°)
+42 run-trunks: worst 14% nearer, 12.9° up; 2 events, 3.2 s, cat hidden 0 s
+   0.8-2.67s 5% nearer 12.8° up, hidden 0s; at worst: ground clear 0.35 m, 0.16 m from cat / 2.47 m from lens (arm 0.95, tilt 12.8°, slope 0°)
+   3.42-4.75s 14% nearer 8° up, hidden 0s; at worst: ground clear 0.4 m, 0.18 m from cat / 2.64 m from lens (arm 0.86, tilt 8°, slope 0°)
+42 run-boulder: worst 19% nearer, 3.2° up; 1 events, 1.3 s, cat hidden 0 s
+   3.27-4.57s 18% nearer 3.1° up, hidden 0s; at worst: ground clear 0.49 m, 0.17 m from cat / 2.53 m from lens (arm 0.82, tilt 3.1°, slope 0°)
+42 run-beach-rocks: worst 2% nearer, 4.3° up; 1 events, 0.7 s, cat hidden 0 s
+   0.53-1.25s 2% nearer 4.3° up, hidden 0s; at worst: ground clear 0.42 m, 0.16 m from cat / 2.45 m from lens (arm 0.98, tilt 4.3°, slope 0°)
+1 run-up: worst 69% nearer, 28.9° up; 1 events, 6 s, cat hidden 0 s
+   3.02-9s 54% nearer 27.7° up, hidden 0s; at worst: ground clear 0.34 m, 0.18 m from cat / 2.75 m from lens (arm 0.46, tilt 27.7°, slope 0°)
+1 run-down: worst 16% nearer, 37.8° up; 2 events, 5.4 s, cat hidden 0 s
+   3.43-4.58s 15% nearer 6° up, hidden 0s; at worst: ground clear 0.39 m, 0.18 m from cat / 2.67 m from lens (arm 0.85, tilt 6°, slope 0°)
+   4.73-9s 6% nearer 37.2° up, hidden 0s; at worst: ground clear -1.09 m, 2.93 m from cat / 0 m from lens (arm 0.94, tilt 37.2°, slope 0°)
+1 run-contour: worst 34% nearer, 12° up; 2 events, 6.7 s, cat hidden 0.42 s
+   0-2.12s 30% nearer 10.3° up, hidden 0.42s; at worst: ground clear 0.49 m, 0.15 m from cat / 2.21 m from lens (arm 0.7, tilt 10.4°, slope 0°)
+   2.5-7.05s 6% nearer 12° up, hidden 0s; at worst: ground clear 0.44 m, 2.71 m from cat / 0 m from lens (arm 0.94, tilt 12°, slope 0°)
+1 run-from-standing: worst 69% nearer, 37.2° up; 1 events, 10 s, cat hidden 0 s
+   0-10s 54% nearer 27.8° up, hidden 0s; at worst: ground clear 0.35 m, 0.18 m from cat / 2.74 m from lens (arm 0.46, tilt 27.8°, slope 0°)
+1 run-trunks: worst 31% nearer, 6.1° up; 1 events, 2.4 s, cat hidden 0 s
+   3.32-5.73s 31% nearer 5.9° up, hidden 0s; at worst: trunk r0.12 clear 0.34 m, 2.71 m from cat / 0 m from lens (arm 0.69, tilt 5.9°, slope 0°)
+1 run-boulder: worst 24% nearer, 0° up; 1 events, 0.3 s, cat hidden 0 s
+   8.75-9s 24% nearer 0° up, hidden 0s; at worst: solid k0 clear 0.3 m, 0.18 m from cat / 2.75 m from lens (arm 0.76, tilt 0°, slope 0°)
+1 run-beach-rocks: worst 0% nearer, 0° up; 0 events, 0 s, cat hidden 0 s

@@ -1,0 +1,688 @@
+[
+ {
+  "seed": 1847,
+  "trace": "run-up",
+  "seconds": 9,
+  "worstShortening": 30,
+  "worstLift": 11.4,
+  "events": 2,
+  "eventSeconds": 1.9,
+  "hiddenSeconds": 0,
+  "list": [
+   {
+    "from": 7,
+    "to": 8.57,
+    "shortening": 6,
+    "lift": 11.4,
+    "hidden": 0,
+    "t": 7.45,
+    "kind": "ground",
+    "clearance": 0.37,
+    "fromCat": 0.17,
+    "fromLens": 2.59,
+    "arm": 0.94,
+    "tilt": 11.4,
+    "slope": 0
+   },
+   {
+    "from": 8.7,
+    "to": 9,
+    "shortening": 30,
+    "lift": 9.6,
+    "hidden": 0,
+    "t": 8.98,
+    "kind": "ground",
+    "clearance": 0.24,
+    "fromCat": 0.17,
+    "fromLens": 2.59,
+    "arm": 0.7,
+    "tilt": 9.6,
+    "slope": 0
+   }
+  ]
+ },
+ {
+  "seed": 1847,
+  "trace": "run-down",
+  "seconds": 9,
+  "worstShortening": 31,
+  "worstLift": 37.2,
+  "events": 1,
+  "eventSeconds": 7.5,
+  "hiddenSeconds": 0,
+  "list": [
+   {
+    "from": 1.45,
+    "to": 9,
+    "shortening": 8,
+    "lift": 37.2,
+    "hidden": 0,
+    "t": 7.27,
+    "kind": "ground",
+    "clearance": -1.17,
+    "fromCat": 2.89,
+    "fromLens": 0,
+    "arm": 0.92,
+    "tilt": 37.2,
+    "slope": 0
+   }
+  ]
+ },
+ {
+  "seed": 1847,
+  "trace": "run-contour",
+  "seconds": 9,
+  "worstShortening": 7,
+  "worstLift": 17.2,
+  "events": 2,
+  "eventSeconds": 3.8,
+  "hiddenSeconds": 0,
+  "list": [
+   {
+    "from": 0,
+    "to": 2.03,
+    "shortening": 4,
+    "lift": 17.1,
+    "hidden": 0,
+    "t": 0.6,
+    "kind": "ground",
+    "clearance": 0.42,
+    "fromCat": 1.79,
+    "fromLens": 0.81,
+    "arm": 0.96,
+    "tilt": 17.1,
+    "slope": 0
+   },
+   {
+    "from": 2.92,
+    "to": 4.73,
+    "shortening": 7,
+    "lift": 15.1,
+    "hidden": 0,
+    "t": 3.48,
+    "kind": "ground",
+    "clearance": 0.36,
+    "fromCat": 0.17,
+    "fromLens": 2.6,
+    "arm": 0.93,
+    "tilt": 15.1,
+    "slope": 0
+   }
+  ]
+ },
+ {
+  "seed": 1847,
+  "trace": "run-from-standing",
+  "seconds": 10,
+  "worstShortening": 6,
+  "worstLift": 7.9,
+  "events": 1,
+  "eventSeconds": 0.9,
+  "hiddenSeconds": 0,
+  "list": [
+   {
+    "from": 9.12,
+    "to": 10,
+    "shortening": 6,
+    "lift": 7.9,
+    "hidden": 0,
+    "t": 9.47,
+    "kind": "ground",
+    "clearance": 0.37,
+    "fromCat": 0.17,
+    "fromLens": 2.54,
+    "arm": 0.94,
+    "tilt": 7.9,
+    "slope": 0
+   }
+  ]
+ },
+ {
+  "seed": 1847,
+  "trace": "run-trunks",
+  "seconds": 9,
+  "worstShortening": 30,
+  "worstLift": 34.9,
+  "events": 1,
+  "eventSeconds": 6.5,
+  "hiddenSeconds": 0,
+  "list": [
+   {
+    "from": 0.68,
+    "to": 7.2,
+    "shortening": 28,
+    "lift": 34.6,
+    "hidden": 0,
+    "t": 2.75,
+    "kind": "ground",
+    "clearance": 0.25,
+    "fromCat": 0.17,
+    "fromLens": 2.61,
+    "arm": 0.72,
+    "tilt": 34.6,
+    "slope": 0
+   }
+  ]
+ },
+ {
+  "seed": 1847,
+  "trace": "run-boulder",
+  "seconds": 9,
+  "worstShortening": 68,
+  "worstLift": 29.4,
+  "events": 2,
+  "eventSeconds": 6.4,
+  "hiddenSeconds": 0,
+  "list": [
+   {
+    "from": 0,
+    "to": 3.42,
+    "shortening": 3,
+    "lift": 17,
+    "hidden": 0,
+    "t": 0.82,
+    "kind": "rock or tile",
+    "clearance": 0.42,
+    "fromCat": 0.16,
+    "fromLens": 2.46,
+    "arm": 0.97,
+    "tilt": 17,
+    "slope": 0
+   },
+   {
+    "from": 6.03,
+    "to": 9,
+    "shortening": 67,
+    "lift": 25.1,
+    "hidden": 0,
+    "t": 8.98,
+    "kind": "ground",
+    "clearance": 0.21,
+    "fromCat": 0.18,
+    "fromLens": 2.74,
+    "arm": 0.33,
+    "tilt": 25.1,
+    "slope": 0
+   }
+  ]
+ },
+ {
+  "seed": 1847,
+  "trace": "run-beach-rocks",
+  "seconds": 10,
+  "worstShortening": 7,
+  "worstLift": 11.7,
+  "events": 2,
+  "eventSeconds": 2.5,
+  "hiddenSeconds": 0,
+  "list": [
+   {
+    "from": 0,
+    "to": 0.93,
+    "shortening": 7,
+    "lift": 5.3,
+    "hidden": 0,
+    "t": 0.17,
+    "kind": "rock or tile",
+    "clearance": 0,
+    "fromCat": 2.6,
+    "fromLens": 0,
+    "arm": 0.93,
+    "tilt": 5.3,
+    "slope": 0
+   },
+   {
+    "from": 1.65,
+    "to": 3.23,
+    "shortening": 4,
+    "lift": 11.7,
+    "hidden": 0,
+    "t": 2.1,
+    "kind": "ground",
+    "clearance": 0.39,
+    "fromCat": 0.17,
+    "fromLens": 2.56,
+    "arm": 0.96,
+    "tilt": 11.7,
+    "slope": 0
+   }
+  ]
+ },
+ {
+  "seed": 42,
+  "trace": "run-up",
+  "seconds": 9,
+  "worstShortening": 67,
+  "worstLift": 11.6,
+  "events": 1,
+  "eventSeconds": 2.8,
+  "hiddenSeconds": 0,
+  "list": [
+   {
+    "from": 6.18,
+    "to": 9,
+    "shortening": 62,
+    "lift": 10.5,
+    "hidden": 0,
+    "t": 6.83,
+    "kind": "ground",
+    "clearance": 0.17,
+    "fromCat": 0.17,
+    "fromLens": 2.59,
+    "arm": 0.38,
+    "tilt": 10.5,
+    "slope": 0
+   }
+  ]
+ },
+ {
+  "seed": 42,
+  "trace": "run-down",
+  "seconds": 9,
+  "worstShortening": 19,
+  "worstLift": 37.8,
+  "events": 2,
+  "eventSeconds": 8.4,
+  "hiddenSeconds": 0,
+  "list": [
+   {
+    "from": 0,
+    "to": 1.18,
+    "shortening": 17,
+    "lift": 4.4,
+    "hidden": 0,
+    "t": 0,
+    "kind": "trunk r0.23",
+    "clearance": 0.36,
+    "fromCat": 2.34,
+    "fromLens": 0,
+    "arm": 0.84,
+    "tilt": 4.3,
+    "slope": 0
+   },
+   {
+    "from": 1.75,
+    "to": 9,
+    "shortening": 7,
+    "lift": 37.2,
+    "hidden": 0,
+    "t": 7.63,
+    "kind": "ground",
+    "clearance": -1.06,
+    "fromCat": 2.75,
+    "fromLens": 0,
+    "arm": 0.93,
+    "tilt": 37.2,
+    "slope": 0
+   }
+  ]
+ },
+ {
+  "seed": 42,
+  "trace": "run-contour",
+  "seconds": 9,
+  "worstShortening": 59,
+  "worstLift": 24.5,
+  "events": 2,
+  "eventSeconds": 3.3,
+  "hiddenSeconds": 0.4,
+  "list": [
+   {
+    "from": 0.05,
+    "to": 2.68,
+    "shortening": 43,
+    "lift": 24.4,
+    "hidden": 0.4,
+    "t": 1,
+    "kind": "trunk r0.19",
+    "clearance": 0.34,
+    "fromCat": 2.4,
+    "fromLens": 0,
+    "arm": 0.57,
+    "tilt": 24.4,
+    "slope": 0
+   },
+   {
+    "from": 3.65,
+    "to": 4.33,
+    "shortening": 4,
+    "lift": 4.4,
+    "hidden": 0,
+    "t": 4.02,
+    "kind": "ground",
+    "clearance": 0.48,
+    "fromCat": 2.66,
+    "fromLens": 0,
+    "arm": 0.93,
+    "tilt": 0.2,
+    "slope": 0
+   }
+  ]
+ },
+ {
+  "seed": 42,
+  "trace": "run-from-standing",
+  "seconds": 10,
+  "worstShortening": 68,
+  "worstLift": 23,
+  "events": 1,
+  "eventSeconds": 5.2,
+  "hiddenSeconds": 0,
+  "list": [
+   {
+    "from": 4.8,
+    "to": 10,
+    "shortening": 59,
+    "lift": 23,
+    "hidden": 0,
+    "t": 9.98,
+    "kind": "ground",
+    "clearance": 0.3,
+    "fromCat": 0.17,
+    "fromLens": 2.57,
+    "arm": 0.41,
+    "tilt": 23,
+    "slope": 0
+   }
+  ]
+ },
+ {
+  "seed": 42,
+  "trace": "run-trunks",
+  "seconds": 9,
+  "worstShortening": 14,
+  "worstLift": 12.9,
+  "events": 2,
+  "eventSeconds": 3.2,
+  "hiddenSeconds": 0,
+  "list": [
+   {
+    "from": 0.8,
+    "to": 2.67,
+    "shortening": 5,
+    "lift": 12.8,
+    "hidden": 0,
+    "t": 1.38,
+    "kind": "ground",
+    "clearance": 0.35,
+    "fromCat": 0.16,
+    "fromLens": 2.47,
+    "arm": 0.95,
+    "tilt": 12.8,
+    "slope": 0
+   },
+   {
+    "from": 3.42,
+    "to": 4.75,
+    "shortening": 14,
+    "lift": 8,
+    "hidden": 0,
+    "t": 3.85,
+    "kind": "ground",
+    "clearance": 0.4,
+    "fromCat": 0.18,
+    "fromLens": 2.64,
+    "arm": 0.86,
+    "tilt": 8,
+    "slope": 0
+   }
+  ]
+ },
+ {
+  "seed": 42,
+  "trace": "run-boulder",
+  "seconds": 9,
+  "worstShortening": 19,
+  "worstLift": 3.2,
+  "events": 1,
+  "eventSeconds": 1.3,
+  "hiddenSeconds": 0,
+  "list": [
+   {
+    "from": 3.27,
+    "to": 4.57,
+    "shortening": 18,
+    "lift": 3.1,
+    "hidden": 0,
+    "t": 3.75,
+    "kind": "ground",
+    "clearance": 0.49,
+    "fromCat": 0.17,
+    "fromLens": 2.53,
+    "arm": 0.82,
+    "tilt": 3.1,
+    "slope": 0
+   }
+  ]
+ },
+ {
+  "seed": 42,
+  "trace": "run-beach-rocks",
+  "seconds": 10,
+  "worstShortening": 2,
+  "worstLift": 4.3,
+  "events": 1,
+  "eventSeconds": 0.7,
+  "hiddenSeconds": 0,
+  "list": [
+   {
+    "from": 0.53,
+    "to": 1.25,
+    "shortening": 2,
+    "lift": 4.3,
+    "hidden": 0,
+    "t": 0.78,
+    "kind": "ground",
+    "clearance": 0.42,
+    "fromCat": 0.16,
+    "fromLens": 2.45,
+    "arm": 0.98,
+    "tilt": 4.3,
+    "slope": 0
+   }
+  ]
+ },
+ {
+  "seed": 1,
+  "trace": "run-up",
+  "seconds": 9,
+  "worstShortening": 69,
+  "worstLift": 28.9,
+  "events": 1,
+  "eventSeconds": 6,
+  "hiddenSeconds": 0,
+  "list": [
+   {
+    "from": 3.02,
+    "to": 9,
+    "shortening": 54,
+    "lift": 27.7,
+    "hidden": 0,
+    "t": 8.33,
+    "kind": "ground",
+    "clearance": 0.34,
+    "fromCat": 0.18,
+    "fromLens": 2.75,
+    "arm": 0.46,
+    "tilt": 27.7,
+    "slope": 0
+   }
+  ]
+ },
+ {
+  "seed": 1,
+  "trace": "run-down",
+  "seconds": 9,
+  "worstShortening": 16,
+  "worstLift": 37.8,
+  "events": 2,
+  "eventSeconds": 5.4,
+  "hiddenSeconds": 0,
+  "list": [
+   {
+    "from": 3.43,
+    "to": 4.58,
+    "shortening": 15,
+    "lift": 6,
+    "hidden": 0,
+    "t": 3.85,
+    "kind": "ground",
+    "clearance": 0.39,
+    "fromCat": 0.18,
+    "fromLens": 2.67,
+    "arm": 0.85,
+    "tilt": 6,
+    "slope": 0
+   },
+   {
+    "from": 4.73,
+    "to": 9,
+    "shortening": 6,
+    "lift": 37.2,
+    "hidden": 0,
+    "t": 7.97,
+    "kind": "ground",
+    "clearance": -1.09,
+    "fromCat": 2.93,
+    "fromLens": 0,
+    "arm": 0.94,
+    "tilt": 37.2,
+    "slope": 0
+   }
+  ]
+ },
+ {
+  "seed": 1,
+  "trace": "run-contour",
+  "seconds": 9,
+  "worstShortening": 34,
+  "worstLift": 12,
+  "events": 2,
+  "eventSeconds": 6.7,
+  "hiddenSeconds": 0.42,
+  "list": [
+   {
+    "from": 0,
+    "to": 2.12,
+    "shortening": 30,
+    "lift": 10.3,
+    "hidden": 0.42,
+    "t": 0.87,
+    "kind": "ground",
+    "clearance": 0.49,
+    "fromCat": 0.15,
+    "fromLens": 2.21,
+    "arm": 0.7,
+    "tilt": 10.4,
+    "slope": 0
+   },
+   {
+    "from": 2.5,
+    "to": 7.05,
+    "shortening": 6,
+    "lift": 12,
+    "hidden": 0,
+    "t": 5.93,
+    "kind": "ground",
+    "clearance": 0.44,
+    "fromCat": 2.71,
+    "fromLens": 0,
+    "arm": 0.94,
+    "tilt": 12,
+    "slope": 0
+   }
+  ]
+ },
+ {
+  "seed": 1,
+  "trace": "run-from-standing",
+  "seconds": 10,
+  "worstShortening": 69,
+  "worstLift": 37.2,
+  "events": 1,
+  "eventSeconds": 10,
+  "hiddenSeconds": 0,
+  "list": [
+   {
+    "from": 0,
+    "to": 10,
+    "shortening": 54,
+    "lift": 27.8,
+    "hidden": 0,
+    "t": 8.5,
+    "kind": "ground",
+    "clearance": 0.35,
+    "fromCat": 0.18,
+    "fromLens": 2.74,
+    "arm": 0.46,
+    "tilt": 27.8,
+    "slope": 0
+   }
+  ]
+ },
+ {
+  "seed": 1,
+  "trace": "run-trunks",
+  "seconds": 9,
+  "worstShortening": 31,
+  "worstLift": 6.1,
+  "events": 1,
+  "eventSeconds": 2.4,
+  "hiddenSeconds": 0,
+  "list": [
+   {
+    "from": 3.32,
+    "to": 5.73,
+    "shortening": 31,
+    "lift": 5.9,
+    "hidden": 0,
+    "t": 4.43,
+    "kind": "trunk r0.12",
+    "clearance": 0.34,
+    "fromCat": 2.71,
+    "fromLens": 0,
+    "arm": 0.69,
+    "tilt": 5.9,
+    "slope": 0
+   }
+  ]
+ },
+ {
+  "seed": 1,
+  "trace": "run-boulder",
+  "seconds": 9,
+  "worstShortening": 24,
+  "worstLift": 0,
+  "events": 1,
+  "eventSeconds": 0.3,
+  "hiddenSeconds": 0,
+  "list": [
+   {
+    "from": 8.75,
+    "to": 9,
+    "shortening": 24,
+    "lift": 0,
+    "hidden": 0,
+    "t": 8.98,
+    "kind": "solid k0",
+    "clearance": 0.3,
+    "fromCat": 0.18,
+    "fromLens": 2.75,
+    "arm": 0.76,
+    "tilt": 0,
+    "slope": 0
+   }
+  ]
+ },
+ {
+  "seed": 1,
+  "trace": "run-beach-rocks",
+  "seconds": 10,
+  "worstShortening": 0,
+  "worstLift": 0,
+  "events": 0,
+  "eventSeconds": 0,
+  "hiddenSeconds": 0,
+  "list": []
+ }
+]
