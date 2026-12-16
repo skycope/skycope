@@ -87,3 +87,13 @@ Filmed evidence in `LOADING-FRAMES/1-four-skies-and-reveal.jpg`, `2-dusk-every-1
 - **Foreground ripple steepness & shimmer:** Going down to `28 cm` ripples (`k = 22.5`) adds crisp foreground texture; verify in motion at 30 fps that foreground wind-ripples read as fluid water rather than busy high-frequency flicker on 1x DPR displays, and tune `0.65` in the footprint filter or `a *= 0.62` if needed.
 - **Reveal rim brightness at noon vs. night:** The crisp meniscus highlight (`mix(0.55, 0.95, night)`) is ~8 px thin; check noon (is the water edge clearly visible against bright sand?) and night (does it stay delicate and photographic?).
 
+## Round 3 Polish (From Round-2 Film)
+
+Small targeted refinements based on `LOADING-FRAMES/4-round-two.jpg` and `5-round-two-dusk-every-100ms.jpg`:
+
+1. **Shore-wash sea reveal & clean sky cross-fade:** Replaced the circular marker-like outline with an anisotropic sheet of water running out sideways and toward the viewer first (`vec2(dv.x * asp * 0.44, dv.y > 0 ? dv.y * 0.56 : dv.y * 1.35)`), perturbed by multi-scale wave scallops, a soft wet fade (`~50 px`) on the sea side, and thin broken foam-lace patches that only catch light where they face the sun or wisp (and drop to nothing in between). Above the horizon, the matching skies cross-fade smoothly (`0.02..0.48`) with no edge at all, joined smoothly into the far ocean strip (`horJoin`).
+2. **Faster first ocean frame:** Removed all imports from `src/loading-scene.js` so `src/loading-worker.js` pulls only one tiny module (no `loading-sky.js`, `sunlight.js`, or `tone-glsl.js`), booted the OffscreenCanvas Worker at the top of `createLoadingScreen()` *before* `skyAt()` / `skyTable()` so GL compiles in parallel, deferred `cssSky()` on GPU paths, and shortened the canvas fade-in from `0.35 s` to `0.14 s`.
+3. **Display rate up to 60 fps at <= 1.0M pixels:** Lowered `MAX_PIXELS` from `1.8M` to `1.0M` and `FRAME_MS` from `30` to `15` ms so 60 Hz displays render every vblank and 120 Hz displays cap cleanly at 60 fps.
+4. **Slow-phone awakening before `main.js` arrives:** Over `0..10 s`, swell amplitude (`0.80 -> 1.12` with slow 15 s ocean wave-set breathing) and the wisp's broken water-reflection strength (`0.76 -> 1.24`) gradually gather presence without advancing progress or faking milestones.
+
+

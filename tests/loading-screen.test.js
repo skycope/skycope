@@ -423,9 +423,10 @@ test("loading scene: shader integrity, stall-proof progress clock, and 3D framin
   assert.ok(frag.startsWith("#version 300 es"));
   assert.match(frag, /tone_curve\(/);
   assert.doesNotMatch(frag.replace(/\/\/.*$/gm, ""), /\b(?:vec[234]f|f32|fn )\b/);
-  // Reveal opening must cross the horizon as one unified shape (no sky/sea alpha split).
-  const revealBlock = frag.slice(frag.indexOf("if (uReveal > 0.0005)"), frag.indexOf("vec3 full ="));
-  assert.doesNotMatch(revealBlock, /\bab\b/, "reveal shape must not split at the horizon");
+  // Reveal: sky cross-fades cleanly with no outline; sea recedes as a sheet with broken foam lace.
+  assert.match(frag, /float skyA = uReveal > 0\.0005 \? \(1\.0 - smoothstep/);
+  assert.match(frag, /float lace = smoothstep\(/);
+  assert.doesNotMatch(frag, /pow\(\(od -/, "no negative-base pow() in reveal foam");
   let braces = 0, parens = 0;
   for (const ch of frag) {
     if (ch === "{") braces++; else if (ch === "}") braces--;
@@ -519,10 +520,11 @@ test("WebGL2 ocean painter: draws immediately, caps at 30fps, hands over in alph
   assert.equal(page.root.dataset.fallback, undefined);
   assert.equal(draws, 1, "first frame drawn immediately");
   assert.equal(uniforms.uReveal, 0);
-  // Rapid ticks within <30 ms do not trigger extra GPU draws (<= 30 fps cap).
+  assert.ok(uniforms.uRes[0] * uniforms.uRes[1] <= 1050000, `capped near 1.0M pixels: ${uniforms.uRes}`);
+  // Rapid ticks within <15 ms do not exceed 60 fps.
   const beforeRapid = draws;
   page.flush();
-  assert.equal(draws, beforeRapid, "30fps gate skips sub-30ms RAF tick");
+  assert.equal(draws, beforeRapid, "60fps gate skips sub-15ms RAF tick");
   veil.progress("gpu");
   page.flush();
   assert.ok(uniforms["uRings[0]"][2] >= 0, "gpu milestone activates ring 0");
@@ -581,7 +583,8 @@ test("OffscreenCanvas worker: keeps rendering off main thread, syncs milestones/
     assert.match(w.url, /loading-worker\.js$/);
     assert.equal(w.sent[0].msg.type, "init");
     assert.equal(w.sent[0].msg.canvas, offscreen);
-    assert.ok(w.sent[0].transfer.includes(offscreen), "transfers OffscreenCanvas");
+    assert.ok(w.sent[0].transfer.includes(offscreen), "transfers OffscreenCanvas immediately on boot");
+    assert.equal(w.sent[1].msg.type, "table", "streams sky table once ready");
     assert.equal(page.root.dataset.painted, undefined, "waits for worker first frame before showing canvas");
     w.onmessage({ data: { type: "ready" } });
     assert.equal(page.root.dataset.painted, "");

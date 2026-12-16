@@ -14,7 +14,7 @@ export { STAGES, progressAt };
 const TONE_GLSL = wgslToGlsl(toneBlock(toneSource));
 const WEATHER_KEY = "skycope.veil-weather";
 const WEATHER_AGE_MS = 3 * 3600 * 1000;
-const MAX_PIXELS = 1800000;
+const MAX_PIXELS = 1000000;
 const epochNow = () => (performance.timeOrigin || 0) + performance.now();
 const packWeather = (w) => (w ? { rain: w.rain ?? 0, wind: w.wind ?? [2.5, 1.5] } : null);
 
@@ -24,27 +24,12 @@ export function createLoadingScreen({ document: doc = globalThis.document, stora
   const root = doc?.querySelector?.("#loading-screen");
   const noop = { progress() {}, scene() {}, ready(o) { o?.onShown?.(); }, fail() {}, dispose() {} };
   if (!root) return noop;
-  arrival ??= currentArrival();
   const view = doc.defaultView, body = doc.body;
   const reduced = Boolean(view?.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
   let canvas = root.querySelector("canvas");
-  const wisp = root.querySelector(".wisp");
-  const lamps = [...(root.querySelectorAll?.(".way i") ?? [])];
-  lamps.forEach((lamp, k) => lamp.style.setProperty("--f", wayAt(STAGES[LAMPS[k]] ?? 1).toFixed(3)));
-  const stamp = () => {
-    const hour = ` · ${capeTime(arrivalNow(arrival))}`;
-    for (const el of doc.querySelectorAll?.(".cape-time") ?? []) if (el.textContent !== hour) el.textContent = hour;
-  };
-  stamp();
-  const params = new URLSearchParams(view?.location?.search ?? "");
-  const scene = {
-    celestial: skyAt(arrivalNow(arrival)),
-    weather: presetWeather(params.get("weather")) ?? (arrival.deck ? presetWeather(arrival.weather) : recentWeather(storage)),
-    view: { azimuth: HOME_VIEW.azimuth, pitch: HOME_VIEW.pitch },
-  };
   const startAt = epochNow(), history = [], timers = [], events = new AbortController();
   let worker = null, loop = null, table = null, key = "", pullFrame = 0, resizeTimer = 0;
-  let progress = 0.04, stage = null, state = "loading", viewTarget = scene.view;
+  let progress = 0.04, stage = null, state = "loading", viewTarget = { azimuth: HOME_VIEW.azimuth, pitch: HOME_VIEW.pitch };
 
   const size = () => {
     const dpr = Math.max(1, view.devicePixelRatio || 1), w = Math.max(1, view.innerWidth), h = Math.max(1, view.innerHeight);
@@ -60,6 +45,47 @@ export function createLoadingScreen({ document: doc = globalThis.document, stora
     try { w.postMessage({ type: "dispose" }); } catch {}
     const kill = setTimeout(() => { try { w.terminate?.(); } catch {} }, 60);
     w.onmessage = ({ data }) => { if (data?.type === "disposed") { clearTimeout(kill); try { w.terminate?.(); } catch {} } };
+  };
+
+  // Start the OffscreenCanvas worker immediately, before skyAt() / skyTable(),
+  // so it boots and compiles WebGL2 in parallel with sky-table generation.
+  const bootWorker = (el) => {
+    if (reduced || typeof Worker !== "function" || typeof el?.transferControlToOffscreen !== "function") return false;
+    let w = null;
+    try {
+      const offscreen = el.transferControlToOffscreen();
+      w = new Worker(new URL("./loading-worker.js", import.meta.url), { type: "module" });
+      const [width, height] = size();
+      w.onmessage = ({ data }) => {
+        if (w !== worker) return;
+        if (data?.type === "ready" && (state === "loading" || state === "arriving")) { root.dataset.painted = ""; delete root.dataset.fallback; }
+        else if (data?.type === "fail") fallbackFromWorker();
+      };
+      w.onerror = () => { if (w === worker) fallbackFromWorker(); };
+      worker = w;
+      w.postMessage({ type: "init", canvas: offscreen, toneGlsl: TONE_GLSL, startAt, width, height, view: viewTarget }, [offscreen]);
+      return true;
+    } catch (e) {
+      try { w?.terminate?.(); } catch {}
+      worker = null; console.warn("loading veil worker:", e); return false;
+    }
+  };
+  if (canvas) bootWorker(canvas);
+
+  arrival ??= currentArrival();
+  const wisp = root.querySelector(".wisp");
+  const lamps = [...(root.querySelectorAll?.(".way i") ?? [])];
+  lamps.forEach((lamp, k) => lamp.style.setProperty("--f", wayAt(STAGES[LAMPS[k]] ?? 1).toFixed(3)));
+  const stamp = () => {
+    const hour = ` · ${capeTime(arrivalNow(arrival))}`;
+    for (const el of doc.querySelectorAll?.(".cape-time") ?? []) if (el.textContent !== hour) el.textContent = hour;
+  };
+  stamp();
+  const params = new URLSearchParams(view?.location?.search ?? "");
+  const scene = {
+    celestial: skyAt(arrivalNow(arrival)),
+    weather: presetWeather(params.get("weather")) ?? (arrival.deck ? presetWeather(arrival.weather) : recentWeather(storage)),
+    view: { azimuth: HOME_VIEW.azimuth, pitch: HOME_VIEW.pitch },
   };
 
   const startLocal = (el, t, now) => {
@@ -85,28 +111,6 @@ export function createLoadingScreen({ document: doc = globalThis.document, stora
     else { delete root.dataset.painted; root.dataset.fallback = ""; placeWisp(); }
   };
 
-  const startWorker = (el, t, now) => {
-    if (reduced || typeof Worker !== "function" || typeof el?.transferControlToOffscreen !== "function") return false;
-    let w = null;
-    try {
-      const offscreen = el.transferControlToOffscreen();
-      w = new Worker(new URL("./loading-worker.js", import.meta.url), { type: "module" });
-      const [width, height] = size(), packed = packTable(t), halfCopy = packed.half.slice();
-      w.onmessage = ({ data }) => {
-        if (w !== worker) return;
-        if (data?.type === "ready" && (state === "loading" || state === "arriving")) { root.dataset.painted = ""; delete root.dataset.fallback; }
-        else if (data?.type === "fail") fallbackFromWorker();
-      };
-      w.onerror = () => { if (w === worker) fallbackFromWorker(); };
-      worker = w;
-      w.postMessage({ type: "init", canvas: offscreen, toneGlsl: TONE_GLSL, startAt, width, height, view: scene.view, table: { ...packed, half: halfCopy }, weather: packWeather(scene.weather) }, [offscreen, halfCopy.buffer]);
-      return true;
-    } catch (e) {
-      try { w?.terminate?.(); } catch {}
-      worker = null; console.warn("loading veil worker:", e); return false;
-    }
-  };
-
   // Fallback CSS wisp (only when WebGL2 is unavailable).
   const moveWisp = ([x, y], seconds) => {
     if (!wisp || hasGpu()) return;
@@ -130,19 +134,23 @@ export function createLoadingScreen({ document: doc = globalThis.document, stora
     if (next !== key) {
       key = next;
       table = skyTable(celestial, weather);
-      if (first && canvas) { if (!startWorker(canvas, table, now)) startLocal(canvas, table, now); }
-      else if (worker) {
+      if (worker) {
         const packed = packTable(table), halfCopy = packed.half.slice();
         worker.postMessage({ type: "table", table: { ...packed, half: halfCopy }, fade: !first && !reduced, weather: packWeather(weather), at: now }, [halfCopy.buffer]);
+      } else if (first && canvas) {
+        startLocal(canvas, table, now);
       } else loop?.setTable(table, !first && !reduced, packWeather(weather), now);
     } else if (!first) {
       const [width, height] = size();
       if (worker) worker.postMessage({ type: "resize", width, height });
       else loop?.resize(width, height, now);
     }
-    const gradient = cssSky(table, viewTarget, view.innerWidth / Math.max(1, view.innerHeight));
-    if (first && hasGpu()) timers.push(setTimeout(() => state === "loading" && (root.style.backgroundImage = gradient), 900));
-    else if (!(first && hasGpu()) && state === "loading") root.style.backgroundImage = gradient;
+    if (first && hasGpu()) {
+      const t0 = table;
+      timers.push(setTimeout(() => state === "loading" && (root.style.backgroundImage = cssSky(t0, viewTarget, view.innerWidth / Math.max(1, view.innerHeight))), 900));
+    } else if (!(first && hasGpu()) && state === "loading") {
+      root.style.backgroundImage = cssSky(table, viewTarget, view.innerWidth / Math.max(1, view.innerHeight));
+    }
     if (first) {
       if (loop) root.dataset.painted = ""; else if (!worker) root.dataset.fallback = "";
       view.performance?.mark?.("loading:painted");
