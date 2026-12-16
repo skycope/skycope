@@ -9,7 +9,6 @@ export const CORE_SHADER_FILES = {
   cullOccluders: "./shaders/cull-occluders.wgsl",
   cullChunks: "./shaders/cull-chunks.wgsl",
   cullInstances: "./shaders/cull-instances.wgsl",
-  deform: "./shaders/deform.wgsl",
   visTerrain: "./shaders/vis-terrain.wgsl",
   visOpaque: "./shaders/vis-opaque.wgsl",
   visDither: "./shaders/vis-dither.wgsl",

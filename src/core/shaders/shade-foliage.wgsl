@@ -2,18 +2,19 @@
 // turf, reeds, fronds, needles, shrubs, succulents, flowers).
 // Each winning pixel is shaded ONCE with sun, shadow hook, 9-coeff sky SH,
 // bent + unbent leaf normals, exact leaf transmission (FOLIAGE_GLSL), rooted
-// shade, fog, and analytical previous-frame position for free motion vectors.
+// shade, fog, and analytical previous-frame position for motion vectors.
+// Triangle position comes from the visibility pass (barycentrics + depth).
 import {
-  FrameUniforms, SceneTables, CachedVertex, CacheRow, DeformState, CACHE_NONE, geo_vertex_count, MeshVertex, GeoInfo, SetInfo, SetLevel,
+  FrameUniforms, SceneTables, MeshVertex, GeoInfo, SetInfo, SetLevel,
   InstanceData, VisibleInstance, MAT_FOLIAGE,
   FLAG_TRANSLUCENT, FLAG_CUTOUT,
   SHADE_SUN, SHADE_SKY_SH, SHADE_LEAF_TRANS, CULL_MOTION,
-  oct_decode, unpack_quat, quat_rotate, set_rooted, set_sheen
+  CULL_WIND, unpack_bary, oct_decode, unpack_quat, quat_rotate, set_rooted, set_sheen
 } from "./common.wgsl";
-import { deform_instance_vertex } from "./plant-motion.wgsl";
+import { deform_instance_vertex, leaf_flip } from "./plant-motion.wgsl";
 import {
   INV_PI, calc_barycentrics, eval_sky_sh, sample_shadow_hook,
-  direct_specular, apply_fog, compute_motion, coast_to_world_dir
+  direct_specular, apply_fog, compute_motion, coast_to_world_dir, position_from_depth
 } from "./shade-common.wgsl";
 
 @group(0) @binding(0) var<uniform> frame: FrameUniforms;
@@ -22,7 +23,6 @@ import {
 @group(0) @binding(3) var<storage, read> meshVertices: array<MeshVertex>;
 @group(0) @binding(4) var<storage, read> meshIndices: array<u32>;
 @group(0) @binding(5) var<uniform> tables: SceneTables;
-@group(0) @binding(6) var<storage, read> cache: array<CachedVertex>;
 @group(0) @binding(8) var<storage, read> instances: array<InstanceData>;
 @group(0) @binding(9) var<storage, read> visible: array<VisibleInstance>;
 @group(0) @binding(10) var leafTex: texture_2d<f32>;
@@ -31,6 +31,8 @@ import {
 @group(0) @binding(13) var shadowSampler: sampler_comparison;
 @group(0) @binding(14) var hdrDst: texture_storage_2d<rgba16float, write>;
 @group(0) @binding(15) var motionDst: texture_storage_2d<rgba16float, write>;
+@group(0) @binding(16) var baryTex: texture_2d<u32>;
+@group(0) @binding(17) var depthTex: texture_depth_2d;
 
 @compute @workgroup_size(8, 8)
 fn cs_shade_foliage(
@@ -84,34 +86,31 @@ fn cs_shade_foliage(
   let fl1 = unpack2x16float(v1.flutter);
   let fl2 = unpack2x16float(v2.flutter);
 
-  // Deformed corners: read from the per-frame cache, or deformed here for
-  // rows the cache does not hold.
-  let cached = visRec.cacheBase != CACHE_NONE;
-  var p0: vec3f; var p1: vec3f; var p2: vec3f;
-  var q0: vec3f; var q1: vec3f; var q2: vec3f;
-  var flip = vec3f(0.0);
-  if (cached) {
-    let e0 = cache[visRec.cacheBase + i0];
-    let e1 = cache[visRec.cacheBase + i1];
-    let e2 = cache[visRec.cacheBase + i2];
-    p0 = e0.curr.xyz; p1 = e1.curr.xyz; p2 = e2.curr.xyz;
-    q0 = e0.prev.xyz; q1 = e1.prev.xyz; q2 = e2.prev.xyz;
-    flip = vec3f(e0.curr.w, e1.curr.w, e2.curr.w);
-  } else {
-    let d0 = deform_instance_vertex(lp0, ln0, fl0, inst, setInfo, lvl.grow, frame.motionCurr, frame.switches.x);
-    let d1 = deform_instance_vertex(lp1, ln1, fl1, inst, setInfo, lvl.grow, frame.motionCurr, frame.switches.x);
-    let d2 = deform_instance_vertex(lp2, ln2, fl2, inst, setInfo, lvl.grow, frame.motionCurr, frame.switches.x);
-    p0 = d0.pos; p1 = d1.pos; p2 = d2.pos;
-    flip = vec3f(d0.flip, d1.flip, d2.flip);
+  // Where this pixel lies on its triangle: the barycentrics the visibility
+  // pass wrote, with the position from depth. No wind is evaluated for the
+  // current frame here; the corners' leaf flip is a few sines.
+  let b = unpack_bary(textureLoad(baryTex, vec2i(px), 0).r);
+  let posCoast = position_from_depth(frame, px, textureLoad(depthTex, vec2i(px), 0));
+  let flip = vec3f(
+    leaf_flip(fl0, inst, setInfo, frame.motionCurr, frame.switches.x),
+    leaf_flip(fl1, inst, setInfo, frame.motionCurr, frame.switches.x),
+    leaf_flip(fl2, inst, setInfo, frame.motionCurr, frame.switches.x),
+  );
+  var dbdx = vec3f(0.0);
+  var dbdy = vec3f(0.0);
+  if ((setInfo.flags & FLAG_CUTOUT) != 0u) {
+    // Texture gradients for cutout leaves from the corners without wind:
+    // the wind moves a leaf a few centimetres, which barely changes its
+    // footprint and so the mip level.
+    let still = frame.switches.x & ~CULL_WIND;
+    let c0 = frame.viewProj * vec4f(deform_instance_vertex(lp0, ln0, fl0, inst, setInfo, lvl.grow, frame.motionCurr, still).pos, 1.0);
+    let c1 = frame.viewProj * vec4f(deform_instance_vertex(lp1, ln1, fl1, inst, setInfo, lvl.grow, frame.motionCurr, still).pos, 1.0);
+    let c2 = frame.viewProj * vec4f(deform_instance_vertex(lp2, ln2, fl2, inst, setInfo, lvl.grow, frame.motionCurr, still).pos, 1.0);
+    let br = calc_barycentrics(c0, c1, c2, px, frame.viewport);
+    dbdx = br.dbdx;
+    dbdy = br.dbdy;
   }
 
-  let c0 = frame.viewProj * vec4f(p0, 1.0);
-  let c1 = frame.viewProj * vec4f(p1, 1.0);
-  let c2 = frame.viewProj * vec4f(p2, 1.0);
-  let br = calc_barycentrics(c0, c1, c2, px, frame.viewport);
-  let b = br.bary;
-
-  let posCoast = p0 * b.x + p1 * b.y + p2 * b.z;
   let localPos = lp0 * b.x + lp1 * b.y + lp2 * b.z;
   let localNorm = normalize(ln0 * b.x + ln1 * b.y + ln2 * b.z);
   let flutter = fl0 * b.x + fl1 * b.y + fl2 * b.z;
@@ -135,8 +134,8 @@ fn cs_shade_foliage(
   let uv1 = unpack2x16float(v1.uvOrProfile);
   let uv2 = unpack2x16float(v2.uvOrProfile);
   let uv = uv0 * b.x + uv1 * b.y + uv2 * b.z;
-  let dUVdx = uv0 * br.dbdx.x + uv1 * br.dbdx.y + uv2 * br.dbdx.z;
-  let dUVdy = uv0 * br.dbdy.x + uv1 * br.dbdy.y + uv2 * br.dbdy.z;
+  let dUVdx = uv0 * dbdx.x + uv1 * dbdx.y + uv2 * dbdx.z;
+  let dUVdy = uv0 * dbdy.x + uv1 * dbdy.y + uv2 * dbdy.z;
   // Unconditional textureSampleGrad keeps derivative control flow valid across lanes.
   let leafTexel = textureSampleGrad(leafTex, leafSampler, uv, dUVdx, dUVdy);
   if ((setInfo.flags & FLAG_CUTOUT) != 0u) {
@@ -238,14 +237,11 @@ fn cs_shade_foliage(
   var color = directDiff + directSpec + indirectDiff + indirectSpec;
   color = apply_fog(color, dist, -vWorld, frame);
 
-  // Analytical previous-frame position evaluated ONCE per winning visible pixel.
+
+  // Last frame's position of this point, evaluated once per pixel.
   var posPrev = posCoast;
   if ((frame.switches.x & CULL_MOTION) != 0u) {
-    if (cached) {
-      posPrev = q0 * b.x + q1 * b.y + q2 * b.z;
-    } else {
-      posPrev = deform_instance_vertex(localPos, localNorm, flutter, inst, setInfo, lvl.grow, frame.motionPrev, frame.switches.x).pos;
-    }
+    posPrev = deform_instance_vertex(localPos, localNorm, flutter, inst, setInfo, lvl.grow, frame.motionPrev, frame.switches.x).pos;
   }
   let mot = compute_motion(frame, posCoast, posPrev);
 

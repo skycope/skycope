@@ -8,7 +8,6 @@ export const PASS_NAMES = [
   "hiz",
   "cullChunks",
   "cullInstances",
-  "deform",
   "visMain",
   "classifyTiles",
   "shadeSky",
@@ -143,7 +142,7 @@ export function createCoreTimer(device) {
           sample[name] = ms;
           total += ms;
         }
-        sample.cullTotal = (sample.reset ?? 0) + (sample.cullOccluders ?? 0) + (sample.hiz ?? 0) + (sample.cullChunks ?? 0) + (sample.cullInstances ?? 0) + (sample.deform ?? 0);
+        sample.cullTotal = (sample.reset ?? 0) + (sample.cullOccluders ?? 0) + (sample.hiz ?? 0) + (sample.cullChunks ?? 0) + (sample.cullInstances ?? 0);
         sample.visTotal = (sample.visOccluders ?? 0) + (sample.visMain ?? 0);
         sample.shadeTotal = (sample.classifyTiles ?? 0) + (sample.shadeSky ?? 0) + (sample.shadeTerrain ?? 0) + (sample.shadeRock ?? 0) + (sample.shadeBark ?? 0) + (sample.shadeFoliage ?? 0);
         sample.gpuTotal = total;

@@ -37,7 +37,7 @@ export const SET_LEVEL_BYTES = 16;
 export const PLANT_CHUNK_BYTES = 48;
 export const INSTANCE_CULL_BYTES = 24;
 export const INSTANCE_DATA_BYTES = 56;
-export const VISIBLE_INSTANCE_BYTES = 12;
+export const VISIBLE_INSTANCE_BYTES = 8;
 // Geometry, set and level tables travel together in one uniform buffer
 // (SceneTables in common.wgsl), which keeps every shader within WebGPU's
 // default of 8 storage buffers per stage.

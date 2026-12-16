@@ -1,9 +1,9 @@
 // Times and photographs the island core (core.html) in one headless Chrome.
 //
-//   node scripts/hw/core-bench.mjs bench <buildsRoot> --variants base,core[:switch=0,...] \
+//   node scripts/hw/core-bench.mjs bench <buildsRoot> --variants base,core[:switch=0+switch=1] \
 //        [--cams forest,storm,shore,seaback] [--px 1,0.5,0.02] [--rounds 12] [--seed 1847]
 //   node scripts/hw/core-bench.mjs shots <buildsRoot> --variants base,core --out <dir> [--cams ...] [--seeds 1847,42] [--t 3.2]
-//   (a variant may carry URL parameters: "<build>@a=1&b=2:<switch>=0")
+//   (a variant may carry URL parameters and switches: "<build>@a=1&b=2:<switch>=0+<switch>=1")
 //   node scripts/hw/core-bench.mjs motion <buildsRoot> --variants core --out <dir> [--cams storm] [--frames 8]
 //
 // Each variant is "<build>" or "<build>:<switch>=0|1,...": builds are folders
@@ -33,7 +33,7 @@ const profile = opt.profile ?? resolve(buildsRoot, "..", "chrome-profile");
 const variants = list(opt.variants, "core").map((v) => {
   const [buildQuery, sw = ""] = v.split(":");
   const [build, query = ""] = buildQuery.split("@");
-  const switches = Object.fromEntries(sw.split(",").filter(Boolean).map((kv) => {
+  const switches = Object.fromEntries(sw.split("+").filter(Boolean).map((kv) => {
     const [k, val] = kv.split("=");
     return [k, val !== "0"];
   }));

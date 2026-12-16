@@ -3,7 +3,7 @@
 // alongside terrain); rocks currently inside a cross-fade band go to Phase 2
 // dither bins so they never punch holes in the Hi-Z occluder depth buffer.
 import {
-  FrameUniforms, SceneTables, CachedVertex, CacheRow, DeformState, CACHE_NONE, geo_vertex_count, TerrainChunk, InstanceCull, SetInfo, SetLevel, GeoInfo,
+  FrameUniforms, SceneTables, TerrainChunk, InstanceCull, SetInfo, SetLevel, GeoInfo,
   VisibleInstance, DrawIndirectArgs,
   CULL_FRUSTUM, CULL_LOD, CULL_DITHER_SPLIT,
   STAT_TERRAIN_CHUNKS_VIS, STAT_TERRAIN_TRIS_VIS,
@@ -123,7 +123,6 @@ fn cs_cull_occluders(@builtin(global_invocation_id) gid: vec3u) {
       visible[geo.sliceStart + slot] = VisibleInstance(
         (instId & 0xFFFFFFu) | ((l & 0xFFu) << 24u),
         pack2x16unorm(vec2f(1.0, 0.0)),
-        CACHE_NONE,
       );
       atomicAdd(&stats[STAT_INST_OPAQUE], 1u);
       atomicAdd(&stats[STAT_TRIS_OPAQUE], tris);
@@ -132,7 +131,6 @@ fn cs_cull_occluders(@builtin(global_invocation_id) gid: vec3u) {
       visible[geo.sliceStart + geo.sliceCap - 1u - slot] = VisibleInstance(
         (instId & 0xFFFFFFu) | ((l & 0xFFu) << 24u),
         pack2x16unorm(vec2f(lodIn, lodOut)),
-        CACHE_NONE,
       );
       atomicAdd(&stats[STAT_INST_DITHER], 1u);
       atomicAdd(&stats[STAT_TRIS_DITHER], tris);

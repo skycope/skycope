@@ -113,7 +113,7 @@ async function boot() {
     state.seed = seed;
     state.packed = buildIslandCoreData(seed);
     state.cameras = createCameras(state.packed.obstacles);
-    state.renderer = createCoreRenderer(device, state.packed, shaders, { presentationFormat, emptyDraws: Number(params.get("emptyDraws") ?? 0) });
+    state.renderer = createCoreRenderer(device, state.packed, shaders, { presentationFormat });
     applyResolution();
     setCamera(state.cameraName);
     setStatus(

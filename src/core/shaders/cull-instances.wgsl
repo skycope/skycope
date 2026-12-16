@@ -4,7 +4,7 @@
 // surviving instances into zero-discard opaque bins (front of slice) or
 // active-fade dither / cutout bins (back of slice) with zero overflow possible.
 import {
-  FrameUniforms, SceneTables, CachedVertex, CacheRow, DeformState, CACHE_NONE, geo_vertex_count, WorkBlock, InstanceCull, SetInfo, SetLevel, GeoInfo,
+  FrameUniforms, SceneTables, WorkBlock, InstanceCull, SetInfo, SetLevel, GeoInfo,
   VisibleInstance, DrawIndirectArgs,
   FLAG_FOLIAGE, FLAG_CUTOUT,
   CULL_FRUSTUM, CULL_LOD, CULL_OCCLUSION, CULL_DITHER_SPLIT,
@@ -12,7 +12,6 @@ import {
   STAT_INST_OPAQUE, STAT_INST_DITHER, STAT_INST_CUTOUT,
   STAT_TRIS_FRUSTUM, STAT_TRIS_LOD, STAT_TRIS_HIZ,
   STAT_TRIS_OPAQUE, STAT_TRIS_DITHER, STAT_TRIS_CUTOUT,
-  STAT_CACHE_VERTS, STAT_CACHE_ROWS, STAT_CACHE_OVERFLOW_ROWS,
   wind_margin, frustum_sphere_visible, hiz_occluded, lod_level_start, lod_fade_width
 } from "./common.wgsl";
 
@@ -20,8 +19,6 @@ import {
 @group(0) @binding(1) var<storage, read> workBlocks: array<WorkBlock>;
 @group(0) @binding(2) var<storage, read> instances: array<InstanceCull>;
 @group(0) @binding(3) var<uniform> tables: SceneTables;
-@group(0) @binding(4) var<storage, read_write> deform: DeformState;
-@group(0) @binding(5) var<storage, read_write> cacheRows: array<CacheRow>;
 @group(0) @binding(6) var hizTex: texture_2d<f32>;
 @group(0) @binding(7) var<storage, read_write> drawIndirect: array<DrawIndirectArgs>;
 @group(0) @binding(8) var<storage, read_write> visible: array<VisibleInstance>;
@@ -31,12 +28,6 @@ import {
 // Indices 0..11 map directly to STAT_INST_FRUSTUM (2) .. STAT_TRIS_CUTOUT (13).
 var<workgroup> wgStats: array<atomic<u32>, 12>;
 
-// Deform-cache reservation: each workgroup sums its rows' unique vertices,
-// reserves them with one global atomic, and hands each row its range.
-var<workgroup> wgVerts: atomic<u32>;
-var<workgroup> wgRows: atomic<u32>;
-var<workgroup> wgVertBase: u32;
-var<workgroup> wgRowBase: u32;
 
 @compute @workgroup_size(64)
 fn cs_cull_instances(
@@ -45,10 +36,6 @@ fn cs_cull_instances(
 ) {
   if (lid.x < 12u) {
     atomicStore(&wgStats[lid.x], 0u);
-  }
-  if (lid.x == 0u) {
-    atomicStore(&wgVerts, 0u);
-    atomicStore(&wgRows, 0u);
   }
   workgroupBarrier();
 
@@ -195,19 +182,12 @@ fn cs_cull_instances(
     }
   }
 
-  var emitN = 0u;
-  var rowSlots = vec2u(0u);
-  var rowInst = vec2u(0u);
-  var rowFade = vec2u(0u);
-  var rowVerts = vec2u(0u);
-  var myVertOff = 0u;
-  var myRowOff = 0u;
   if (alive) {
     atomicAdd(&wgStats[STAT_INST_HIZ - 2u], activeCount);
     atomicAdd(&wgStats[STAT_TRIS_HIZ - 2u], activeTris);
 
     let isCutout = (setInfo.flags & FLAG_CUTOUT) != 0u;
-    emitN = min(activeCount, 2u);
+    let emitN = min(activeCount, 2u);
     for (var k = 0u; k < emitN; k++) {
       let l = select(activeLevels.x, activeLevels.y, k == 1u);
       let lodIn = select(activeIn.x, activeIn.y, k == 1u);
@@ -217,70 +197,30 @@ fn cs_cull_instances(
       let tris = geo.indexCount / 3u;
       let hi = lodIn * lensFade;
       let fading = (hi < 0.9999) || (lodOut > 0.0001);
-      var slot = 0u;
+      let packed = VisibleInstance(
+        (instId & 0xFFFFFFu) | ((l & 0xFFu) << 24u),
+        pack2x16unorm(vec2f(hi, lodOut)),
+      );
 
+      // Each draw is one long non-instanced run of rows: a row's slot is its
+      // place in the run, found by growing the vertex count.
       if (isCutout) {
-        slot = geo.sliceStart + atomicAdd(&drawIndirect[geo.opaqueDrawIdx].vertexCount, geo.indexCount) / geo.indexCount;
+        let slot = atomicAdd(&drawIndirect[geo.opaqueDrawIdx].vertexCount, geo.indexCount) / geo.indexCount;
+        visible[geo.sliceStart + slot] = packed;
         atomicAdd(&wgStats[STAT_INST_CUTOUT - 2u], 1u);
         atomicAdd(&wgStats[STAT_TRIS_CUTOUT - 2u], tris);
       } else if (!fading && doSplit) {
-        slot = geo.sliceStart + atomicAdd(&drawIndirect[geo.opaqueDrawIdx].vertexCount, geo.indexCount) / geo.indexCount;
+        let slot = atomicAdd(&drawIndirect[geo.opaqueDrawIdx].vertexCount, geo.indexCount) / geo.indexCount;
+        visible[geo.sliceStart + slot] = packed;
         atomicAdd(&wgStats[STAT_INST_OPAQUE - 2u], 1u);
         atomicAdd(&wgStats[STAT_TRIS_OPAQUE - 2u], tris);
       } else {
-        slot = geo.sliceStart + geo.sliceCap - 1u - atomicAdd(&drawIndirect[geo.ditherDrawIdx].vertexCount, geo.indexCount) / geo.indexCount;
+        let slot = atomicAdd(&drawIndirect[geo.ditherDrawIdx].vertexCount, geo.indexCount) / geo.indexCount;
+        visible[geo.sliceStart + geo.sliceCap - 1u - slot] = packed;
         atomicAdd(&wgStats[STAT_INST_DITHER - 2u], 1u);
         atomicAdd(&wgStats[STAT_TRIS_DITHER - 2u], tris);
       }
-      let nv = geo_vertex_count(geo);
-      let instAndLevel = (instId & 0xFFFFFFu) | ((l & 0xFFu) << 24u);
-      let fadePacked = pack2x16unorm(vec2f(hi, lodOut));
-      if (k == 0u) {
-        rowSlots.x = slot; rowInst.x = instAndLevel; rowFade.x = fadePacked; rowVerts.x = nv;
-      } else {
-        rowSlots.y = slot; rowInst.y = instAndLevel; rowFade.y = fadePacked; rowVerts.y = nv;
-      }
     }
-    myVertOff = atomicAdd(&wgVerts, rowVerts.x + rowVerts.y);
-    myRowOff = atomicAdd(&wgRows, emitN);
-  }
-
-  workgroupBarrier();
-  if (lid.x == 0u) {
-    let total = atomicLoad(&wgVerts);
-    let rows = atomicLoad(&wgRows);
-    var vb = CACHE_NONE;
-    var rb = 0u;
-    if (rows > 0u) {
-      rb = atomicAdd(&deform.rowCursor, rows);
-      vb = atomicAdd(&deform.vertCursor, total);
-      if (vb + total > deform.vertCapacity) {
-        vb = CACHE_NONE;
-        atomicAdd(&stats[STAT_CACHE_OVERFLOW_ROWS], rows);
-      } else {
-        atomicAdd(&stats[STAT_CACHE_VERTS], total);
-        atomicAdd(&stats[STAT_CACHE_ROWS], rows);
-      }
-      atomicMax(&deform.dispatchX, (rb + rows + 63u) / 64u);
-    }
-    wgVertBase = vb;
-    wgRowBase = rb;
-  }
-  workgroupBarrier();
-  let vertBase = wgVertBase;
-  let rowBase = wgRowBase;
-  for (var k = 0u; k < emitN; k++) {
-    let slot = select(rowSlots.x, rowSlots.y, k == 1u);
-    var cacheBase = CACHE_NONE;
-    if (vertBase != CACHE_NONE) {
-      cacheBase = vertBase + myVertOff + select(0u, rowVerts.x, k == 1u);
-    }
-    visible[slot] = VisibleInstance(
-      select(rowInst.x, rowInst.y, k == 1u),
-      select(rowFade.x, rowFade.y, k == 1u),
-      cacheBase,
-    );
-    cacheRows[rowBase + myRowOff + k] = CacheRow(slot, cacheBase);
   }
 
   workgroupBarrier();

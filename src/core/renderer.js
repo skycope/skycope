@@ -79,9 +79,6 @@ function writeMotionState(f32, offset, m) {
   f32.set(m.wakeEcho, offset + 40);
 }
 
-// Deformed-vertex capacity: the heaviest view (seaback) needs about 0.6 M.
-export const CACHE_VERT_CAPACITY = 1_500_000;
-
 export function createCoreRenderer(device, packed, shaders, options = {}) {
   const { presentationFormat = "bgra8unorm" } = options;
   const U = globalThis.GPUBufferUsage ?? BUF;
@@ -189,26 +186,8 @@ export function createCoreRenderer(device, packed, shaders, options = {}) {
     `${drawSlotCount} indirect draw structs x 16 B`,
   );
   const visibleBuf = makeBuffer(
-    "visibleInstances", Math.max(1, packed.totalSliceCap) * 12, U.STORAGE | U.COPY_SRC, null,
-    `${packed.totalSliceCap} double-ended opaque/dither slice slots x 12 B`,
-  );
-  // Deform cache: every unique vertex of every visible plant row, deformed
-  // once per frame (now and last frame). Rows past capacity fall back to
-  // deforming where they are drawn and shaded.
-  const cacheVertCapacity = options.cacheVertCapacity ?? CACHE_VERT_CAPACITY;
-  const cacheRowCapacity = Math.max(64, packed.totalSliceCap);
-  const deformStateBuf = makeBuffer(
-    "deformState", 32, U.STORAGE | U.INDIRECT | U.COPY_SRC,
-    new Uint32Array([0, 1, 1, 0, 0, 0, cacheVertCapacity, cacheRowCapacity]),
-    "deform dispatch args, vertex and row cursors, capacities",
-  );
-  const cacheRowsBuf = makeBuffer(
-    "cacheRows", cacheRowCapacity * 8, U.STORAGE, null,
-    `${cacheRowCapacity} visible rows x 8 B (slot, cache base)`,
-  );
-  const vertexCacheBuf = makeBuffer(
-    "vertexCache", cacheVertCapacity * 32, U.STORAGE, null,
-    `${cacheVertCapacity} deformed vertices x 32 B (now xyz+flip, last frame xyz)`,
+    "visibleInstances", Math.max(1, packed.totalSliceCap) * 8, U.STORAGE | U.COPY_SRC, null,
+    `${packed.totalSliceCap} double-ended opaque/dither slice slots x 8 B`,
   );
   const workBlocksBuf = makeBuffer(
     "workBlocks", Math.max(1, packed.maxWorkBlocks) * 8, U.STORAGE | U.COPY_SRC, null,
@@ -369,11 +348,6 @@ export function createCoreRenderer(device, packed, shaders, options = {}) {
     layout: "auto",
     compute: { module: mod("cull-instances", shaders.cullInstances), entryPoint: "cs_cull_instances" },
   });
-  const deformPipeline = device.createComputePipeline({
-    label: "core-deform",
-    layout: "auto",
-    compute: { module: mod("deform", shaders.deform), entryPoint: "cs_deform" },
-  });
   const classifyTilesPipeline = device.createComputePipeline({
     label: "core-classify-tiles",
     layout: "auto",
@@ -428,7 +402,6 @@ export function createCoreRenderer(device, packed, shaders, options = {}) {
       { binding: 1, visibility: V, buffer: { type: "read-only-storage" } },
       { binding: 2, visibility: V, buffer: { type: "read-only-storage" } },
       { binding: 3, visibility: V, buffer: { type: "uniform" } },
-      { binding: 4, visibility: V, buffer: { type: "read-only-storage" } },
       { binding: 6, visibility: V, buffer: { type: "read-only-storage" } },
       { binding: 7, visibility: V, buffer: { type: "read-only-storage" } },
     ],
@@ -440,7 +413,6 @@ export function createCoreRenderer(device, packed, shaders, options = {}) {
       { binding: 1, visibility: V, buffer: { type: "read-only-storage" } },
       { binding: 2, visibility: V, buffer: { type: "read-only-storage" } },
       { binding: 3, visibility: V, buffer: { type: "uniform" } },
-      { binding: 4, visibility: V, buffer: { type: "read-only-storage" } },
       { binding: 6, visibility: V, buffer: { type: "read-only-storage" } },
       { binding: 7, visibility: V, buffer: { type: "read-only-storage" } },
       { binding: 8, visibility: F, texture: {} },
@@ -448,6 +420,8 @@ export function createCoreRenderer(device, packed, shaders, options = {}) {
     ],
   });
 
+  // Visibility targets: triangle id, and barycentrics packed as two unorm16.
+  const VIS_TARGETS = [{ format: "r32uint" }, { format: "r32uint" }];
   const depthStencil = {
     format: "depth32float",
     depthWriteEnabled: true,
@@ -465,7 +439,7 @@ export function createCoreRenderer(device, packed, shaders, options = {}) {
     label: "core-vis-terrain",
     layout: device.createPipelineLayout({ bindGroupLayouts: [visTerrainBGL, binBGL] }),
     vertex: { module: visTerrainMod, entryPoint: "vs_terrain" },
-    fragment: { module: visTerrainMod, entryPoint: "fs_terrain", targets: [{ format: "r32uint" }] },
+    fragment: { module: visTerrainMod, entryPoint: "fs_terrain", targets: VIS_TARGETS },
     primitive: { topology: "triangle-list", frontFace: "cw", cullMode: "back" },
     depthStencil,
   });
@@ -473,7 +447,7 @@ export function createCoreRenderer(device, packed, shaders, options = {}) {
     label: "core-vis-opaque-cull",
     layout: device.createPipelineLayout({ bindGroupLayouts: [visPlantBGL, binBGL] }),
     vertex: { module: visOpaqueMod, entryPoint: "vs_opaque" },
-    fragment: { module: visOpaqueMod, entryPoint: "fs_opaque", targets: [{ format: "r32uint" }] },
+    fragment: { module: visOpaqueMod, entryPoint: "fs_opaque", targets: VIS_TARGETS },
     primitive: { topology: "triangle-list", frontFace: "cw", cullMode: "back" },
     depthStencil,
   });
@@ -481,7 +455,7 @@ export function createCoreRenderer(device, packed, shaders, options = {}) {
     label: "core-vis-opaque-double",
     layout: device.createPipelineLayout({ bindGroupLayouts: [visPlantBGL, binBGL] }),
     vertex: { module: visOpaqueMod, entryPoint: "vs_opaque" },
-    fragment: { module: visOpaqueMod, entryPoint: "fs_opaque", targets: [{ format: "r32uint" }] },
+    fragment: { module: visOpaqueMod, entryPoint: "fs_opaque", targets: VIS_TARGETS },
     primitive: { topology: "triangle-list", frontFace: "cw", cullMode: "none" },
     depthStencil,
   });
@@ -489,7 +463,7 @@ export function createCoreRenderer(device, packed, shaders, options = {}) {
     label: "core-vis-dither-cull",
     layout: device.createPipelineLayout({ bindGroupLayouts: [visPlantBGL, binBGL] }),
     vertex: { module: visDitherMod, entryPoint: "vs_dither" },
-    fragment: { module: visDitherMod, entryPoint: "fs_dither", targets: [{ format: "r32uint" }] },
+    fragment: { module: visDitherMod, entryPoint: "fs_dither", targets: VIS_TARGETS },
     primitive: { topology: "triangle-list", frontFace: "cw", cullMode: "back" },
     depthStencil,
   });
@@ -497,7 +471,7 @@ export function createCoreRenderer(device, packed, shaders, options = {}) {
     label: "core-vis-dither-double",
     layout: device.createPipelineLayout({ bindGroupLayouts: [visPlantBGL, binBGL] }),
     vertex: { module: visDitherMod, entryPoint: "vs_dither" },
-    fragment: { module: visDitherMod, entryPoint: "fs_dither", targets: [{ format: "r32uint" }] },
+    fragment: { module: visDitherMod, entryPoint: "fs_dither", targets: VIS_TARGETS },
     primitive: { topology: "triangle-list", frontFace: "cw", cullMode: "none" },
     depthStencil,
   });
@@ -505,7 +479,7 @@ export function createCoreRenderer(device, packed, shaders, options = {}) {
     label: "core-vis-cutout",
     layout: device.createPipelineLayout({ bindGroupLayouts: [visCutoutBGL, binBGL] }),
     vertex: { module: visCutoutMod, entryPoint: "vs_cutout" },
-    fragment: { module: visCutoutMod, entryPoint: "fs_cutout", targets: [{ format: "r32uint" }] },
+    fragment: { module: visCutoutMod, entryPoint: "fs_cutout", targets: VIS_TARGETS },
     primitive: { topology: "triangle-list", frontFace: "cw", cullMode: "none" },
     depthStencil,
   });
@@ -529,7 +503,6 @@ export function createCoreRenderer(device, packed, shaders, options = {}) {
       { binding: 3, resource: { buffer: chunkDispatchBuf } },
       { binding: 4, resource: { buffer: shadeDispatchBuf } },
       { binding: 5, resource: { buffer: statsBuf } },
-      { binding: 6, resource: { buffer: deformStateBuf } },
     ],
   });
   const cullOccludersBG = device.createBindGroup({
@@ -563,7 +536,6 @@ export function createCoreRenderer(device, packed, shaders, options = {}) {
       { binding: 1, resource: { buffer: meshVerticesBuf } },
       { binding: 2, resource: { buffer: meshIndicesBuf } },
       { binding: 3, resource: { buffer: tablesBuf } },
-      { binding: 4, resource: { buffer: vertexCacheBuf } },
       { binding: 6, resource: { buffer: instanceDataBuf } },
       { binding: 7, resource: { buffer: visibleBuf } },
     ],
@@ -575,25 +547,10 @@ export function createCoreRenderer(device, packed, shaders, options = {}) {
       { binding: 1, resource: { buffer: meshVerticesBuf } },
       { binding: 2, resource: { buffer: meshIndicesBuf } },
       { binding: 3, resource: { buffer: tablesBuf } },
-      { binding: 4, resource: { buffer: vertexCacheBuf } },
       { binding: 6, resource: { buffer: instanceDataBuf } },
       { binding: 7, resource: { buffer: visibleBuf } },
       { binding: 8, resource: leafView },
       { binding: 9, resource: leafSampler },
-    ],
-  });
-
-  const deformBG = device.createBindGroup({
-    layout: deformPipeline.getBindGroupLayout(0),
-    entries: [
-      { binding: 0, resource: { buffer: frameUniformBuf } },
-      { binding: 1, resource: { buffer: tablesBuf } },
-      { binding: 2, resource: { buffer: meshVerticesBuf } },
-      { binding: 3, resource: { buffer: instanceDataBuf } },
-      { binding: 4, resource: { buffer: visibleBuf } },
-      { binding: 5, resource: { buffer: cacheRowsBuf } },
-      { binding: 6, resource: { buffer: deformStateBuf } },
-      { binding: 7, resource: { buffer: vertexCacheBuf } },
     ],
   });
 
@@ -606,7 +563,7 @@ export function createCoreRenderer(device, packed, shaders, options = {}) {
     }
   }
 
-  const bundleDesc = { colorFormats: ["r32uint"], depthStencilFormat: "depth32float", sampleCount: 1 };
+  const bundleDesc = { colorFormats: ["r32uint", "r32uint"], depthStencilFormat: "depth32float", sampleCount: 1 };
   const encOcc = device.createRenderBundleEncoder({ ...bundleDesc, label: "core-bundle-occluders" });
   encOcc.setPipeline(visTerrainPipeline);
   encOcc.setBindGroup(0, visTerrainBG);
@@ -636,15 +593,6 @@ export function createCoreRenderer(device, packed, shaders, options = {}) {
   encMain.setPipeline(visDitherDoublePipeline);
   encMain.setBindGroup(0, visPlantBG);
   recordRange(encMain, packed.drawRanges.plantDitherDouble);
-  if (options.emptyDraws) {
-    const emptyArgs = makeBuffer("emptyArgs", 16, U.INDIRECT, new Uint32Array([0, 0, 0, 0]));
-    encMain.setPipeline(visOpaqueCullPipeline);
-    encMain.setBindGroup(0, visPlantBG);
-    for (let i = 0; i < options.emptyDraws; i++) {
-      encMain.setBindGroup(1, binBG, [0]);
-      encMain.drawIndirect(emptyArgs, 0);
-    }
-  }
   const bundleMain = encMain.finish();
 
   // ---- Resolution-dependent targets & bind groups --------------------------
@@ -653,6 +601,7 @@ export function createCoreRenderer(device, packed, shaders, options = {}) {
   let tilesX = 0, tilesY = 0;
   let depthTex = null, depthView = null;
   let visTex = null, visView = null;
+  let baryTex = null, baryView = null;
   let hizTex = null, hizFullView = null, hizMipViews = [];
   let hdrTex = null, hdrView = null;
   let motionTex = null, motionView = null;
@@ -674,6 +623,7 @@ export function createCoreRenderer(device, packed, shaders, options = {}) {
   function destroyTargets() {
     depthTex?.destroy();
     visTex?.destroy();
+    baryTex?.destroy();
     hizTex?.destroy();
     hdrTex?.destroy();
     motionTex?.destroy();
@@ -706,6 +656,12 @@ export function createCoreRenderer(device, packed, shaders, options = {}) {
       usage: T.RENDER_ATTACHMENT | T.TEXTURE_BINDING | T.COPY_SRC,
     });
     visView = visTex.createView();
+
+    baryTex = device.createTexture({
+      label: "core-bary", size: [width, height], format: "r32uint",
+      usage: T.RENDER_ATTACHMENT | T.TEXTURE_BINDING | T.COPY_SRC,
+    });
+    baryView = baryTex.createView();
 
     hizTex = device.createTexture({
       label: "core-hiz", size: [hizW, hizH], format: "r32float", mipLevelCount: hizMips,
@@ -742,6 +698,7 @@ export function createCoreRenderer(device, packed, shaders, options = {}) {
     dynamicMemEntries = [
       { name: "depthTex", kind: "texture", bytes: width * height * 4, scope: "target", desc: `${width}x${height} depth32float (Reverse-Z)` },
       { name: "visTex", kind: "texture", bytes: width * height * 4, scope: "target", desc: `${width}x${height} r32uint visibility ID` },
+      { name: "baryTex", kind: "texture", bytes: width * height * 4, scope: "target", desc: `${width}x${height} r32uint barycentrics (2 x unorm16)` },
       { name: "hizTex", kind: "texture", bytes: hizTotalBytes, scope: "target", desc: `${hizW}x${hizH} r32float (${hizMips} mips)` },
       { name: "hdrTex", kind: "texture", bytes: width * height * 8, scope: "target", desc: `${width}x${height} rgba16float linear HDR + dist` },
       { name: "motionTex", kind: "texture", bytes: width * height * 8, scope: "target", desc: `${width}x${height} rgba16float motion UV + dZ + disp` },
@@ -785,8 +742,6 @@ export function createCoreRenderer(device, packed, shaders, options = {}) {
         { binding: 1, resource: { buffer: workBlocksBuf } },
         { binding: 2, resource: { buffer: instanceCullBuf } },
         { binding: 3, resource: { buffer: tablesBuf } },
-        { binding: 4, resource: { buffer: deformStateBuf } },
-        { binding: 5, resource: { buffer: cacheRowsBuf } },
         { binding: 6, resource: hizFullView },
         { binding: 7, resource: { buffer: drawIndirectBuf } },
         { binding: 8, resource: { buffer: visibleBuf } },
@@ -857,13 +812,14 @@ export function createCoreRenderer(device, packed, shaders, options = {}) {
         { binding: 3, resource: { buffer: meshVerticesBuf } },
         { binding: 4, resource: { buffer: meshIndicesBuf } },
         { binding: 5, resource: { buffer: tablesBuf } },
-        { binding: 6, resource: { buffer: vertexCacheBuf } },
         { binding: 8, resource: { buffer: instanceDataBuf } },
         { binding: 9, resource: { buffer: visibleBuf } },
         { binding: 10, resource: dummyShadowView },
         { binding: 11, resource: shadowSampler },
         { binding: 12, resource: hdrView },
         { binding: 13, resource: motionView },
+        { binding: 16, resource: baryView },
+        { binding: 17, resource: depthView },
       ],
     });
     shadeFoliageBG = device.createBindGroup({
@@ -875,7 +831,6 @@ export function createCoreRenderer(device, packed, shaders, options = {}) {
         { binding: 3, resource: { buffer: meshVerticesBuf } },
         { binding: 4, resource: { buffer: meshIndicesBuf } },
         { binding: 5, resource: { buffer: tablesBuf } },
-        { binding: 6, resource: { buffer: vertexCacheBuf } },
         { binding: 8, resource: { buffer: instanceDataBuf } },
         { binding: 9, resource: { buffer: visibleBuf } },
         { binding: 10, resource: leafView },
@@ -884,6 +839,8 @@ export function createCoreRenderer(device, packed, shaders, options = {}) {
         { binding: 13, resource: shadowSampler },
         { binding: 14, resource: hdrView },
         { binding: 15, resource: motionView },
+        { binding: 16, resource: baryView },
+        { binding: 17, resource: depthView },
       ],
     });
     presentBG = device.createBindGroup({
@@ -1044,7 +1001,10 @@ export function createCoreRenderer(device, packed, shaders, options = {}) {
       const pass = encoder.beginRenderPass({
         label: "visOccluders",
         timestampWrites: timer.writes("visOccluders"),
-        colorAttachments: [{ view: visView, loadOp: "clear", storeOp: "store", clearValue: [0, 0, 0, 0] }],
+        colorAttachments: [
+          { view: visView, loadOp: "clear", storeOp: "store", clearValue: [0, 0, 0, 0] },
+          { view: baryView, loadOp: "clear", storeOp: "store", clearValue: [0, 0, 0, 0] },
+        ],
         depthStencilAttachment: { view: depthView, depthLoadOp: "clear", depthClearValue: 0.0, depthStoreOp: "store" },
       });
       pass.executeBundles([bundleOccluders]);
@@ -1082,12 +1042,6 @@ export function createCoreRenderer(device, packed, shaders, options = {}) {
       pass2.dispatchWorkgroupsIndirect(chunkDispatchBuf, 0);
       pass2.end();
 
-      // 6b. Deform every unique vertex of the visible plant rows once.
-      const pass3 = encoder.beginComputePass({ label: "deform", timestampWrites: timer.writes("deform") });
-      pass3.setPipeline(deformPipeline);
-      pass3.setBindGroup(0, deformBG);
-      pass3.dispatchWorkgroupsIndirect(deformStateBuf, 0);
-      pass3.end();
     }
 
     // 7. Phase 2 Visibility Pass (opaque single/double, cutout shrubs, dither bins).
@@ -1096,7 +1050,10 @@ export function createCoreRenderer(device, packed, shaders, options = {}) {
       const pass = encoder.beginRenderPass({
         label: "visMain",
         timestampWrites: timer.writes("visMain"),
-        colorAttachments: [{ view: visView, loadOp, storeOp: "store", clearValue: [0, 0, 0, 0] }],
+        colorAttachments: [
+          { view: visView, loadOp, storeOp: "store", clearValue: [0, 0, 0, 0] },
+          { view: baryView, loadOp, storeOp: "store", clearValue: [0, 0, 0, 0] },
+        ],
         depthStencilAttachment: { view: depthView, depthLoadOp: loadOp, depthClearValue: 0.0, depthStoreOp: "store" },
       });
       pass.executeBundles([bundleMain]);
@@ -1105,7 +1062,10 @@ export function createCoreRenderer(device, packed, shaders, options = {}) {
       // Ensure visTex and depthTex are cleared when both vis passes are disabled.
       const pass = encoder.beginRenderPass({
         label: "visClearOnly",
-        colorAttachments: [{ view: visView, loadOp: "clear", storeOp: "store", clearValue: [0, 0, 0, 0] }],
+        colorAttachments: [
+          { view: visView, loadOp: "clear", storeOp: "store", clearValue: [0, 0, 0, 0] },
+          { view: baryView, loadOp: "clear", storeOp: "store", clearValue: [0, 0, 0, 0] },
+        ],
         depthStencilAttachment: { view: depthView, depthLoadOp: "clear", depthClearValue: 0.0, depthStoreOp: "store" },
       });
       pass.end();
@@ -1214,9 +1174,6 @@ export function createCoreRenderer(device, packed, shaders, options = {}) {
           rockVisibleInstances: s[16],
           rockVisibleTriangles: s[17],
           terrainVisibleTriangles: terrainVisTris,
-          cacheVerts: s[19],
-          cacheRows: s[20],
-          cacheOverflowRows: s[21],
           ditherSharePct: s[4] > 0 ? Math.round((s[6] / s[4]) * 1000) / 10 : 0,
         },
         tiles: {
@@ -1277,7 +1234,7 @@ export function createCoreRenderer(device, packed, shaders, options = {}) {
       };
     },
     get textures() {
-      return { depthTex, visTex, hizTex, hdrTex, motionTex };
+      return { depthTex, visTex, baryTex, hizTex, hdrTex, motionTex };
     },
     dispose,
   };

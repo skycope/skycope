@@ -2,7 +2,7 @@
 // padding, emitting 64-instance WorkBlocks and writing indirect dispatch counts
 // so culled chunks never launch per-instance threads.
 import {
-  FrameUniforms, SceneTables, CachedVertex, CacheRow, DeformState, CACHE_NONE, geo_vertex_count, PlantChunk, SetInfo, WorkBlock,
+  FrameUniforms, SceneTables, PlantChunk, SetInfo, WorkBlock,
   CULL_FRUSTUM, CULL_OCCLUSION,
   STAT_CHUNKS_FRUSTUM, STAT_CHUNKS_HIZ, STAT_CHUNK_HIZ_CULLED_INST,
   wind_margin, frustum_aabb_visible, hiz_occluded

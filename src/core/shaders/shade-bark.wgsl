@@ -2,15 +2,15 @@
 // (MAT_BARK = 3). Evaluates current & previous wind displacement for exact
 // motion vectors and carries all bark inputs (vAbove, radius, canopyShade, SH).
 import {
-  FrameUniforms, SceneTables, CachedVertex, CacheRow, DeformState, CACHE_NONE, geo_vertex_count, MeshVertex, GeoInfo, SetInfo, SetLevel,
+  FrameUniforms, SceneTables, MeshVertex, GeoInfo, SetInfo, SetLevel,
   InstanceData, VisibleInstance, MAT_BARK,
   SHADE_SUN, SHADE_SKY_SH, CULL_MOTION,
-  oct_decode, unpack_quat, quat_rotate
+  unpack_bary, oct_decode, unpack_quat, quat_rotate
 } from "./common.wgsl";
 import { deform_instance_vertex } from "./plant-motion.wgsl";
 import {
   INV_PI, calc_barycentrics, eval_sky_sh, sample_shadow_hook,
-  direct_specular, apply_fog, compute_motion, coast_to_world_dir
+  direct_specular, apply_fog, compute_motion, coast_to_world_dir, position_from_depth
 } from "./shade-common.wgsl";
 
 @group(0) @binding(0) var<uniform> frame: FrameUniforms;
@@ -19,13 +19,14 @@ import {
 @group(0) @binding(3) var<storage, read> meshVertices: array<MeshVertex>;
 @group(0) @binding(4) var<storage, read> meshIndices: array<u32>;
 @group(0) @binding(5) var<uniform> tables: SceneTables;
-@group(0) @binding(6) var<storage, read> cache: array<CachedVertex>;
 @group(0) @binding(8) var<storage, read> instances: array<InstanceData>;
 @group(0) @binding(9) var<storage, read> visible: array<VisibleInstance>;
 @group(0) @binding(10) var shadowTex: texture_depth_2d;
 @group(0) @binding(11) var shadowSampler: sampler_comparison;
 @group(0) @binding(12) var hdrDst: texture_storage_2d<rgba16float, write>;
 @group(0) @binding(13) var motionDst: texture_storage_2d<rgba16float, write>;
+@group(0) @binding(16) var baryTex: texture_2d<u32>;
+@group(0) @binding(17) var depthTex: texture_depth_2d;
 
 @compute @workgroup_size(8, 8)
 fn cs_shade_bark(
@@ -76,29 +77,11 @@ fn cs_shade_bark(
   let ln1 = oct_decode(v1.normOct);
   let ln2 = oct_decode(v2.normOct);
 
-  // Deformed corners: read from the per-frame cache, or deformed here.
-  let cached = visRec.cacheBase != CACHE_NONE;
-  var p0: vec3f; var p1: vec3f; var p2: vec3f;
-  var q0: vec3f; var q1: vec3f; var q2: vec3f;
-  if (cached) {
-    let e0 = cache[visRec.cacheBase + i0];
-    let e1 = cache[visRec.cacheBase + i1];
-    let e2 = cache[visRec.cacheBase + i2];
-    p0 = e0.curr.xyz; p1 = e1.curr.xyz; p2 = e2.curr.xyz;
-    q0 = e0.prev.xyz; q1 = e1.prev.xyz; q2 = e2.prev.xyz;
-  } else {
-    p0 = deform_instance_vertex(lp0, ln0, vec2f(0.0), inst, setInfo, lvl.grow, frame.motionCurr, frame.switches.x).pos;
-    p1 = deform_instance_vertex(lp1, ln1, vec2f(0.0), inst, setInfo, lvl.grow, frame.motionCurr, frame.switches.x).pos;
-    p2 = deform_instance_vertex(lp2, ln2, vec2f(0.0), inst, setInfo, lvl.grow, frame.motionCurr, frame.switches.x).pos;
-  }
+  // Where this pixel lies on its triangle: the barycentrics the visibility
+  // pass wrote, with the position from depth.
+  let b = unpack_bary(textureLoad(baryTex, vec2i(px), 0).r);
+  let posCoast = position_from_depth(frame, px, textureLoad(depthTex, vec2i(px), 0));
 
-  let c0 = frame.viewProj * vec4f(p0, 1.0);
-  let c1 = frame.viewProj * vec4f(p1, 1.0);
-  let c2 = frame.viewProj * vec4f(p2, 1.0);
-  let br = calc_barycentrics(c0, c1, c2, px, frame.viewport);
-  let b = br.bary;
-
-  let posCoast = p0 * b.x + p1 * b.y + p2 * b.z;
   let localPos = lp0 * b.x + lp1 * b.y + lp2 * b.z;
   let localNorm = normalize(ln0 * b.x + ln1 * b.y + ln2 * b.z);
 
@@ -149,14 +132,11 @@ fn cs_shade_bark(
 
   color = apply_fog(color, dist, -vWorld, frame);
 
-  // Previous-frame world position evaluated once per winning pixel.
+
+  // Last frame's position of this point, evaluated once per pixel.
   var posPrev = posCoast;
   if ((frame.switches.x & CULL_MOTION) != 0u) {
-    if (cached) {
-      posPrev = q0 * b.x + q1 * b.y + q2 * b.z;
-    } else {
-      posPrev = deform_instance_vertex(localPos, localNorm, vec2f(0.0), inst, setInfo, lvl.grow, frame.motionPrev, frame.switches.x).pos;
-    }
+    posPrev = deform_instance_vertex(localPos, localNorm, vec2f(0.0), inst, setInfo, lvl.grow, frame.motionPrev, frame.switches.x).pos;
   }
   let mot = compute_motion(frame, posCoast, posPrev);
 

@@ -5,7 +5,6 @@ import hizMip from "./shaders/hiz-mip.wgsl";
 import cullOccluders from "./shaders/cull-occluders.wgsl";
 import cullChunks from "./shaders/cull-chunks.wgsl";
 import cullInstances from "./shaders/cull-instances.wgsl";
-import deform from "./shaders/deform.wgsl";
 import visTerrain from "./shaders/vis-terrain.wgsl";
 import visOpaque from "./shaders/vis-opaque.wgsl";
 import visDither from "./shaders/vis-dither.wgsl";
@@ -28,7 +27,6 @@ export function loadBrowserShaders() {
     cullOccluders: text(cullOccluders),
     cullChunks: text(cullChunks),
     cullInstances: text(cullInstances),
-    deform: text(deform),
     visTerrain: text(visTerrain),
     visOpaque: text(visOpaque),
     visDither: text(visDither),

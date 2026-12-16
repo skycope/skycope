@@ -1,6 +1,6 @@
 // Resets all per-frame GPU indirect draw arguments, compute indirect dispatch
 // counters, and culling statistics on the GPU (zero CPU clears per frame).
-import { FrameUniforms, DrawIndirectArgs, DrawSlotMeta, DeformState } from "./common.wgsl";
+import { FrameUniforms, DrawIndirectArgs, DrawSlotMeta } from "./common.wgsl";
 
 @group(0) @binding(0) var<uniform> frame: FrameUniforms;
 @group(0) @binding(1) var<storage, read> drawMeta: array<DrawSlotMeta>;
@@ -8,7 +8,6 @@ import { FrameUniforms, DrawIndirectArgs, DrawSlotMeta, DeformState } from "./co
 @group(0) @binding(3) var<storage, read_write> chunkDispatch: array<atomic<u32>, 3>;
 @group(0) @binding(4) var<storage, read_write> shadeDispatch: array<atomic<u32>, 15>; // 5 materials x 3
 @group(0) @binding(5) var<storage, read_write> stats: array<atomic<u32>, 24>;
-@group(0) @binding(6) var<storage, read_write> deform: DeformState;
 
 @compute @workgroup_size(64)
 fn cs_reset(@builtin(global_invocation_id) gid: vec3u) {
@@ -23,11 +22,6 @@ fn cs_reset(@builtin(global_invocation_id) gid: vec3u) {
     drawIndirect[idx].firstInstance = 0u;
   }
   if (idx == 0u) {
-    atomicStore(&deform.dispatchX, 0u);
-    deform.dispatchY = 1u;
-    deform.dispatchZ = 1u;
-    atomicStore(&deform.vertCursor, 0u);
-    atomicStore(&deform.rowCursor, 0u);
     atomicStore(&chunkDispatch[0], 0u);
     atomicStore(&chunkDispatch[1], 1u);
     atomicStore(&chunkDispatch[2], 1u);

@@ -2,7 +2,7 @@
 // All inputs for full ROCK_COLOUR_GLSL (3D noise volume, world pos, anchorY,
 // groundField contact/albedo, dPdx/dPdy, wetness) are already bound & decoded.
 import {
-  FrameUniforms, SceneTables, CachedVertex, CacheRow, DeformState, CACHE_NONE, geo_vertex_count, MeshVertex, GeoInfo, SetInfo, SetLevel,
+  FrameUniforms, SceneTables, MeshVertex, GeoInfo, SetInfo, SetLevel,
   InstanceData, VisibleInstance, MAT_ROCK,
   SHADE_SUN, SHADE_SKY_SH, oct_decode, unpack_quat, quat_rotate
 } from "./common.wgsl";
@@ -132,6 +132,7 @@ fn cs_shade_rock(
   }
 
   color = apply_fog(color, dist, -vWorld, frame);
+
   let mot = compute_motion(frame, posCoast, posCoast);
 
   textureStore(hdrDst, vec2i(px), vec4f(max(color, vec3f(0.0)), dist));

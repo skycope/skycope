@@ -121,6 +121,7 @@ fn cs_shade_terrain(
   }
 
   color = apply_fog(color, dist, -vWorld, frame);
+
   let mot = compute_motion(frame, posCoast, posCoast);
 
   textureStore(hdrDst, vec2i(px), vec4f(max(color, vec3f(0.0)), dist));

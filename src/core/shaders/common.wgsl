@@ -188,55 +188,10 @@ export struct InstanceData {
   flags: u32,
 }
 
-// 12 bytes
+// 8 bytes
 export struct VisibleInstance {
   instAndLevel: u32, // 0..23: instanceId, 24..31: levelIdx
   fadePacked: u32,   // pack2x16unorm(vec2f(lodIn * lensFade, lodOut))
-  cacheBase: u32,    // first entry of this row's deformed vertices, or CACHE_NONE
-}
-
-// Rows the deform cache does not hold (rocks, overflow) are deformed where
-// they are used, as before.
-export const CACHE_NONE: u32 = 0xFFFFFFFFu;
-
-// One deformed vertex of a visible row: this frame's coast position and leaf
-// flip, and last frame's position for motion vectors. Written once per frame
-// by deform.wgsl, read by the visibility pass and the shading passes.
-export struct CachedVertex {
-  curr: vec4f, // xyz: coast position now, w: gust underside flip
-  prev: vec4f, // xyz: coast position last frame
-}
-
-// The deform pass walks this list: one entry per visible cached row.
-export struct CacheRow {
-  visSlot: u32,
-  cacheBase: u32,
-}
-
-// x: dispatch workgroups (rows / 64), y, z: 1, w: unused; then the vertex and
-// row cursors the cull pass reserves from.
-export struct DeformState {
-  dispatchX: atomic<u32>,
-  dispatchY: u32,
-  dispatchZ: u32,
-  pad: u32,
-  vertCursor: atomic<u32>,
-  rowCursor: atomic<u32>,
-  vertCapacity: u32,
-  rowCapacity: u32,
-}
-
-// The same words read without atomics (the deform pass binds them read-only,
-// alongside their use as its indirect dispatch arguments).
-export struct DeformCounts {
-  dispatchX: u32,
-  dispatchY: u32,
-  dispatchZ: u32,
-  pad: u32,
-  vertCursor: u32,
-  rowCursor: u32,
-  vertCapacity: u32,
-  rowCapacity: u32,
 }
 
 // Small static tables, read everywhere, kept in one uniform buffer so each
@@ -308,9 +263,6 @@ export const STAT_TERRAIN_TRIS_VIS: u32 = 15u;
 export const STAT_ROCK_INST_VIS: u32 = 16u;
 export const STAT_ROCK_TRIS_VIS: u32 = 17u;
 export const STAT_CHUNK_HIZ_CULLED_INST: u32 = 18u;
-export const STAT_CACHE_VERTS: u32 = 19u;
-export const STAT_CACHE_ROWS: u32 = 20u;
-export const STAT_CACHE_OVERFLOW_ROWS: u32 = 21u;
 
 export fn oct_decode(packed: u32) -> vec3f {
   let f = unpack2x16snorm(packed);
@@ -495,6 +447,29 @@ export fn lod_bayer(fragCoord: vec2f) -> f32 {
 //   bit 31 == 1                          : Terrain (bits 0..30 = global terrain triId)
 //   bit 31 == 0, bit 30 == 1             : High-tri / rock (bits 0..11 = triId, bits 12..29 = visSlot)
 //   bit 31 == 0, bit 30 == 0, vis != 0   : Plant (bits 0..8 = triId, bits 9..29 = visSlot + 1)
+// The visibility pass writes the triangle's id and, beside it, the pixel's
+// perspective-correct barycentrics (b0, b1 as unorm16; b2 = 1 - b0 - b1),
+// interpolated by the rasteriser from per-corner weights. Draws are
+// non-indexed, so a vertex knows its corner from its index.
+export struct VisTargets {
+  @location(0) visId: u32,
+  @location(1) bary: u32,
+}
+
+export fn corner_weights(vertIdx: u32) -> vec2f {
+  let c = vertIdx % 3u;
+  return vec2f(select(0.0, 1.0, c == 0u), select(0.0, 1.0, c == 1u));
+}
+
+export fn vis_targets(visId: u32, corner: vec2f) -> VisTargets {
+  return VisTargets(visId, pack2x16unorm(corner));
+}
+
+export fn unpack_bary(packed: u32) -> vec3f {
+  let b = unpack2x16unorm(packed);
+  return vec3f(b.x, b.y, max(1.0 - b.x - b.y, 0.0));
+}
+
 export fn encode_vis_terrain(triId: u32) -> u32 {
   return 0x80000000u | (triId & 0x7FFFFFFFu);
 }

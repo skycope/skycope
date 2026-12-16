@@ -164,6 +164,18 @@ export fn compute_motion(frame: FrameUniforms, posCurr: vec3f, posPrev: vec3f) -
   return vec4f(uvPrev - uvCurr, ndcPrev.z - ndcCurr.z, length(posCurr - posPrev));
 }
 
+// Coast position of the surface seen at pixel px, from its depth. The depth
+// was drawn with this frame's jittered projection, so the jitter comes off
+// before the unjittered inverse is applied.
+export fn position_from_depth(frame: FrameUniforms, px: vec2u, depth: f32) -> vec3f {
+  let ndc = vec2f(
+    (f32(px.x) + 0.5) * frame.viewport.z * 2.0 - 1.0,
+    1.0 - (f32(px.y) + 0.5) * frame.viewport.w * 2.0,
+  ) - frame.jitter.xy;
+  let h = frame.invViewProjUnjittered * vec4f(ndc, depth, 1.0);
+  return h.xyz / h.w;
+}
+
 // Transform coast-space vector to Three.js world space (mirrors Z).
 export fn coast_to_world_dir(v: vec3f) -> vec3f {
   return vec3f(v.x, v.y, -v.z);
