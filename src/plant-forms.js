@@ -246,9 +246,16 @@ export function frondGeometry(pairs = 16, detail = 2) {
     }
     previous = pair;
   }
+  // On the drawn ribbon (straight between its rows), not on the ideal curve
+  // it approximates: pinnae sprang from the curve, up to a centimetre off
+  // the ribbon.
+  const drawn = (t) => {
+    const k = Math.min(rows - 1, Math.floor(t * rows));
+    return rachis(k / rows).lerp(rachis((k + 1) / rows), t * rows - k);
+  };
   for (let i = 0; i < pairs; i++) {
     const t = 0.1 + 0.88 * (i + 0.5) / pairs;
-    const base = rachis(t);
+    const base = drawn(t);
     const along = tangent(t);
     const length = 0.3 * Math.sin(Math.PI * Math.pow(t, 0.72)) * (0.9 + random() * 0.2);
     const young = Math.max(0, (t - 0.72) / 0.28);
@@ -287,9 +294,10 @@ export function frondGeometry(pairs = 16, detail = 2) {
         m.tri(b, l, r);
         m.tri(l, tip, r);
       } else {
+        // (Its foot on the rachis: it started a tenth of its length off it.)
         const w = 0.2 * length;
-        const l = m.vertex(point(0.1, -w), colour(0.1), phase, 0);
-        const r = m.vertex(point(0.1, w), colour(0.1), phase, 0);
+        const l = m.vertex(point(0, -w * 0.5), colour(0.1), phase, 0);
+        const r = m.vertex(point(0, w * 0.5), colour(0.1), phase, 0);
         const tip = m.vertex(point(1, 0), colour(1), phase, hinge(1));
         m.tri(l, tip, r);
       }
@@ -324,6 +332,12 @@ export function succulentGeometry(detail = 1) {
     ]);
   }
   const tip = m.vertex(new THREE.Vector3(0, 1, -0.32), [1.15, 0.7, 0.55]);
+  // The base, closed where the leaf leaves the crown (its origin is on the
+  // drawn form; the open section hung 15 mm from it). Its own vertices, so
+  // the leaf's shading keeps its normals.
+  const pale = [0.8, 0.8, 0.7];
+  const [bl, , br, bk] = ring[0].map((i) => new THREE.Vector3().fromArray(m.positions, i * 3));
+  m.tri(m.vertex(bl, pale), m.vertex(bk, pale), m.vertex(br, pale));
   for (let i = 0; i < ring.length - 1; i++) {
     const [L, U, R, K] = ring[i];
     const [L1, U1, R1, K1] = ring[i + 1];
@@ -515,11 +529,18 @@ export function pincushionGeometry(styles = 36, detail = 1) {
   for (let i = 0; i < dome.index.count; i += 3)
     m.tri(offset[dome.index.getX(i)], offset[dome.index.getX(i + 1)], offset[dome.index.getX(i + 2)]);
   dome.dispose();
+  // The receptacle: one triangle across the dome's foot, round the origin
+  // where the head sits on its stem (the dome was open underneath).
+  const segments = detail ? 8 : 5;
+  const foot = (k) => { const a = (k / segments) * Math.PI * 2; return m.vertex(new THREE.Vector3(Math.cos(a) * 0.28, 0, -Math.sin(a) * 0.28), [0.5, 0.42, 0.3]); };
+  m.tri(foot(0), foot(detail ? 5 : 3), foot(detail ? 3 : 2));
   for (let s = 0; s < styles; s++) {
     const azimuth = s * GOLDEN_ANGLE;
     const polar = Math.acos(1 - (s + 0.5) / styles * 1.15);
     const out = new THREE.Vector3(Math.sin(polar) * Math.cos(azimuth), Math.cos(polar), Math.sin(polar) * Math.sin(azimuth));
-    const base = out.clone().multiplyScalar(0.26);
+    // On the dome (squashed as it is), a little inside it: rooted in the head.
+    const base = out.clone().multiplyScalar(detail ? 0.26 : 0.17).multiply(new THREE.Vector3(1, 0.8, 1));
+    base.y = Math.max(base.y, 0.01);
     const length = 0.75 + random() * 0.2;
     // Styles curve upward and inward, like the fingers of a cupped hand.
     const tip = base.clone().addScaledVector(out, length * 0.8).add(new THREE.Vector3(-out.x * 0.25, 0.35, -out.z * 0.25).multiplyScalar(length));
@@ -582,21 +603,39 @@ export function proteaGeometry(detail = 1) {
   for (let i = 0; i < dome.index.count; i += 3)
     m.tri(offset[dome.index.getX(i)], offset[dome.index.getX(i + 1)], offset[dome.index.getX(i + 2)]);
   dome.dispose();
+  // The receptacle: a shallow cone from the origin, where the head sits on
+  // its stem, to the dome's foot (the head was open underneath).
+  const stem = m.vertex(new THREE.Vector3(0, 0, 0), [0.6, 0.55, 0.45]);
+  const rim = [0, 1, 2].map((k) => { const a = (k / 3) * Math.PI * 2; return m.vertex(new THREE.Vector3(Math.cos(a) * 0.34, 0.04, Math.sin(a) * 0.34), [0.8, 0.7, 0.65]); });
+  for (let k = 0; k < (detail ? 3 : 1); k++) m.tri(stem, rim[(k + 1) % 3], rim[k]);
   return m.finish();
 }
 
 // A daisy: a ring of slender ray petals, slightly cupped, around a raised
-// dark disc.
+// dark disc, on a green receptacle that narrows to the stalk's tip at the
+// origin (where the instance sits). Each petal springs from the disc's
+// rim (they hung 2 mm below it, and nothing joined the head to its stalk).
+// Twelve petals: 45 triangles (were 48); six (squared-off rays, one face
+// of the cup): 19 (were 24).
 export function daisyGeometry(petals = 12) {
   const m = mesher();
   const disc = [0.26, 0.17, 0.07];
+  const rim = (i) => {
+    const a = (i / petals) * Math.PI * 2;
+    return new THREE.Vector3(Math.cos(a) * 0.22, 0.14, Math.sin(a) * 0.22);
+  };
   const centre = m.vertex(new THREE.Vector3(0, 0.24, 0), disc);
   const ring = [];
-  for (let i = 0; i < petals; i++) {
-    const a = (i / petals) * Math.PI * 2;
-    ring.push(m.vertex(new THREE.Vector3(Math.cos(a) * 0.22, 0.14, Math.sin(a) * 0.22), disc));
-  }
-  for (let i = 0; i < petals; i++) m.tri(centre, ring[(i + 1) % petals], ring[i]);
+  for (let i = 0; i < petals; i++) ring.push(m.vertex(rim(i), disc));
+  // (Six facets carry the disc's cone; the petals hide its rim.)
+  const near = petals > 8;
+  const facet = near ? 2 : 1;
+  for (let i = 0; i < petals; i += facet) m.tri(centre, ring[(i + facet) % petals], ring[i]);
+  // The receptacle: a green cup from the stalk's tip to the rim (far off,
+  // one face of it).
+  const green = [0.42, 0.5, 0.3], stalkTip = m.vertex(new THREE.Vector3(0, 0, 0), [0.36, 0.42, 0.26]);
+  const cup = [0, 1, 2].map((k) => m.vertex(rim(Math.round((k * petals) / 3)), green));
+  for (let k = 0; k < (near ? 3 : 1); k++) m.tri(stalkTip, cup[k], cup[(k + 1) % 3]);
   for (let i = 0; i < petals; i++) {
     const a = ((i + 0.5) / petals) * Math.PI * 2;
     const c = Math.cos(a);
@@ -605,8 +644,17 @@ export function daisyGeometry(petals = 12) {
     const w = 0.12 * Math.min(2, 12 / petals);
     const phase = i / petals;
     const base = [0.75, 0.72, 0.6];
-    const p0 = m.vertex(new THREE.Vector3(c * 0.18 - s * w * 0.6, 0.12, s * 0.18 + c * w * 0.6), base, phase, 0);
-    const p1 = m.vertex(new THREE.Vector3(c * 0.18 + s * w * 0.6, 0.12, s * 0.18 - c * w * 0.6), base, phase, 0);
+    const p0 = m.vertex(rim(i + 1), base, phase, 0);
+    const p1 = m.vertex(rim(i), base, phase, 0);
+    if (!near) {
+      // Far off, a squared-off ray (as ray florets are, toothed at the
+      // tip) reaching most of the way: two triangles.
+      const q2 = m.vertex(new THREE.Vector3(c * 0.9 - s * w * 1.1, 0.14, s * 0.9 + c * w * 1.1), [0.98, 0.98, 0.98], phase, 0.9);
+      const q3 = m.vertex(new THREE.Vector3(c * 0.9 + s * w * 1.1, 0.14, s * 0.9 - c * w * 1.1), [0.98, 0.98, 0.98], phase, 0.9);
+      m.tri(p0, q2, p1);
+      m.tri(p1, q2, q3);
+      continue;
+    }
     const p2 = m.vertex(new THREE.Vector3(c * 0.72 - s * w * 1.3, 0.17, s * 0.72 + c * w * 1.3), [1, 1, 1], phase, 0.6);
     const p3 = m.vertex(new THREE.Vector3(c * 0.72 + s * w * 1.3, 0.17, s * 0.72 - c * w * 1.3), [1, 1, 1], phase, 0.6);
     const p4 = m.vertex(new THREE.Vector3(c * 1.0, 0.1, s * 1.0), [0.95, 0.95, 0.95], phase, 1);
@@ -828,23 +876,33 @@ export function leafGeometry(detail = 2) {
 
 // ---- Flower heads. Unit size, facing +y; instances scale, orient and tint.
 
-// An aloe candle: a raceme of drooping tubular florets spiralling up a
-// drawn rachis (a three-sided taper from the stalk's tip, where the
-// instance sits, to a point above the last bud). Each floret is a slim
+// An aloe candle on its peduncle. The stalk rises SPIKE_STALK units from
+// its foot, where it stands on the rosette's crown, to the raceme, which
+// goes on up as a drawn rachis (one three-sided taper, the stalk's, to a
+// point above the last bud) with drooping tubular florets spiralling round
+// it. Stalk and candle are one form, so the candle is never drawn without
+// its stalk (a peduncle in the wood set went at 16 m, the candle at 200 m).
+// The origin is the stalk's middle (the foot is at -SPIKE_STALK / 2), so
+// the form's bound is no larger than it must be. Each floret is a slim
 // three-sided tube from its pedicel on the rachis's axis out and down to an
-// open mouth, so it reads round from every side (the old ones were flat
-// kites round no stem). Open flowers below are paler and yellower, with a
-// pale lip; tight buds at the tip are deep red and stand closer. Vertex
-// colour carries that gradient; the instance tints it. 30 florets and the
-// rachis: 94 triangles (the old 44 kites were 88). Far off (9) the rachis
-// is one sliver: 28.
+// open mouth, so it reads round from every side. Open flowers below are
+// paler and yellower, with a pale lip; tight buds at the tip are deep red
+// and stand closer. Vertex colour carries that gradient; the instance
+// tints it. 30 florets, stalk and rachis: 100 triangles (the old 44 kites
+// round no stem were 88). Far off (9) stalk and rachis are one sliver: 28.
+export const SPIKE_STALK = 6.6;
 export function spikeGeometry(florets = 30) {
   const m = mesher();
-  const top = new THREE.Vector3(0, 1.58, 0);
-  const rachis = [0.55, 0.42, 0.3];
+  const low = -SPIKE_STALK / 2;
+  const foot = new THREE.Vector3(0, low, 0);
+  const start = new THREE.Vector3(0, low + SPIKE_STALK, 0);
+  const top = new THREE.Vector3(0, low + SPIKE_STALK + 1.58, 0);
+  const stalk = [0.42, 0.46, 0.3], rachis = [0.55, 0.42, 0.3];
   const near = florets > 12;
-  if (near) tube(m, new THREE.Vector3(0, 0, 0), top, 0.035, 0, rachis, rachis, { cap: true });
-  else m.tri(m.vertex(new THREE.Vector3(-0.03, 0, 0), rachis), m.vertex(top, rachis), m.vertex(new THREE.Vector3(0.03, 0, 0), rachis));
+  if (near) {
+    tube(m, foot, start, 0.08, 0.035, stalk, rachis, { cap: true });
+    tube(m, start, top, 0.035, 0, rachis, rachis);
+  } else m.tri(m.vertex(new THREE.Vector3(-0.07, low, 0), stalk), m.vertex(top, rachis), m.vertex(new THREE.Vector3(0.07, low, 0), stalk));
   // Fewer far florets, each a little fuller, cover the same candle.
   const fuller = near ? 1 : 1.35;
   const axis = new THREE.Vector3();
@@ -858,7 +916,7 @@ export function spikeGeometry(florets = 30) {
     const reach = (0.1 + open * 0.12) * fuller;
     const droop = (0.05 + open * 0.3) * fuller;
     // The pedicel leaves the rachis on its axis (inside the drawn stem).
-    const base = new THREE.Vector3(0, 0.04 + t * 1.46, 0);
+    const base = new THREE.Vector3(0, low + SPIKE_STALK + 0.04 + t * 1.46, 0);
     const mouth = base.clone().addScaledVector(out, reach).add(new THREE.Vector3(0, -droop, 0));
     axis.subVectors(mouth, base).normalize();
     u.crossVectors(axis, out).normalize();

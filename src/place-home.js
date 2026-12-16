@@ -3,7 +3,7 @@ import { groundHeight, shoreDistance, islandPoint, ISLAND, HOME_START, HOME_THET
 import { cylinder } from "./blockers.js";
 import { part, merge, sweep, srgb, staticMesh, prop } from "./place-kit.js";
 import { haloMesh, hurricaneLantern } from "./place-shore.js";
-import { lampCatch } from "./waking.js";
+import { lampCatch, flameFlicker } from "./waking.js";
 
 // The home lantern (story-and-wow.md shot 1): a storm lantern hung from a
 // driftwood post on the home beach, cold until the fallen star and the cat
@@ -17,7 +17,11 @@ import { lampCatch } from "./waking.js";
 
 export { HOME_START };
 // How far from the start it stands, and how high the lamp hangs.
-export const HOME_LANTERN = { distance: 8, post: 1.15, lamp: 0.82, colour: [1.0, 0.6, 0.24], reach: 2.6, power: 0.6 };
+// Its light on the land (land-magic.js slot 3): `core` the flame's soft
+// radius, so the light falls off as a lamp's does, bright on the sand under
+// it and the cat beside it, a tenth of that three metres out; `reach` only
+// windows it out (2.6 to 10 m).
+export const HOME_LANTERN = { distance: 8, post: 1.15, lamp: 0.82, colour: [1.0, 0.55, 0.2], reach: 2.6, core: 0.4, power: 3.0 };
 
 const DRIFTWOOD = srgb("#80786c");
 const TIN = srgb("#26241f");
@@ -117,7 +121,7 @@ export function buildHomeLantern(site, { light = false } = {}) {
     // wick catches), or Infinity; night 0…1.
     update({ time = 0, lit = 0, since = Infinity, night = 0 }) {
       const caught = lit > 0 ? lampCatch(since) * Math.min(1, lit * 1.4) : 0;
-      const flicker = 1 + 0.05 * Math.sin(time * 13.1) + 0.03 * Math.sin(time * 29.7);
+      const flicker = flameFlicker(time); // (the pool on the sand breathes with it, land-magic.js)
       globeMaterial.emissiveIntensity = caught * flicker * (0.55 + 1.6 * night);
       halos.update(time, caught * smooth(0.05, 0.5, night));
       return caught;

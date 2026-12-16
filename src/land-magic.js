@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { PRINT_MAGIC } from "./cat-ground.js";
-import { WAKE_LIGHT, wakingAt, frontArrival, waveAt, WAVE_ZERO, practicalLevel, lampCatch, lampSpin } from "./waking.js";
+import { WAKE_LIGHT, wakingAt, frontArrival, waveAt, WAVE_ZERO, practicalLevel, lampCatch, lampSpin, flameFlicker } from "./waking.js";
 import { CAT_SCALE } from "./cat-rig.js";
 
 // The island's gifts as light on the land. magic.js records which gifts are
@@ -36,6 +36,7 @@ uniform float magicOn;
 uniform float landNightFill; // land-look: night (0–1), for the canopy fill
 uniform vec4 magicGlow[ 4 ];
 uniform vec3 magicGlowColour[ 4 ];
+uniform vec4 magicGlowCore; // each glow's soft core (m): its own radius, or a lamp's flame
 uniform vec4 magicLamp;
 uniform vec4 magicBeam;
 uniform vec4 magicSheen;
@@ -104,9 +105,12 @@ if ( magicOn > 0.0 ) {
   for ( int i = 0; i < 4; i++ ) {
     vec3 d = magicGlow[ i ].xyz - mWorld;
     float r = magicGlow[ i ].w;
+    float c2 = magicGlowCore[ i ] * magicGlowCore[ i ];
     float d2 = dot( d, d ) + 1e-4;
-    // Inverse square with a soft core, windowed out by three radii.
-    float fall = r * r / ( d2 + r * r ) * ( 1.0 - smoothstep( r * 1.0, r * 4.0, sqrt( d2 ) ) );
+    // Inverse square with a soft core, windowed out by three radii. (A
+    // lamp's core is its flame, far smaller than its reach: a pool bright
+    // under it and falling away, not an even wash out to the window.)
+    float fall = c2 / ( d2 + c2 ) * ( 1.0 - smoothstep( r * 1.0, r * 4.0, sqrt( d2 ) ) );
     // Wrapped: leaves and grass are thin, light gets round them.
     float wrap = clamp( dot( mN, d ) * inversesqrt( d2 ) * 0.6 + 0.4, 0.0, 1.0 );
     mLight += magicGlowColour[ i ] * ( fall * wrap );
@@ -295,6 +299,7 @@ export function magicUniforms() {
     landNightFill: { value: 0 },
     magicGlow: { value: Array.from({ length: 4 }, () => new THREE.Vector4(0, -1000, 0, 1)) },
     magicGlowColour: { value: Array.from({ length: 4 }, () => new THREE.Color(0, 0, 0)) },
+    magicGlowCore: { value: new THREE.Vector4(1, 1, 1, 1) },
     magicLamp: { value: new THREE.Vector4(0, 0, 0, 0) },
     magicBeam: { value: new THREE.Vector4(1, 0, 70, 0) },
     magicSheen: { value: new THREE.Vector4(0, 0, 0, 0) },
@@ -415,12 +420,14 @@ export function createLandMagic({ shared, lamps = [], practicals = [], beacon = 
       // 0: the fireflies round the cat (fireflies.js gives centre and light).
       if (flies && flies.light > 0) {
         glows[0].set(flies.centre[0], flies.centre[1], -flies.centre[2], flies.radius);
+        u.magicGlowCore.value.x = flies.radius;
         colours[0].setRGB(0.95, 0.88, 0.45).multiplyScalar(flies.light);
         on = 1;
       } else colours[0].setRGB(0, 0, 0);
       // 1: the milkwood's crown, home of the fireflies.
       if (flies && flies.homeLight > 0) {
         glows[1].set(flies.home[0], flies.home[1], -flies.home[2], flies.homeRadius);
+        u.magicGlowCore.value.y = flies.homeRadius;
         colours[1].setRGB(0.95, 0.86, 0.42).multiplyScalar(flies.homeLight);
         on = 1;
       } else colours[1].setRGB(0, 0, 0);
@@ -428,6 +435,7 @@ export function createLandMagic({ shared, lamps = [], practicals = [], beacon = 
       const wisp = magic?.wisp;
       if (wisp?.visible && wisp.glow > 0) {
         glows[2].set(wisp.position[0], wisp.position[1], -wisp.position[2], 1.5);
+        u.magicGlowCore.value.z = 1.5;
         const k = wisp.glow * (0.04 + 0.2 * night);
         colours[2].setRGB(wisp.colour[0] * k, wisp.colour[1] * k, wisp.colour[2] * k);
         on = 1;
@@ -474,8 +482,11 @@ export function createLandMagic({ shared, lamps = [], practicals = [], beacon = 
       if (best === slot.light) slot.k = bestK;
       const shown = slot.light;
       if (shown && slot.fade > 0) {
-        const k = (slot.k ?? 0) * slot.fade;
+        // A flame (a practical with a `core`) breathes (waking.js).
+        const flicker = shown.core ? flameFlicker(time, reduced) : 1;
+        const k = (slot.k ?? 0) * slot.fade * flicker;
         glows[3].set(shown.x, shown.y, -shown.z, shown.reach ?? 3.5);
+        u.magicGlowCore.value.w = shown.core ?? shown.reach ?? 3.5;
         colours[3].setRGB(shown.colour[0] * k, shown.colour[1] * k, shown.colour[2] * k);
         on = 1;
       } else colours[3].setRGB(0, 0, 0);

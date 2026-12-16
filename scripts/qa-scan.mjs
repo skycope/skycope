@@ -66,6 +66,7 @@ for (const [n, seed] of seeds.entries()) {
   if (want('scale')) take('scale', seed, census.scaleTable(world, seen));
   if (want('wisp')) for (const hz of hzList) take('wisp', seed, await motion.wispCensus(world, { hz }));
   if (want('camera')) for (const hz of hzList) { take('camera', seed, motion.cameraCensus(world, { hz })); lap(`camera ${hz} Hz`); }
+  if (want('calm')) { const calm = await import('../tests/qa-camera.js'); take('calm', seed, calm.calmFindings(world, { hz: 60 })); lap('calm 60 Hz'); }
   if (want('fuzz')) { take('fuzz', seed, motion.solidityFuzz(world)); lap('fuzz'); }
   if (want('matrix')) { take('matrix', seed, motion.interactionMatrix(world)); lap('matrix'); }
 }

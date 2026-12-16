@@ -1,0 +1,392 @@
+[
+ {
+  "seed": 1847,
+  "trace": "run-up",
+  "seconds": 9,
+  "worstShortening": 0,
+  "worstLift": 1.5,
+  "events": 0,
+  "eventSeconds": 0,
+  "hiddenSeconds": 0,
+  "list": []
+ },
+ {
+  "seed": 1847,
+  "trace": "run-down",
+  "seconds": 9,
+  "worstShortening": 8,
+  "worstLift": 30.9,
+  "events": 1,
+  "eventSeconds": 4.8,
+  "hiddenSeconds": 0,
+  "list": [
+   {
+    "from": 4.2,
+    "to": 9,
+    "shortening": -15,
+    "lift": 30.8,
+    "hidden": 0,
+    "t": 6.75,
+    "kind": "ground",
+    "clearance": -1.16,
+    "fromCat": 2.6,
+    "fromLens": 0,
+    "arm": 1,
+    "tilt": 0,
+    "slope": 23.1
+   }
+  ]
+ },
+ {
+  "seed": 1847,
+  "trace": "run-contour",
+  "seconds": 9,
+  "worstShortening": 0,
+  "worstLift": 2.1,
+  "events": 0,
+  "eventSeconds": 0,
+  "hiddenSeconds": 0,
+  "list": []
+ },
+ {
+  "seed": 1847,
+  "trace": "run-from-standing",
+  "seconds": 10,
+  "worstShortening": 0,
+  "worstLift": 2.3,
+  "events": 0,
+  "eventSeconds": 0,
+  "hiddenSeconds": 0,
+  "list": []
+ },
+ {
+  "seed": 1847,
+  "trace": "run-trunks",
+  "seconds": 9,
+  "worstShortening": 0,
+  "worstLift": 0.1,
+  "events": 0,
+  "eventSeconds": 0,
+  "hiddenSeconds": 0,
+  "list": []
+ },
+ {
+  "seed": 1847,
+  "trace": "run-boulder",
+  "seconds": 9,
+  "worstShortening": 0,
+  "worstLift": 15.3,
+  "events": 1,
+  "eventSeconds": 3.1,
+  "hiddenSeconds": 0,
+  "list": [
+   {
+    "from": 1.57,
+    "to": 4.7,
+    "shortening": 0,
+    "lift": 15.3,
+    "hidden": 0,
+    "t": 2.82,
+    "kind": "rock or tile",
+    "clearance": 0.22,
+    "fromCat": 2.6,
+    "fromLens": 0,
+    "arm": 1,
+    "tilt": 0,
+    "slope": 15.3
+   }
+  ]
+ },
+ {
+  "seed": 1847,
+  "trace": "run-beach-rocks",
+  "seconds": 10,
+  "worstShortening": 0,
+  "worstLift": 9.8,
+  "events": 2,
+  "eventSeconds": 1.9,
+  "hiddenSeconds": 0,
+  "list": [
+   {
+    "from": 0,
+    "to": 1.78,
+    "shortening": 0,
+    "lift": 9.8,
+    "hidden": 0,
+    "t": 0,
+    "kind": "rock or tile",
+    "clearance": -0.05,
+    "fromCat": 2.6,
+    "fromLens": 0,
+    "arm": 1,
+    "tilt": 0,
+    "slope": 9.8
+   },
+   {
+    "from": 2.88,
+    "to": 3.03,
+    "shortening": -7,
+    "lift": 9.4,
+    "hidden": 0,
+    "t": 2.93,
+    "kind": "rock or tile",
+    "clearance": -0.22,
+    "fromCat": 2.6,
+    "fromLens": 0,
+    "arm": 1,
+    "tilt": 0,
+    "slope": 0.8
+   }
+  ]
+ },
+ {
+  "seed": 42,
+  "trace": "run-up",
+  "seconds": 9,
+  "worstShortening": 0,
+  "worstLift": 1.1,
+  "events": 0,
+  "eventSeconds": 0,
+  "hiddenSeconds": 0,
+  "list": []
+ },
+ {
+  "seed": 42,
+  "trace": "run-down",
+  "seconds": 9,
+  "worstShortening": 0,
+  "worstLift": 35.1,
+  "events": 1,
+  "eventSeconds": 4.3,
+  "hiddenSeconds": 0,
+  "list": [
+   {
+    "from": 4.72,
+    "to": 9,
+    "shortening": -23,
+    "lift": 35,
+    "hidden": 0,
+    "t": 6.53,
+    "kind": "ground",
+    "clearance": -1.58,
+    "fromCat": 2.6,
+    "fromLens": 0,
+    "arm": 1,
+    "tilt": 0,
+    "slope": 24.5
+   }
+  ]
+ },
+ {
+  "seed": 42,
+  "trace": "run-contour",
+  "seconds": 9,
+  "worstShortening": 13,
+  "worstLift": 1.8,
+  "events": 1,
+  "eventSeconds": 0.1,
+  "hiddenSeconds": 0,
+  "list": [
+   {
+    "from": 0.88,
+    "to": 0.93,
+    "shortening": 13,
+    "lift": -1.2,
+    "hidden": 0,
+    "t": 0.88,
+    "kind": "trunk r0.19",
+    "clearance": -0.13,
+    "fromCat": 2.6,
+    "fromLens": 0,
+    "arm": 1,
+    "tilt": 0,
+    "slope": 0
+   }
+  ]
+ },
+ {
+  "seed": 42,
+  "trace": "run-from-standing",
+  "seconds": 10,
+  "worstShortening": 2,
+  "worstLift": 0.3,
+  "events": 0,
+  "eventSeconds": 0,
+  "hiddenSeconds": 0,
+  "list": []
+ },
+ {
+  "seed": 42,
+  "trace": "run-trunks",
+  "seconds": 9,
+  "worstShortening": 0,
+  "worstLift": 0,
+  "events": 0,
+  "eventSeconds": 0,
+  "hiddenSeconds": 0,
+  "list": []
+ },
+ {
+  "seed": 42,
+  "trace": "run-boulder",
+  "seconds": 9,
+  "worstShortening": 1,
+  "worstLift": 0.3,
+  "events": 0,
+  "eventSeconds": 0,
+  "hiddenSeconds": 0,
+  "list": []
+ },
+ {
+  "seed": 42,
+  "trace": "run-beach-rocks",
+  "seconds": 10,
+  "worstShortening": 0,
+  "worstLift": 0,
+  "events": 0,
+  "eventSeconds": 0,
+  "hiddenSeconds": 0,
+  "list": []
+ },
+ {
+  "seed": 1,
+  "trace": "run-up",
+  "seconds": 9,
+  "worstShortening": 0,
+  "worstLift": 0,
+  "events": 0,
+  "eventSeconds": 0,
+  "hiddenSeconds": 0,
+  "list": []
+ },
+ {
+  "seed": 1,
+  "trace": "run-down",
+  "seconds": 9,
+  "worstShortening": 0,
+  "worstLift": 35.4,
+  "events": 1,
+  "eventSeconds": 4,
+  "hiddenSeconds": 0,
+  "list": [
+   {
+    "from": 5.03,
+    "to": 9,
+    "shortening": -23,
+    "lift": 35.2,
+    "hidden": 0,
+    "t": 6.82,
+    "kind": "ground",
+    "clearance": -1.62,
+    "fromCat": 2.6,
+    "fromLens": 0,
+    "arm": 1,
+    "tilt": 0,
+    "slope": 24.6
+   }
+  ]
+ },
+ {
+  "seed": 1,
+  "trace": "run-contour",
+  "seconds": 9,
+  "worstShortening": 7,
+  "worstLift": 4,
+  "events": 1,
+  "eventSeconds": 0.6,
+  "hiddenSeconds": 0,
+  "list": [
+   {
+    "from": 5.38,
+    "to": 6,
+    "shortening": -1,
+    "lift": 4,
+    "hidden": 0,
+    "t": 5.7,
+    "kind": "ground",
+    "clearance": 0.36,
+    "fromCat": 2.6,
+    "fromLens": 0,
+    "arm": 0.99,
+    "tilt": 0,
+    "slope": 0
+   }
+  ]
+ },
+ {
+  "seed": 1,
+  "trace": "run-from-standing",
+  "seconds": 10,
+  "worstShortening": 0,
+  "worstLift": 23.6,
+  "events": 1,
+  "eventSeconds": 4.6,
+  "hiddenSeconds": 0,
+  "list": [
+   {
+    "from": 0,
+    "to": 4.6,
+    "shortening": 0,
+    "lift": 23.6,
+    "hidden": 0,
+    "t": 0,
+    "kind": "rock or tile",
+    "clearance": -0.1,
+    "fromCat": 0.65,
+    "fromLens": 1.95,
+    "arm": 1,
+    "tilt": 0,
+    "slope": 23.6
+   }
+  ]
+ },
+ {
+  "seed": 1,
+  "trace": "run-trunks",
+  "seconds": 9,
+  "worstShortening": 1,
+  "worstLift": 0.1,
+  "events": 0,
+  "eventSeconds": 0,
+  "hiddenSeconds": 0,
+  "list": []
+ },
+ {
+  "seed": 1,
+  "trace": "run-boulder",
+  "seconds": 9,
+  "worstShortening": 0,
+  "worstLift": 0,
+  "events": 0,
+  "eventSeconds": 0,
+  "hiddenSeconds": 0,
+  "list": []
+ },
+ {
+  "seed": 1,
+  "trace": "run-beach-rocks",
+  "seconds": 10,
+  "worstShortening": 0,
+  "worstLift": 11.8,
+  "events": 1,
+  "eventSeconds": 2.6,
+  "hiddenSeconds": 0,
+  "list": [
+   {
+    "from": 7.37,
+    "to": 9.93,
+    "shortening": -4,
+    "lift": 11.6,
+    "hidden": 0,
+    "t": 7.88,
+    "kind": "rock or tile",
+    "clearance": -0.12,
+    "fromCat": 2.6,
+    "fromLens": 0,
+    "arm": 1,
+    "tilt": 0,
+    "slope": 7.1
+   }
+  ]
+ }
+]

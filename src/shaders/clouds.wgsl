@@ -140,6 +140,22 @@ fn cloud_deck(ray: vec3f, sky: vec3f, radiance_in: vec3f, transmission_in: f32) 
     radiance += underside * deck;
     transmission *= 1.0 - deck;
   }
+  // (After the horizon's deck, on what it leaves: before it, both added
+  // light for the same gap and drew a white line along the horizon.)
+  // A closed deck (storm, heavy overcast) lets no direct sun through: the
+  // few percent the march leaves (it stops at 1.8%, and thin edges between
+  // its billows keep a little more) drew the sun's disc, 60x the sky, as a
+  // white ball through the storm. There, small residuals close to the deck's
+  // own underside; real gaps (a quarter of the sky or more) stay open,
+  // except under a storm's solid low deck (low and total cover both full),
+  // whose marched billows still leave noise holes that showed the disc.
+  let solid = smoothstep(0.9, 1.0, atmosphere.weather.x) * smoothstep(0.9, 1.0, atmosphere.weather.w);
+  let closed = max(smoothstep(0.8, 0.97, max(atmosphere.weather.x, atmosphere.weather.w)) * (1.0 - smoothstep(0.08, 0.3, transmission)), solid);
+  if (closed > 0.001) {
+    let shut = transmission * closed;
+    radiance += sky * shut;
+    transmission -= shut;
+  }
   return vec4f(radiance, transmission);
 }
 

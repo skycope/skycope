@@ -397,8 +397,13 @@ function instanced(geometry, material, list, cast) {
 }
 
 // A milkwood shoot: small, oval, leathery leaves in opposite pairs, each
-// pair turned a quarter from the last, folded on the midrib and curving
-// down at the tip. `detail` 0: two broad cards for distance.
+// pair turned a quarter from the last, on a drawn twiglet (a sliver from
+// the origin, set back in the bark, to a point past the last pair), so
+// every leaf springs from wood. Each leaf is two triangles folded on its
+// midrib (the side points sit below the base-tip line) and curving down at
+// the tip. Seven leaves and the twiglet: 15 triangles (the old fourteen
+// hung round no stem; 2,550 shoots keep the near crown under 40k).
+// `detail` 0: three broad cards on the same sliver, for distance (7).
 export function milkwoodShootGeometry(leaves = 8, detail = 1) {
   const positions = [];
   const colours = [];
@@ -406,6 +411,17 @@ export function milkwoodShootGeometry(leaves = 8, detail = 1) {
   const index = [];
   const random = seededRandom(31);
   const base = new THREE.Color();
+  const pairs = Math.ceil(leaves / 2);
+  const top = (pairs - 1) * 0.09 + 0.11;
+  const vertex = (x, y, z, c, phase, hinge) => {
+    positions.push(x, y, z);
+    colours.push(c[0], c[1], c[2]);
+    flutter.push(phase, hinge);
+    return positions.length / 3 - 1;
+  };
+  // The twiglet.
+  const bark = [0.62, 0.55, 0.42], young = [0.8, 0.85, 0.6];
+  index.push(vertex(-0.025, 0, 0, bark, 0, 0), vertex(0, top, 0, young, 0, 0.3), vertex(0.025, 0, 0, bark, 0, 0));
   for (let i = 0; i < leaves; i++) {
     const pair = Math.floor(i / 2);
     const side = i % 2 ? 1 : -1;
@@ -416,23 +432,21 @@ export function milkwoodShootGeometry(leaves = 8, detail = 1) {
     const tilt = 0.5 + random() * 0.4; // up from horizontal
     const dx = Math.cos(az), dz = Math.sin(az);
     const px = -dz, pz = dx;
-    const o = positions.length / 3;
+    // On the twiglet's axis: the petiole leaves the wood.
     const along = (t, lift) => [dx * length * t * Math.cos(tilt * (1 - t * 0.8)), y + length * t * Math.sin(tilt) * (1 - t * 0.7) + lift, dz * length * t * Math.cos(tilt * (1 - t * 0.8))];
+    const tone = 0.85 + random() * 0.3 + pair * 0.05;
+    base.setRGB(tone, tone * (1.02 + pair * 0.015), tone * 0.95);
+    const c = [base.r, base.g, base.b], rib = [base.r * 1.08, base.g * 1.1, base.b * 1.02];
+    const phase = i / leaves;
     const fold = width * 0.18;
     const [ax, ay, az2] = along(0, 0);
     const [mx, my, mz] = along(0.45, fold);
     const [tx, ty, tz] = along(1, -length * 0.08);
-    positions.push(ax, ay, az2, mx + px * width / 2, my - fold, mz + pz * width / 2, mx - px * width / 2, my - fold, mz - pz * width / 2, mx, my, mz, tx, ty, tz);
-    const tone = 0.85 + random() * 0.3 + pair * 0.05;
-    for (let k = 0; k < 5; k++) {
-      base.setRGB(tone, tone * (1.02 + pair * 0.015), tone * 0.95);
-      colours.push(base.r, base.g, base.b);
-    }
-    flutter.push(i / leaves, 0, i / leaves, 0.7, i / leaves, 0.7, i / leaves, 0.5, i / leaves, 1);
-    // Two triangles folded along the midrib (the side points sit below
-    // the base–tip line): the fold reads without a midrib vertex.
-    if (detail) index.push(o, o + 1, o + 4, o, o + 4, o + 2);
-    else index.push(o, o + 1, o + 4, o, o + 4, o + 2);
+    const o = vertex(ax, ay, az2, rib, phase, 0);
+    const l = vertex(mx + px * width / 2, my - fold, mz + pz * width / 2, c, phase, 0.7);
+    const r = vertex(mx - px * width / 2, my - fold, mz - pz * width / 2, c, phase, 0.7);
+    const t = vertex(tx, ty, tz, rib, phase, 1);
+    index.push(o, l, t, o, t, r);
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
