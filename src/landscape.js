@@ -30,6 +30,7 @@ import { easeBias } from "./quality.js";
 import { screenScale, followScale } from "./instance-lod.js"; // lod: detail by size on the real screen
 import { prewarmWork, runPrewarm } from "./prewarm.js"; // stability: sliced compile
 import { createSceneLayer } from "./scene-render.js"; // worlds: a scene in place of the island
+import { createTaau, taauOptions } from "./taau.js"; // taau: `?taau=1` temporal upscaling (prototype)
 
 // The mesh layer tonemaps with the WebGPU sky and sea's own curve, so land,
 // sea and sky share one exposure, one highlight shoulder and one grade:
@@ -285,6 +286,14 @@ export function createLandscape(canvas, seed, { light = false, worldFactory = nu
   const lodEase = { eased: 1, at: null };
   const drawingBuffer = new THREE.Vector2();
   const msaa = renderer && createMsaa(renderer);
+  // taau: off by default; nothing allocated unless `?taau=1`.
+  const taauOn = renderer && !worldFactory ? taauOptions() : null;
+  const taau = taauOn ? createTaau(renderer, taauOn) : null;
+  // The drawn height (what point sizes and pixel angles follow); the
+  // canvas height under TAAU is the output's, which LOD keeps following.
+  // (`taau.bypass`, `?perf` QA: today's path in the same tab.)
+  const taauLive = () => taau && !taau.bypass;
+  const drawnHeight = () => (taauLive() && taau.height) || (native?.height ?? renderer.domElement.height);
   // worlds: a scene drawn in place of the island (scene-render.js).
   const sceneLayer = renderer && createSceneLayer({ renderer, scene, land, camera, sun, cat, catParts, msaa, profiler, shadows, canvas, perf });
 
@@ -330,6 +339,7 @@ export function createLandscape(canvas, seed, { light = false, worldFactory = nu
     nightLand: perf ? NIGHT_LAND : null, // land-look: `?perf` tuning
     shadows: perf ? shadows : null, // shadow: `?perf` QA of the sliced refresh
     debug, // stability: `?perf` suspect switches
+    taau, // taau: null unless `?taau=1`
     // stability: true while a sliced sun-shadow refresh is part-drawn; the
     // vegetation must not repack its instances then (every slice has to see
     // the same plants, or the finished map has holes and stale shadows).
@@ -514,7 +524,7 @@ export function createLandscape(canvas, seed, { light = false, worldFactory = nu
       // lod: levels follow each instance's size in pixels on the land's own
       // render (instance-lod.js): a sharper render keeps detail farther out.
       // The screen is held unless it changes by more than 6% (followScale).
-      if (!midRefresh) lodEase.screen = followScale(lodEase.screen, screenScale(native?.height ?? renderer.domElement.height, camera.fov));
+      if (!midRefresh) lodEase.screen = followScale(lodEase.screen, screenScale(debug?.lodHeight ?? native?.height ?? renderer.domElement.height, camera.fov));
       if (debug?.lod !== false) forest.updateLod(camera.position, (lodEase.drawn ?? bias.drawn) * (lodEase.screen ?? 1));
       if (perf) watchLod();
       boat?.render({ time, night, camera }); // boat: before the cat (its lantern lights it)
@@ -530,7 +540,7 @@ export function createLandscape(canvas, seed, { light = false, worldFactory = nu
       sunView.copy(sunWorld).transformDirection(camera.matrixWorldInverse);
       forest.updateSun(sunView);
       // Pixels per metre at one metre: how big things are on screen.
-      const pixelScale = (native?.height ?? renderer.domElement.height) / (2 * Math.tan((camera.fov * Math.PI) / 360));
+      const pixelScale = drawnHeight() / (2 * Math.tan((camera.fov * Math.PI) / 360));
       flyPixels = pixelScale; // land-magic:
       // The ground under the cat (the land field's albedo there), lit by
       // the sky and, as far as the canopy field leaves it open, the sun.
@@ -581,7 +591,7 @@ export function createLandscape(canvas, seed, { light = false, worldFactory = nu
       const lw = landMagic.state.wave, wk = magic?.waking;
       const moteWave = lw && lw.presence > 0 && wk ? Object.assign(moteWaveRecord, { x: wk.x, y: wk.y, z: -wk.z, radius: lw.radius, tail: lw.tail, presence: lw.presence, tint: WAKE_LIGHT[wk.gift]?.tint ?? [1, 1, 1], light: 0.8 + 1.5 * night }) : null;
       motes.update(time, wind, camera.position, sunWorld, moteLight, pixelScale, moteWave);
-      wisp.update(time, night, (native?.height ?? renderer.domElement.height)); // wisp:
+      wisp.update(time, night, drawnHeight()); // wisp:
       if (native) {
         native.render({time, wind, rain, pose, wet:precipitation.surface.wetness, magic, shadows, night, moteWave, gifts, skyFlash});
         return;
@@ -599,12 +609,14 @@ export function createLandscape(canvas, seed, { light = false, worldFactory = nu
         // fresh depth buffer: each gets the whole depth precision. Both
         // into the multisampled buffer (msaa), resolved onto the canvas;
         // the lens is a full-screen pass with no edges to antialias.
-        renderer.setRenderTarget(msaa.target);
+        // taau: drawn small and jittered, then rebuilt at the canvas's size.
+        renderer.setRenderTarget(taauLive() ? taau.begin(camera, far) : msaa.target);
         renderer.render(archipelago.scene, far);
         renderer.autoClear = false;
         renderer.clearDepth();
         renderer.render(scene, camera);
-        msaa.resolve();
+        if (taauLive()) taau.end(camera, far);
+        else msaa.resolve();
         renderer.setRenderTarget(null);
         renderer.render(lens.scene, camera);
         renderer.autoClear = true;
@@ -647,20 +659,23 @@ export function createLandscape(canvas, seed, { light = false, worldFactory = nu
       if (native) { native.resize(w,h); return; }
       const size = renderer.getDrawingBufferSize(drawingBuffer);
       if (size.x !== w || size.y !== h) renderer.setSize(w, h, false);
-      msaa.set(w, h, quality?.msaa ?? (light ? 0 : 2));
-      archipelago.uniforms.pixelAngle.value = 1 / (0.9 * h);
+      if (taauLive()) taau.set(w, h, quality?.msaa ?? (light ? 0 : 2));
+      else msaa.set(w, h, quality?.msaa ?? (light ? 0 : 2));
+      archipelago.uniforms.pixelAngle.value = 1 / (0.9 * ((taauLive() && taau.height) || h));
     },
     // quality: this level's settings (quality.js baseSettings).
     setQuality(settings) {
       quality = settings;
       if (native) return;
       const size = renderer.getDrawingBufferSize(drawingBuffer);
-      msaa.set(size.x, size.y, settings.msaa);
+      if (taauLive()) taau.set(size.x, size.y, settings.msaa);
+      else msaa.set(size.x, size.y, settings.msaa);
     },
     dispose() {
       native?.dispose();
       profiler?.dispose();
       msaa?.dispose();
+      taau?.dispose();
       // The cat owns render targets (its shadow map, the coat bakes) and a
       // build worker the scene traversal below cannot reach.
       cat.dispose();

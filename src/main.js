@@ -74,6 +74,7 @@ const BOAT_HALF = BOAT.length / 2;
 const review = reviewFixture(window.location.search);
 const arrival = currentArrival();
 const PERF = new URLSearchParams(window.location.search).has("perf");
+const TAAU_DISPLAY = new URLSearchParams(window.location.search).get("taauout") === "display";
 
 // You are a cat: WASD/arrows walk (relative to the camera), shift runs,
 // space jumps, M meows. Click or tap the ground to walk there; drag orbits
@@ -911,9 +912,12 @@ async function startAtmosphere() {
     state.inFrame = true;
     const cpuStarted = performance.now();
     // thread: a paused photo stops scene time (the camera keeps its own clock).
-    const realDt = Math.min(gpuClock.deltaTime, 0.05);
-    const dt = realDt * state.thread.timeScale;
-    const weatherDt = (state.weatherFrame ? Math.max(0, Math.min(2, (cpuStarted - state.weatherFrame) / 1000)) : dt) * state.thread.timeScale;
+    // `?perf`: skycope.frozen holds scene time and the camera's own clock
+    // still (frames keep drawing).
+    const realDt = PERF && state.frozen ? 0 : Math.min(gpuClock.deltaTime, 0.05);
+    const timeScale = PERF && state.frozen ? 0 : state.thread.timeScale;
+    const dt = realDt * timeScale;
+    const weatherDt = (state.weatherFrame ? Math.max(0, Math.min(2, (cpuStarted - state.weatherFrame) / 1000)) : dt) * timeScale;
     state.weatherFrame = cpuStarted;
     // worlds: a dip through dark into or out of a scene; while a scene is in
     // and keeps no WebGPU pass, its own frame (renderAway). On the island,
@@ -1523,6 +1527,13 @@ function currentSizes() {
   const share = PERF ? Number(new URLSearchParams(location.search).get("px")) : 0;
   if (share > 0 && share < 1 && state.reveal >= 1 && !state.photoPixels)
     for (const key of ["land", "sea"]) sizes[key] = sizes[key].map((n) => Math.max(1, Math.round(n * Math.sqrt(share))));
+  // `?perf&seapx=0.5`: the sea alone at that share (taau: what a sea
+  // reconstruction could save at most, beside the land's own).
+  const seaShare = PERF ? Number(new URLSearchParams(location.search).get("seapx")) : 0;
+  if (seaShare > 0 && seaShare < 1 && state.reveal >= 1 && !state.photoPixels) sizes.sea = sizes.sea.map((n) => Math.max(1, Math.round(n * Math.sqrt(seaShare))));
+  // taau: `&taauout=display`, the land's canvas at the display's full size
+  // (it draws a share of that and rebuilds the rest, src/taau.js).
+  if (TAAU_DISPLAY && state.reveal >= 1 && !state.photoPixels) sizes.land = [Math.round(window.innerWidth * (window.devicePixelRatio || 1)), Math.round(window.innerHeight * (window.devicePixelRatio || 1))];
   return sizes;
 }
 

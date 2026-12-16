@@ -18,6 +18,7 @@ const ROUTE = arg("route", "forest"), RENDERER = arg("renderer", "classic");
 const RA = arg("ra", RENDERER), RB = arg("rb", RENDERER);
 const ROUNDS = Number(arg("rounds", 15)), K = Number(arg("k", 8)), SHOTS = arg("shots", null);
 const OUT = arg("out", "/tmp/hw-ab");
+const MAGIC = arg("magic", "boat");
 await mkdir(OUT, { recursive: true });
 if (SHOTS) await mkdir(SHOTS, { recursive: true });
 
@@ -28,6 +29,8 @@ const ROUTES = {
   forest: { pre: `__kit.weather("clear"); __kit.time(750)`, at: (i) => { const t = (i % 8) * 3; return `__kit.place(${73 + 0.78 * t}, ${49 + 0.62 * t}, ${0.9 + 0.35 * (i % 3)}, 0.22, 4.2)`; } },
   shore: { pre: `__kit.weather("clear"); __kit.time(750)`, at: (i) => `(() => { const p = __kit.shore(${HOME} - 0.7 + ${(i % 8) * 0.06}, 3); __kit.place(p.x, p.z, p.along, 0.22, 4); })()` },
   sea: { pre: `__kit.weather("clear"); __kit.time(750)`, at: () => `(() => { const p = __kit.shore(${HOME}, 2); __kit.place(p.x, p.z, p.out, 0.25, 3.4); })()` },
+  // The forest walk at 23:00 with every gift awake (run with --magic all).
+  night: { pre: `__kit.weather("clear"); __kit.time(1380)`, at: (i) => { const t = (i % 8) * 3; return `__kit.place(${73 + 0.78 * t}, ${49 + 0.62 * t}, ${0.9 + 0.35 * (i % 3)}, 0.22, 4.2)`; } },
   storm: { pre: `__kit.weather("storm"); __kit.time(750)`, at: (i) => { const t = (i % 8) * 3; return `__kit.place(${73 + 0.78 * t}, ${49 + 0.62 * t}, 0.9, 0.22, 4.2)`; } },
   // In the water 20 m off, looking back at the whole island (budget.mjs).
   seaback: { pre: `__kit.weather("clear"); __kit.time(1050)`, at: (i) => `(() => { const p = __kit.shore(-1.2, -20); __kit.place(p.x, p.z, p.out + Math.PI + ${(i % 4) * 0.04}, 0.2, 3.4); })()` },
@@ -53,7 +56,7 @@ try {
   for (const [name, path, query, renderer] of [["A", A, QA, RA], ["B", B, QB, RB]]) {
     const tab = await openTab(browser, { init: `() => { ${installProbe.toString()}; installProbe({ hooks: false }); }` });
     await tab.activate();
-    await tab.navigate(`http://127.0.0.1:${PORT}${path}?perf&seed=1847&weather=clear&minutes=750&magic=boat${renderer === "unified" ? "&renderer=unified" : ""}${query ? "&" + query : ""}`);
+    await tab.navigate(`http://127.0.0.1:${PORT}${path}?perf&seed=1847&weather=clear&minutes=750&magic=${MAGIC}${renderer === "unified" ? "&renderer=unified" : ""}${query ? "&" + query : ""}`);
     await tab.waitFor("!!(window.skycope && skycope.revealedAt !== undefined && skycope.boat)", 900, 100);
     await sleep(5000);
     await tab.evaluate(`(${pageKit})(); ${SHORE}; skycope.budget.pin(0); ${route.pre}; true`);
