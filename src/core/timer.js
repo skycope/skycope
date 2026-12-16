@@ -22,8 +22,8 @@ const RING_SLOTS = 8;
 const MAX_PASSES = PASS_NAMES.length;
 const QUERIES_PER_SLOT = MAX_PASSES * 2;
 
-export function createCoreTimer(device) {
-  const supported = Boolean(device.features?.has("timestamp-query"));
+export function createCoreTimer(device, { enabled = true } = {}) {
+  const supported = enabled && Boolean(device.features?.has("timestamp-query"));
   const samples = [];
   const cpuSamples = [];
 
@@ -40,7 +40,8 @@ export function createCoreTimer(device) {
         if (cpuSamples.length >= 240) cpuSamples.shift();
         cpuSamples.push(ms);
       },
-      async flush() {},
+      // Still drains the queue: callers time whole frames with it.
+      async flush() { await device.queue.onSubmittedWorkDone(); },
       clear() { samples.length = 0; cpuSamples.length = 0; },
       summary() { return summarizeTimings(false, samples, cpuSamples); },
       dispose() {},

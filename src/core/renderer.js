@@ -857,7 +857,9 @@ export function createCoreRenderer(device, packed, shaders, options = {}) {
   }
 
   // ---- Per-frame uniform staging (reused, zero allocations per frame) ------
-  const timer = createCoreTimer(device);
+  // Per-pass GPU timestamps (bench and HUD). Off: compute stages share passes.
+  const passTimers = options.passTimers ?? true;
+  const timer = createCoreTimer(device, { enabled: passTimers });
   const frameBuf = new ArrayBuffer(FRAME_UNIFORM_BYTES);
   const frameF32 = new Float32Array(frameBuf);
   const frameU32 = new Uint32Array(frameBuf);
@@ -977,27 +979,43 @@ export function createCoreRenderer(device, packed, shaders, options = {}) {
     // ---- Encode GPU command buffer (minimal CPU work) ----------------------
     const encoder = device.createCommandEncoder({ label: "core-frame" });
     timer.beginFrame();
+    // With pass timers each stage is its own compute pass so it can carry
+    // timestamps; without them consecutive compute stages share one pass
+    // (fewer encoders and barriers) and nothing is timed.
+    let openCompute = null;
+    const computePass = (name) => {
+      if (passTimers) {
+        endCompute();
+        openCompute = encoder.beginComputePass({ label: name, timestampWrites: timer.writes(name) });
+        return openCompute;
+      }
+      openCompute ??= encoder.beginComputePass({ label: "core-compute" });
+      return openCompute;
+    };
+    const endCompute = () => {
+      openCompute?.end();
+      openCompute = null;
+    };
 
     // 1. Reset indirect args & counters.
     {
-      const pass = encoder.beginComputePass({ label: "reset", timestampWrites: timer.writes("reset") });
+      const pass = computePass("reset");
       pass.setPipeline(resetPipeline);
       pass.setBindGroup(0, resetBG);
       pass.dispatchWorkgroups(Math.max(1, Math.ceil(drawSlotCount / 64)));
-      pass.end();
     }
 
     // 2. Cull Phase 1 occluders (terrain chunks + rocks).
     {
-      const pass = encoder.beginComputePass({ label: "cullOccluders", timestampWrites: timer.writes("cullOccluders") });
+      const pass = computePass("cullOccluders");
       pass.setPipeline(cullOccludersPipeline);
       pass.setBindGroup(0, cullOccludersBG);
       pass.dispatchWorkgroups(Math.max(1, Math.ceil((packed.terrain.chunkCount + packed.rockInstCount) / 64)));
-      pass.end();
     }
 
     // 3. Phase 1 Visibility Pass (terrain + opaque rocks -> depth32float + r32uint).
     if (switches.visOccluders) {
+      endCompute();
       const pass = encoder.beginRenderPass({
         label: "visOccluders",
         timestampWrites: timer.writes("visOccluders"),
@@ -1013,7 +1031,7 @@ export function createCoreRenderer(device, packed, shaders, options = {}) {
 
     // 4. Build conservative Reverse-Z Hi-Z depth pyramid.
     if (switches.occlusion && switches.visOccluders) {
-      const pass = encoder.beginComputePass({ label: "hiz", timestampWrites: timer.writes("hiz") });
+      const pass = computePass("hiz");
       pass.setPipeline(hizDepthPipeline);
       pass.setBindGroup(0, hizDepthBG);
       pass.dispatchWorkgroups(Math.ceil(hizW / 8), Math.ceil(hizH / 8));
@@ -1024,29 +1042,27 @@ export function createCoreRenderer(device, packed, shaders, options = {}) {
         pass.setBindGroup(0, hizMipBGs[m - 1]);
         pass.dispatchWorkgroups(Math.ceil(mw / 8), Math.ceil(mh / 8));
       }
-      pass.end();
     }
 
     // 5. Phase 2a: Chunk-level frustum + Hi-Z cull -> indirect WorkBlock dispatch.
     if (packed.plantChunkCount > 0) {
-      const pass = encoder.beginComputePass({ label: "cullChunks", timestampWrites: timer.writes("cullChunks") });
+      const pass = computePass("cullChunks");
       pass.setPipeline(cullChunksPipeline);
       pass.setBindGroup(0, cullChunksBG);
       pass.dispatchWorkgroups(Math.ceil(packed.plantChunkCount / 64));
-      pass.end();
 
       // 6. Phase 2b: Per-instance frustum + LOD + Hi-Z + opaque/dither emit.
-      const pass2 = encoder.beginComputePass({ label: "cullInstances", timestampWrites: timer.writes("cullInstances") });
+      const pass2 = computePass("cullInstances");
       pass2.setPipeline(cullInstancesPipeline);
       pass2.setBindGroup(0, cullInstancesBG);
       pass2.dispatchWorkgroupsIndirect(chunkDispatchBuf, 0);
-      pass2.end();
 
     }
 
     // 7. Phase 2 Visibility Pass (opaque single/double, cutout shrubs, dither bins).
     if (switches.visMain) {
       const loadOp = switches.visOccluders ? "load" : "clear";
+      endCompute();
       const pass = encoder.beginRenderPass({
         label: "visMain",
         timestampWrites: timer.writes("visMain"),
@@ -1060,6 +1076,7 @@ export function createCoreRenderer(device, packed, shaders, options = {}) {
       pass.end();
     } else if (!switches.visOccluders) {
       // Ensure visTex and depthTex are cleared when both vis passes are disabled.
+      endCompute();
       const pass = encoder.beginRenderPass({
         label: "visClearOnly",
         colorAttachments: [
@@ -1073,11 +1090,10 @@ export function createCoreRenderer(device, packed, shaders, options = {}) {
 
     // 8. Tile classification (8x8 screen tiles -> 5 material worklists).
     if (switches.classify) {
-      const pass = encoder.beginComputePass({ label: "classifyTiles", timestampWrites: timer.writes("classifyTiles") });
+      const pass = computePass("classifyTiles");
       pass.setPipeline(classifyTilesPipeline);
       pass.setBindGroup(0, classifyTilesBG);
       pass.dispatchWorkgroups(tilesX, tilesY);
-      pass.end();
     }
 
     // 9. Split-material deferred compute shading (each pixel shaded ONCE).
@@ -1091,16 +1107,16 @@ export function createCoreRenderer(device, packed, shaders, options = {}) {
       ];
       for (const [name, enabled, pipe, bg, matIdx] of matsToRun) {
         if (!enabled) continue;
-        const pass = encoder.beginComputePass({ label: name, timestampWrites: timer.writes(name) });
+        const pass = computePass(name);
         pass.setPipeline(pipe);
         pass.setBindGroup(0, bg);
         pass.dispatchWorkgroupsIndirect(shadeDispatchBuf, matIdx * 12);
-        pass.end();
       }
     }
 
     // 10. Present / Tonemap to canvas swapchain (or provided targetView).
     if (switches.present && targetView) {
+      endCompute();
       const pass = encoder.beginRenderPass({
         label: "present",
         timestampWrites: timer.writes("present"),
@@ -1112,6 +1128,7 @@ export function createCoreRenderer(device, packed, shaders, options = {}) {
       pass.end();
     }
 
+    endCompute();
     timer.resolve(encoder);
     device.queue.submit([encoder.finish()]);
     timer.submitted();
