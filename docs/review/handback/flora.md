@@ -54,3 +54,73 @@ No new shader programs: the sprig is a branch inside the existing near-ground pr
 - Milkwood shoots.
 - Light tidy: daisy receptacle (petals sit about 2.5 mm off the disc), protea and pincushion receptacles, succulent base, fern pinnae off the rachis, blades and fronds starting 1 to 2 cm off the ground, smooth stone normals.
 - `host/turf`.
+
+# Part 2: hand-back
+
+Merged again with `integrate-dec16` (clean). Seed 1847.
+
+## What changed, per form
+
+| Form | Change | Triangles near / far, part 1 → part 2 |
+|---|---|---|
+| Aloe candle | The peduncle is part of the candle's own form: it can no longer outlive its stalk (it was drawn to 200 m on a wood stalk gone at 16 m). The candle is scaled to its stalk's length; the instance sits at the stalk's middle, which keeps its bound (and draws) down | 94/28 → 100/28; the wood peduncle (14 or 8) is gone |
+| Daisy | Head on the stalk's tip (was up to 5 cm off); green receptacle; petals on the disc's rim (were 2 mm below it); disc in six facets; far rays squared off | 48/24 → 45/19 |
+| Daisy stalk, grass seed stalk | Kept as blades, not wood: a wood stalk goes at a pixel's width (3 m) and the heads would hang to 60 m. Daisy stalks narrowed to 3 mm. Grass seed stalks halved (the bug was real: `leaf()` spans twice its length) | unchanged |
+| Milkwood shoot | Seven folded leaves on a drawn twiglet sliver. The 46-triangle version would have tripled the crown (2,550 shoots, 117k near), so it was dropped | 14/6 → 15/7 |
+| Aloe leaf | Base closed; its origin is on the form | 36/20 → 37/21 |
+| Protea, pincushion | Receptacle under the head; pincushion styles rooted in the dome | 180/78 → 183/79; 128/39 → 129/40 |
+| Fern frond | Pinnae spring from the drawn rachis (were up to 1 cm off the curve it approximates) | unchanged |
+| Herbs (fern, grass, daisies) | Rooted on the drawn ground where it lies below the smooth terrain (blades and fronds stood up to 2 cm clear). Trees are unchanged: their growth is measured against the smooth terrain | — |
+
+Not done: smooth normals on the ground stones. They live in `src/forest.js` (`addGroundDetails`), and I was told not to edit that file.
+
+## New census rule: carrier
+
+At every distance, an organ that is drawn has its carrier drawn too. An organ may outlive its carriers only where the gap the carrier leaves is under 2 px. The rule is in `tests/qa-census.js` (`plantHosts`, `dropDistance`) and is gated as `plants` in `tests/qa-census.test.js`.
+
+- **Fixed in the forms:** spike and daisy.
+- **Still failing (QA-F3, in the known list):**
+  - needles (outlive twigs gone at 16 m)
+  - protea and pincushion heads (outlive 5 cm stems gone at 8 m)
+  - palm fronds (outlive trunks gone at 140 m)
+  - aloe leaves and skirts (outlive trunks gone at 79 m)
+- **Why they cannot be fixed in the forms:** wood's LOD size is its radius. No form or plant size can fix it without either absurdly thick wood or `src/forest.js`.
+- **The change needed:**
+  - In `src/forest.js`: `const woodSize = (w) => Math.max(w.scale.x, w.carries ?? 0);`
+  - In `vegetation.js`: hand each carrying segment the reading size of what it carries.
+  - The triangle cost is unmeasured.
+- **Tried and dropped for the candle:** `own: true` on the spike set. It cost 18 draws.
+
+## Budget (seed 1847)
+
+| | magic-round2 | part 1 | part 2 |
+|---|---|---|---|
+| Vegetation triangles, every instance at full detail | 11,477,147 | 11,267,174 | 11,259,996 (−1.89% / −0.06%) |
+| Drawn in the 20 views | 17,484,901 | 17,224,048 | 17,085,396 (−2.28% / −0.80%) |
+| Vegetation draws | 3,579 | 3,579 | 3,579 |
+| All forest draws | 4,284 | 4,284 | 4,284 |
+
+- The milkwood (not in these counts) gains one triangle per shoot: about +3.4k in all, inside the savings above.
+- Daisy heads read 4% smaller for LOD, because the receptacle moved their bound. Pincushions read 2% smaller.
+- No new programs, no forest.js edits.
+
+## Tests (each run alone, with nice; after the merge)
+
+- `qa-parts` 5/5. Every plant form now passes the stem rule, and the stem todo tests are gone.
+- `near-ground` 4/4, `vegetation` 3/3, `plant-growth` 7/7, `places` 5/5.
+- `qa-census` from the record: 15 pass, 0 fail, 25 todo.
+- Live census (`QA_CENSUS=1`): plants pass. The only failure is the camera, which belongs to the camera lane.
+
+## Seen by eye
+
+- Before: `docs/review/flora/before-plants.jpg`.
+- After: `after1-plants.jpg` and `after2-plants.jpg`. The 8 m and 25 m columns are the last two.
+  - The aloe at 25 m now stands on its stalk.
+  - Grass seed stalks are half as tall.
+- Forms: `after2-forms-{flowers,foliage,others}.jpg`.
+
+## Not verified
+
+- No in-game render and no GPU or load timing.
+- The unified renderer's sprig is still the old one.
+- `docs/review/qa/scan.*` was not regenerated, because the record mode still passes. You may want to rescan on merge.
