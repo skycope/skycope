@@ -457,3 +457,29 @@ export function calmCensus(world, { hz = 60, only = null, census = true, ...opts
   }
   return rows;
 }
+
+// ---------------------------------------------------------------------------
+// The census rule (QA-25): on every trace the player does not drive, the
+// camera may not wander. Per trace, over the frames it counts (a ceremony:
+// after its hand-back): the distance the rig changes by itself (all but the
+// player's and a ceremony's zoom) at most `zoom` %/10 s, the tilt at most
+// `tilt` °/10 s, at most `reversals` turns of distance and tilt together,
+// and the cat's height on screen swinging at most `swing` % in any 2 s of
+// held keys. (Before the rework, seeds 1847, 42 and 1: 43 of 258 traces
+// over; after: 16, all in the register.)
+export const CALM = { zoom: 150, tilt: 120, reversals: 8, swing: 150 };
+export function calmFindings(world, { hz = 60, rows = null } = {}) {
+  rows ??= calmCensus(world, { hz });
+  const findings = [];
+  for (const r of rows) {
+    if (r.group === 'player') continue;
+    const auto = ((r.zoomTravel - r.causes.zoom.d) * 10) / Math.max(r.seconds, 1e-6);
+    const over = [];
+    if (auto > CALM.zoom) over.push(`zooms ${auto.toFixed(0)} %/10 s by itself (bound ${CALM.zoom})`);
+    if (r.tiltPer10 > CALM.tilt) over.push(`tilts ${r.tiltPer10} °/10 s (bound ${CALM.tilt})`);
+    if (r.zoomReversals + r.tiltReversals > CALM.reversals) over.push(`turns back ${r.zoomReversals + r.tiltReversals}× (bound ${CALM.reversals})`);
+    if (r.screenSwing > CALM.swing) over.push(`the cat's size on screen swings ${r.screenSwing}% in 2 s of held keys at t=${r.screenSwingAt}s (bound ${CALM.swing})`);
+    if (over.length) findings.push({ rule: 'camera-wander', class: `camera:${r.trace}`, seed: world.seed, hz, severity: 2, message: `${r.trace} @${hz} Hz: the camera ${over.join('; ')}` });
+  }
+  return { rows, findings };
+}

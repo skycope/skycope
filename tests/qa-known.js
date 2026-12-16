@@ -11,6 +11,18 @@
 export const keyOf = (f) => `${f.rule}/${f.class}`;
 
 export const KNOWN = [
+  // QA-25: the calm rule's residue (tests/qa-camera.js, seeds 1847, 42, 1).
+  { key: "camera-wander/camera:downhill-run", id: 'QA-25', title: "what the calm rework leaves: the milkwood's skirt, the cottage's corners and long wall, a run through trunks" },
+  { key: "camera-wander/camera:past-trunks", id: 'QA-25', title: "what the calm rework leaves: the milkwood's skirt, the cottage's corners and long wall, a run through trunks" },
+  { key: "camera-wander/camera:to-milkwood-0", id: 'QA-25', title: "what the calm rework leaves: the milkwood's skirt, the cottage's corners and long wall, a run through trunks" },
+  { key: "camera-wander/camera:to-milkwood-3", id: 'QA-25', title: "what the calm rework leaves: the milkwood's skirt, the cottage's corners and long wall, a run through trunks" },
+  { key: "camera-wander/camera:past-milkwood-l", id: 'QA-25', title: "what the calm rework leaves: the milkwood's skirt, the cottage's corners and long wall, a run through trunks" },
+  { key: "camera-wander/camera:past-milkwood-r", id: 'QA-25', title: "what the calm rework leaves: the milkwood's skirt, the cottage's corners and long wall, a run through trunks" },
+  { key: "camera-wander/camera:cottage-wall-a", id: 'QA-25', title: "what the calm rework leaves: the milkwood's skirt, the cottage's corners and long wall, a run through trunks" },
+  { key: "camera-wander/camera:cottage-corner-2", id: 'QA-25', title: "what the calm rework leaves: the milkwood's skirt, the cottage's corners and long wall, a run through trunks" },
+  { key: "camera-wander/camera:cottage-corner-3", id: 'QA-25', title: "what the calm rework leaves: the milkwood's skirt, the cottage's corners and long wall, a run through trunks" },
+  { key: "camera-wander/camera:crest-across", id: 'QA-25', title: "what the calm rework leaves: the milkwood's skirt, the cottage's corners and long wall, a run through trunks" },
+  { key: "camera-wander/camera:scrub-run", id: 'QA-25', title: "what the calm rework leaves: the milkwood's skirt, the cottage's corners and long wall, a run through trunks" },
   // Wet sand needs a webbed-foot print, which the print system (built for
   // the cat's paw) has not got.
   { key: "interaction/penguins × wet sand", id: 'QA-02', title: "penguins leave no prints on wet sand (no webbed-foot print stamp)" },
