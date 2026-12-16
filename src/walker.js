@@ -96,7 +96,7 @@ const ARM = { in: 7, out: 1.6, inAccel: 30, outAccel: 3, sweep: 40, sweepRate: 2
 // them over a soft `band`, the field blended over `blend` where two are
 // near alike. What that changes reaches the lens on springs (`rate` rad/s,
 // `accel` m/s²). It never jumps and never ends a frame inside.
-const LENS = { hard: 0.14, last: 0.06, pad: 0.3, band: 0.25, step: 0.08, blend: 0.3, rate: 18, accel: 20, near: 0.6 };
+const LENS = { hard: 0.14, last: 0.06, pad: 0.3, band: 0.25, step: 0.08, blend: 0.3, rate: 18, accel: 20, near: 0.6, climb: 1.5 };
 // A stick hides the cat for a moment as the boom passes it; only when it
 // goes on hiding it, with the cat standing still for `still` seconds, does
 // the boom draw in for it. How quickly that builds and fades (1/s).
@@ -1116,7 +1116,11 @@ export function createWalker(obstacles, sea = null, wake = null, world = ISLAND_
     // a kink in its path.)
     const at = rig.at;
     at.tx = tx; at.ty = ty; at.tz = tz; at.bx = x; at.by = y; at.bz = z;
-    y = Math.max(softMax(y, floor, 0.25), ground + 0.25, 0.9);
+    // (The near floor steps at a boulder's rim, and this is the boom's end,
+    // not yet where the lens is: it lifts the lens at no more than LENS.climb.
+    // Where the lens itself goes, moveLens keeps it above the ground.)
+    const close = placing ? ground + 0.25 : Math.min(ground + 0.25, rig.lens.y + LENS.climb * dt);
+    y = Math.max(softMax(y, floor, 0.25), close, 0.9);
     at.fy = y;
     // 5. The lens moves there as a body.
     moveLens(x, y, z, placing, tx, ty, tz, dt);
