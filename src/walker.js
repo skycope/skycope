@@ -35,8 +35,19 @@ const PROBES = [[0.04, 0], [0.09, 0], [0.14, 0], [0.2, 0], [0.12, 0.05], [0.12, 
   s * CAT_SCALE,
   hyp(f, s) * CAT_SCALE,
 ]);
-const STEP_UP = 0.08;
+// How far a probe may stand above the paws beyond the slope to it (m).
+const STEP_UP = 0.11;
 const CLIMB = 0.75;
+// A cat steps up onto a stone this high (m) at a walk or a run, and down off
+// one this high, without a hop. (Was 12 cm up and down, with the stone's
+// height over the sand, not the step, deciding: a 15 cm stone stopped the
+// cat dead for a quarter second, then it hopped clean over it and dropped
+// off the far side.) A rock face higher than STEP within STEP_RUN ahead and
+// steeper than STEEP is a wall.
+const STEP = 0.15;
+const STEP_DOWN = 0.16;
+const STEP_RUN = 0.1;
+const STEEP = 1.6;
 // Walking straight at a rock it can reach, a cat hops up rather than stopping.
 const HOP_REACH = 0.7;
 // In the sea. The cat wades until the water reaches its back, then floats
@@ -111,6 +122,21 @@ const SWING = { byTravel: true, travel: 0.35, dead: 0.06, back: 0.25, homeRate: 
 export const CAMERA_TUNING = { RIG, FRAMING, BOOM, ARM, LENS, DWELL, SWING };
 // The cat's head, which the boom pivots on, above its paws (m).
 const PIVOT = 0.26 * CAT_SCALE;
+// The body's footing: the support under its middle, chest, hips and flanks
+// ([forward, left] m; the points cat.js tilts and lifts the body by), which
+// the drawn body and the camera's pivot follow. The surface steps at a
+// stone's rim (a tile's outline stands up out of the sand; its outer cells
+// are flat-topped), so a point sample of it lifted the body 8 cm and tipped
+// it 4° in one frame as the cat walked onto a pebble. Each sample here
+// follows the surface exactly while one surface carries it (the land, or
+// the inside of one stone's tile, however steep); where that changes (onto
+// or off a stone, from one stone to another) or over a tile's outer,
+// flat-topped cells, the change (the step) is taken up and let out again on
+// a critically damped spring (`rate` rad/s, at most `accel` m/s²), so the
+// body flows over a stone and never lags inside a hill. A sample that
+// jumps `far` m (a cut) starts again.
+const FOOT = { rate: 11, accel: 7, far: 0.5 };
+const FOOT_AT = [[0, 0], [0.13, 0], [-0.13, 0], [0, 0.05], [0, -0.05]].map(([f, s]) => [f * CAT_SCALE, s * CAT_SCALE]);
 // Step turns (radians) tried when the cat brushes a wall (see update).
 const SKEW = [0.3, 0.6, -0.3, -0.6];
 
@@ -166,7 +192,15 @@ export function createWalker(obstacles, sea = null, wake = null, world = ISLAND_
     shake: 0,
     dryFor: 0,
     shaken: true,
+    // The support under the body (FOOT): at its middle, chest, hips, left
+    // and right flank (m, `at`), flowing over a stone's rim; and how far the
+    // middle's is from the surface there (`y`, m: the body is drawn that much
+    // off cat.y while it catches up with a step).
+    footing: { y: 0, at: new Float64Array(5) },
   };
+  // The footing's samples: where each was, the surface there, and the step
+  // it is still taking up ({ x, v }, m).
+  const foot = { live: false, on: FOOT_AT.map(() => null), edge: FOOT_AT.map(() => false), x: new Float64Array(5), z: new Float64Array(5), raw: new Float64Array(5), lag: FOOT_AT.map(() => ({ x: 0, v: 0 })) };
   const camera = {
     yaw: 0,
     elevation: CAMERA.elevation,
@@ -389,6 +423,8 @@ export function createWalker(obstacles, sea = null, wake = null, world = ISLAND_
         target = null;
         rt.jumpUntil = rt.ledgeUntil = rt.escapeUntil = wall.at = -1;
         rt.blocked = rt.pinned = 0;
+        foot.live = false;
+        stepFooting(dt);
         if (!wasAboard && ride.aboard && !free) {
           aim.distance = Math.max(aim.distance, BOAT_VIEW.distance);
           aim.elevation = Math.max(aim.elevation, BOAT_VIEW.elevation);
@@ -635,7 +671,7 @@ export function createWalker(obstacles, sea = null, wake = null, world = ISLAND_
           cat.vy = 0;
           cat.air = 0;
         }
-      } else if (!grounded && floor < cat.y - 0.12) {
+      } else if (!grounded && floor < cat.y - STEP_DOWN) {
         // Stepped off a rock.
         rt.ledgeUntil = rt.clock + LEDGE_GRACE;
         cat.vy = 0;
@@ -645,6 +681,7 @@ export function createWalker(obstacles, sea = null, wake = null, world = ISLAND_
       cat.air = cat.air > 0 ? Math.max(0.001, airborne) : 0;
       cat.airPitch = cat.air > 0 ? clamp(cat.vy * 0.08, -0.3, 0.3) : 0;
       cat.onRock = bed > groundHeight(cat.x, cat.z) + 0.03;
+      stepFooting(dt);
 
       // The coat wets up to the waterline and dries over a minute or so.
       // Out of the water, a soaked cat stops and shakes it off.
@@ -744,6 +781,7 @@ export function createWalker(obstacles, sea = null, wake = null, world = ISLAND_
     cat.waterY = -Infinity;
     cat.shake = 0;
     cat.shaken = true;
+    stepFooting(0, true);
     last = null;
     target = null;
     camera.yaw = cat.heading - 0.54;
@@ -770,17 +808,24 @@ export function createWalker(obstacles, sea = null, wake = null, world = ISLAND_
     const rise = next - (cat.air > 0 || cat.swim > 0.5 ? cat.y : surface(cat.x, cat.z));
     if (drift && rise > 0.02) return false;
     const run = hyp(nx - cat.x, nz - cat.z) || 1e-4;
-    // Pebbles are stepped over; a boulder's steep flank needs a jump.
-    const tall = next - ground > 0.12;
+    // Stones are stepped onto (STEP); a boulder's steep flank needs a jump.
+    const rock = next - ground > 0.03 && rise > 0.003;
     // (The slope over at least 6 cm: a rock tile is bilinear in 6 cm cells,
     // so over a slow step's millimetres its facets read as walls; a cat
     // pinned on a boulder top could not creep off it that way.)
     let climb = rise / run;
-    if (cat.air === 0 && run < 0.06 && tall && rise > 0.003) {
+    if (cat.air === 0 && run < 0.06 && rock) {
       const k = 0.06 / run;
       climb = (surface(cat.x + (nx - cat.x) * k, cat.z + (nz - cat.z) * k) - (next - rise)) / 0.06;
     }
-    if (cat.air > 0 ? rise > 0.02 : tall && rise > 0.003 && climb > 1.6) return false;
+    if (cat.air > 0) {
+      if (rise > 0.02) return false;
+    } else if (rock && climb > STEEP) {
+      // Steep here: a step if the face is no higher than STEP within a
+      // short stride, a wall if it goes on up.
+      const k = STEP_RUN / run;
+      if (Math.max(rise, surface(cat.x + (nx - cat.x) * k, cat.z + (nz - cat.z) * k) - (next - rise)) > STEP) return false;
+    }
     if (!bodyClear(nx, nz, next - rise, fx, fz)) return false;
     // solid: walls, the tank, the stem and the milkwood's resting limbs.
     const feet = cat.air > 0 || cat.swim > 0.5 ? Math.max(cat.y, next) : next;
@@ -789,6 +834,40 @@ export function createWalker(obstacles, sea = null, wake = null, world = ISLAND_
     cat.x = nx;
     cat.z = nz;
     return true;
+  }
+
+  // The body's footing (FOOT), after the cat has moved. On the ground a
+  // change of the surface under a sample beyond what a slope could make is
+  // taken up by that sample's lag, which then eases out; in the air, afloat,
+  // after a cut, or on the boat nothing is taken up (the lag only eases).
+  function stepFooting(dt, reset = false) {
+    const sin = Math.sin(cat.heading), cos = Math.cos(cat.heading);
+    const take = foot.live && cat.air === 0 && cat.swim < 0.5 && dt > 0;
+    for (let i = 0; i < FOOT_AT.length; i++) {
+      const f = FOOT_AT[i][0], l = FOOT_AT[i][1];
+      const x = cat.x + sin * f + cos * l, z = cat.z + cos * f - sin * l;
+      const h = surface(x, z);
+      // What carries the sample: a stone's tile (its top bilinear, or an
+      // outer cell's flat top), or the land.
+      const r = grid.domeSupport(x, z);
+      const on = r >= h - 1e-6 ? grid.on : null;
+      const flat = on !== null && grid.edge;
+      const lag = foot.lag[i];
+      const moved = hyp(x - foot.x[i], z - foot.z[i]);
+      if (reset || moved > FOOT.far) settle(lag, 0);
+      // A change of what carries it, or over a tile's outer cells, is a
+      // step: taken up. Over one surface the body follows it exactly.
+      else if (take && (on !== foot.on[i] || flat || foot.edge[i])) lag.x -= h - foot.raw[i];
+      if (dt > 0) glide(lag, 0, FOOT.rate, FOOT.accel, dt);
+      foot.x[i] = x;
+      foot.z[i] = z;
+      foot.raw[i] = h;
+      foot.on[i] = on;
+      foot.edge[i] = flat;
+      cat.footing.at[i] = h + lag.x;
+    }
+    cat.footing.y = foot.lag[0].x;
+    foot.live = true;
   }
 
   // Compare a probe with its previous position at the same heading.
@@ -1028,7 +1107,7 @@ export function createWalker(obstacles, sea = null, wake = null, world = ISLAND_
     // (home, a teleport) is a cut.
     const cx = afloat ? v.x : cat.x;
     const cz = afloat ? v.z : cat.z;
-    const cy = afloat ? v.y : cat.y;
+    const cy = afloat ? v.y : cat.y + cat.footing.y;
     if (dt === 0 || hyp(cx - rig.px.x, cz - rig.pz.x) > 3) {
       settle(rig.px, cx);
       settle(rig.pz, cz);
@@ -1611,6 +1690,16 @@ export function tileHeight(d, x, z) {
   return Math.max(h00, h10, h01, h11);
 }
 
+// Whether (x, z) is in a cell of tile d whose four corners all have
+// heights (tileHeight is bilinear there; elsewhere it is flat-topped).
+function fullCell(d, x, z) {
+  const i = Math.floor((x - d.x0) / d.cell);
+  const j = Math.floor((z - d.z0) / d.cell);
+  const h = d.heights;
+  const k = j * d.nx + i;
+  return h[k] > -Infinity && h[k + 1] > -Infinity && h[k + d.nx] > -Infinity && h[k + d.nx + 1] > -Infinity;
+}
+
 // Bridges the crevices between touching rocks that are narrower than a cat
 // (a morphological closing of their joint surface, radius CREVICE): each
 // group of overlapping tiles gets one more tile holding only the bridges.
@@ -1751,6 +1840,18 @@ function spatialGrid({ trunks, domes }) {
         }
       }
       return best;
+    },
+    // The highest rock surface here, as domeHeight; and the tile it is
+    // (`on`, or null), and whether (x, z) is in one of its outer cells,
+    // which have no bilinear top (`edge`: tileHeight takes their highest
+    // corner, so the surface steps at each).
+    on: null,
+    edge: false,
+    domeSupport(x, z) {
+      const y = this.domeHeight(x, z);
+      this.on = found;
+      this.edge = found !== null && !fullCell(found, x, z);
+      return y;
     },
     // The rock whose surface that is: { x, z (its centre), top, gradient,
     // and the tile itself } (one object, reused).
