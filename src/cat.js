@@ -734,6 +734,7 @@ export function createCat(parent, { light = false, sync = typeof Worker === "und
           leg.settle = null;
           leg.settleDist = 0;
           const t = (q - duty) / (1 - duty);
+          leg.swingT = t;
           // Set down ahead of where the neutral paw will be at mid-stance:
           // along the body's travel, and round it in a turn.
           const ahead = (stanceReach * amp) / Math.max(pace, 1e-3);
@@ -769,7 +770,24 @@ export function createCat(parent, { light = false, sync = typeof Worker === "und
         leg.lastW = leg.lastW ?? { x: 0, z: 0 };
         leg.lastW.x = wx;
         leg.lastW.z = wz;
-        const gy = ground(wx, wz);
+        let gy = ground(wx, wz);
+        // A paw in its swing does not drop as the ground under it steps
+        // down (off a stone's far rim): the drop is taken up and let out over
+        // the rest of the swing. (A step up it rises to at once: never into
+        // the stone.)
+        const bare = gy;
+        if (leg.swingT >= 0 && !leg.stance && leg.underAt) {
+          const moved = Math.hypot(wx - leg.underAt.x, wz - leg.underAt.z);
+          const d = bare - leg.underAt.y;
+          if (d < -(1.5 * moved + 0.005)) leg.drop -= d + 1.5 * moved;
+          leg.drop *= Math.exp(-step * 18);
+          gy += leg.drop;
+        } else leg.drop = 0;
+        leg.underAt = leg.underAt ?? { x: 0, y: 0, z: 0 };
+        leg.underAt.x = wx;
+        leg.underAt.y = bare;
+        leg.underAt.z = wz;
+        leg.swingT = -1;
         // The shoulder blade rides the swing of the arm, and rises over the
         // leg that bears weight.
         if (leg.scapula) {

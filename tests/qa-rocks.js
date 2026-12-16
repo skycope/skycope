@@ -129,6 +129,9 @@ export function drive(world, rock, pass, hz, { flatAt = null } = {}) {
       paws, belly, held: move[1] !== 0, cam: walker.camera.y, camX: walker.camera.x, camZ: walker.camera.z,
       along: (cat.x - cx) * fx + (cat.z - cz) * fz,
       foot: cat.footing ? [...cat.footing.at] : null,
+      // The left and right support cat.js rolls the body by (the footing
+      // when the walker gives one, else the surface at those points).
+      side: cat.footing ? cat.footing.at[3] - cat.footing.at[4] : walker.surface(cat.x + Math.cos(cat.heading) * 0.05 * CAT_SCALE, cat.z - Math.sin(cat.heading) * 0.05 * CAT_SCALE) - walker.surface(cat.x - Math.cos(cat.heading) * 0.05 * CAT_SCALE, cat.z + Math.sin(cat.heading) * 0.05 * CAT_SCALE),
     });
   }
   return { frames, hz };
@@ -146,6 +149,12 @@ export function measure({ frames, hz }, rock, pass) {
   // Skip the first half second (setting off, the camera settling).
   const from = Math.round(0.5 * hz);
   let airRun = 0, wasAir = false;
+  let roll = null;
+  for (const f of fr) {
+    const target = Math.atan2(f.side, 0.1 * CAT_SCALE) * (f.air > 0 ? 0 : 1);
+    roll = roll === null ? target : roll + (target - roll) * Math.min(1, Math.min(dt, 1 / 30) * 14);
+    f.groundRoll = roll * 0.5;
+  }
   for (let i = from; i < fr.length - k; i++) {
     const a = fr[i];
     // (Body and camera: on the ground only. A hop's launch and landing are
@@ -154,8 +163,11 @@ export function measure({ frames, hz }, rock, pass) {
     for (let j = i - k - 1; j <= i + k; j++) if (F(j).air > 0) aloft = true;
     if (!aloft && a.along > -rock.foot - 0.4 && a.along < rock.foot + 0.4) {
       m.lift = Math.max(m.lift, Math.abs(accel((j) => F(j).drawn, i)));
+      // (Pitch as drawn; roll as the ground gives it, eased as cat.js
+      // eases it: the drawn roll also leans into turns and sways with the
+      // gait, which the ground has no part in.)
       const pr = Math.abs(wrap(F(i + k).pitch - F(i - k).pitch)) / (2 * w);
-      const rr = Math.abs(wrap(F(i + k).roll - F(i - k).roll)) / (2 * w);
+      const rr = Math.abs(F(i + k).groundRoll - F(i - k).groundRoll) / (2 * w);
       m.tilt = Math.max(m.tilt, Math.max(pr, rr) * DEG);
       m.camera = Math.max(m.camera, Math.abs(accel((j) => F(j).cam, i)));
       for (let l = 0; l < 4; l++) m.pawLift = Math.max(m.pawLift, Math.abs(accel((j) => F(j).paws[l].y, i)));
@@ -163,12 +175,14 @@ export function measure({ frames, hz }, rock, pass) {
     // Ground speed along and across the heading, over the window.
     const b = F(i - k), c = F(i);
     const dx = c.x - b.x, dz = c.z - b.z;
-    const h = (b.heading + c.heading) / 2;
+    const h = b.heading + wrap(c.heading - b.heading) / 2;
     const vAlong = (dx * Math.sin(h) + dz * Math.cos(h)) / w;
     const vAcross = (dx * Math.cos(h) - dz * Math.sin(h)) / w;
     a.vAlong = vAlong;
-    if (c.held && b.held) m.shove = Math.max(m.shove, Math.abs(vAcross));
-    if (i - 2 * k >= from && c.held && F(i - k).held && F(i - 2 * k).held) {
+    // (Speed: near the stone only; a run goes on past other things.)
+    const near = a.along > -rock.foot - 0.6 && a.along < rock.foot + 0.6;
+    if (near && c.held && b.held) m.shove = Math.max(m.shove, Math.abs(vAcross));
+    if (near && i - 2 * k >= from && c.held && F(i - k).held && F(i - 2 * k).held) {
       // The walker brakes at most 1.4× its acceleration (walker.js): beyond
       // that, the speed was knocked off.
       const drop = (F(i - k).vAlong - vAlong) / w;
@@ -201,14 +215,14 @@ export function measure({ frames, hz }, rock, pass) {
 let surfaceUnder = () => 0;
 
 // Every pass over every stone, at each rate, against the flat baseline.
-export function rockCensus(world, { hz = [30, 60, 120], rocks = smallRocks(world), stop = true, onPass = null } = {}) {
+export function rockCensus(world, { hz = [30, 60, 120], rocks = smallRocks(world), stop = true, flat = true, onPass = null } = {}) {
   const { walker } = world;
   surfaceUnder = (q) => walker.surface(q.x, q.z);
   const rows = [];
   for (const rock of rocks) {
     // Open ground beside the stone for the baseline: 4 m off, clear.
     let flatAt = null;
-    for (let a = 0; a < 16 && !flatAt; a++) {
+    for (let a = 0; a < (flat ? 16 : 0) && !flatAt; a++) {
       const x = rock.x + Math.sin(a) * 4, z = rock.z + Math.cos(a) * 4;
       let clear = true;
       for (let s = -3.5; s <= 3.5 && clear; s += 0.1)
@@ -232,4 +246,47 @@ export function rockCensus(world, { hz = [30, 60, 120], rocks = smallRocks(world
       }
   }
   return rows;
+}
+
+// The bounds (16 Dec, measured on seeds 1847, 1 and 42 at 30, 60 and 120 Hz;
+// docs/review/handback/cat-rocks.md). Over the passes of a census, the
+// median and 90th percentile (q50, q90) and the worst (max, or min for the
+// belly) of each measure. Before the footing (walker.js FOOT) the drawn body
+// lifted at 69 / 122 m/s² (q50 / q90) and tipped at 201 / 309 °/s; on flat
+// sand it lifts at 6 / 10 and tips at 11 / 87.
+export const ROCK_BOUNDS = {
+  lift: { q50: 20, q90: 45, max: 130 },
+  tilt: { q90: 240, max: 360 },
+  stutter: { q90: 30 },
+  shove: { q90: 0.25 },
+  // An air spell under 0.15 s that nobody asked for: walking, airborne,
+  // walking again (a ledge just past the step down, a hop cut short).
+  shortAir: { max: 0 },
+  flicker: { max: 2 },
+  // A planted paw's sole turning in one frame (°): it snaps.
+  pawTurn: { max: 45 },
+  // The drawn belly against the stone under it (m): below 0 it is in the
+  // rock. (Not yet 0: see the hand-back.)
+  belly: { min: -0.05 },
+};
+
+// The census as findings (rule `cat-rock`): each bound broken, with the
+// pass that broke a worst-case bound.
+export function rockFindings(world, { hz = [60], rocks = smallRocks(world, { limit: 6 }), flat = false } = {}) {
+  const rows = rockCensus(world, { hz, rocks, flat });
+  const findings = [];
+  const q = (v, p) => { const s = [...v].sort((a, b) => a - b); return s[Math.min(s.length - 1, Math.floor(p * s.length))]; };
+  for (const [key, b] of Object.entries(ROCK_BOUNDS)) {
+    const v = rows.map((r) => r[key]);
+    const worst = key === 'belly' ? Math.min(...v) : Math.max(...v);
+    const at = rows[v.indexOf(worst)];
+    const where = `${at.slope} ${at.line} ${at.gait}${at.stop ? ' (stopping on top)' : ''} at ${at.hz} Hz over the ${Math.round(at.rise * 100)} cm stone at ${at.rock}`;
+    const broke = [];
+    if (b.q50 !== undefined && q(v, 0.5) > b.q50) broke.push(`median ${q(v, 0.5)} > ${b.q50}`);
+    if (b.q90 !== undefined && q(v, 0.9) > b.q90) broke.push(`90th percentile ${q(v, 0.9)} > ${b.q90}`);
+    if (b.max !== undefined && worst > b.max) broke.push(`worst ${worst} > ${b.max} (${where})`);
+    if (b.min !== undefined && worst < b.min) broke.push(`worst ${worst} < ${b.min} (${where})`);
+    if (broke.length) findings.push({ rule: 'cat-rock', class: `cat:${key}`, seed: world.seed, severity: 2, message: `the cat over small stones, ${key}: ${broke.join('; ')}` });
+  }
+  return { rows, findings };
 }
