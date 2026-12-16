@@ -395,10 +395,15 @@ fn ocean(
   // from the waterline: calm water beside the wooded hill showed sky.
   let mirror = normalize(vec3f(reflected.x, max(reflected.y, 0.002), reflected.z));
   let lobe = mirror_lobe(sea.variance, settings.resolution.y);
-  if (settings.mirror_land > 0.5 && mirror.y < 0.6 && fresnel > 0.025 && cover < 0.98 && metrics.x < 100.0) {
+  if (settings.mirror_land > 0.5 && mirror.y < 0.6 && fresnel > 0.025 && cover < 0.98 && metrics.x < 100.0 && metrics.x > -0.35) {
     let land = land_reflection(p, mirror, lobe, light, direct * sun_up, settings.skylight, land_field, filtering);
     if (land.a > 0.0) {
-      let visibility = (1.0 - smoothstep(0.48, 0.6, mirror.y)) * (1.0 - smoothstep(75.0, 100.0, metrics.x));
+      // Inland of the waterline the sea stands in for the swash film,
+      // which the ground draws mirroring the sky alone (its environment
+      // map): the land's image starts at the water's edge, so the sea seen
+      // through the ground's fade matches the film over it.
+      let visibility = (1.0 - smoothstep(0.48, 0.6, mirror.y)) * (1.0 - smoothstep(75.0, 100.0, metrics.x))
+        * smoothstep(-0.35, 0.35, metrics.x);
       reflection = mix(reflection, land.rgb, land.a * visibility * smoothstep(0.025, 0.045, fresnel));
     }
   }
@@ -701,6 +706,13 @@ fn land_reflection(p: vec3f, dir: vec3f, sigma: f32, light: vec3f, sun: vec3f, s
   var near = 1e9;
   var hit = false;
   var last_gap = 0.0;
+  // A ray that sets out under the field stands under what is there (a
+  // boulder's dome, which the field widens by up to a texel past the stone,
+  // or the beach): that is not an image. It meets land only once it has
+  // been above the field; until then it passes through. (A start under the
+  // dome took the image at full cover at once: a hard tan crescent round
+  // every stone at the waterline.)
+  var risen = p.y > land_sample(p.xz, land, filtering).r;
   for (var i = 0; i < 16; i++) {
     if (t > t_exit) { break; }
     let q = p + dir * t;
@@ -720,11 +732,17 @@ fn land_reflection(p: vec3f, dir: vec3f, sigma: f32, light: vec3f, sun: vec3f, s
       let clear = textureLoad(land, vec2i(cuv * LAND_TEXELS), 0).a - 0.6;
       previous = t;
       last_gap = q.y - coarse;
+      risen = true;
       t += max(max(min(exits.x, exits.y), 0.0) + 0.05, clear / flat_len);
       continue;
     }
     let s = land_sample(q.xz, land, filtering);
     let gap = q.y - s.r;
+    if (gap < 0.0 && !risen) {
+      previous = t;
+      t += max(0.4, t * 0.08);
+      continue;
+    }
     if (gap < 0.0) {
       // Secant between the last two steps, then once more inside the
       // bracket: a 6 m step's crossing put the image's foot (and colour)
@@ -741,8 +759,11 @@ fn land_reflection(p: vec3f, dir: vec3f, sigma: f32, light: vec3f, sun: vec3f, s
       break;
     }
     last_gap = gap;
+    risen = true;
     // How close the ray passes over land, in units of the lobe's footprint.
-    if (s.r > -0.5) { near = min(near, gap / (0.12 + t * sigma)); }
+    // Only land above the water: the beach the field carries on under it
+    // (land-field.js SHELF) is seabed, not something to half mirror.
+    if (s.r > 0.0) { near = min(near, gap / (0.12 + t * sigma)); }
     previous = t;
     // Over water the texel's distance to land bounds the step: nothing
     // nearer can stop the ray. Sea texels sit at −1 m, so under a coarse

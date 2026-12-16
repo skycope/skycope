@@ -51,7 +51,7 @@ export function sample(data, x, z) {
 // or one placed over the sea, where it returns nothing). `old`: the march
 // before 14 December (the secant after a coarse leap fell back to the
 // point before the leap, over the water; no distance steps; no second
-// secant).
+// secant) and before 16 December (a start under the field met land at once).
 export function trace(p, dir, { old = false, steps = 16 } = {}) {
   const leap = !old;
   const centre = [ISLAND.x, ISLAND.z];
@@ -66,6 +66,8 @@ export function trace(p, dir, { old = false, steps = 16 } = {}) {
   const tExit = Math.min((along + half) / flatLen, (LAND_TOP - p[1]) / Math.max(dir[1], 1e-4), 220);
   if (tEnter >= tExit) return null;
   let t = tEnter, previous = t, lastGap = 0;
+  // A start under the field passes through until it has been above it.
+  let risen = old || p[1] > sample(field, p[0], p[2])[0];
   for (let i = 0; i < steps; i++) {
     if (t > tExit) break;
     const q = [p[0] + dir[0] * t, p[1] + dir[1] * t, p[2] + dir[2] * t];
@@ -82,11 +84,17 @@ export function trace(p, dir, { old = false, steps = 16 } = {}) {
       const clear = field[(Math.floor(cv * N) * N + Math.floor(cu * N)) * 4 + 3] - 0.6;
       previous = t;
       if (leap) lastGap = q[1] - coarse;
+      risen = true;
       t += Math.max(Math.max(Math.min(ex, ez), 0) + 0.05, clear / flatLen);
       continue;
     }
     const s = sample(field, q[0], q[2]);
     const gap = q[1] - s[0];
+    if (gap < 0 && !risen) {
+      previous = t;
+      t += Math.max(0.4, t * 0.08);
+      continue;
+    }
     if (gap < 0) {
       let hit = mix(previous, t, Math.min(1, Math.max(0, lastGap / Math.max(lastGap - gap, 1e-4))));
       if (!old) {
@@ -99,6 +107,7 @@ export function trace(p, dir, { old = false, steps = 16 } = {}) {
       return sample(field, h[0], h[1])[0] < -0.5 ? null : hit;
     }
     lastGap = gap;
+    risen = true;
     previous = t;
     const step = Math.min(6, Math.max(0.4, Math.max(gap * 0.8, t * 0.08)));
     t += leap ? Math.max(step, (s[3] - 0.6) / flatLen) : step;
