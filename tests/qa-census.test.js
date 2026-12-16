@@ -32,6 +32,7 @@ const RULES = {
   camera: ['the camera never jolts, enters a solid, goes under the ground or passes its speed, acceleration and jerk bounds on the input traces', ['camera-hitch', 'camera-inside', 'camera-bound']],
   calm: ['the camera does not zoom, tilt or turn back by itself, nor swing the cat\'s size on screen, on traces the player does not drive (tests/qa-camera.js)', ['camera-wander']],
   solidity: ['the cat is never inside anything and can always get away', ['trap', 'penetration']],
+  rocks: ['the cat flows over small stones (no step in its height or tilt, no stutter, shove or flicker of the air) and turns cleanly round the ones it cannot step onto (tests/qa-rocks.js)', ['cat-rock']],
   interaction: ['everything that meets water or wet sand leaves a mark on it', ['interaction']],
 };
 
@@ -43,6 +44,7 @@ if (process.env.QA_CENSUS) {
   const census = await import('./qa-census.js');
   const motion = await import('./qa-motion.js');
   const calm = await import('./qa-camera.js');
+  const stones = await import('./qa-rocks.js');
   const seeds = process.env.QA_SEEDS ? process.env.QA_SEEDS.split(',').map(Number) : [SEEDS[0]];
   const simSeeds = process.env.QA_SIM_SEEDS ? process.env.QA_SIM_SEEDS.split(',').map(Number) : [seeds[0]];
   source = `live, seeds ${seeds}`;
@@ -58,7 +60,7 @@ if (process.env.QA_CENSUS) {
     const matrix = motion.interactionMatrix(world);
     tables.scale ??= scale.rows;
     tables.matrix ??= matrix.rows;
-    findings.push(...movers.findings, ...(await motion.wispCensus(world, { hz: 60 })).findings, ...scale.findings, ...motion.cameraCensus(world, { hz: 60 }).findings, ...calm.calmFindings(world, { hz: 60 }).findings, ...motion.solidityFuzz(world).findings, ...matrix.findings);
+    findings.push(...movers.findings, ...(await motion.wispCensus(world, { hz: 60 })).findings, ...scale.findings, ...motion.cameraCensus(world, { hz: 60 }).findings, ...calm.calmFindings(world, { hz: 60 }).findings, ...motion.solidityFuzz(world).findings, ...matrix.findings, ...stones.rockFindings(world, { hz: [30, 60, 120] }).findings);
   }
 } else {
   const record = JSON.parse(fs.readFileSync(new URL('../docs/review/qa/scan.json', import.meta.url), 'utf8'));

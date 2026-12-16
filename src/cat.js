@@ -48,6 +48,8 @@ const POSTURE = {
 const GAIT_CENTRE = 0.045;
 const lerp = THREE.MathUtils.lerp;
 const smooth = THREE.MathUtils.smoothstep;
+// The steepest a planted sole lies (rad from level).
+const SOLE = 0.6, SOLE_COS = Math.cos(SOLE), SOLE_SIN = Math.sin(SOLE);
 const clamp = THREE.MathUtils.clamp;
 
 export function createCat(parent, { light = false, sync = typeof Worker === "undefined" } = {}) {
@@ -427,14 +429,19 @@ export function createCat(parent, { light = false, sync = typeof Worker === "und
       // Round rocks the samples jump (onto a rim, off a ledge): each is held
       // near the ground under the body's middle, and the support they give
       // eases, so the body flows over a boulder instead of snapping.
-      const g0 = ground(x, z);
+      // (The walker's footing when it gives one, walker.js FOOT: the same
+      // points, followed over a stone's rim rather than stepping there. A
+      // point sample of the surface lifted the body 8 cm and tipped it 4° in
+      // one frame as the cat walked onto a pebble.)
+      const foot = pose.footing?.at;
+      const g0 = foot ? foot[0] : ground(x, z);
       // Allow a continuous steep hillside, but a single paw reaching
       // over a drop should not tip the whole animal over the brink.
       const near = (g) => clamp(g, g0 - 1.42 * span, g0 + 1.42 * span);
-      const gf = near(ground(x + sin * span, z + cos * span));
-      const gh = near(ground(x - sin * span, z - cos * span));
-      const gl = near(ground(x + cos * 0.05 * S, z - sin * 0.05 * S));
-      const gr = near(ground(x - cos * 0.05 * S, z + sin * 0.05 * S));
+      const gf = near(foot ? foot[1] : ground(x + sin * span, z + cos * span));
+      const gh = near(foot ? foot[2] : ground(x - sin * span, z - cos * span));
+      const gl = near(foot ? foot[3] : ground(x + cos * 0.05 * S, z - sin * 0.05 * S));
+      const gr = near(foot ? foot[4] : ground(x - cos * 0.05 * S, z + sin * 0.05 * S));
       const ease = (key, target, rate) => {
         if (!(key in state.settle)) state.settle[key] = target;
         return (state.settle[key] += (target - state.settle[key]) * Math.min(1, step * rate));
@@ -444,7 +451,7 @@ export function createCat(parent, { light = false, sync = typeof Worker === "und
       // a jumping cat used to pull it down as each foot cleared the rim.
       // Follow the mean slope without lagging the feet on a steep run.
       const floorOffset = clamp((gf + gh) * 0.5 - g0, -0.035 * S, 0.05 * S) * (1 - airborne);
-      const support = pose.y + ease("support", floorOffset, 18);
+      const support = pose.y + (pose.footing?.y ?? 0) + ease("support", floorOffset, 18);
       const slopePitch = ease("pitch", Math.atan2(gf - gh, 2 * span) * (1 - airborne), 16) * (1 - lieW * 0.5);
       const roll = ease("roll", Math.atan2(gl - gr, 0.1 * S) * (1 - airborne), 14) * 0.5;
       // The body dips as each foot takes weight, sways toward the
@@ -729,6 +736,7 @@ export function createCat(parent, { light = false, sync = typeof Worker === "und
           leg.settle = null;
           leg.settleDist = 0;
           const t = (q - duty) / (1 - duty);
+          leg.swingT = t;
           // Set down ahead of where the neutral paw will be at mid-stance:
           // along the body's travel, and round it in a turn.
           const ahead = (stanceReach * amp) / Math.max(pace, 1e-3);
@@ -764,7 +772,24 @@ export function createCat(parent, { light = false, sync = typeof Worker === "und
         leg.lastW = leg.lastW ?? { x: 0, z: 0 };
         leg.lastW.x = wx;
         leg.lastW.z = wz;
-        const gy = ground(wx, wz);
+        let gy = ground(wx, wz);
+        // A paw in its swing does not drop as the ground under it steps
+        // down (off a stone's far rim): the drop is taken up and let out over
+        // the rest of the swing. (A step up it rises to at once: never into
+        // the stone.)
+        const bare = gy;
+        if (leg.swingT >= 0 && !leg.stance && leg.underAt) {
+          const moved = Math.hypot(wx - leg.underAt.x, wz - leg.underAt.z);
+          const d = bare - leg.underAt.y;
+          if (d < -(1.5 * moved + 0.005)) leg.drop -= d + 1.5 * moved;
+          leg.drop *= Math.exp(-step * 18);
+          gy += leg.drop;
+        } else leg.drop = 0;
+        leg.underAt = leg.underAt ?? { x: 0, y: 0, z: 0 };
+        leg.underAt.x = wx;
+        leg.underAt.y = bare;
+        leg.underAt.z = wz;
+        leg.swingT = -1;
         // The shoulder blade rides the swing of the arm, and rises over the
         // leg that bears weight.
         if (leg.scapula) {
@@ -833,6 +858,17 @@ export function createCat(parent, { light = false, sync = typeof Worker === "und
         if (planted > 0.01) {
           const e = 0.03;
           up.set(ground(wx - e, wz) - ground(wx + e, wz), 2 * e, ground(wx, wz - e) - ground(wx, wz + e)).normalize();
+          // (No steeper than SOLE: on a stone's rim the samples straddle the
+          // step and the "slope" there is a wall, which stood a sole on its
+          // edge and flipped it 90° in a frame as the paw settled.)
+          if (up.y < SOLE_COS) {
+            const k = SOLE_SIN / (Math.hypot(up.x, up.z) || 1);
+            up.set(up.x * k, SOLE_COS, up.z * k);
+          }
+          // (And it turns to a new slope over a few frames, not in one.)
+          if (!leg.sole) leg.sole = up.clone();
+          else leg.sole.lerp(up, Math.min(1, step * 14)).normalize();
+          up.copy(leg.sole);
           // Coast → the cat's frame → the paw's parent frame.
           up.applyQuaternion(quat.copy(root.quaternion).invert());
           basis.copy(root.matrixWorld).invert().multiply(leg.foot.matrixWorld);
