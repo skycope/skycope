@@ -55,6 +55,14 @@ const smooth = (x, a, b) => {
   return t * t * (3 - 2 * t);
 };
 
+// An oil flame's breathing (the boat's lantern, the home lantern: globe
+// and pool together): a slow uneven swell and a quicker flutter, about a
+// tenth either way, every beat under 3 Hz. 1 when motion is reduced.
+export function flameFlicker(time, reduced = false) {
+  if (reduced) return 1;
+  return 1 + 0.05 * Math.sin(time * 7.3) * Math.sin(time * 1.9 + 0.7) + 0.03 * Math.sin(time * 17.9 + 2.1) + 0.02 * Math.sin(time * 3.1);
+}
+
 // How a wick catches: s wall seconds after lighting, its light (0…1). A
 // spark, two gutters, then the light swells and holds. `speed` runs the
 // catch faster (the gifts at 2, the lamp at its own 1) but never the
