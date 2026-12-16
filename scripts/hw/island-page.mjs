@@ -31,19 +31,61 @@ async function run(sites) {
       if(scene===L.scene) target=this.getRenderTarget();
       return original.call(this,scene,...args);
     };
+    // Local experiment only. Use the same shore function as dShore in forest.js.
+    const floor=L.scene.getObjectByProperty('material',mats.find(m=>m.name==='ground'));
+    const g=floor.geometry,orig=g.index,mat=floor.material;
+    if(g.groups.length||!mat.transparent)throw Error('Changed floor contract');
+    const interior=mat.clone();
+    interior.onBeforeCompile=mat.onBeforeCompile;
+    interior.customProgramCacheKey=mat.customProgramCacheKey;
+    interior.transparent=false;
+    interior.clippingPlanes=null;
+    const pos=g.attributes.position;
+    const core=new Uint8Array(pos.count);
+    for(let i=0;i<pos.count;i++){
+      const x=pos.getX(i)-58,z=pos.getZ(i)-70,t=Math.atan2(z,x);
+      const d=62+14*Math.sin(2*t+.8)+7*Math.sin(3*t+2.1)+3.5*Math.sin(7*t+4.5)-Math.hypot(x,z);
+      core[i]=d>3&&pos.getY(i)>0;
+    }
+    const split=orig.clone();
+    let n=0;
+    for(const inside of [true,false]){
+      for(let i=0;i<orig.count;i+=3){
+        const a=orig.array[i],b=orig.array[i+1],c=orig.array[i+2];
+        if(Boolean(core[a]&&core[b]&&core[c])!==inside)continue;
+        split.array[n++]=a;split.array[n++]=b;split.array[n++]=c;
+      }
+      if(inside)say('Interior '+n/3+' of '+orig.count/3+' triangles');
+    }
+    let start=0;
+    while(start<orig.count&&core[split.array[start]]&&core[split.array[start+1]]&&core[split.array[start+2]])start+=3;
+    const depthSort=(a,b)=>a.groupOrder-b.groupOrder||a.renderOrder-b.renderOrder||a.z-b.z||a.id-b.id;
+    const variants=new URLSearchParams(location.search).has('split');
+    function layout(mode){
+      const on=mode==='split'||mode==='both';
+      R.setOpaqueSort(mode==='front'||mode==='both'?depthSort:null);
+      g.clearGroups();
+      if(on){
+        g.addGroup(0,start,0);
+        g.addGroup(start,orig.count-start,1);
+      }
+      floor.material=on?[interior,mat]:mat;
+      g.setIndex(on?split:orig);
+    }
     const cuts=new Set();
     function set(mode){
+      layout(mode);
       mats.forEach((m,i)=>{
         const [compile,key,visible,cache]=old[i];
         m.visible=visible&&mode!=='hide'&&!parts[mode]?.includes(m);
         m.customProgramCacheKey=key;
         m.onBeforeCompile=compile;
-        if(mode==='flat'||mode==='solid'){
+        if(mode==='flat'||mode==='solid'||(mode==='floorFlat'&&m===mat)||(mode==='leafFlat'&&(parts.trees.includes(m)||parts.understory.includes(m)))){
           m.customProgramCacheKey=()=>cache+'|island-'+mode;
           m.onBeforeCompile=function(shader,r){
             compile.call(this,shader,r);
             const src=shader.fragmentShader;
-            const cut=mode==='flat'?/#include <alphatest_fragment>/:/void\s+main\s*\(\s*\)\s*\{/;
+            const cut=mode!=='solid'?/#include <alphatest_fragment>/:/void\s+main\s*\(\s*\)\s*\{/;
             if(!cut.test(src)) throw Error('missing hook '+m.name);
             cuts.add(m.name);
             shader.fragmentShader=src.replace(cut,'$&\n gl_FragColor=vec4(.26,.43,.28,1.);return;\n');
@@ -59,7 +101,7 @@ async function run(sites) {
     };
     const q=(a,p=.5)=>[...a].sort((x,y)=>x-y)[Math.floor((a.length-1)*p)].toFixed(2);
     say(s.gpu.gpu.adapterInfo?.vendor+' land '+s.sizes.land+' · '+mats.map(m=>m.name));
-    const modes=['base','solid','flat','trees','understory','ground','rocks','hide','compact'];
+    const modes=variants?['base','front','split','both','floorFlat','leafFlat','flat']:['base','solid','flat','trees','understory','ground','rocks','hide','compact'];
     for(const {name,x,z,yaw} of sites) {
       kit.place(x,z,yaw,.24,3.4);
       await wait(1600);
@@ -140,6 +182,16 @@ async function run(sites) {
       }
       compact(false);
       say(name+' '+edits.length+' changed batches '+diff+' changed pixels '+covered+' covered');
+      if(variants)for(const mode of ['front','split','both']){
+        set(mode);
+        const data=capture(false);
+        let count=0,big=0;
+        for(let i=0;i<data.length;i++)if(data[i]!==ref[i]){
+          count++;
+          if([0,8,16,24].some(b=>Math.abs((data[i]>>>b&255)-(ref[i]>>>b&255))>4))big++;
+        }
+        say(mode+' diff '+count+' >4 '+big);
+      }
       const rows=[];
       for(let i=-2;i<8;i++){
         const row={};
