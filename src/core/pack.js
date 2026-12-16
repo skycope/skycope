@@ -37,7 +37,14 @@ export const SET_LEVEL_BYTES = 16;
 export const PLANT_CHUNK_BYTES = 48;
 export const INSTANCE_CULL_BYTES = 24;
 export const INSTANCE_DATA_BYTES = 56;
-export const VISIBLE_INSTANCE_BYTES = 8;
+export const VISIBLE_INSTANCE_BYTES = 12;
+// Geometry, set and level tables travel together in one uniform buffer
+// (SceneTables in common.wgsl), which keeps every shader within WebGPU's
+// default of 8 storage buffers per stage.
+export const MAX_GEOS = 128;
+export const MAX_SETS = 64;
+export const MAX_LEVELS = 256;
+export const SCENE_TABLES_BYTES = MAX_GEOS * 32 + MAX_SETS * 32 + MAX_LEVELS * 16;
 
 // Mirror of patchMaterial() options in src/forest.js for every addInstances set.
 const MATERIAL_PROPS = {
@@ -209,6 +216,7 @@ function packGeometryPool(geos) {
     entry.firstIndex = totalIndices;
     entry.indexCount = idxCount;
     entry.triCount = idxCount / 3;
+    entry.vertexCount = p.count;
     totalVerts += p.count;
     totalIndices += idxCount;
   }
@@ -530,7 +538,7 @@ export function packForestScene(land, forest, seed) {
     geoU32[o + 4] = e.sliceCap;
     geoU32[o + 5] = e.opaqueDrawIdx;
     geoU32[o + 6] = e.ditherDrawIdx;
-    geoU32[o + 7] = e.flags;
+    geoU32[o + 7] = (e.flags | (e.vertexCount << 16)) >>> 0; // high 16 bits: unique vertex count
   }
 
   // Pack SetInfo and SetLevel tables.
@@ -571,6 +579,15 @@ export function packForestScene(land, forest, seed) {
       lvlCursor++;
     }
   }
+
+  if (geoList.length > MAX_GEOS || sets.length > MAX_SETS || totalLevels > MAX_LEVELS) {
+    throw new Error(`Scene tables overflow: ${geoList.length} geos, ${sets.length} sets, ${totalLevels} levels`);
+  }
+  for (const e of geoList) if (e.vertexCount > 0xffff) throw new Error(`Geometry with ${e.vertexCount} vertices exceeds 16 bits`);
+  const sceneTables = new Uint8Array(SCENE_TABLES_BYTES);
+  sceneTables.set(new Uint8Array(geoInfoBuf), 0);
+  sceneTables.set(new Uint8Array(setInfoBuf), MAX_GEOS * 32);
+  sceneTables.set(new Uint8Array(setLevelBuf), MAX_GEOS * 32 + MAX_SETS * 32);
 
   // Pack all source instances: rocks first [0 .. rockInstCount), then plants
   // grouped by spatial chunk [rockInstCount .. totalInstCount).
@@ -747,6 +764,7 @@ export function packForestScene(land, forest, seed) {
     seed,
     terrain,
     meshPool,
+    sceneTables,
     geoInfos: new Uint8Array(geoInfoBuf),
     geoCount: geoList.length,
     geoList: geoList.map((e) => ({
@@ -754,6 +772,7 @@ export function packForestScene(land, forest, seed) {
       firstIndex: e.firstIndex,
       indexCount: e.indexCount,
       triCount: e.triCount,
+      vertexCount: e.vertexCount,
       baseVertex: e.baseVertex,
       sliceStart: e.sliceStart,
       sliceCap: e.sliceCap,

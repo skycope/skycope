@@ -2,7 +2,7 @@
 // All inputs for full ROCK_COLOUR_GLSL (3D noise volume, world pos, anchorY,
 // groundField contact/albedo, dPdx/dPdy, wetness) are already bound & decoded.
 import {
-  FrameUniforms, MeshVertex, GeoInfo, SetInfo, SetLevel,
+  FrameUniforms, SceneTables, CachedVertex, CacheRow, DeformState, CACHE_NONE, geo_vertex_count, MeshVertex, GeoInfo, SetInfo, SetLevel,
   InstanceData, VisibleInstance, MAT_ROCK,
   SHADE_SUN, SHADE_SKY_SH, oct_decode, unpack_quat, quat_rotate
 } from "./common.wgsl";
@@ -16,9 +16,7 @@ import {
 @group(0) @binding(2) var<storage, read> tileLists: array<u32>;
 @group(0) @binding(3) var<storage, read> meshVertices: array<MeshVertex>;
 @group(0) @binding(4) var<storage, read> meshIndices: array<u32>;
-@group(0) @binding(5) var<storage, read> geos: array<GeoInfo>;
-@group(0) @binding(6) var<storage, read> sets: array<SetInfo>;
-@group(0) @binding(7) var<storage, read> levels: array<SetLevel>;
+@group(0) @binding(5) var<uniform> tables: SceneTables;
 @group(0) @binding(8) var<storage, read> instances: array<InstanceData>;
 @group(0) @binding(9) var<storage, read> visible: array<VisibleInstance>;
 @group(0) @binding(10) var surfaceVolume: texture_3d<f32>;
@@ -59,9 +57,9 @@ fn cs_shade_rock(
 
   let lvlIdx = (visRec.instAndLevel >> 24u) & 0xFFu;
   let setId = (inst.taper_setId >> 16u) & 0xFFFFu;
-  let setInfo = sets[setId];
-  let lvl = levels[setInfo.firstLevel + lvlIdx];
-  let geo = geos[lvl.geoId];
+  let setInfo = tables.sets[setId];
+  let lvl = tables.levels[setInfo.firstLevel + lvlIdx];
+  let geo = tables.geos[lvl.geoId];
 
   let i0 = meshIndices[geo.firstIndex + triId * 3u];
   let i1 = meshIndices[geo.firstIndex + triId * 3u + 1u];

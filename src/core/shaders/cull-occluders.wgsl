@@ -3,7 +3,7 @@
 // alongside terrain); rocks currently inside a cross-fade band go to Phase 2
 // dither bins so they never punch holes in the Hi-Z occluder depth buffer.
 import {
-  FrameUniforms, TerrainChunk, InstanceCull, SetInfo, SetLevel, GeoInfo,
+  FrameUniforms, SceneTables, CachedVertex, CacheRow, DeformState, CACHE_NONE, geo_vertex_count, TerrainChunk, InstanceCull, SetInfo, SetLevel, GeoInfo,
   VisibleInstance, DrawIndirectArgs,
   CULL_FRUSTUM, CULL_LOD, CULL_DITHER_SPLIT,
   STAT_TERRAIN_CHUNKS_VIS, STAT_TERRAIN_TRIS_VIS,
@@ -18,9 +18,7 @@ import {
 @group(0) @binding(0) var<uniform> frame: FrameUniforms;
 @group(0) @binding(1) var<storage, read> terrainChunks: array<TerrainChunk>;
 @group(0) @binding(2) var<storage, read> instances: array<InstanceCull>;
-@group(0) @binding(3) var<storage, read> sets: array<SetInfo>;
-@group(0) @binding(4) var<storage, read> levels: array<SetLevel>;
-@group(0) @binding(5) var<storage, read> geos: array<GeoInfo>;
+@group(0) @binding(3) var<uniform> tables: SceneTables;
 @group(0) @binding(6) var<storage, read_write> drawIndirect: array<DrawIndirectArgs>;
 @group(0) @binding(7) var<storage, read_write> visible: array<VisibleInstance>;
 @group(0) @binding(8) var<storage, read_write> stats: array<atomic<u32>, 24>;
@@ -60,12 +58,12 @@ fn cs_cull_occluders(@builtin(global_invocation_id) gid: vec3u) {
   let inst = instances[instId];
   let keptMask = inst.packedMeta & 0xFFu;
   let setId = (inst.packedMeta >> 8u) & 0xFFu;
-  let setInfo = sets[setId];
+  let setInfo = tables.sets[setId];
   let pos = vec3f(inst.px, inst.py, inst.pz);
 
   // Conservative rock radius (rocks do not sway in wind).
-  let lvl0 = levels[setInfo.firstLevel];
-  let lod0Tris = select(0u, geos[lvl0.geoId].indexCount / 3u, lvl0.geoId != 0xFFFFFFFFu);
+  let lvl0 = tables.levels[setInfo.firstLevel];
+  let lod0Tris = select(0u, tables.geos[lvl0.geoId].indexCount / 3u, lvl0.geoId != 0xFFFFFFFFu);
 
   if (doFrustum && !frustum_sphere_visible(frame.frustumPlanes, pos, inst.radius * 1.05)) {
     return;
@@ -85,7 +83,7 @@ fn cs_cull_occluders(@builtin(global_invocation_id) gid: vec3u) {
     if (!doLod && l > 0u) {
       break;
     }
-    let lvl = levels[setInfo.firstLevel + l];
+    let lvl = tables.levels[setInfo.firstLevel + l];
     if (lvl.geoId == 0xFFFFFFFFu) {
       continue;
     }
@@ -99,7 +97,7 @@ fn cs_cull_occluders(@builtin(global_invocation_id) gid: vec3u) {
         lodIn = clamp((dEdge - (start - inW)) / max(inW, 1e-3), 0.0, 1.0);
       }
       if (l + 1u < setInfo.levelCount) {
-        let nextLvl = levels[setInfo.firstLevel + l + 1u];
+        let nextLvl = tables.levels[setInfo.firstLevel + l + 1u];
         let nextStart = lod_level_start(nextLvl.px, inst.size, lodScale, refFocal);
         let outW = lod_fade_width(nextStart);
         lodOut = clamp((dEdge - (nextStart - outW)) / max(outW, 1e-3), 0.0, 1.0);
@@ -109,7 +107,7 @@ fn cs_cull_occluders(@builtin(global_invocation_id) gid: vec3u) {
       continue;
     }
 
-    let geo = geos[lvl.geoId];
+    let geo = tables.geos[lvl.geoId];
     let tris = geo.indexCount / 3u;
     atomicAdd(&stats[STAT_INST_LOD], 1u);
     atomicAdd(&stats[STAT_TRIS_LOD], tris);
@@ -125,6 +123,7 @@ fn cs_cull_occluders(@builtin(global_invocation_id) gid: vec3u) {
       visible[geo.sliceStart + slot] = VisibleInstance(
         (instId & 0xFFFFFFu) | ((l & 0xFFu) << 24u),
         pack2x16unorm(vec2f(1.0, 0.0)),
+        CACHE_NONE,
       );
       atomicAdd(&stats[STAT_INST_OPAQUE], 1u);
       atomicAdd(&stats[STAT_TRIS_OPAQUE], tris);
@@ -133,6 +132,7 @@ fn cs_cull_occluders(@builtin(global_invocation_id) gid: vec3u) {
       visible[geo.sliceStart + geo.sliceCap - 1u - slot] = VisibleInstance(
         (instId & 0xFFFFFFu) | ((l & 0xFFu) << 24u),
         pack2x16unorm(vec2f(lodIn, lodOut)),
+        CACHE_NONE,
       );
       atomicAdd(&stats[STAT_INST_DITHER], 1u);
       atomicAdd(&stats[STAT_TRIS_DITHER], tris);

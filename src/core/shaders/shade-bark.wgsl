@@ -2,7 +2,7 @@
 // (MAT_BARK = 3). Evaluates current & previous wind displacement for exact
 // motion vectors and carries all bark inputs (vAbove, radius, canopyShade, SH).
 import {
-  FrameUniforms, MeshVertex, GeoInfo, SetInfo, SetLevel,
+  FrameUniforms, SceneTables, CachedVertex, CacheRow, DeformState, CACHE_NONE, geo_vertex_count, MeshVertex, GeoInfo, SetInfo, SetLevel,
   InstanceData, VisibleInstance, MAT_BARK,
   SHADE_SUN, SHADE_SKY_SH, CULL_MOTION,
   oct_decode, unpack_quat, quat_rotate
@@ -18,9 +18,8 @@ import {
 @group(0) @binding(2) var<storage, read> tileLists: array<u32>;
 @group(0) @binding(3) var<storage, read> meshVertices: array<MeshVertex>;
 @group(0) @binding(4) var<storage, read> meshIndices: array<u32>;
-@group(0) @binding(5) var<storage, read> geos: array<GeoInfo>;
-@group(0) @binding(6) var<storage, read> sets: array<SetInfo>;
-@group(0) @binding(7) var<storage, read> levels: array<SetLevel>;
+@group(0) @binding(5) var<uniform> tables: SceneTables;
+@group(0) @binding(6) var<storage, read> cache: array<CachedVertex>;
 @group(0) @binding(8) var<storage, read> instances: array<InstanceData>;
 @group(0) @binding(9) var<storage, read> visible: array<VisibleInstance>;
 @group(0) @binding(10) var shadowTex: texture_depth_2d;
@@ -59,9 +58,9 @@ fn cs_shade_bark(
 
   let lvlIdx = (visRec.instAndLevel >> 24u) & 0xFFu;
   let setId = (inst.taper_setId >> 16u) & 0xFFFFu;
-  let setInfo = sets[setId];
-  let lvl = levels[setInfo.firstLevel + lvlIdx];
-  let geo = geos[lvl.geoId];
+  let setInfo = tables.sets[setId];
+  let lvl = tables.levels[setInfo.firstLevel + lvlIdx];
+  let geo = tables.geos[lvl.geoId];
 
   let i0 = meshIndices[geo.firstIndex + triId * 3u];
   let i1 = meshIndices[geo.firstIndex + triId * 3u + 1u];
@@ -77,17 +76,29 @@ fn cs_shade_bark(
   let ln1 = oct_decode(v1.normOct);
   let ln2 = oct_decode(v2.normOct);
 
-  let d0 = deform_instance_vertex(lp0, ln0, vec2f(0.0), inst, setInfo, lvl.grow, frame.motionCurr, frame.switches.x);
-  let d1 = deform_instance_vertex(lp1, ln1, vec2f(0.0), inst, setInfo, lvl.grow, frame.motionCurr, frame.switches.x);
-  let d2 = deform_instance_vertex(lp2, ln2, vec2f(0.0), inst, setInfo, lvl.grow, frame.motionCurr, frame.switches.x);
+  // Deformed corners: read from the per-frame cache, or deformed here.
+  let cached = visRec.cacheBase != CACHE_NONE;
+  var p0: vec3f; var p1: vec3f; var p2: vec3f;
+  var q0: vec3f; var q1: vec3f; var q2: vec3f;
+  if (cached) {
+    let e0 = cache[visRec.cacheBase + i0];
+    let e1 = cache[visRec.cacheBase + i1];
+    let e2 = cache[visRec.cacheBase + i2];
+    p0 = e0.curr.xyz; p1 = e1.curr.xyz; p2 = e2.curr.xyz;
+    q0 = e0.prev.xyz; q1 = e1.prev.xyz; q2 = e2.prev.xyz;
+  } else {
+    p0 = deform_instance_vertex(lp0, ln0, vec2f(0.0), inst, setInfo, lvl.grow, frame.motionCurr, frame.switches.x).pos;
+    p1 = deform_instance_vertex(lp1, ln1, vec2f(0.0), inst, setInfo, lvl.grow, frame.motionCurr, frame.switches.x).pos;
+    p2 = deform_instance_vertex(lp2, ln2, vec2f(0.0), inst, setInfo, lvl.grow, frame.motionCurr, frame.switches.x).pos;
+  }
 
-  let c0 = frame.viewProj * vec4f(d0.pos, 1.0);
-  let c1 = frame.viewProj * vec4f(d1.pos, 1.0);
-  let c2 = frame.viewProj * vec4f(d2.pos, 1.0);
+  let c0 = frame.viewProj * vec4f(p0, 1.0);
+  let c1 = frame.viewProj * vec4f(p1, 1.0);
+  let c2 = frame.viewProj * vec4f(p2, 1.0);
   let br = calc_barycentrics(c0, c1, c2, px, frame.viewport);
   let b = br.bary;
 
-  let posCoast = d0.pos * b.x + d1.pos * b.y + d2.pos * b.z;
+  let posCoast = p0 * b.x + p1 * b.y + p2 * b.z;
   let localPos = lp0 * b.x + lp1 * b.y + lp2 * b.z;
   let localNorm = normalize(ln0 * b.x + ln1 * b.y + ln2 * b.z);
 
@@ -141,7 +152,11 @@ fn cs_shade_bark(
   // Previous-frame world position evaluated once per winning pixel.
   var posPrev = posCoast;
   if ((frame.switches.x & CULL_MOTION) != 0u) {
-    posPrev = deform_instance_vertex(localPos, localNorm, vec2f(0.0), inst, setInfo, lvl.grow, frame.motionPrev, frame.switches.x).pos;
+    if (cached) {
+      posPrev = q0 * b.x + q1 * b.y + q2 * b.z;
+    } else {
+      posPrev = deform_instance_vertex(localPos, localNorm, vec2f(0.0), inst, setInfo, lvl.grow, frame.motionPrev, frame.switches.x).pos;
+    }
   }
   let mot = compute_motion(frame, posCoast, posPrev);
 

@@ -2,7 +2,7 @@
 // padding, emitting 64-instance WorkBlocks and writing indirect dispatch counts
 // so culled chunks never launch per-instance threads.
 import {
-  FrameUniforms, PlantChunk, SetInfo, WorkBlock,
+  FrameUniforms, SceneTables, CachedVertex, CacheRow, DeformState, CACHE_NONE, geo_vertex_count, PlantChunk, SetInfo, WorkBlock,
   CULL_FRUSTUM, CULL_OCCLUSION,
   STAT_CHUNKS_FRUSTUM, STAT_CHUNKS_HIZ, STAT_CHUNK_HIZ_CULLED_INST,
   wind_margin, frustum_aabb_visible, hiz_occluded
@@ -10,7 +10,7 @@ import {
 
 @group(0) @binding(0) var<uniform> frame: FrameUniforms;
 @group(0) @binding(1) var<storage, read> chunks: array<PlantChunk>;
-@group(0) @binding(2) var<storage, read> sets: array<SetInfo>;
+@group(0) @binding(2) var<uniform> tables: SceneTables;
 @group(0) @binding(3) var hizTex: texture_2d<f32>;
 @group(0) @binding(4) var<storage, read_write> workBlocks: array<WorkBlock>;
 @group(0) @binding(5) var<storage, read_write> chunkDispatch: array<atomic<u32>, 3>;
@@ -23,7 +23,7 @@ fn cs_cull_chunks(@builtin(global_invocation_id) gid: vec3u) {
     return;
   }
   let ch = chunks[cid];
-  let setInfo = sets[ch.setId];
+  let setInfo = tables.sets[ch.setId];
   let cullFlags = frame.switches.x;
   let doFrustum = (cullFlags & CULL_FRUSTUM) != 0u;
   let doOcc = (cullFlags & CULL_OCCLUSION) != 0u;

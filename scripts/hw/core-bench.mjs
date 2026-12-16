@@ -3,6 +3,7 @@
 //   node scripts/hw/core-bench.mjs bench <buildsRoot> --variants base,core[:switch=0,...] \
 //        [--cams forest,storm,shore,seaback] [--px 1,0.5,0.02] [--rounds 12] [--seed 1847]
 //   node scripts/hw/core-bench.mjs shots <buildsRoot> --variants base,core --out <dir> [--cams ...] [--seeds 1847,42] [--t 3.2]
+//   (a variant may carry URL parameters: "<build>@a=1&b=2:<switch>=0")
 //   node scripts/hw/core-bench.mjs motion <buildsRoot> --variants core --out <dir> [--cams storm] [--frames 8]
 //
 // Each variant is "<build>" or "<build>:<switch>=0|1,...": builds are folders
@@ -30,12 +31,13 @@ const PORT = 5401, CDP = 9511;
 const profile = opt.profile ?? resolve(buildsRoot, "..", "chrome-profile");
 
 const variants = list(opt.variants, "core").map((v) => {
-  const [build, sw = ""] = v.split(":");
+  const [buildQuery, sw = ""] = v.split(":");
+  const [build, query = ""] = buildQuery.split("@");
   const switches = Object.fromEntries(sw.split(",").filter(Boolean).map((kv) => {
     const [k, val] = kv.split("=");
     return [k, val !== "0"];
   }));
-  return { name: v, build, switches };
+  return { name: v, build, query, switches };
 });
 
 const server = spawn(process.execPath, [join(here, "serve.mjs"), String(PORT), buildsRoot, buildsRoot], { stdio: "ignore" });
@@ -47,10 +49,10 @@ try {
   await sleep(300);
   const tabs = new Map();
   async function tabFor(v, seed) {
-    const key = `${v.build}|${seed}`;
+    const key = `${v.build}|${v.query}|${seed}`;
     if (tabs.has(key)) return tabs.get(key);
     const tab = await openTab(browser, { width: 1440, height: 900, dpr: 2 });
-    await tab.navigate(`http://127.0.0.1:${PORT}/${v.build}/core.html?seed=${seed}&paused=1&hud=0`);
+    await tab.navigate(`http://127.0.0.1:${PORT}/${v.build}/core.html?seed=${seed}&paused=1&hud=0${v.query ? `&${v.query}` : ""}`);
     await tab.waitFor("window.core && window.coreReady && true", 600, 100);
     await tab.evaluate("await window.coreReady; core.pause(); true");
     tabs.set(key, tab);

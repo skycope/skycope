@@ -123,6 +123,10 @@ test("real island seed 1847 packs exact plant positions and renders all 4 benchm
         `${camName}: expected >60% opaque non-discard instances, got ${(opaqueShare * 100).toFixed(1)}%`,
       );
       assert.ok(stats.tiles.totalDispatched > 0, `${camName}: expected non-zero classified tiles`);
+      // Every visible plant row fits the deform cache, so nothing falls back.
+      assert.equal(stats.bins.cacheOverflowRows, 0, `${camName}: deform cache overflowed`);
+      assert.ok(stats.bins.cacheRows > 0 && stats.bins.cacheVerts > 0, `${camName}: deform cache unused`);
+      console.log(`${camName}: ${stats.bins.cacheRows} cached rows, ${stats.bins.cacheVerts} cached vertices`);
     }
 
     // Verify Hi-Z occlusion specifically removes hidden geometry on forest view!
@@ -138,7 +142,7 @@ test("real island seed 1847 packs exact plant positions and renders all 4 benchm
     // Check memory report at full desktop 1762x1101 resolution for CORE-NOTES accuracy.
     renderer.resize(1762, 1101);
     const mem = renderer.memoryReport();
-    assert.ok(mem.staticBytes > 10_000_000 && mem.staticBytes < 80_000_000, `unexpected static VRAM ${mem.staticBytes}`);
+    assert.ok(mem.staticBytes > 10_000_000 && mem.staticBytes < 120_000_000, `unexpected static VRAM ${mem.staticBytes}`);
 
     await renderer.sync();
     await gpu.settled();

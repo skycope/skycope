@@ -188,10 +188,67 @@ export struct InstanceData {
   flags: u32,
 }
 
-// 8 bytes
+// 12 bytes
 export struct VisibleInstance {
   instAndLevel: u32, // 0..23: instanceId, 24..31: levelIdx
   fadePacked: u32,   // pack2x16unorm(vec2f(lodIn * lensFade, lodOut))
+  cacheBase: u32,    // first entry of this row's deformed vertices, or CACHE_NONE
+}
+
+// Rows the deform cache does not hold (rocks, overflow) are deformed where
+// they are used, as before.
+export const CACHE_NONE: u32 = 0xFFFFFFFFu;
+
+// One deformed vertex of a visible row: this frame's coast position and leaf
+// flip, and last frame's position for motion vectors. Written once per frame
+// by deform.wgsl, read by the visibility pass and the shading passes.
+export struct CachedVertex {
+  curr: vec4f, // xyz: coast position now, w: gust underside flip
+  prev: vec4f, // xyz: coast position last frame
+}
+
+// The deform pass walks this list: one entry per visible cached row.
+export struct CacheRow {
+  visSlot: u32,
+  cacheBase: u32,
+}
+
+// x: dispatch workgroups (rows / 64), y, z: 1, w: unused; then the vertex and
+// row cursors the cull pass reserves from.
+export struct DeformState {
+  dispatchX: atomic<u32>,
+  dispatchY: u32,
+  dispatchZ: u32,
+  pad: u32,
+  vertCursor: atomic<u32>,
+  rowCursor: atomic<u32>,
+  vertCapacity: u32,
+  rowCapacity: u32,
+}
+
+// The same words read without atomics (the deform pass binds them read-only,
+// alongside their use as its indirect dispatch arguments).
+export struct DeformCounts {
+  dispatchX: u32,
+  dispatchY: u32,
+  dispatchZ: u32,
+  pad: u32,
+  vertCursor: u32,
+  rowCursor: u32,
+  vertCapacity: u32,
+  rowCapacity: u32,
+}
+
+// Small static tables, read everywhere, kept in one uniform buffer so each
+// stage stays within 8 storage buffers. Sizes match MAX_* in pack.js.
+export struct SceneTables {
+  geos: array<GeoInfo, 128>,
+  sets: array<SetInfo, 64>,
+  levels: array<SetLevel, 256>,
+}
+
+export fn geo_vertex_count(g: GeoInfo) -> u32 {
+  return g.flags >> 16u;
 }
 
 // 16 bytes — matches WebGPU drawIndirect buffer layout
@@ -251,6 +308,9 @@ export const STAT_TERRAIN_TRIS_VIS: u32 = 15u;
 export const STAT_ROCK_INST_VIS: u32 = 16u;
 export const STAT_ROCK_TRIS_VIS: u32 = 17u;
 export const STAT_CHUNK_HIZ_CULLED_INST: u32 = 18u;
+export const STAT_CACHE_VERTS: u32 = 19u;
+export const STAT_CACHE_ROWS: u32 = 20u;
+export const STAT_CACHE_OVERFLOW_ROWS: u32 = 21u;
 
 export fn oct_decode(packed: u32) -> vec3f {
   let f = unpack2x16snorm(packed);

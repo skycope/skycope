@@ -4,7 +4,7 @@
 // bent + unbent leaf normals, exact leaf transmission (FOLIAGE_GLSL), rooted
 // shade, fog, and analytical previous-frame position for free motion vectors.
 import {
-  FrameUniforms, MeshVertex, GeoInfo, SetInfo, SetLevel,
+  FrameUniforms, SceneTables, CachedVertex, CacheRow, DeformState, CACHE_NONE, geo_vertex_count, MeshVertex, GeoInfo, SetInfo, SetLevel,
   InstanceData, VisibleInstance, MAT_FOLIAGE,
   FLAG_TRANSLUCENT, FLAG_CUTOUT,
   SHADE_SUN, SHADE_SKY_SH, SHADE_LEAF_TRANS, CULL_MOTION,
@@ -21,9 +21,8 @@ import {
 @group(0) @binding(2) var<storage, read> tileLists: array<u32>;
 @group(0) @binding(3) var<storage, read> meshVertices: array<MeshVertex>;
 @group(0) @binding(4) var<storage, read> meshIndices: array<u32>;
-@group(0) @binding(5) var<storage, read> geos: array<GeoInfo>;
-@group(0) @binding(6) var<storage, read> sets: array<SetInfo>;
-@group(0) @binding(7) var<storage, read> levels: array<SetLevel>;
+@group(0) @binding(5) var<uniform> tables: SceneTables;
+@group(0) @binding(6) var<storage, read> cache: array<CachedVertex>;
 @group(0) @binding(8) var<storage, read> instances: array<InstanceData>;
 @group(0) @binding(9) var<storage, read> visible: array<VisibleInstance>;
 @group(0) @binding(10) var leafTex: texture_2d<f32>;
@@ -64,9 +63,9 @@ fn cs_shade_foliage(
 
   let lvlIdx = (visRec.instAndLevel >> 24u) & 0xFFu;
   let setId = (inst.taper_setId >> 16u) & 0xFFFFu;
-  let setInfo = sets[setId];
-  let lvl = levels[setInfo.firstLevel + lvlIdx];
-  let geo = geos[lvl.geoId];
+  let setInfo = tables.sets[setId];
+  let lvl = tables.levels[setInfo.firstLevel + lvlIdx];
+  let geo = tables.geos[lvl.geoId];
 
   let i0 = meshIndices[geo.firstIndex + triId * 3u];
   let i1 = meshIndices[geo.firstIndex + triId * 3u + 1u];
@@ -85,22 +84,39 @@ fn cs_shade_foliage(
   let fl1 = unpack2x16float(v1.flutter);
   let fl2 = unpack2x16float(v2.flutter);
 
-  let d0 = deform_instance_vertex(lp0, ln0, fl0, inst, setInfo, lvl.grow, frame.motionCurr, frame.switches.x);
-  let d1 = deform_instance_vertex(lp1, ln1, fl1, inst, setInfo, lvl.grow, frame.motionCurr, frame.switches.x);
-  let d2 = deform_instance_vertex(lp2, ln2, fl2, inst, setInfo, lvl.grow, frame.motionCurr, frame.switches.x);
+  // Deformed corners: read from the per-frame cache, or deformed here for
+  // rows the cache does not hold.
+  let cached = visRec.cacheBase != CACHE_NONE;
+  var p0: vec3f; var p1: vec3f; var p2: vec3f;
+  var q0: vec3f; var q1: vec3f; var q2: vec3f;
+  var flip = vec3f(0.0);
+  if (cached) {
+    let e0 = cache[visRec.cacheBase + i0];
+    let e1 = cache[visRec.cacheBase + i1];
+    let e2 = cache[visRec.cacheBase + i2];
+    p0 = e0.curr.xyz; p1 = e1.curr.xyz; p2 = e2.curr.xyz;
+    q0 = e0.prev.xyz; q1 = e1.prev.xyz; q2 = e2.prev.xyz;
+    flip = vec3f(e0.curr.w, e1.curr.w, e2.curr.w);
+  } else {
+    let d0 = deform_instance_vertex(lp0, ln0, fl0, inst, setInfo, lvl.grow, frame.motionCurr, frame.switches.x);
+    let d1 = deform_instance_vertex(lp1, ln1, fl1, inst, setInfo, lvl.grow, frame.motionCurr, frame.switches.x);
+    let d2 = deform_instance_vertex(lp2, ln2, fl2, inst, setInfo, lvl.grow, frame.motionCurr, frame.switches.x);
+    p0 = d0.pos; p1 = d1.pos; p2 = d2.pos;
+    flip = vec3f(d0.flip, d1.flip, d2.flip);
+  }
 
-  let c0 = frame.viewProj * vec4f(d0.pos, 1.0);
-  let c1 = frame.viewProj * vec4f(d1.pos, 1.0);
-  let c2 = frame.viewProj * vec4f(d2.pos, 1.0);
+  let c0 = frame.viewProj * vec4f(p0, 1.0);
+  let c1 = frame.viewProj * vec4f(p1, 1.0);
+  let c2 = frame.viewProj * vec4f(p2, 1.0);
   let br = calc_barycentrics(c0, c1, c2, px, frame.viewport);
   let b = br.bary;
 
-  let posCoast = d0.pos * b.x + d1.pos * b.y + d2.pos * b.z;
+  let posCoast = p0 * b.x + p1 * b.y + p2 * b.z;
   let localPos = lp0 * b.x + lp1 * b.y + lp2 * b.z;
   let localNorm = normalize(ln0 * b.x + ln1 * b.y + ln2 * b.z);
   let flutter = fl0 * b.x + fl1 * b.y + fl2 * b.z;
-  let vFlip = d0.flip * b.x + d1.flip * b.y + d2.flip * b.z;
-  let glint = d0.glint;
+  let vFlip = dot(flip, b);
+  let glint = fract(sin(dot(vec2f(inst.px, inst.pz), vec2f(12.9898, 78.233))) * 43758.5453);
 
   // Interpolate vertex colour * instance colour.
   let vc0 = vec3f(unpack2x16float(v0.colorRG), unpack2x16float(v0.colorB_flags).x);
@@ -225,7 +241,11 @@ fn cs_shade_foliage(
   // Analytical previous-frame position evaluated ONCE per winning visible pixel.
   var posPrev = posCoast;
   if ((frame.switches.x & CULL_MOTION) != 0u) {
-    posPrev = deform_instance_vertex(localPos, localNorm, flutter, inst, setInfo, lvl.grow, frame.motionPrev, frame.switches.x).pos;
+    if (cached) {
+      posPrev = q0 * b.x + q1 * b.y + q2 * b.z;
+    } else {
+      posPrev = deform_instance_vertex(localPos, localNorm, flutter, inst, setInfo, lvl.grow, frame.motionPrev, frame.switches.x).pos;
+    }
   }
   let mot = compute_motion(frame, posCoast, posPrev);
 

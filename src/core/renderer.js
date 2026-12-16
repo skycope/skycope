@@ -79,7 +79,11 @@ function writeMotionState(f32, offset, m) {
   f32.set(m.wakeEcho, offset + 40);
 }
 
-export function createCoreRenderer(device, packed, shaders, { presentationFormat = "bgra8unorm" } = {}) {
+// Deformed-vertex capacity: the heaviest view (seaback) needs about 0.6 M.
+export const CACHE_VERT_CAPACITY = 1_500_000;
+
+export function createCoreRenderer(device, packed, shaders, options = {}) {
+  const { presentationFormat = "bgra8unorm" } = options;
   const U = globalThis.GPUBufferUsage ?? BUF;
   const T = globalThis.GPUTextureUsage ?? TEX;
   const ownedBuffers = [];
@@ -127,17 +131,9 @@ export function createCoreRenderer(device, packed, shaders, { presentationFormat
     "meshIndices", packed.meshPool.indices.byteLength, U.STORAGE, packed.meshPool.indices,
     `${packed.meshPool.indexCount} unique plant+rock indices x 4 B`,
   );
-  const geoInfosBuf = makeBuffer(
-    "geoInfos", packed.geoInfos.byteLength, U.STORAGE, packed.geoInfos,
-    `${packed.geoCount} unique geometries x 32 B`,
-  );
-  const setInfosBuf = makeBuffer(
-    "setInfos", packed.setInfos.byteLength, U.STORAGE, packed.setInfos,
-    `${packed.setCount} plant+rock sets x 32 B`,
-  );
-  const setLevelsBuf = makeBuffer(
-    "setLevels", packed.setLevels.byteLength, U.STORAGE, packed.setLevels,
-    `${packed.levelCount} LOD levels x 16 B`,
+  const tablesBuf = makeBuffer(
+    "sceneTables", packed.sceneTables.byteLength, U.UNIFORM, packed.sceneTables,
+    `${packed.geoCount} geometries x 32 B, ${packed.setCount} sets x 32 B, ${packed.levelCount} levels x 16 B (fixed 128/64/256 slots)`,
   );
   const plantChunksBuf = makeBuffer(
     "plantChunks", packed.plantChunks.byteLength, U.STORAGE, packed.plantChunks,
@@ -193,8 +189,26 @@ export function createCoreRenderer(device, packed, shaders, { presentationFormat
     `${drawSlotCount} indirect draw structs x 16 B`,
   );
   const visibleBuf = makeBuffer(
-    "visibleInstances", Math.max(1, packed.totalSliceCap) * 8, U.STORAGE | U.COPY_SRC, null,
-    `${packed.totalSliceCap} double-ended opaque/dither slice slots x 8 B`,
+    "visibleInstances", Math.max(1, packed.totalSliceCap) * 12, U.STORAGE | U.COPY_SRC, null,
+    `${packed.totalSliceCap} double-ended opaque/dither slice slots x 12 B`,
+  );
+  // Deform cache: every unique vertex of every visible plant row, deformed
+  // once per frame (now and last frame). Rows past capacity fall back to
+  // deforming where they are drawn and shaded.
+  const cacheVertCapacity = options.cacheVertCapacity ?? CACHE_VERT_CAPACITY;
+  const cacheRowCapacity = Math.max(64, packed.totalSliceCap);
+  const deformStateBuf = makeBuffer(
+    "deformState", 32, U.STORAGE | U.INDIRECT | U.COPY_SRC,
+    new Uint32Array([0, 1, 1, 0, 0, 0, cacheVertCapacity, cacheRowCapacity]),
+    "deform dispatch args, vertex and row cursors, capacities",
+  );
+  const cacheRowsBuf = makeBuffer(
+    "cacheRows", cacheRowCapacity * 8, U.STORAGE, null,
+    `${cacheRowCapacity} visible rows x 8 B (slot, cache base)`,
+  );
+  const vertexCacheBuf = makeBuffer(
+    "vertexCache", cacheVertCapacity * 32, U.STORAGE, null,
+    `${cacheVertCapacity} deformed vertices x 32 B (now xyz+flip, last frame xyz)`,
   );
   const workBlocksBuf = makeBuffer(
     "workBlocks", Math.max(1, packed.maxWorkBlocks) * 8, U.STORAGE | U.COPY_SRC, null,
@@ -355,6 +369,11 @@ export function createCoreRenderer(device, packed, shaders, { presentationFormat
     layout: "auto",
     compute: { module: mod("cull-instances", shaders.cullInstances), entryPoint: "cs_cull_instances" },
   });
+  const deformPipeline = device.createComputePipeline({
+    label: "core-deform",
+    layout: "auto",
+    compute: { module: mod("deform", shaders.deform), entryPoint: "cs_deform" },
+  });
   const classifyTilesPipeline = device.createComputePipeline({
     label: "core-classify-tiles",
     layout: "auto",
@@ -408,9 +427,8 @@ export function createCoreRenderer(device, packed, shaders, { presentationFormat
       { binding: 0, visibility: V, buffer: { type: "uniform" } },
       { binding: 1, visibility: V, buffer: { type: "read-only-storage" } },
       { binding: 2, visibility: V, buffer: { type: "read-only-storage" } },
-      { binding: 3, visibility: V, buffer: { type: "read-only-storage" } },
+      { binding: 3, visibility: V, buffer: { type: "uniform" } },
       { binding: 4, visibility: V, buffer: { type: "read-only-storage" } },
-      { binding: 5, visibility: V, buffer: { type: "read-only-storage" } },
       { binding: 6, visibility: V, buffer: { type: "read-only-storage" } },
       { binding: 7, visibility: V, buffer: { type: "read-only-storage" } },
     ],
@@ -421,9 +439,8 @@ export function createCoreRenderer(device, packed, shaders, { presentationFormat
       { binding: 0, visibility: V, buffer: { type: "uniform" } },
       { binding: 1, visibility: V, buffer: { type: "read-only-storage" } },
       { binding: 2, visibility: V, buffer: { type: "read-only-storage" } },
-      { binding: 3, visibility: V, buffer: { type: "read-only-storage" } },
+      { binding: 3, visibility: V, buffer: { type: "uniform" } },
       { binding: 4, visibility: V, buffer: { type: "read-only-storage" } },
-      { binding: 5, visibility: V, buffer: { type: "read-only-storage" } },
       { binding: 6, visibility: V, buffer: { type: "read-only-storage" } },
       { binding: 7, visibility: V, buffer: { type: "read-only-storage" } },
       { binding: 8, visibility: F, texture: {} },
@@ -512,6 +529,7 @@ export function createCoreRenderer(device, packed, shaders, { presentationFormat
       { binding: 3, resource: { buffer: chunkDispatchBuf } },
       { binding: 4, resource: { buffer: shadeDispatchBuf } },
       { binding: 5, resource: { buffer: statsBuf } },
+      { binding: 6, resource: { buffer: deformStateBuf } },
     ],
   });
   const cullOccludersBG = device.createBindGroup({
@@ -520,9 +538,7 @@ export function createCoreRenderer(device, packed, shaders, { presentationFormat
       { binding: 0, resource: { buffer: frameUniformBuf } },
       { binding: 1, resource: { buffer: terrainChunksBuf } },
       { binding: 2, resource: { buffer: instanceCullBuf } },
-      { binding: 3, resource: { buffer: setInfosBuf } },
-      { binding: 4, resource: { buffer: setLevelsBuf } },
-      { binding: 5, resource: { buffer: geoInfosBuf } },
+      { binding: 3, resource: { buffer: tablesBuf } },
       { binding: 6, resource: { buffer: drawIndirectBuf } },
       { binding: 7, resource: { buffer: visibleBuf } },
       { binding: 8, resource: { buffer: statsBuf } },
@@ -546,9 +562,8 @@ export function createCoreRenderer(device, packed, shaders, { presentationFormat
       { binding: 0, resource: { buffer: frameUniformBuf } },
       { binding: 1, resource: { buffer: meshVerticesBuf } },
       { binding: 2, resource: { buffer: meshIndicesBuf } },
-      { binding: 3, resource: { buffer: geoInfosBuf } },
-      { binding: 4, resource: { buffer: setInfosBuf } },
-      { binding: 5, resource: { buffer: setLevelsBuf } },
+      { binding: 3, resource: { buffer: tablesBuf } },
+      { binding: 4, resource: { buffer: vertexCacheBuf } },
       { binding: 6, resource: { buffer: instanceDataBuf } },
       { binding: 7, resource: { buffer: visibleBuf } },
     ],
@@ -559,13 +574,26 @@ export function createCoreRenderer(device, packed, shaders, { presentationFormat
       { binding: 0, resource: { buffer: frameUniformBuf } },
       { binding: 1, resource: { buffer: meshVerticesBuf } },
       { binding: 2, resource: { buffer: meshIndicesBuf } },
-      { binding: 3, resource: { buffer: geoInfosBuf } },
-      { binding: 4, resource: { buffer: setInfosBuf } },
-      { binding: 5, resource: { buffer: setLevelsBuf } },
+      { binding: 3, resource: { buffer: tablesBuf } },
+      { binding: 4, resource: { buffer: vertexCacheBuf } },
       { binding: 6, resource: { buffer: instanceDataBuf } },
       { binding: 7, resource: { buffer: visibleBuf } },
       { binding: 8, resource: leafView },
       { binding: 9, resource: leafSampler },
+    ],
+  });
+
+  const deformBG = device.createBindGroup({
+    layout: deformPipeline.getBindGroupLayout(0),
+    entries: [
+      { binding: 0, resource: { buffer: frameUniformBuf } },
+      { binding: 1, resource: { buffer: tablesBuf } },
+      { binding: 2, resource: { buffer: meshVerticesBuf } },
+      { binding: 3, resource: { buffer: instanceDataBuf } },
+      { binding: 4, resource: { buffer: visibleBuf } },
+      { binding: 5, resource: { buffer: cacheRowsBuf } },
+      { binding: 6, resource: { buffer: deformStateBuf } },
+      { binding: 7, resource: { buffer: vertexCacheBuf } },
     ],
   });
 
@@ -608,6 +636,15 @@ export function createCoreRenderer(device, packed, shaders, { presentationFormat
   encMain.setPipeline(visDitherDoublePipeline);
   encMain.setBindGroup(0, visPlantBG);
   recordRange(encMain, packed.drawRanges.plantDitherDouble);
+  if (options.emptyDraws) {
+    const emptyArgs = makeBuffer("emptyArgs", 16, U.INDIRECT, new Uint32Array([0, 0, 0, 0]));
+    encMain.setPipeline(visOpaqueCullPipeline);
+    encMain.setBindGroup(0, visPlantBG);
+    for (let i = 0; i < options.emptyDraws; i++) {
+      encMain.setBindGroup(1, binBG, [0]);
+      encMain.drawIndirect(emptyArgs, 0);
+    }
+  }
   const bundleMain = encMain.finish();
 
   // ---- Resolution-dependent targets & bind groups --------------------------
@@ -734,7 +771,7 @@ export function createCoreRenderer(device, packed, shaders, { presentationFormat
       entries: [
         { binding: 0, resource: { buffer: frameUniformBuf } },
         { binding: 1, resource: { buffer: plantChunksBuf } },
-        { binding: 2, resource: { buffer: setInfosBuf } },
+        { binding: 2, resource: { buffer: tablesBuf } },
         { binding: 3, resource: hizFullView },
         { binding: 4, resource: { buffer: workBlocksBuf } },
         { binding: 5, resource: { buffer: chunkDispatchBuf } },
@@ -747,9 +784,9 @@ export function createCoreRenderer(device, packed, shaders, { presentationFormat
         { binding: 0, resource: { buffer: frameUniformBuf } },
         { binding: 1, resource: { buffer: workBlocksBuf } },
         { binding: 2, resource: { buffer: instanceCullBuf } },
-        { binding: 3, resource: { buffer: setInfosBuf } },
-        { binding: 4, resource: { buffer: setLevelsBuf } },
-        { binding: 5, resource: { buffer: geoInfosBuf } },
+        { binding: 3, resource: { buffer: tablesBuf } },
+        { binding: 4, resource: { buffer: deformStateBuf } },
+        { binding: 5, resource: { buffer: cacheRowsBuf } },
         { binding: 6, resource: hizFullView },
         { binding: 7, resource: { buffer: drawIndirectBuf } },
         { binding: 8, resource: { buffer: visibleBuf } },
@@ -800,9 +837,7 @@ export function createCoreRenderer(device, packed, shaders, { presentationFormat
         { binding: 2, resource: { buffer: tileListsBuf } },
         { binding: 3, resource: { buffer: meshVerticesBuf } },
         { binding: 4, resource: { buffer: meshIndicesBuf } },
-        { binding: 5, resource: { buffer: geoInfosBuf } },
-        { binding: 6, resource: { buffer: setInfosBuf } },
-        { binding: 7, resource: { buffer: setLevelsBuf } },
+        { binding: 5, resource: { buffer: tablesBuf } },
         { binding: 8, resource: { buffer: instanceDataBuf } },
         { binding: 9, resource: { buffer: visibleBuf } },
         { binding: 10, resource: surfaceVolumeView },
@@ -821,9 +856,8 @@ export function createCoreRenderer(device, packed, shaders, { presentationFormat
         { binding: 2, resource: { buffer: tileListsBuf } },
         { binding: 3, resource: { buffer: meshVerticesBuf } },
         { binding: 4, resource: { buffer: meshIndicesBuf } },
-        { binding: 5, resource: { buffer: geoInfosBuf } },
-        { binding: 6, resource: { buffer: setInfosBuf } },
-        { binding: 7, resource: { buffer: setLevelsBuf } },
+        { binding: 5, resource: { buffer: tablesBuf } },
+        { binding: 6, resource: { buffer: vertexCacheBuf } },
         { binding: 8, resource: { buffer: instanceDataBuf } },
         { binding: 9, resource: { buffer: visibleBuf } },
         { binding: 10, resource: dummyShadowView },
@@ -840,9 +874,8 @@ export function createCoreRenderer(device, packed, shaders, { presentationFormat
         { binding: 2, resource: { buffer: tileListsBuf } },
         { binding: 3, resource: { buffer: meshVerticesBuf } },
         { binding: 4, resource: { buffer: meshIndicesBuf } },
-        { binding: 5, resource: { buffer: geoInfosBuf } },
-        { binding: 6, resource: { buffer: setInfosBuf } },
-        { binding: 7, resource: { buffer: setLevelsBuf } },
+        { binding: 5, resource: { buffer: tablesBuf } },
+        { binding: 6, resource: { buffer: vertexCacheBuf } },
         { binding: 8, resource: { buffer: instanceDataBuf } },
         { binding: 9, resource: { buffer: visibleBuf } },
         { binding: 10, resource: leafView },
@@ -1048,6 +1081,13 @@ export function createCoreRenderer(device, packed, shaders, { presentationFormat
       pass2.setBindGroup(0, cullInstancesBG);
       pass2.dispatchWorkgroupsIndirect(chunkDispatchBuf, 0);
       pass2.end();
+
+      // 6b. Deform every unique vertex of the visible plant rows once.
+      const pass3 = encoder.beginComputePass({ label: "deform", timestampWrites: timer.writes("deform") });
+      pass3.setPipeline(deformPipeline);
+      pass3.setBindGroup(0, deformBG);
+      pass3.dispatchWorkgroupsIndirect(deformStateBuf, 0);
+      pass3.end();
     }
 
     // 7. Phase 2 Visibility Pass (opaque single/double, cutout shrubs, dither bins).
@@ -1174,6 +1214,9 @@ export function createCoreRenderer(device, packed, shaders, { presentationFormat
           rockVisibleInstances: s[16],
           rockVisibleTriangles: s[17],
           terrainVisibleTriangles: terrainVisTris,
+          cacheVerts: s[19],
+          cacheRows: s[20],
+          cacheOverflowRows: s[21],
           ditherSharePct: s[4] > 0 ? Math.round((s[6] / s[4]) * 1000) / 10 : 0,
         },
         tiles: {
