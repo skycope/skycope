@@ -7,9 +7,10 @@
 // the composited page with `landmask=show` (skipped pixels magenta).
 //
 //   node scripts/hw/land-mask-holes.mjs --port 5411 --cdp 9515 [--path /cur/] [--seeds 1847,42,755]
-//        [--quality 0] [--views all|name,name] [--shots dir] [--out dir]
+//        [--quality 0|99] [--views all|name,name] [--q "landmaskk=0"] [--size 1440x900] [--shots dir] [--marks dir] [--out dir]
 import { writeFile, mkdir } from "node:fs/promises";
 import { join } from "node:path";
+import { PNG } from "pngjs";
 import { launch, openTab, installProbe, pageKit, sleep, load } from "./lib.mjs";
 import { ISLAND } from "../../src/terrain.js";
 
@@ -17,10 +18,11 @@ const arg = (name, fallback) => { const i = process.argv.indexOf("--" + name); r
 const PORT = Number(arg("port", 5411)), CDP = Number(arg("cdp", 9515)), PATH = arg("path", "/cur/");
 const SEEDS = String(arg("seeds", "1847")).split(",").map(Number);
 const QUALITY = arg("quality", null), SHOTS = arg("shots", null), OUT = arg("out", "/tmp/hw-holes");
-const ONLY = arg("views", "all");
+const ONLY = arg("views", "all"), EXTRA = arg("q", ""), MARKS = arg("marks", null);
 const SIZE = (arg("size", "1440x900")).split("x").map(Number);
 await mkdir(OUT, { recursive: true });
 if (SHOTS) await mkdir(SHOTS, { recursive: true });
+if (MARKS) await mkdir(MARKS, { recursive: true });
 
 const HOME = Math.atan2(-ISLAND.z, 6 - ISLAND.x);
 // Views: [name, setup expression run before frames, frames stepped live].
@@ -76,6 +78,7 @@ __kit.holes = async () => {
   const m = await mask.pass.target.read();
   const [mw, mh] = mask.pass.target.size;
   let set = 0, holes = 0, worst = null;
+  const list = [];
   // Opaque land as a summed table: is any pixel in a rectangle below 255?
   const open = new Uint32Array((lw + 1) * (lh + 1));
   for (let y = 0; y < lh; y++) { let row = 0; for (let x = 0; x < lw; x++) { row += alpha[((lh - 1 - y) * lw + x) * 4 + 3] < 255 ? 1 : 0; open[(y + 1) * (lw + 1) + x + 1] = open[y * (lw + 1) + x + 1] + row; } }
@@ -89,9 +92,21 @@ __kit.holes = async () => {
     const v0 = (2 * j - 1) / sh, v1 = (Math.min(2 * j + 2, sh) + 1) / sh;
     const x0 = Math.floor(u0 * lw - 0.5), x1 = Math.ceil(u1 * lw - 0.5), y0 = Math.floor(v0 * lh - 0.5), y1 = Math.ceil(v1 * lh - 0.5);
     const n = openIn(x0, y0, x1, y1);
-    if (n) { holes++; if (!worst || n > worst.n) worst = { i, j, n }; }
+    if (n) {
+      holes++;
+      if (list.length < 4000) list.push([i, j]);
+      if (!worst || n > worst.n) {
+        // The least opaque land pixel there, and what it holds.
+        let low = 256, at = null;
+        for (let y = Math.max(0, y0); y <= Math.min(lh - 1, y1); y++) for (let x = Math.max(0, x0); x <= Math.min(lw - 1, x1); x++) {
+          const o = ((lh - 1 - y) * lw + x) * 4;
+          if (alpha[o + 3] < low) { low = alpha[o + 3]; at = [x, y, alpha[o], alpha[o + 1], alpha[o + 2], alpha[o + 3]]; }
+        }
+        worst = { i, j, n, at, u: +(((i + 0.5) * 2) / sw).toFixed(3), v: +(((j + 0.5) * 2) / sh).toFixed(3) };
+      }
+    }
   }
-  return { on, sw, sh, lw, lh, mw, mh, set, holes, worst, share: set * 4 / (sw * sh) };
+  return { on, sw, sh, lw, lh, mw, mh, set, holes, worst, list, share: set * 4 / (sw * sh) };
 };
 true`;
 
@@ -102,7 +117,7 @@ try {
     for (const show of SHOTS ? [false, true] : [false]) {
       const tab = await openTab(browser, { width: SIZE[0], height: SIZE[1], init: `() => { ${installProbe.toString()}; installProbe({ hooks: false }); }` });
       await tab.activate();
-      await tab.navigate(`http://127.0.0.1:${PORT}${PATH}?perf&seed=${seed}&weather=clear&minutes=750&magic=boat${show ? "&landmask=show" : ""}`);
+      await tab.navigate(`http://127.0.0.1:${PORT}${PATH}?perf&seed=${seed}&weather=clear&minutes=750&magic=boat${show ? "&landmask=show" : ""}${EXTRA ? "&" + EXTRA : ""}`);
       await tab.waitFor("!!(window.skycope && skycope.revealedAt !== undefined && skycope.boat)", 900, 100);
       await tab.waitFor("!!skycope.landMask?.ready", 200, 100);
       await tab.evaluate(`(${pageKit})(); ${KIT}; ${QUALITY !== null ? `skycope.budget.pin(${QUALITY})` : "skycope.budget.pin(0)"}; true`);
@@ -119,8 +134,36 @@ try {
         }
         const r = await tab.evaluate(`await __kit.holes()`);
         const cam = await tab.evaluate(`(() => { const v = skycope.landscape.maskView({ viewProj: new Float32Array(16), eye: [0,0,0] }); return v.eye.map((x) => Math.round(x * 100) / 100); })()`);
+        if (r.worst?.at) {
+          // What the land drew at the least opaque pixel: the nearest hit of
+          // a ray from the land camera (`skycope.landscape.pick`).
+          r.who = await tab.evaluate(`(() => {
+            const L = skycope.landscape, [x, y] = ${JSON.stringify(r.worst.at.slice(0, 2))};
+            const { origin, direction } = L.pick(((x + 0.5) / ${r.lw}) * 2 - 1, ((y + 0.5) / ${r.lh}) * -2 + 1);
+            const hits = [];
+            const o = { x: origin[0], y: origin[1], z: -origin[2] }, d = { x: direction[0], y: direction[1], z: -direction[2] };
+            const ray = new L.camera.position.constructor(); // a Vector3, for its class
+            const Ray = Object.getPrototypeOf(L.camera.position).constructor;
+            return { origin, direction };
+          })()`).catch((e) => String(e).slice(0, 200));
+        }
+        if (MARKS && r.holes) {
+          // The composited page with each hole block outlined in red.
+          const shot = await tab.send("Page.captureScreenshot", { format: "png" });
+          const png = PNG.sync.read(Buffer.from(shot.result.data, "base64"));
+          for (const [i, j] of r.list) {
+            const xa = Math.floor((2 * i / r.sw) * png.width) - 2, xb = Math.ceil(((2 * i + 2) / r.sw) * png.width) + 2;
+            const ya = Math.floor((2 * j / r.sh) * png.height) - 2, yb = Math.ceil(((2 * j + 2) / r.sh) * png.height) + 2;
+            for (let y = ya; y <= yb; y++) for (let x = xa; x <= xb; x++) {
+              if (x < 0 || y < 0 || x >= png.width || y >= png.height || (x > xa && x < xb && y > ya && y < yb)) continue;
+              const o = (y * png.width + x) * 4; png.data[o] = 255; png.data[o + 1] = 0; png.data[o + 2] = 0;
+            }
+          }
+          await writeFile(join(MARKS, `${seed}-${name}.png`), PNG.sync.write(png));
+        }
+        delete r.list;
         results.push({ seed, name, ...r, eye: cam });
-        console.log(`${seed} ${name.padEnd(14)} ${r.on ? `skipped ${(100 * r.share).toFixed(1)}%  holes ${r.holes}${r.worst ? ` (worst block ${r.worst.i},${r.worst.j}: ${r.worst.n} open land px)` : ""}` : "mask off"}  eye ${cam.join(",")}  sea ${r.sw}x${r.sh} land ${r.lw}x${r.lh}`);
+        console.log(`${seed} ${name.padEnd(14)} ${r.on ? `skipped ${(100 * r.share).toFixed(1)}%  holes ${r.holes}${r.worst ? ` (worst at ${r.worst.u},${r.worst.v}: ${r.worst.n} open land px, least ${JSON.stringify(r.worst.at)}${r.who ? " ray " + JSON.stringify(r.who) : ""})` : ""}` : "mask off"}  eye ${cam.join(",")}  sea ${r.sw}x${r.sh} land ${r.lw}x${r.lh}`);
       }
       if (tab.errors.length) console.log("page errors:", tab.errors.slice(0, 4));
       await browser.send("Target.closeTarget", { targetId: tab.targetId });

@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { groundHeight } from "./terrain.js";
 import { box, capsule, cylinder, setCapsule } from "./blockers.js";
 import { seededRandom } from "./random.js";
-import { part, merge, sweep, lathe, place, smooth01, srgb, staticMesh, glowMaterial, prop } from "./place-kit.js";
+import { part, merge, sweep, lathe, place, smooth01, srgb, staticMesh, glowMaterial, prop, NET_ORDER } from "./place-kit.js";
 import { heightTile, discTile, timberTile, stillWater } from "./place-kit.js";
 import { POOL } from "./place-rocks.js";
 import { HULL, hullPoint as boatPoint, halfBreadth, outerColour } from "./boat-forms.js";
@@ -216,7 +216,7 @@ export function buildBoat(p, materials, { light = false, seed = 1 } = {}) {
   pool.place(p.x, p.z);
 
   const near = new THREE.Group();
-  near.add(staticMesh(merge(wood), materials.timber), staticMesh(merge(paint), materials.limewash), staticMesh(merge(net), materials.net), staticMesh(merge(glow), materials.glow, { cast: false }));
+  near.add(staticMesh(merge(wood), materials.timber), staticMesh(merge(paint), materials.limewash), Object.assign(staticMesh(merge(net), materials.net), { renderOrder: NET_ORDER }), staticMesh(merge(glow), materials.glow, { cast: false }));
   const far = new THREE.Group();
   far.add(staticMesh(merge(woodFar), materials.timber));
   // boat: the hull's meshes, near and far.

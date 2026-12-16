@@ -535,6 +535,14 @@ export function createMaterials(shared) {
     ),
   });
   net.alphaToCoverage = true;
+  // Its colour replaces what the samples it covers held, as before; its
+  // alpha adds to theirs, so over the ground it stays opaque. Drawn in the
+  // opaque pass as is, before the ground (a transparent mesh), the strands'
+  // edge alpha was all those samples held, and the sea behind the land
+  // showed through the netting over sand (land-mask hole test). So it is
+  // drawn after the ground (its meshes: renderOrder NET_ORDER); against the
+  // sky it is the strands' own alpha, as before.
+  Object.assign(net, { transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneFactor });
 
   // Still pool water: a dark, clear film that mirrors the sky at a glancing
   // angle (Fresnel alpha) and shows the floor straight down; a breath of
@@ -763,6 +771,9 @@ export function crossfade(near, far, { at, band = 8 }) {
 }
 
 // A static, frozen mesh: matrices composed once.
+// After the ground among the transparent meshes (the net above).
+export const NET_ORDER = 1;
+
 export function staticMesh(geometry, material, { cast = true, receive = true } = {}) {
   const mesh = new THREE.Mesh(geometry, material);
   mesh.castShadow = cast;

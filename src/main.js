@@ -1041,7 +1041,8 @@ async function startAtmosphere() {
         landMask = mask.pass.draw(currentFrame, { ...v, k: maskMargin(state.output.size, state.sizes.land) * LAND_MASK_K, size: state.output.size }, spans?.mask);
       }
     }
-    if (!state.landscape.native) waterPass.set({ coverageLayer: landMask });
+    // (`?perf&landmask=draw`: the mask is drawn but not used, its own cost.)
+    if (!state.landscape.native) waterPass.set({ coverageLayer: PERF && LAND_MASK === "draw" ? maskOff : landMask });
     if (passes.water && !SEA_OFF) currentFrame.pass(timedPass("water", output), waterPass);
     skyTarget.swap();
     state.skyFrames++;
