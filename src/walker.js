@@ -205,7 +205,9 @@ export function createWalker(obstacles, sea = null, wake = null, world = ISLAND_
   };
   // The footing's samples: where each was, the surface there, and the step
   // it is still taking up ({ x, v }, m).
-  const foot = { live: false, on: FOOT_AT.map(() => null), edge: FOOT_AT.map(() => false), x: new Float64Array(5), z: new Float64Array(5), raw: new Float64Array(5), lag: FOOT_AT.map(() => ({ x: 0, v: 0 })) };
+  // (here(): where the surface under the cat was last looked up, and what.)
+  const under = { x: NaN, z: NaN, h: 0, g: 0, inland: 0, ride: null };
+  const foot = { live: false, g: new Float64Array(5), on: FOOT_AT.map(() => null), edge: FOOT_AT.map(() => false), x: new Float64Array(5), z: new Float64Array(5), raw: new Float64Array(5), lag: FOOT_AT.map(() => ({ x: 0, v: 0 })) };
   const camera = {
     yaw: 0,
     elevation: CAMERA.elevation,
@@ -599,7 +601,7 @@ export function createWalker(obstacles, sea = null, wake = null, world = ISLAND_
       const grounded = cat.air === 0 && !cat.onRock && cat.swim < 0.5;
       if (grounded && step !== 0) {
         const span = 0.16;
-        const grade = (groundHeight(cat.x + fx * span, cat.z + fz * span) - groundHeight(cat.x, cat.z)) / span;
+        const grade = (groundHeight(cat.x + fx * span, cat.z + fz * span) - hereGround()) / span;
         step /= Math.sqrt(1 + grade * grade);
       }
       const sx = fx * step;
@@ -643,7 +645,7 @@ export function createWalker(obstacles, sea = null, wake = null, world = ISLAND_
       }
 
       // Water: the level here, and its slope for the body to roll with.
-      const bed = surface(cat.x, cat.z);
+      const bed = here();
       // (sea.at reuses one result object: copy it before sampling again.)
       const water = (last = Object.assign(lastWater, waterAt(cat.x, cat.z, bed)));
       // Keep the flotation floor independent of leg contact. A leap
@@ -702,7 +704,7 @@ export function createWalker(obstacles, sea = null, wake = null, world = ISLAND_
       const airborne = cat.air > 0 ? Math.max(0, cat.y - floor) : 0;
       cat.air = cat.air > 0 ? Math.max(0.001, airborne) : 0;
       cat.airPitch = cat.air > 0 ? clamp(cat.vy * 0.08, -0.3, 0.3) : 0;
-      cat.onRock = bed > groundHeight(cat.x, cat.z) + 0.03;
+      cat.onRock = bed > hereGround() + 0.03;
       stepFooting(dt);
 
       // The coat wets up to the waterline and dries over a minute or so.
@@ -827,7 +829,7 @@ export function createWalker(obstacles, sea = null, wake = null, world = ISLAND_
     const next = surface(nx, nz, inland, ground);
     // Rises are measured from where the cat is: afloat, a boulder's top
     // above the water needs a scramble.
-    const rise = next - (cat.air > 0 || cat.swim > 0.5 ? cat.y : surface(cat.x, cat.z));
+    const rise = next - (cat.air > 0 || cat.swim > 0.5 ? cat.y : here());
     if (drift && rise > 0.02) return false;
     const run = hyp(nx - cat.x, nz - cat.z) || 1e-4;
     // Stones are stepped onto (STEP); a boulder's steep flank needs a jump.
@@ -868,10 +870,25 @@ export function createWalker(obstacles, sea = null, wake = null, world = ISLAND_
     for (let i = 0; i < FOOT_AT.length; i++) {
       const f = FOOT_AT[i][0], l = FOOT_AT[i][1];
       const x = cat.x + sin * f + cos * l, z = cat.z + cos * f - sin * l;
-      const h = surface(x, z);
-      // What carries the sample: a stone's tile (its top bilinear, or an
-      // outer cell's flat top), or the land.
+      // (surface(), with the stone's tile kept: what carries the sample, its
+      // top bilinear or an outer cell's flat top, or the land. The middle's
+      // is the one under the cat.)
+      let h;
       const r = grid.domeSupport(x, z);
+      if (i === 0) h = here();
+      else {
+        // (Within a few metres of the cat, inland of the sea, no seabed.)
+        const inland = under.inland > 1 ? under.inland : shoreDistance(x, z);
+        // (The land at the hips and the right flank from the chest's and
+        // left flank's, mirrored about the middle: the land is smooth over
+        // a body's length, so that is within millimetres, and two terrain
+        // lookups a frame fewer.)
+        const g = i === 2 || i === 4 ? 2 * under.g - foot.g[i - 1] : groundHeight(x, z);
+        foot.g[i] = g;
+        h = Math.max(g, r);
+        if (inland < 0) h = Math.max(h, seabed(x, z, inland));
+        if (ride) h = Math.max(h, ride.deck(x, z));
+      }
       const on = r >= h - 1e-6 ? grid.on : null;
       const flat = on !== null && grid.edge;
       const lag = foot.lag[i];
@@ -880,7 +897,11 @@ export function createWalker(obstacles, sea = null, wake = null, world = ISLAND_
       // A change of what carries it, or over a tile's outer cells, is a
       // step: taken up. Over one surface the body follows it exactly.
       else if (take && (on !== foot.on[i] || flat || foot.edge[i])) lag.x -= h - foot.raw[i];
-      if (dt > 0) glide(lag, 0, FOOT.rate, FOOT.accel, dt);
+      if (dt > 0 && (lag.x !== 0 || lag.v !== 0)) {
+        glide(lag, 0, FOOT.rate, FOOT.accel, dt);
+        // (Done to well under a millimetre: settled.)
+        if (Math.abs(lag.x) < 1e-4 && Math.abs(lag.v) < 1e-3) settle(lag, 0);
+      }
       foot.x[i] = x;
       foot.z[i] = z;
       foot.raw[i] = h;
@@ -890,6 +911,25 @@ export function createWalker(obstacles, sea = null, wake = null, world = ISLAND_
     }
     cat.footing.y = foot.lag[0].x;
     foot.live = true;
+  }
+
+  // The surface under the cat (surface(cat.x, cat.z)), looked up once for
+  // as long as the cat stays where it is (see `under`).
+  function here() {
+    if (cat.x !== under.x || cat.z !== under.z || ride !== under.ride || ride) {
+      under.x = cat.x;
+      under.z = cat.z;
+      under.ride = ride;
+      under.g = groundHeight(cat.x, cat.z);
+      under.inland = shoreDistance(cat.x, cat.z);
+      under.h = surface(cat.x, cat.z, under.inland, under.g);
+    }
+    return under.h;
+  }
+  // The land under the cat (groundHeight(cat.x, cat.z)), likewise.
+  function hereGround() {
+    here();
+    return under.g;
   }
 
   // Compare a probe with its previous position at the same heading.
@@ -989,10 +1029,18 @@ export function createWalker(obstacles, sea = null, wake = null, world = ISLAND_
   // A blocking rock is remembered as the wall to slide along and walk round.
   function bodyClear(x, z, feet, sin, cos) {
     const step = cat.air > 0 || cat.swim > 0.5 ? 0.03 : STEP_UP;
+    // Ashore (every probe inland of the sea's seabed) and off the boat, only
+    // a stone or a made tile can stand above the slope of the land (the land
+    // itself never blocks, below): those are looked at first, and the land
+    // only under one that does. (The same answer; the terrain was most of
+    // the walker's cost here.)
+    here();
+    const ashore = !ride && under.inland > hyp(x - cat.x, z - cat.z) + 0.5;
     for (let k = 0; k < PROBES.length; k++) {
       const probe = PROBES[k], f = probe[0], s = probe[1], d = probe[2];
       const px = x + sin * f + cos * s;
       const pz = z + cos * f - sin * s;
+      if (ashore && grid.domeHeight(px, pz) <= feet + step + CLIMB * d) continue;
       const h = surface(px, pz);
       if (h <= feet + step + CLIMB * d) continue;
       // A continuous slope can rise above a horizontal chest probe.
@@ -1862,7 +1910,17 @@ function spatialGrid({ trunks, domes }) {
   const foundTrunks = [];
   const marks = new Map();
   let stamp = 0;
-  const at = (x, z) => cells.get(Math.floor(x / cell) * 4096 + Math.floor(z / cell));
+  // (The last cell asked for is kept: most lookups in a frame fall in the
+  // cat's own.)
+  let lastKey = NaN, lastCell;
+  const at = (x, z) => {
+    const key = Math.floor(x / cell) * 4096 + Math.floor(z / cell);
+    if (key !== lastKey) {
+      lastKey = key;
+      lastCell = cells.get(key);
+    }
+    return lastCell;
+  };
   return {
     // Trunks within `radius` of (x, z) (whole cells; may include a few
     // more), into `found`, each once; returns how many. No allocation.
