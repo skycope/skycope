@@ -1382,10 +1382,14 @@ function growAloe(root, height, random, { wood, leaves, succulents, flowers }) {
     const top = crown.clone().add(
       new THREE.Vector3(Math.cos(angle) * height * 0.25, height * (0.75 + random() * 0.4), Math.sin(angle) * height * 0.25),
     );
-    const stalk = top.clone().sub(crown).normalize();
-    leaf(leaves, crown, 0.02, top.distanceTo(crown) * 0.47,
-      orient(stalk, new THREE.Vector3(stalk.z, 0, -stalk.x)), colour.clone().offsetHSL(-0.2, 0.1, -0.04), random);
-    head(flowers.spike, top, height * 0.15, new THREE.Vector3(0, 1, 0), random() * 6.28,
+    // The peduncle: a real stalk (wood's tapered tube) from the crown to the
+    // candle, which sits on its tip. (A leaf blade stood in for it and
+    // stopped at 94% of the way, so every candle floated.)
+    const reach = top.distanceTo(crown);
+    branch(wood, crown, top, height * 0.012, colour.clone().offsetHSL(-0.2, 0.1, -0.04), height * 0.007);
+    // (The blade drew one number for its shade: keep the plant's stream.)
+    random();
+    head(flowers.spike, top, height * 0.15, top.clone().sub(crown).divideScalar(reach).lerp(new THREE.Vector3(0, 1, 0), 0.5), random() * 6.28,
       flame.clone().offsetHSL((random() - 0.5) * 0.03, 0, (random() - 0.5) * 0.08));
   }
 }

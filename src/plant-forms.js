@@ -829,39 +829,51 @@ export function leafGeometry(detail = 2) {
 // ---- Flower heads. Unit size, facing +y; instances scale, orient and tint.
 
 // An aloe candle: a raceme of drooping tubular florets spiralling up a
-// stalk. Open flowers below are paler and yellower; tight buds at the tip
-// are deep red. Vertex colour carries that gradient; the instance tints it.
-export function spikeGeometry(florets = 44) {
-  const positions = [];
-  const colours = [];
-  const indices = [];
+// drawn rachis (a three-sided taper from the stalk's tip, where the
+// instance sits, to a point above the last bud). Each floret is a slim
+// three-sided tube from its pedicel on the rachis's axis out and down to an
+// open mouth, so it reads round from every side (the old ones were flat
+// kites round no stem). Open flowers below are paler and yellower, with a
+// pale lip; tight buds at the tip are deep red and stand closer. Vertex
+// colour carries that gradient; the instance tints it. 30 florets and the
+// rachis: 94 triangles (the old 44 kites were 88). Far off (9) the rachis
+// is one sliver: 28.
+export function spikeGeometry(florets = 30) {
+  const m = mesher();
+  const top = new THREE.Vector3(0, 1.58, 0);
+  const rachis = [0.55, 0.42, 0.3];
+  const near = florets > 12;
+  if (near) tube(m, new THREE.Vector3(0, 0, 0), top, 0.035, 0, rachis, rachis, { cap: true });
+  else m.tri(m.vertex(new THREE.Vector3(-0.03, 0, 0), rachis), m.vertex(top, rachis), m.vertex(new THREE.Vector3(0.03, 0, 0), rachis));
+  // Fewer far florets, each a little fuller, cover the same candle.
+  const fuller = near ? 1 : 1.35;
+  const axis = new THREE.Vector3();
+  const u = new THREE.Vector3();
+  const v = new THREE.Vector3();
   for (let i = 0; i < florets; i++) {
     const t = i / (florets - 1);
-    const azimuth = i * 2.39996;
-    const y = t * 1.5;
+    const azimuth = i * GOLDEN_ANGLE;
     const open = 1 - t;
     const out = new THREE.Vector3(Math.cos(azimuth), 0, Math.sin(azimuth));
-    const across = new THREE.Vector3(-out.z, 0, out.x);
-    const reach = 0.12 + open * 0.12;
-    const droop = 0.12 + open * 0.2;
-    const base = new THREE.Vector3(0, y, 0).addScaledVector(out, 0.03);
-    const tip = base.clone().addScaledVector(out, reach).add(new THREE.Vector3(0, -droop, 0));
-    const mid = base.clone().lerp(tip, 0.5).add(new THREE.Vector3(0, 0.02, 0));
-    const w = 0.035 * (0.6 + open * 0.6);
-    const first = positions.length / 3;
-    positions.push(
-      base.x, base.y, base.z,
-      mid.x + across.x * w, mid.y, mid.z + across.z * w,
-      mid.x - across.x * w, mid.y, mid.z - across.z * w,
-      tip.x, tip.y, tip.z,
-    );
+    const reach = (0.1 + open * 0.12) * fuller;
+    const droop = (0.05 + open * 0.3) * fuller;
+    // The pedicel leaves the rachis on its axis (inside the drawn stem).
+    const base = new THREE.Vector3(0, 0.04 + t * 1.46, 0);
+    const mouth = base.clone().addScaledVector(out, reach).add(new THREE.Vector3(0, -droop, 0));
+    axis.subVectors(mouth, base).normalize();
+    u.crossVectors(axis, out).normalize();
+    v.crossVectors(axis, u);
+    const w = 0.048 * (0.55 + open * 0.6) * fuller;
     const c = [1.0 - t * 0.25, 0.95 - t * 0.6, 0.6 - t * 0.45];
-    for (let k = 0; k < 4; k++) colours.push(...c);
-    indices.push(first, first + 1, first + 2, first + 1, first + 3, first + 2);
+    const lip = [c[0] * 1.08, c[1] * (1.05 + open * 0.15), c[2] * 1.05];
+    const apex = m.vertex(base, [c[0] * 0.7, c[1] * 0.7, c[2] * 0.7], 0, 0);
+    const ring = [0, 1, 2].map((k) => {
+      const a = azimuth + (k / 3) * Math.PI * 2;
+      return m.vertex(mouth.clone().addScaledVector(u, Math.cos(a) * w).addScaledVector(v, Math.sin(a) * w), lip, 0, 1);
+    });
+    for (let k = 0; k < 3; k++) m.tri(apex, ring[k], ring[(k + 1) % 3]);
   }
-  const geometry = finish(positions, indices);
-  geometry.setAttribute("color", new THREE.Float32BufferAttribute(colours, 3));
-  return geometry;
+  return m.finish();
 }
 
 // Petal geometries without their own gradient get white vertex colour, so

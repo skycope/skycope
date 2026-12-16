@@ -322,8 +322,13 @@ export function createForest(scene, seed, { light = false } = {}) {
   addInstances(scene, daisyGeometry(), petalMaterial, flowers.daisy, false, [{ geometry: farDaisy, px: 12 }, { ...halfDrift, geometry: farDaisy }, gone], { chunk: 40, set: "daisy" });
   addInstances(scene, proteaGeometry(1), petalMaterial, flowers.protea, true, [{ geometry: proteaGeometry(0), px: 20.2 }, gone], { chunk: 40, set: "protea" });
   addInstances(scene, pincushionGeometry(36, 1), petalMaterial, flowers.pincushion, true, [{ geometry: pincushionGeometry(14, 0), px: 19.9 }, gone], { chunk: 40, set: "pincushion" });
-  addInstances(scene, spikeGeometry(), petalMaterial, flowers.spike, true, [{ geometry: spikeGeometry(14), px: 19.3 }, gone], { chunk: 40, set: "spike" });
-  addInstances(scene, bellGeometry(), petalMaterial, flowers.bell, false, [gone], { chunk: 40, set: "bell" });
+  // Candles and bells read at the radius their levels were set by (the old
+  // kite raceme's and the old gem's bounds): the drawn rachis and the bell's
+  // pedicel would otherwise carry each level further out (the bells' to
+  // twice the distance: 30 more draws and half a million more triangles).
+  const reads = (radius) => (f) => radius * Math.max(f.scale.x, f.scale.y, f.scale.z);
+  addInstances(scene, spikeGeometry(), petalMaterial, flowers.spike, true, [{ geometry: spikeGeometry(9), px: 19.3 }, gone], { chunk: 40, set: "spike", size: reads(1.54) });
+  addInstances(scene, bellGeometry(), petalMaterial, flowers.bell, false, [gone], { chunk: 40, set: "bell", size: reads(0.64) });
   // move: the cat's trail through the plants (pushAt).
   const trail = { at: 0, head: 0, age: [9, 9, 9], from: [0, 0, 0] };
   return {
