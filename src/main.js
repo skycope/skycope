@@ -85,6 +85,7 @@ const WALK_KEYS = new Set([
 
 // Phones and small or low-core machines get a lighter budget throughout.
 const unified = new URLSearchParams(location.search).get("renderer") === "unified";
+const seaMeshMode = new URLSearchParams(location.search).get("sea") === "mesh";
 // Unified experiments (docs/review/performance-pass.md): `&msaa=1` draws the
 // island at one sample; `&grid=land` uses classic's land grid for the
 // shared grid (equal land sharpness) instead of classic's sea grid.
@@ -190,6 +191,7 @@ const state = {
   calm: 0,
   atmosphere: null,
   water: null,
+  seaMesh: null,
   raf: 0,
   targetFps: 0,
   renderFrame: null,
@@ -762,8 +764,11 @@ async function startAtmosphere() {
   state.water = water;
   // Let the loading veil paint before synchronous seeded geometry preparation.
   await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-  const [{ createLandscape }, world] = await Promise.all([
-    import("./landscape.js"), unified ? import("./gpu-world.js") : null,
+  const [{ createLandscape }, world, seaMeshMod, seaMeshShadersMod] = await Promise.all([
+    import("./landscape.js"),
+    unified ? import("./gpu-world.js") : null,
+    seaMeshMode ? import("./sea-mesh.js") : null,
+    seaMeshMode ? import("./sea-mesh-shaders.js") : null,
   ]);
   const layer = document.querySelector("#landscape");
   layer.hidden = unified;
@@ -787,6 +792,13 @@ async function startAtmosphere() {
   // Pipeline layouts are fixed before the shore textures are bound.
   // Start the driver work alongside CPU island generation. All variants
   // compile independently and only need to meet before the first draw.
+  if (seaMeshMode && seaMeshMod && seaMeshShadersMod) {
+    state.seaMesh = seaMeshMod.createSeaMesh(gpu, {
+      output,
+      shaders: seaMeshShadersMod.SEA_MESH_SHADERS,
+      resources: { ...waterSet, modes },
+    });
+  }
   let warmup, paused = false, resume;
   await Promise.all([
     magicPipelines.sky.compile(skyTarget.write),
@@ -797,6 +809,7 @@ async function startAtmosphere() {
     wavesPass.compile(wavesTarget),
     foamPass.compile(foamTarget.write),
     water.compile({ colors: [output.format] }),
+    state.seaMesh ? state.seaMesh.compile() : null,
     Promise.resolve().then(() => {
       state.landscape = createLandscape(layer, state.seed, {
         light: LIGHT, worldFactory: unified ? options => world.createGpuWorld(gpu.gpu,{...options,samples:UNIFIED_SAMPLES},noise.createView()) : null,
@@ -844,6 +857,7 @@ async function startAtmosphere() {
   waterSet.coverageLayer = state.landscape.native?.coverage ?? waterSet.worldLayer;
   water.set(waterSet);
   magicPipelines.water.set(waterSet);
+  state.seaMesh?.setStatic(waterSet);
   state.sea = createSea(state.seed, waveModes.data);
   state.walker = createWalker(state.landscape.obstacles, state.sea, state.wake);
   // worlds: the scene host. It swaps state.walker, state.flight and
@@ -892,7 +906,8 @@ async function startAtmosphere() {
   const gpuClock = clock(gpu);
   // quality: one span per WebGPU pass; their sum is the sky and sea's cost.
   const passTimer = timed ? timer(gpu) : null;
-  const spans = passTimer ? Object.fromEntries(["waves", "foam", "table", "clouds", "sky", "water"].map((name) => [name, passTimer.span(name)])) : null;
+  const spanNames = seaMeshMode ? ["waves", "foam", "table", "clouds", "sky", "water", "seaTransport", "seaSurface"] : ["waves", "foam", "table", "clouds", "sky", "water"];
+  const spans = passTimer ? Object.fromEntries(spanNames.map((name) => [name, passTimer.span(name)])) : null;
   passTimer?.onResults((results) => {
     let total = 0;
     for (const name in results) total += results[name];
@@ -977,8 +992,14 @@ async function startAtmosphere() {
       cloudHistory: skyTarget.read.colors[1],
     });
     if (stepFoam) foamPass.set({ atmosphere: seaUniforms, foamHistory: foamTarget.read.color });
-    // Between steps the water reads the history last written.
-    waterPass.set({ coverageLayer: state.landscape.native?.coverage ?? waterSet.coverageLayer, worldLayer: state.landscape.native?.view ?? waterSet.worldLayer, atmosphere: seaUniforms, skyTexture: skyTarget.write.color, foamLayer: stepFoam ? foamTarget.write.color : foamTarget.read.color });
+    const activeFoam = stepFoam ? foamTarget.write.color : foamTarget.read.color;
+    const activeWorld = state.landscape.native?.view ?? waterSet.worldLayer;
+    const activeCov = state.landscape.native?.coverage ?? waterSet.coverageLayer;
+    if (state.seaMesh?.enabled) {
+      state.seaMesh.prepare(seaUniforms, { skyTexture: skyTarget.write.color, foamLayer: activeFoam, worldLayer: activeWorld, coverageLayer: activeCov, awake: awake.water });
+    } else {
+      waterPass.set({ coverageLayer: activeCov, worldLayer: activeWorld, atmosphere: seaUniforms, skyTexture: skyTarget.write.color, foamLayer: activeFoam });
+    }
     state.landscape.render({
       celestial: state.celestial,
       cover: state.weather?.cover ?? 0,
@@ -1014,7 +1035,10 @@ async function startAtmosphere() {
     }
     if (passes.clouds) currentFrame.pass(timedPass("clouds", cloudTarget), cloudPass);
     if (passes.sky) currentFrame.pass(timedPass("sky", skyTarget.write), skyPass);
-    if (passes.water) currentFrame.pass(timedPass("water", output), waterPass);
+    if (passes.water) {
+      if (state.seaMesh?.enabled) state.seaMesh.encode(currentFrame, { timedPass });
+      else currentFrame.pass(timedPass("water", output), waterPass);
+    }
     skyTarget.swap();
     state.skyFrames++;
     if (stepFoam) {
@@ -1531,7 +1555,10 @@ function applySizes() {
   state.sizes = sizes;
   const changed = (key) => !old || old[key][0] !== sizes[key][0] || old[key][1] !== sizes[key][1];
   for (const key of ["land", "sea", "sky"]) if (old && changed(key)) note("resize", { layer: key, from: old[key], to: sizes[key], boundary: !!state.atBoundary });
-  if (changed("sea")) state.output?.resize(sizes.sea);
+  if (changed("sea")) {
+    state.output?.resize(sizes.sea);
+    state.seaMesh?.resize(sizes.sea);
+  }
   if (changed("sky") || changed("cloud")) {
     state.skyTarget?.read.resize(sizes.sky);
     state.skyTarget?.write.resize(sizes.sky);
