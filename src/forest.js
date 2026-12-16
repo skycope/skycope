@@ -713,6 +713,36 @@ function occlusionGlsl(foliage) {
 // irradiance on the leaf's (bent) normal, and for its broad waxy sheen the
 // SH radiance along the mirror direction, which at leaf roughness is as
 // blurred as the prefiltered map would give. Replaces three's IBL lookups.
+// The swash film and glassy wet sand mirror the sky the sea beside them
+// mirrors. The environment map is built to light the land: its lowest 20°
+// are the island's bounce, its colour is pushed to 1.35× with the sun low,
+// and the blue above meets the yellow horizon there. At grazing the film
+// mirrored exactly that band, a flat mint green brighter than the sea
+// beside it (feedback 2026-12-16-green-band-low-sun.jpg). Low mirror rays
+// take the drawn horizon's hue instead: the haze colour toward that
+// bearing, which is the sky pass's own horizon (landscape.js
+// horizonRadiance).
+const FILM_HORIZON_GLSL = /* glsl */ `
+#if defined( RE_IndirectSpecular )
+{
+  float filmGloss = 1.0 - smoothstep( 0.08, 0.3, material.roughness );
+  if ( filmGloss > 0.0 ) {
+    vec3 mirrorView = reflect( -geometryViewDir, geometryNormal );
+    float mirrorUp = inverseTransformDirection( mirrorView, viewMatrix ).y;
+    vec3 horizon = mix( hazeAway, hazeToward, pow( clamp( 0.5 + 0.5 * dot( mirrorView, sunDirView ), 0.0, 1.0 ), 2.5 ) );
+    // The horizon's colour at the map's own brightness: the map's light
+    // level already sat with the sea's beside it; its hue did not. Six
+    // tenths of the way: the sea mirrors bluer sky off its ripples (at
+    // 19:10 clear the film then reads 172 191 194 beside the sea's 165
+    // 191 198; all the way, 189 189 167).
+    const vec3 luma = vec3( 0.2126, 0.7152, 0.0722 );
+    vec3 drawn = horizon * ( dot( radiance, luma ) / max( dot( horizon, luma ), 1e-6 ) );
+    radiance = mix( radiance, drawn, 0.6 * filmGloss * ( 1.0 - smoothstep( 0.08, 0.35, mirrorUp ) ) );
+  }
+}
+#endif
+`;
+
 const SKY_SH_GLSL = /* glsl */ `
 #if defined( RE_IndirectDiffuse )
   iblIrradiance += shGetIrradianceAt( inverseTransformDirection( geometryNormal, viewMatrix ), skySH );
@@ -1939,6 +1969,7 @@ export function patchMaterial(material, shared, { sway = false, flutter = 0, fol
       // Sand sparkle, lit by the shadowed sun from three's light loop.
       shader.fragmentShader = shader.fragmentShader
         .replace("#include <lights_fragment_begin>", LEAF_LIGHTS_GLSL)
+        .replace("#include <lights_fragment_maps>", `#include <lights_fragment_maps>\n${FILM_HORIZON_GLSL}`)
         .replace("#include <lights_fragment_end>", `${SAND_GLINT_GLSL}
         reflectedLight.indirectDiffuse *= 1.0 - 0.55 * groundContact;
         reflectedLight.indirectSpecular *= 1.0 - 0.55 * groundContact;`);
@@ -2059,7 +2090,15 @@ export function patchMaterial(material, shared, { sway = false, flutter = 0, fol
              if ( inland < 1.2 ) edge += ( mottled - 0.5 ) * 0.7 + ( dNoise( coast * 4.0 ) - 0.5 ) * 0.3;
              diffuseColor.a *= smoothstep( -0.35, 0.7, edge );
              #include <alphatest_fragment>`
-          : `diffuseColor.a *= smoothstep( -0.08, 0.18, vWorld.y + ( dNoise( vec2( vWorld.x, -vWorld.z ) * 3.0 ) - 0.5 ) * 0.12 );
+          : `{
+               // The rock's waterline goes by alpha-to-coverage. A fade
+               // 26 cm tall became a band of screen-door dots (two or four
+               // MSAA samples a pixel), the sea's glitter showing through
+               // them. Sharpened to a pixel's width about its middle, the
+               // coverage antialiases the ragged waterline instead.
+               float waterline = smoothstep( -0.08, 0.18, vWorld.y + ( dNoise( vec2( vWorld.x, -vWorld.z ) * 3.0 ) - 0.5 ) * 0.12 );
+               diffuseColor.a *= clamp( ( waterline - 0.5 ) / max( fwidth( waterline ), 1e-4 ) + 0.5, 0.0, 1.0 );
+             }
              #include <alphatest_fragment>`,
       );
     if (grounded) groundShader(shader, shared, true);
