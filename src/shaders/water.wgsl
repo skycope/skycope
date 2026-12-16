@@ -30,11 +30,29 @@ import { lightning_bolt, meteor_light, satellite_light } from "./phenomena.wgsl"
 
 @group(0) @binding(16) var worldLayer: texture_2d<f32>;
 
+// The unified renderer's land coverage. The classic renderer (worldLayer
+// 1×1) binds the land mask here instead (src/land-mask.js): set, at half
+// the sea's size, where opaque ground covers every sea pixel it stands for;
+// 1×1 when the mask is off. (A seventeenth texture would pass the stage's
+// limit of 16.)
 @group(0) @binding(17) var coverageLayer: texture_2d<f32>;
 
 @fragment
 fn fs_main(@location(0) uv: vec2f) -> @location(0) vec4f {
   let ray = view_ray(uv, atmosphere.resolution, atmosphere.pointer, atmosphere.flight.w, atmosphere.pitch);
+  // The sun disc's and the horizon's antialiasing widths, taken before the
+  // land mask's early return (derivatives need uniform control flow).
+  let sun_distance = length(ray - atmosphere.sun);
+  let edge = max(fwidth(sun_distance), 0.00001);
+  let horizon_edge = max(fwidth(ray.y), 0.00001);
+  let extent = textureDimensions(worldLayer);
+  let held = textureDimensions(coverageLayer);
+  if (extent.x == 1u && held.x > 1u) {
+    let hidden = textureLoad(coverageLayer, min(vec2u(uv * atmosphere.resolution) / 2u, held - 1u), 0).r;
+    if (hidden > 0.8) { return vec4f(0.0, 0.0, 0.0, 1.0); }
+    // `?perf&landmask=show`: skipped pixels in magenta, to look for holes.
+    if (hidden > 0.3) { return vec4f(1.0, 0.0, 1.0, 1.0); }
+  }
   let night = smoothstep(1.0, 2.0, atmosphere.scene);
   let light_sum = mix(atmosphere.sun, atmosphere.moon, night);
   let light = light_sum / max(length(light_sum), 0.00001);
@@ -51,10 +69,10 @@ fn fs_main(@location(0) uv: vec2f) -> @location(0) vec4f {
     atmosphere.lantern,
     // waking: the wave.
     atmosphere.wakingWave, atmosphere.wakingTint);
-  let extent = textureDimensions(worldLayer);
   let pixel = vec2i(min(vec2u(uv * vec2f(extent)), extent - 1u));
   // Unpremultiply both radiance and distance at multisampled silhouettes.
-  let mask = textureLoad(coverageLayer, pixel, 0);
+  // (Classic: nothing; its coverage slot holds the land mask.)
+  let mask = select(vec4f(0.0), textureLoad(coverageLayer, pixel, 0), extent.x > 1u);
   let coverage = mask.r;
   var surface = textureLoad(worldLayer, pixel, 0) / max(coverage, 1.0/255.0);
   if (coverage < 0.02) { surface = vec4f(0.0); }
@@ -68,11 +86,8 @@ fn fs_main(@location(0) uv: vec2f) -> @location(0) vec4f {
     waves0, waves1, waves2, waves3, foamLayer, shoreRocks, shoreGrid, skyTable, landField, catWake, islandTable, surface, coverage, extent.x > 1u);
   // The direct disc is composited through cloud transmission. Water uses its
   // integrated BRDF instead of reflecting a low-resolution disc a second time.
-  let sun_distance = length(ray - atmosphere.sun);
-  let edge = max(fwidth(sun_distance), 0.00001);
   let disc = 1.0 - smoothstep(0.006 - edge, 0.006 + edge, sun_distance);
   // Clip each point of the disc against the actual sea horizon, not its centre.
-  let horizon_edge = max(fwidth(ray.y), 0.00001);
   let above_sea = smoothstep(-horizon_edge * 0.5, horizon_edge * 0.5, ray.y);
   if (surface.w == 0.0) {
     // The disc is the sun's true radiance through the air and clouds; the

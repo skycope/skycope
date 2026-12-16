@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { resolve } from "node:path";
 
 const cli = fileURLToPath(new URL("../node_modules/vgpu/bin/vgpu.js", import.meta.url));
-for (const name of ["sky-table", "clouds", "sky", "water", "waves", "foam"]) {
+for (const name of ["sky-table", "clouds", "sky", "water", "waves", "foam", "land-mask"]) {
   const path = resolve("src/shaders", name + ".wgsl");
   const run = spawnSync(process.execPath, [cli, "check", "--require-validation", path],
     { encoding: "utf8", maxBuffer: 16 * 1024 * 1024 });

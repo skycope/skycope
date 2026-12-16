@@ -1,8 +1,10 @@
 import { passReport } from "./island-timer.js";
 import {
   clock,
+  draw,
   effect,
   frame,
+  geometry,
   init,
   pingPong,
   sampler,
@@ -15,6 +17,8 @@ import skyTableShader from "./shaders/sky-table.wgsl";
 import cloudShader from "./shaders/clouds.wgsl";
 import skyShader from "./shaders/sky.wgsl";
 import waterShader from "./shaders/water.wgsl";
+import landMaskShader from "./shaders/land-mask.wgsl";
+import { buildLandMask, createLandMaskPass, maskMargin, MASK } from "./land-mask.js";
 import wavesShader from "./shaders/waves.wgsl";
 import foamShader from "./shaders/foam.wgsl";
 import { createWaveModes } from "./wave-modes.js";
@@ -76,6 +80,13 @@ const arrival = currentArrival();
 const PERF = new URLSearchParams(window.location.search).has("perf");
 // `?perf&seaoff=1`: no water pass at all (the ceiling of any saving on it).
 const SEA_OFF = PERF && new URLSearchParams(window.location.search).has("seaoff");
+// land-mask (src/land-mask.js): the water pass skips what the ground hides.
+// `?landmask=0` turns it off; `?landmask=show` paints the skipped pixels
+// magenta instead (holes then show through the land).
+const LAND_MASK = new URLSearchParams(window.location.search).get("landmask");
+// `?perf&landmaskk=0`: scales the mask's margin (0 makes holes on purpose:
+// the hole test's own check that it can see one).
+const LAND_MASK_K = PERF ? Number(new URLSearchParams(window.location.search).get("landmaskk") ?? 1) : 1;
 
 // You are a cat: WASD/arrows walk (relative to the camera), shift runs,
 // space jumps, M meows. Click or tap the ground to walk there; drag orbits
@@ -760,6 +771,10 @@ async function startAtmosphere() {
     // whole sea. Sky lookups clamp their own coordinates.
     filtering: seaSampler,
   };
+  // land-mask: the classic water's coverage slot holds the land mask, 1×1
+  // (off) until the mask is built after the reveal (water.wgsl).
+  const maskOff = gpu.gpu.createTexture({ label: "skycope-land-mask-off", size: [1, 1], format: "r8unorm", usage: GPUTextureUsage.TEXTURE_BINDING }).createView();
+  const maskView = { viewProj: new Float32Array(16), eye: [0, 0, 0], far: 230 };
   const water = effect(gpu, magicVariant(waterShader, false), { label: "skycope-water", set: waterSet });
   state.water = water;
   // Let the loading veil paint before synchronous seeded geometry preparation.
@@ -843,7 +858,7 @@ async function startAtmosphere() {
   waterSet.worldLayer = state.landscape.native?.view ?? gpu.gpu.createTexture({
     size: [1,1], format: "rgba16float", usage: GPUTextureUsage.TEXTURE_BINDING,
   }).createView();
-  waterSet.coverageLayer = state.landscape.native?.coverage ?? waterSet.worldLayer;
+  waterSet.coverageLayer = state.landscape.native?.coverage ?? maskOff;
   water.set(waterSet);
   magicPipelines.water.set(waterSet);
   state.sea = createSea(state.seed, waveModes.data);
@@ -894,7 +909,7 @@ async function startAtmosphere() {
   const gpuClock = clock(gpu);
   // quality: one span per WebGPU pass; their sum is the sky and sea's cost.
   const passTimer = timed ? timer(gpu) : null;
-  const spans = passTimer ? Object.fromEntries(["waves", "foam", "table", "clouds", "sky", "water"].map((name) => [name, passTimer.span(name)])) : null;
+  const spans = passTimer ? Object.fromEntries(["waves", "foam", "table", "clouds", "sky", "mask", "water"].map((name) => [name, passTimer.span(name)])) : null;
   passTimer?.onResults((results) => {
     let total = 0;
     for (const name in results) total += results[name];
@@ -980,7 +995,7 @@ async function startAtmosphere() {
     });
     if (stepFoam) foamPass.set({ atmosphere: seaUniforms, foamHistory: foamTarget.read.color });
     // Between steps the water reads the history last written.
-    waterPass.set({ coverageLayer: state.landscape.native?.coverage ?? waterSet.coverageLayer, worldLayer: state.landscape.native?.view ?? waterSet.worldLayer, atmosphere: seaUniforms, skyTexture: skyTarget.write.color, foamLayer: stepFoam ? foamTarget.write.color : foamTarget.read.color });
+    waterPass.set({ coverageLayer: state.landscape.native?.coverage ?? maskOff, worldLayer: state.landscape.native?.view ?? waterSet.worldLayer, atmosphere: seaUniforms, skyTexture: skyTarget.write.color, foamLayer: stepFoam ? foamTarget.write.color : foamTarget.read.color });
     state.landscape.render({
       celestial: state.celestial,
       cover: state.weather?.cover ?? 0,
@@ -1016,6 +1031,17 @@ async function startAtmosphere() {
     }
     if (passes.clouds) currentFrame.pass(timedPass("clouds", cloudTarget), cloudPass);
     if (passes.sky) currentFrame.pass(timedPass("sky", skyTarget.write), skyPass);
+    // land-mask: with the camera the land was just drawn with, on the
+    // island only, the eye clear of the ground; else the water reads 1×1.
+    let landMask = maskOff;
+    const mask = state.landMask;
+    if (mask?.ready && passes.water && (!host || host.phase === "island")) {
+      const v = state.landscape.maskView(maskView);
+      if (v.eye[1] > groundHeight(v.eye[0], v.eye[2]) + MASK.clearance) {
+        landMask = mask.pass.draw(currentFrame, { ...v, k: maskMargin(state.output.size, state.sizes.land) * LAND_MASK_K, size: state.output.size }, spans?.mask);
+      }
+    }
+    if (!state.landscape.native) waterPass.set({ coverageLayer: landMask });
     if (passes.water && !SEA_OFF) currentFrame.pass(timedPass("water", output), waterPass);
     skyTarget.swap();
     state.skyFrames++;
@@ -1057,6 +1083,18 @@ async function startAtmosphere() {
             if (state.disposed || state.gpu !== gpu) return;
             state.revealedAt = performance.now();
             note("reveal", { ms: REVEAL_MS });
+            // land-mask: built once the island shows (a few ms of CPU),
+            // in an idle moment; compiled off the frame, then used.
+            if (!unified && LAND_MASK !== "0") setTimeout(() => (window.requestIdleCallback ?? ((f) => f()))(() => {
+              if (state.disposed || state.gpu !== gpu || state.landMask) return;
+              const grid = state.landscape.groundGrid();
+              if (!grid) return;
+              const started = performance.now();
+              const pass = createLandMaskPass(gpu, { draw, geometry, target }, landMaskShader, buildLandMask(grid), { show: LAND_MASK === "show" });
+              const mask = state.landMask = { pass, ready: false };
+              note("land-mask", { cells: pass.count, ms: Math.round(performance.now() - started) });
+              pass.compile().then(() => { if (state.landMask === mask) mask.ready = true; }, (error) => console.warn("land mask:", error));
+            }, { timeout: 2000 }), 1500);
             state.thread.arrive();
             // worlds: `?scene=<id>` goes straight into a scene (review).
             const into = new URLSearchParams(window.location.search).get("scene");

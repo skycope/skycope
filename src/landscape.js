@@ -19,7 +19,7 @@ import { surfaceOf } from "./walker.js"; // solid: boulder tops for the fireflie
 import { createLandMagic, lightWithMagic } from "./land-magic.js"; // land-magic:
 import { WAKE_LIGHT, wakingSource } from "./waking.js"; // waking:
 import { createFireflies } from "./fireflies.js"; // land-magic:
-import { groundHeight } from "./terrain.js"; // land-magic:
+import { groundHeight, GROUND, ISLAND } from "./terrain.js"; // land-magic: (land-mask: the ground grid)
 import { createBoat } from "./boat.js"; // boat: the fisherman's boat afloat
 import { horizonRadiance, skyDomeRatio, skyDomeMean, skyEnvironmentKey } from "./sunlight.js";
 import { LAND_FIELD, SAND_TINT, LEAF_TINT, addLandFieldDomes } from "./land-field.js";
@@ -99,6 +99,7 @@ export function createLandscape(canvas, seed, { light = false, worldFactory = nu
   }
   const scene = new THREE.Scene();
   scene.fog = new THREE.FogExp2(0x8fb0b8, 0.0032);
+  const maskMatrix = new THREE.Matrix4(), maskInverse = new THREE.Matrix4(), maskEye = new THREE.Vector3(); // land-mask
   const camera = new THREE.PerspectiveCamera(
     (2 * Math.atan(0.5 / 0.9) * 180) / Math.PI,
     1,
@@ -637,6 +638,35 @@ export function createLandscape(canvas, seed, { light = false, worldFactory = nu
     },
     catSplashed(time, strength, level) {
       cat.splash(time, strength, level);
+    },
+    // land-mask (src/land-mask.js): the ground mesh's own vertex heights on
+    // its grid (coast metres), read once; null with the unified renderer.
+    groundGrid() {
+      if (native) return null;
+      let ground = null;
+      land.traverse((o) => { if (!ground && o.isMesh && o.material?.name === "ground") ground = o; });
+      if (!ground) return null;
+      const position = ground.geometry.attributes.position;
+      const step = GROUND.size / GROUND.segments, vertices = GROUND.segments + 1;
+      const x0 = ISLAND.x - GROUND.size / 2, z0 = ISLAND.z - GROUND.size / 2;
+      const heights = new Float32Array(vertices * vertices).fill(-100);
+      for (let k = 0; k < position.count; k++) {
+        const i = Math.round((position.getX(k) - x0) / step), j = Math.round((position.getZ(k) - z0) / step);
+        if (i >= 0 && j >= 0 && i < vertices && j < vertices) heights[j * vertices + i] = position.getY(k);
+      }
+      return { heights, vertices, step, x0, z0 };
+    },
+    // land-mask: the camera the land was last drawn with: three's projection
+    // × view × the land group (coast metres → GL clip), the eye in coast
+    // metres, and the far plane. Read after render(), the same frame.
+    maskView(out) {
+      maskInverse.copy(camera.matrixWorld).invert();
+      maskMatrix.multiplyMatrices(camera.projectionMatrix, maskInverse).multiply(land.matrixWorld);
+      out.viewProj.set(maskMatrix.elements);
+      maskEye.copy(camera.position).applyMatrix4(maskInverse.copy(land.matrixWorld).invert());
+      out.eye[0] = maskEye.x; out.eye[1] = maskEye.y; out.eye[2] = maskEye.z;
+      out.far = camera.far;
+      return out;
     },
     // quality: the mesh layer's GPU time (ms, null where unmeasurable).
     get gpuMs() {
