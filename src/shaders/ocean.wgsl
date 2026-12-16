@@ -711,8 +711,10 @@ fn land_reflection(p: vec3f, dir: vec3f, sigma: f32, light: vec3f, sun: vec3f, s
   // or the beach): that is not an image. It meets land only once it has
   // been above the field; until then it passes through. (A start under the
   // dome took the image at full cover at once: a hard tan crescent round
-  // every stone at the waterline.)
-  var risen = p.y > land_sample(p.xz, land, filtering).r;
+  // every stone at the waterline.) No sample of its own: the first step
+  // is at the start (5 cm), and a ray that begins outside the island's
+  // circle begins over open sea.
+  var risen = false;
   for (var i = 0; i < 16; i++) {
     if (t > t_exit) { break; }
     let q = p + dir * t;

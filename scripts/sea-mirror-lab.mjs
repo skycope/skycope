@@ -67,7 +67,7 @@ export function trace(p, dir, { old = false, steps = 16 } = {}) {
   if (tEnter >= tExit) return null;
   let t = tEnter, previous = t, lastGap = 0;
   // A start under the field passes through until it has been above it.
-  let risen = old || p[1] > sample(field, p[0], p[2])[0];
+  let risen = old;
   for (let i = 0; i < steps; i++) {
     if (t > tExit) break;
     const q = [p[0] + dir[0] * t, p[1] + dir[1] * t, p[2] + dir[2] * t];
