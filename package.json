@@ -9,6 +9,7 @@
     "check:shader": "node scripts/check-shaders.mjs",
     "test": "npm run test:data && npm run check:shader && npm run build",
     "test:data": "node --test",
+    "test:quick": "node scripts/test-quick.mjs",
     "render:sky": "node scripts/render-sky.mjs"
   },
   "dependencies": {
