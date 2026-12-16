@@ -1038,7 +1038,7 @@ async function startAtmosphere() {
     if (mask?.ready && passes.water && (!host || host.phase === "island")) {
       const v = state.landscape.maskView(maskView);
       if (v.eye[1] > groundHeight(v.eye[0], v.eye[2]) + MASK.clearance) {
-        landMask = mask.pass.draw(currentFrame, { ...v, k: maskMargin(state.output.size, state.sizes.land) * LAND_MASK_K, size: state.output.size }, spans?.mask);
+        landMask = mask.pass.draw(currentFrame, { ...v, k: maskMargin(state.output.size, state.sizes.land) * LAND_MASK_K, size: state.output.size }, spans?.mask) ?? maskOff;
       }
     }
     // (`?perf&landmask=draw`: the mask is drawn but not used, its own cost;

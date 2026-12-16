@@ -130,7 +130,7 @@ try {
       await tab.navigate(`http://127.0.0.1:${PORT}${PATH}?perf&seed=${seed}&weather=clear&minutes=750&magic=boat${show ? "&landmask=show" : ""}${EXTRA ? "&" + EXTRA : ""}`);
       await tab.waitFor("!!(window.skycope && skycope.revealedAt !== undefined && skycope.boat)", 900, 100);
       await tab.waitFor("!!skycope.landMask?.ready", 200, 100);
-      await tab.evaluate(`(${pageKit})(); ${KIT}; __kit.overlay = ${!!arg("overlay", null)}; ${QUALITY !== null ? `skycope.budget.pin(${QUALITY})` : "skycope.budget.pin(0)"}; true`);
+      await tab.evaluate(`(${pageKit})(); ${KIT}; __kit.overlay = ${!!arg("overlay", null)}; ${arg("js", "")}; ${QUALITY !== null ? `skycope.budget.pin(${QUALITY})` : "skycope.budget.pin(0)"}; true`);
       await sleep(800);
       for (const [name, js, live] of views()) {
         await tab.evaluate(`__kit.resume(); __kit.keys([]); ${js}; true`);

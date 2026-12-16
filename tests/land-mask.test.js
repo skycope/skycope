@@ -98,3 +98,23 @@ test("the margin covers the half-size sample, both canvases' scaling and the lan
   assert.ok(k > 3 * px && k < 8 * px, `k ${k} is ${k / px} sea pixels`);
   assert.ok(maskMargin([700, 400], [800, 450]) > k);
 });
+
+test("a chunk is skipped only when no corner of its box can be in view", async () => {
+  const { chunkInView } = await import("../src/land-mask.js");
+  // A camera at the home beach looking out to sea (−z in three, +z coast
+  // flipped): a GL projection × view of a simple setup, coast metres.
+  const perspective = (fov, aspect, near, far) => { const f = 1 / Math.tan(fov / 2); return [f / aspect, 0, 0, 0, 0, f, 0, 0, 0, 0, (far + near) / (near - far), -1, 0, 0, (2 * far * near) / (near - far), 0]; };
+  const P = perspective(1.1, 1.6, 0.05, 230);
+  // The eye at the origin looking down −z: a box ahead is in view, one
+  // behind and one far to the side are not.
+  assert.equal(chunkInView(P, [-5, 5, -40, -30, 3]), true);
+  assert.equal(chunkInView(P, [-5, 5, 30, 40, 3]), false);
+  assert.equal(chunkInView(P, [200, 210, -20, -10, 3]), false);
+  assert.equal(chunkInView(P, [-5, 5, -300, -250, 3]), false);
+  // Every drawn cell lies in its chunk's box.
+  for (const c of mask.chunks)
+    for (let t = c.first; t < c.first + c.count; t++) {
+      const v = mask.index[t], x = x0 + (v % vertices) * step, z = z0 + Math.floor(v / vertices) * step;
+      assert.ok(x >= c.box[0] - 1e-6 && x <= c.box[1] + 1e-6 && z >= c.box[2] - 1e-6 && z <= c.box[3] + 1e-6 && heights[v] <= c.box[4] + 1e-6);
+    }
+});

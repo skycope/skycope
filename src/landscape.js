@@ -355,7 +355,11 @@ export function createLandscape(canvas, seed, { light = false, worldFactory = nu
     whoAt: perf ? (x, y) => {
       ndc.set(x, y);
       raycaster.setFromCamera(ndc, camera);
-      return raycaster.intersectObject(scene, true).slice(0, 4).map((h) => ({
+      const { Line, Points } = raycaster.params, was = [Line.threshold, Points.threshold];
+      Line.threshold = Points.threshold = 0.005;
+      const hits = raycaster.intersectObject(scene, true);
+      [Line.threshold, Points.threshold] = was;
+      return hits.slice(0, 4).map((h) => ({
         object: h.object.name || h.object.type, material: [h.object.material].flat()[0]?.name ?? "", transparent: [h.object.material].flat()[0]?.transparent ?? null, distance: Math.round(h.distance * 100) / 100,
       }));
     } : null,
