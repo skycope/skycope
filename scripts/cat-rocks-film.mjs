@@ -15,13 +15,14 @@ const arg = (name, fallback) => { const i = process.argv.indexOf("--" + name); r
 const PORT = Number(arg("port", 5391)), CDP = Number(arg("cdp", 9507));
 const LABEL = arg("label", "after"), OUT = arg("out", "docs/review/cat-rocks/film");
 // Seed 1847's stones (tests/qa-rocks.js smallRocks): where the cat starts
-// (x, z, heading), the keys, how many 30 fps steps to film, every how many
+// (the stone's centre and the heading over it; the cat starts `back` m
+// before it and is sent 1.2 m past it), how many 30 fps steps to film, every how many
 // to keep a frame, and the camera (yaw off the heading, elevation, distance).
 const CASES = {
   // A 9 cm pebble (rim 11 cm), walked over head on, uphill.
-  "pebble-walk": { at: [20.66, 9.89, -0.06], back: 0.75, keys: ["w"], steps: 36, every: 2, view: [1.35, 0.18, 1.5] },
+  "pebble-walk": { at: [20.66, 9.89, -0.06], back: 0.75, keys: [], steps: 48, every: 2, view: [1.35, 0.18, 1.5] },
   // A 15 cm stone (rim 13 cm), walked over head on, downhill.
-  "stone-walk": { at: [100.87, 38.36, 3.13], back: 0.85, keys: ["w"], steps: 40, every: 2, view: [1.35, 0.18, 1.6] },
+  "stone-walk": { at: [100.87, 38.36, 3.13], back: 0.85, keys: [], steps: 52, every: 2, view: [1.35, 0.18, 1.6] },
 };
 const SCALE = Number(arg("scale", 0.35));
 const wanted = arg("cases", "pebble-walk,stone-walk").split(",");
@@ -46,7 +47,10 @@ try {
     await tab.evaluate(`__kit.pause()`);
     await tab.evaluate(`__kit.place(${sx}, ${sz}, ${heading}, ${el}, ${dist}); skycope.walker.camera.yaw = ${heading + yawOff}; __kit.step(20); true`);
     const frames = [], log = [];
-    await tab.evaluate(`__kit.keys(${JSON.stringify(c.keys)}); true`);
+    // (Keys steer by the camera, which is side-on here: the cat is sent to
+    // a point past the stone instead, straight over it.)
+    const tx = x + Math.sin(heading) * 1.2, tz = z + Math.cos(heading) * 1.2;
+    await tab.evaluate(`__kit.keys([]); skycope.walker.walkTo(${tx}, ${tz}); true`);
     for (let i = 0; i <= c.steps; i++) {
       if (i % c.every === 0) {
         await tab.evaluate(`__kit.sync()`);
@@ -57,7 +61,7 @@ try {
         await writeFile(file, Buffer.from(shot.result.data, "base64"));
         frames.push(file);
       }
-      await tab.evaluate(`__kit.keys(${JSON.stringify(c.keys)}); __kit.step(1); true`);
+      await tab.evaluate(`__kit.step(1); true`);
     }
     await tab.evaluate(`__kit.keys([]); skycope.walker.freeCamera(false); __kit.resume(); true`);
     // Two rows, left to right.
