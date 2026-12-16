@@ -51,6 +51,9 @@ const projected=new Float64Array(vertices.length);
 const pad=Number(process.argv[2]??0);
 assert.ok(Number.isInteger(pad)&&pad>=0&&pad<=400);
 const depth=new Float32Array(W*H), ref=new Float32Array((W+2*pad)*H);
+const layers=process.argv.includes('--layers');
+if(layers) assert.ok(trees.length,'--layers requires --trees');
+const canopy=layers?new Float32Array(ref.length):null;
 const theta=-1.2,eye=islandPoint(theta,-20),baseYaw=-Math.PI/2-theta;
 const pitch=.15,C=Math.cos(pitch),S=Math.sin(pitch);
 const fx=Math.sin(baseYaw),fz=Math.cos(baseYaw);
@@ -87,7 +90,7 @@ function render(side,lift,turn,buffer){
     const a=(j*stride+i)*3,b=a+3,c=a+3*stride;
     tri(a,b,c);tri(c,b,c+3);
   }
-  addTrees(buffer,width,side,lift,u,v);
+  addTrees(layers && buffer===ref ? canopy : buffer,width,side,lift,u,v);
 }
 // Inverse warp without access to the new depth. A pure rotation gives
 // the first UV. Two translation refinements sample only the old linear
@@ -106,16 +109,21 @@ function warp(side,lift,turn) {
     const x=u*f+v*r,z=v*f-u*r;
     const forward=x*fx+z*fz;
     const rx=x*fz-z*fx, ry=y*C+forward*S, rd=forward*C-y*S;
-    let d=0,last=0;
-    for(let i=0;i<3;i++) {
-      const a=Math.round(W/2+F*(rx+offsetX*d)/(rd+offsetD*d))+pad;
-      const b=Math.round(H/2-F*(ry+offsetY*d)/(rd+offsetD*d));
-      const old=a<0||a>=W+2*pad||b<0||b>=H?0:ref[b*(W+2*pad)+a];
-      last=d;
-      d=old>offsetD && old>0?rd/(old-offsetD):0;
-      if(!d) break;
+    let d=0;
+    for(let layer=0;layer<(layers?2:1);layer++){
+      const source=layer===0?ref:canopy;
+      let inv=0,last=0;
+      for(let i=0;i<3;i++) {
+        const a=Math.round(W/2+F*(rx+offsetX*inv)/(rd+offsetD*inv))+pad;
+        const b=Math.round(H/2-F*(ry+offsetY*inv)/(rd+offsetD*inv));
+        const old=a<0||a>=W+2*pad||b<0||b>=H?0:source[b*(W+2*pad)+a];
+        last=inv;
+        inv=old>offsetD && old>0?rd/(old-offsetD):0;
+        if(!inv) break;
+      }
+      if(inv>0 && Math.abs(last-inv)<.01*inv) d=Math.max(d,inv);
     }
-    const accepted=d>0 && Math.abs(last-d)<.01*d;
+    const accepted=d>0;
     const truth=depth[k];
     if(!truth && !accepted) continue;
     if(!truth) leak++;
@@ -141,7 +149,8 @@ function compare(side,lift,turn){
     const px=W/2+F*(x*fz-z*fx)/old,py=H/2-F*(y*C+forward*S)/old;
     const a=Math.round(px),b=Math.round(py);
     if(a< -pad||a>=W+pad||b<0||b>=H){out++;continue}
-    if(Math.abs(ref[b*(W+pad*2)+a+pad]-old)>.01*old)missing++;
+    const p=b*(W+pad*2)+a+pad;
+    if(Math.abs(ref[p]-old)>.01*old && (!layers||Math.abs(canopy[p]-old)>.01*old))missing++;
     // Error of a rotation-only remap that ignores the camera translation.
     const moved=side*(v*fx-u*fz), rd=old-moved*C+lift*S;
     const rx=W/2+F*(x*fz-z*fx-side*(v*fz+u*fx))/rd;
