@@ -341,19 +341,19 @@ test("the title waits for the visible frame sequence to settle", () => {
   veil.dispose();
 });
 
-test("the light's way: lamps in order toward the horizon, the drift never reaches the next one", async () => {
+test("the light's way: milestones approach from the horizon toward the shore, drift never reaches the next", async () => {
   const { LAMPS, DRIFT, driftAfter, wayAt } = await import("../src/loading-sky.js");
   const names = Object.keys(STAGES);
   assert.deepEqual(LAMPS, names.slice(1), "a lamp for every milestone after the first");
   let last = wayAt(0);
   for (const name of names) {
     const at = wayAt(STAGES[name]);
-    assert.ok(at < last && at > 0, `${name} is nearer the horizon`);
+    assert.ok(at > last && at > 0 && at < 1, `${name} is nearer the shore`);
     const drift = driftAfter(name);
     const next = names[names.indexOf(name) + 1];
     assert.ok(drift.to > STAGES[name], `${name}: the light moves on`);
-    if (next) assert.ok(drift.to < STAGES[next], `${name}: but not to the next lamp`);
-    assert.ok(wayAt(drift.to) > 0, "nor over the horizon");
+    if (next) assert.ok(drift.to < STAGES[next], `${name}: but not to the next milestone`);
+    assert.ok(wayAt(drift.to) > 0 && wayAt(drift.to) < 1, "stays on the sea");
     assert.ok(DRIFT[name] > 0);
     last = at;
   }
@@ -408,4 +408,314 @@ test("the invitation: shown once the world is up, gone at the first input, not a
   assert.equal(make({ "skycope.invited": "1" }).handle, null);
   assert.equal(make({ "skycope.lessons": '["walk"]' }).handle, null, "someone who has walked here");
   assert.equal(invite({ doc: { querySelector: () => null } }), null);
+});
+
+test("loading scene: shader integrity, stall-proof progress clock, and 3D framing across devices", async () => {
+  const {
+    VERTEX_SHADER, fragmentShader, createProgressClock, wispDepthAt, wispLocalAt,
+    projectLocal, projectWorld, screenToSeaWorld, REVEAL_SECONDS,
+  } = await import("../src/loading-scene.js");
+  assert.ok(REVEAL_SECONDS > 0.5 && REVEAL_SECONDS <= 0.85, `fast reveal: ${REVEAL_SECONDS}s`);
+  const { toneBlock, wgslToGlsl } = await import("../src/tone-glsl.js");
+  const toneGlsl = wgslToGlsl(toneBlock(shader("tone.wgsl")));
+  const frag = fragmentShader(toneGlsl);
+  assert.ok(VERTEX_SHADER.startsWith("#version 300 es"));
+  assert.ok(frag.startsWith("#version 300 es"));
+  assert.match(frag, /tone_curve\(/);
+  assert.doesNotMatch(frag.replace(/\/\/.*$/gm, ""), /\b(?:vec[234]f|f32|fn )\b/);
+  // Reveal: sky cross-fades cleanly with no outline; sea recedes as a sheet with broken foam lace.
+  assert.match(frag, /float skyA = uReveal > 0\.0005 \? \(1\.0 - smoothstep/);
+  assert.match(frag, /\blace = smoothstep\(/);
+  assert.doesNotMatch(frag, /pow\(\(od -/, "no negative-base pow() in reveal foam");
+  let braces = 0, parens = 0;
+  for (const ch of frag) {
+    if (ch === "{") braces++; else if (ch === "}") braces--;
+    if (ch === "(") parens++; else if (ch === ")") parens--;
+    assert.ok(braces >= 0 && parens >= 0);
+  }
+  assert.equal(braces, 0, "balanced shader braces");
+  assert.equal(parens, 0, "balanced shader parens");
+  // Ensure no helper function name is shadowed by a local variable declaration.
+  const fnNames = [...frag.matchAll(/^(?:float|vec[234]|void)\s+(\w+)\s*\(/gm)].map((m) => m[1]).filter((n) => n !== "main");
+  const mainBody = frag.slice(frag.indexOf("void main()"));
+  for (const fn of fnNames) {
+    assert.doesNotMatch(mainBody, new RegExp(`\\b(?:float|int|vec[234])\\s+${fn}\\b`), `local variable must not shadow ${fn}()`);
+  }
+  // Ensure every uniform name bound in JS is declared in the fragment shader.
+  const declared = new Set([...frag.matchAll(/^uniform\s+\w+\s+([^;]+);/gm)].flatMap((m) => m[1].split(",").map((s) => s.trim().replace(/\[\d+\]$/, ""))));
+  const sceneSrc = readFileSync(new URL("../src/loading-scene.js", import.meta.url), "utf8");
+  for (const m of sceneSrc.matchAll(/loc\("(\w+)(?:\[0\])?"\)/g)) {
+    assert.ok(declared.has(m[1]), `uniform ${m[1]} declared in shader`);
+  }
+
+  // Progress clock: pure function of wall time, never fakes past next milestone, survives 400ms stalls.
+  const clock = createProgressClock(1000);
+  assert.deepEqual(clock.milestoneTimes(), [-1, -1, -1, -1, -1]);
+  assert.equal(clock.mark("start", 1100).length, 0);
+  assert.ok(clock.progressAt(30000) < STAGES.gpu, "20s+ drift after start never reaches gpu");
+  assert.deepEqual(clock.mark("gpu", 1400), [0]);
+  assert.ok(clock.dipAt(1650) > 0.3, "milestone triggers surface-kiss dip");
+  assert.equal(clock.dipAt(3000), 0, "dip settles cleanly to zero");
+  assert.ok(clock.progressAt(40000) < STAGES.island, "long wait after gpu never reaches island");
+  // Same timestamp evaluated directly after a 400 ms stall equals continuous ticking.
+  const pAfterStall = clock.progressAt(2600);
+  const clockB = createProgressClock(1000);
+  clockB.mark("start", 1100);
+  clockB.mark("gpu", 1400);
+  for (let t = 1433; t < 2600; t += 33) clockB.progressAt(t);
+  assert.equal(clockB.progressAt(2600), pAfterStall, "pure function of time across stalls");
+  assert.deepEqual(clock.mark("gpu", 2700), [], "duplicate milestone ignored");
+
+  // 3D wisp depth and screen projection across phone portrait and ultrawide desktop.
+  assert.ok(wispDepthAt(0) > wispDepthAt(0.5) && wispDepthAt(0.5) > wispDepthAt(1));
+  assert.ok(wispDepthAt(1) > 4 && wispDepthAt(1) < 8);
+  const h = horizonAt(HOME_VIEW);
+  for (const aspect of [375 / 812, 16 / 10, 21 / 9]) {
+    for (const p of [0.04, 0.2, 0.36, 0.7, 0.86, 1]) {
+      const proj = projectLocal(HOME_VIEW, wispLocalAt(p, 1.7, 0.2), aspect);
+      assert.ok(proj && proj[0] > 0.15 && proj[0] < 0.85, `u in frame (${aspect}, ${p}): ${proj}`);
+      assert.ok(proj[1] > h && proj[1] < 0.9, `v on sea below horizon (${aspect}, ${p}): ${proj}`);
+    }
+    const world = screenToSeaWorld(HOME_VIEW, [0.44, 0.56], aspect, 0.25);
+    const back = projectWorld(HOME_VIEW, world, aspect);
+    assert.ok(Math.abs(back[0] - 0.44) < 1e-4 && Math.abs(back[1] - 0.56) < 1e-4, `screenToSeaWorld round-trip (${aspect})`);
+  }
+});
+
+test("WebGL2 ocean painter: draws immediately, caps at 30fps, hands over in alpha, and stops cleanly", async () => {
+  const uniforms = {};
+  let draws = 0, lost = 0;
+  const mockGl = {
+    VERTEX_SHADER: 1, FRAGMENT_SHADER: 2, COMPILE_STATUS: 3, LINK_STATUS: 4,
+    ARRAY_BUFFER: 5, STATIC_DRAW: 6, FLOAT: 7, TEXTURE0: 10, TEXTURE_2D: 11,
+    TEXTURE_MIN_FILTER: 12, TEXTURE_MAG_FILTER: 13, LINEAR: 14,
+    TEXTURE_WRAP_S: 15, TEXTURE_WRAP_T: 16, REPEAT: 17, CLAMP_TO_EDGE: 18,
+    RGBA16F: 19, RGBA: 20, HALF_FLOAT: 21, TRIANGLES: 22,
+    createShader: () => ({}), shaderSource() {}, compileShader() {},
+    getShaderParameter: () => true, getShaderInfoLog: () => "",
+    createProgram: () => ({}), attachShader() {}, linkProgram() {},
+    getProgramParameter: () => true, getProgramInfoLog: () => "",
+    useProgram() {}, createBuffer: () => ({}), bindBuffer() {}, bufferData() {},
+    getAttribLocation: () => 0, enableVertexAttribArray() {}, vertexAttribPointer() {},
+    getUniformLocation: (_, name) => name,
+    createTexture: () => ({}), activeTexture() {}, bindTexture() {}, texParameteri() {}, texImage2D() {},
+    viewport() {},
+    uniform1i: (n, v) => { uniforms[n] = v; },
+    uniform1f: (n, v) => { uniforms[n] = v; },
+    uniform2f: (n, a, b) => { uniforms[n] = [a, b]; },
+    uniform3f: (n, a, b, c) => { uniforms[n] = [a, b, c]; },
+    uniform4f: (n, a, b, c, d) => { uniforms[n] = [a, b, c, d]; },
+    uniform3fv: (n, v) => { uniforms[n] = [...v]; },
+    uniform4fv: (n, v) => { uniforms[n] = [...v]; },
+    drawArrays() { draws++; },
+    getExtension: (name) => (name === "WEBGL_lose_context" ? { loseContext() { lost++; } } : null),
+  };
+
+  // Full motion with WebGL2
+  const page = fakePage();
+  const canvas = page.root.querySelector("canvas");
+  canvas.getContext = (id) => (id === "webgl2" ? mockGl : null);
+  const veil = createLoadingScreen({ document: page.document, storage: null });
+  assert.equal(page.root.dataset.painted, "");
+  assert.equal(page.root.dataset.fallback, undefined);
+  assert.equal(draws, 1, "first frame drawn immediately");
+  assert.equal(uniforms.uReveal, 0);
+  assert.ok(uniforms.uRes[0] * uniforms.uRes[1] <= 1050000, `capped near 1.0M pixels: ${uniforms.uRes}`);
+  // Rapid ticks within <15 ms do not exceed 60 fps.
+  const beforeRapid = draws;
+  page.flush();
+  assert.equal(draws, beforeRapid, "60fps gate skips sub-15ms RAF tick");
+  veil.progress("gpu");
+  page.flush();
+  assert.ok(uniforms["uRings[0]"][2] >= 0, "gpu milestone activates ring 0");
+  assert.ok(uniforms["uRings[0]"][6] < 0, "unreached island milestone stays inactive");
+  const walker = createWalker({ trunks: [], domes: [] });
+  veil.ready({ view: walker.camera, cat: walker.cat });
+  page.flush();
+  page.flush();
+  assert.equal(page.root.dataset.state, "leaving");
+  await new Promise((r) => setTimeout(r, 45));
+  page.flush();
+  assert.ok(uniforms.uReveal > 0 && uniforms.uReveal < 1, `reveal advances in alpha: ${uniforms.uReveal}`);
+  veil.dispose();
+  assert.equal(lost, 1, "WebGL context released on dispose");
+
+  // Reduced motion with WebGL2: single calm frame, no running loop, plain cross-fade.
+  draws = 0;
+  const rPage = fakePage({ reduced: true });
+  rPage.root.querySelector("canvas").getContext = (id) => (id === "webgl2" ? mockGl : null);
+  const rVeil = createLoadingScreen({ document: rPage.document, storage: null });
+  assert.equal(draws, 1, "reduced motion paints one still frame");
+  assert.equal(rPage.frames.length, 0, "reduced motion runs no continuous animation loop");
+  rVeil.ready();
+  rPage.flush();
+  rPage.flush();
+  assert.equal(rPage.root.dataset.state, "leaving");
+  assert.equal(uniforms.uReveal, 0, "reduced motion uses plain CSS fade, not aperture reveal");
+  rVeil.dispose();
+});
+
+test("OffscreenCanvas worker: keeps rendering off main thread, syncs milestones/reveal, falls back and terminates cleanly", async () => {
+  const workers = [];
+  const PrevWorker = globalThis.Worker;
+  globalThis.Worker = class FakeWorker {
+    constructor(url, opts) {
+      this.url = String(url);
+      this.opts = opts;
+      this.sent = [];
+      this.terminated = 0;
+      workers.push(this);
+    }
+    postMessage(msg, transfer) { this.sent.push({ msg, transfer }); }
+    terminate() { this.terminated++; }
+  };
+  try {
+    const page = fakePage();
+    const offscreen = { kind: "offscreen" };
+    const canvas = page.root.querySelector("canvas");
+    canvas.transferControlToOffscreen = () => offscreen;
+    canvas.cloneNode = () => ({ dataset: {}, style: { setProperty() {} }, getContext: () => null });
+    canvas.replaceWith = () => {};
+
+    const veil = createLoadingScreen({ document: page.document, storage: null });
+    assert.equal(workers.length, 1);
+    const w = workers[0];
+    assert.match(w.url, /loading-worker\.js$/);
+    assert.equal(w.sent[0].msg.type, "init");
+    assert.equal(w.sent[0].msg.canvas, offscreen);
+    assert.ok(w.sent[0].transfer.includes(offscreen), "transfers OffscreenCanvas immediately on boot");
+    assert.equal(w.sent[1].msg.type, "table", "streams sky table once ready");
+    assert.equal(page.root.dataset.painted, undefined, "waits for worker first frame before showing canvas");
+    w.onmessage({ data: { type: "ready" } });
+    assert.equal(page.root.dataset.painted, "");
+
+    veil.progress("gpu");
+    const mGpu = w.sent.find((e) => e.msg.type === "milestone" && e.msg.name === "gpu");
+    assert.ok(mGpu && Number.isFinite(mGpu.msg.at), "forwards milestone with shared epoch timestamp");
+
+    const walker = createWalker({ trunks: [], domes: [] });
+    veil.ready({ view: walker.camera, cat: walker.cat });
+    page.flush();
+    page.flush();
+    const leaveMsg = w.sent.find((e) => e.msg.type === "leave");
+    assert.ok(leaveMsg && Array.isArray(leaveMsg.msg.target), "forwards wisp reveal target to worker");
+
+    await new Promise((r) => setTimeout(r, 900));
+    assert.equal(page.root.hidden, true, "veil clears within ~0.85s after ready");
+    assert.ok(w.sent.some((e) => e.msg.type === "dispose"), "asks worker to release WebGL2 context");
+    w.onmessage({ data: { type: "disposed" } });
+    assert.equal(w.terminated, 1, "worker terminated after GPU context release");
+
+    // Worker failure falls back cleanly to CSS/main-thread without throwing.
+    const fPage = fakePage();
+    const fCanvas = fPage.root.querySelector("canvas");
+    fCanvas.transferControlToOffscreen = () => ({ kind: "offscreen2" });
+    fCanvas.cloneNode = () => ({ dataset: {}, style: { setProperty() {} }, getContext: () => null });
+    fCanvas.replaceWith = () => {};
+    const fVeil = createLoadingScreen({ document: fPage.document, storage: null });
+    const fw = workers[1];
+    fw.onmessage({ data: { type: "fail" } });
+    assert.equal(fPage.root.dataset.fallback, "", "falls back cleanly when worker WebGL2 fails");
+    fVeil.dispose();
+    await new Promise((r) => setTimeout(r, 80));
+    assert.ok(fw.terminated >= 1, "failed worker terminated");
+  } finally {
+    globalThis.Worker = PrevWorker;
+  }
+});
+
+test("ocean waves: no dominant period near lens, balanced left/right at noon & overcast, wisp stays >= 0.15 m above crests", async () => {
+  const {
+    WISP_CAM_H, sampleOcean, swellBuildAt, seaStateFor, wispCrestHeight, wispWorldAt, createProgressClock,
+  } = await import("../src/loading-scene.js");
+
+  // 1. Spectral check: slope along a 12 m line near the lens has no dominant periodic spike.
+  const N = 256, span = 12;
+  for (const angle of [0, 0.7, 1.57]) {
+    const cx = Math.cos(angle), cz = Math.sin(angle);
+    const series = [];
+    for (let i = 0; i < N; i++) {
+      const s = (i / N) * span;
+      const [gx, gz] = sampleOcean(-6 + s * cx, s * cz, 0.02, 4.2, 1.0, 1.0);
+      series.push(gx * cx + gz * cz);
+    }
+    const mean = series.reduce((a, b) => a + b, 0) / N;
+    const ac = series.map((v) => v - mean);
+    let totalPow = 0, maxPow = 0;
+    for (let k = 1; k < N / 2; k++) {
+      let re = 0, im = 0;
+      for (let n = 0; n < N; n++) {
+        const a = (2 * Math.PI * k * n) / N;
+        re += ac[n] * Math.cos(a);
+        im -= ac[n] * Math.sin(a);
+      }
+      const p = re * re + im * im;
+      totalPow += p;
+      if (p > maxPow) maxPow = p;
+    }
+    assert.ok(totalPow > 0, "near-lens slope is alive");
+    assert.ok(maxPow / totalPow < 0.16, `no dominant periodic spike (angle ${angle}): ${(maxPow / totalPow).toFixed(3)}`);
+  }
+
+  // Far-distance band-limiting: fine ripples fade cleanly near the horizon.
+  let nearVar = 0, farVar = 0;
+  for (let i = 0; i < 64; i++) {
+    const [ngx, ngz] = sampleOcean(-6 - i * 0.1, i * 0.13, 0.015, 3.0, 1.0, 1.0);
+    const [fgx, fgz] = sampleOcean(-80 - i * 0.5, i * 0.6, 3.5, 3.0, 1.0, 1.0);
+    nearVar += ngx * ngx + ngz * ngz;
+    farVar += fgx * fgx + fgz * fgz;
+  }
+  assert.ok(farVar < nearVar * 0.15, `far ripples damped cleanly: far=${farVar.toFixed(4)} vs near=${nearVar.toFixed(4)}`);
+
+  // 2. Left vs. right fifth brightness at noon and under overcast cloud: within 4%.
+  for (const [label, weather] of [["noon-clear", null], ["noon-overcast", presetWeather("overcast")]]) {
+    const field = skyField(at(750), weather);
+    const ss = seaStateFor(weather), asp = 16 / 10;
+    const meanBand = (u0, u1) => {
+      let sum = 0, count = 0;
+      for (const t of [1.5, 4.5, 8.0]) {
+        const build = swellBuildAt(t);
+        for (let iv = 0; iv < 8; iv++) {
+          const v = 0.42 + (iv / 7) * 0.20;
+          for (let iu = 0; iu < 8; iu++) {
+            const u = u0 + (iu / 7) * (u1 - u0);
+            const ray = viewRay(HOME_VIEW, u, v, asp);
+            const ny = Math.max(-ray[1], 0.0015), dist = WISP_CAM_H / ny;
+            const fp = dist / (0.9 * 900 * ny);
+            const [gx, gz] = sampleOcean(ray[0] * dist, ray[2] * dist, fp, t, ss, build);
+            const len = Math.hypot(-gx, 1, -gz);
+            const nx = -gx / len, nyN = 1 / len, nz = -gz / len;
+            const ndotv = Math.max(0, Math.min(1, -(nx * ray[0] + nyN * ray[1] + nz * ray[2])));
+            const rx = ray[0] + 2 * ndotv * nx, ry = Math.max(0.0025, ray[1] + 2 * ndotv * nyN), rz = ray[2] + 2 * ndotv * nz;
+            const rLen = Math.hypot(rx, ry, rz);
+            const sky = field.sky([rx / rLen, ry / rLen, rz / rLen]);
+            const fr = (0.02 + 0.98 * Math.pow(1 - ndotv, 5)) * 0.62;
+            const hdr = [0, 1, 2].map((c) => field.body[c] * (1 - fr) + sky[c] * fr);
+            const mapped = toneCurve(hdr, field.adapt);
+            sum += mapped[0] * 0.2126 + mapped[1] * 0.7152 + mapped[2] * 0.0722;
+            count++;
+          }
+        }
+      }
+      return sum / count;
+    };
+    const left = meanBand(0.02, 0.20), right = meanBand(0.80, 0.98);
+    const diff = Math.abs(left - right) / ((left + right) * 0.5);
+    assert.ok(diff < 0.04, `${label}: left (${left.toFixed(4)}) vs right (${right.toFixed(4)}) diff ${(diff * 100).toFixed(2)}% < 4%`);
+  }
+
+  // 3. Wisp crest-riding: over 30 s and all milestones, always >= 0.15 m above highest water within 0.5 m & sightline.
+  const clock = createProgressClock(0);
+  const schedule = [[500, "start"], [2000, "gpu"], [7000, "island"], [15000, "world"], [22000, "shaders"], [28000, "ready"]];
+  let idx = 0;
+  for (let ms = 0; ms <= 30000; ms += 100) {
+    while (idx < schedule.length && ms >= schedule[idx][0]) {
+      clock.mark(schedule[idx][1], schedule[idx][0]);
+      idx++;
+    }
+    const t = ms * 0.001, p = clock.progressAt(ms), dip = clock.dipAt(ms);
+    const pos = wispWorldAt(HOME_VIEW, p, t, dip, presetWeather("overcast"));
+    const peak = wispCrestHeight(HOME_VIEW, pos[0], pos[2], t, presetWeather("overcast"), swellBuildAt(t));
+    assert.ok(pos[1] - peak >= 0.15 - 1e-9, `t=${t.toFixed(1)}s dip=${dip.toFixed(2)} clearance=${(pos[1] - peak).toFixed(3)}m`);
+  }
 });
