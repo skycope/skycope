@@ -168,7 +168,14 @@ function forwardWarp(side,lift,turn) {
 function compare(side,lift,turn){
   render(side,lift,turn,depth);
   const u=Math.sin(baseYaw+turn),v=Math.cos(baseYaw+turn);
-  let n=0,out=0,missing=0,parallax=0;
+  let n=0,out=0,missing=0,parallax=0,shadeMiss=0;
+  // Cost ceiling if a cheap fresh visibility pass supplies the current
+  // depth. Count only pixels with matching depth in all four taps so
+  // that bilinear colour would not pull in a different surface.
+  const width=W+2*pad;
+  const matches=(image,i,d)=>Math.abs(image[i]-d)<=.01*d &&
+    Math.abs(image[i+1]-d)<=.01*d && Math.abs(image[i+width]-d)<=.01*d &&
+    Math.abs(image[i+width+1]-d)<=.01*d;
   for(let k=0;k<depth.length;k++){
     const d=depth[k]; if(!d)continue;
     n++;
@@ -177,6 +184,9 @@ function compare(side,lift,turn){
     const x=u*f+v*(right+side),z=v*f-u*(right+side);
     const forward=x*fx+z*fz,old=forward*C-y*S;
     const px=W/2+F*(x*fz-z*fx)/old,py=H/2-F*(y*C+forward*S)/old;
+    const x0=Math.floor(px)+pad,y0=Math.floor(py),corner=y0*width+x0;
+    if(x0<0||x0>=width-1||y0<0||y0>=H-1||
+      !(matches(ref,corner,old)||(layers&&matches(canopy,corner,old))))shadeMiss++;
     const a=Math.round(px),b=Math.round(py);
     if(a< -pad||a>=W+pad||b<0||b>=H){out++;continue}
     const p=b*(W+pad*2)+a+pad;
@@ -188,7 +198,7 @@ function compare(side,lift,turn){
     if(Math.hypot(rx-px,ry-py)>1)parallax++;
   }
   assert.ok(n>1000);
-  return {pixels:n,edge:out,depthMismatch:missing,rotationError:parallax,...warp(side,lift,turn),forward:forwardWarp(side,lift,turn)};
+  return {pixels:n,shadeMiss,edge:out,depthMismatch:missing,rotationError:parallax,...warp(side,lift,turn),forward:forwardWarp(side,lift,turn)};
 }
 render(0,0,0,ref);
 for(const [label,side,lift,yaw] of [['control',0,0,0],['drift',.04,.02,0],['boat',.25,.07,2],['turn',.25,.07,9],['fast',.5,.15,15]]){

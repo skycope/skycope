@@ -79,3 +79,67 @@ Doubling the margin helped on a 9° turn (675201 hits with proxies), but
 gave no additional hits on the ordinary boat move. Depth disagreement is
 concentrated at edges. A flat rotation-only panorama misplaces 579599 of
 582386 terrain pixels by over a pixel even in the drift trial.
+
+### Try to break it before spending VRAM
+
+Run the tree test again with `--layers`. This keeps an independent depth
+image for the perforated canopy and for terrain. Inverse lookup estimates
+both depths and takes the closer valid one. Forward projection scatters
+each old sample into its new nearest pixel, taking minimum depth. Both
+algorithms operate without access to the current ground truth.
+
+| Boat move, 744900 visible pixels | Depth within 1% | Holes | Wrong accepted | Leaks onto sky |
+|---|---:|---:|---:|---:|
+| One layer, inverse | 681334 | 52523 | 11043 | 1751 |
+| Two layers, inverse | 675748 | 47859 | 21293 | 1756 |
+| One layer, forward | 697718 | 37980 | 9202 | 3094 |
+| Two layers, forward | 700801 | 31318 | 12781 | 3105 |
+
+Discard a blind two-layer warp. Forward improves from 93.67% to 94.08%
+on this move while leaking more wrong depths. Another full 2229 × 1045
+RGBA8 + depth32 image costs 17.77 MiB before transient buffers. A perfect
+detector marking 16 × 16 tiles affected by any inverse error would mark
+1322 of 7722 tiles, including 1751 background leaks. The detector in
+the script is an oracle, unavailable to the game.
+
+## Next architecture to build
+
+**Keep visibility current and reuse expensive shading.** Draw a cheap
+depth and surface-ID pass every frame. Rasterize coarse opaque terrain and
+GPU-compacted foliage, retaining alpha-tested leaf silhouettes. Reconstruct
+a current world point from depth. Project it into the last shaded capture.
+Reject outside the guard band or at depth, normal or ID discontinuities.
+Recompute rejected samples. Cache diffuse irradiance and material
+response, leaving camera-dependent glitter, fog, specular, actors, the
+wisp, lamp and wave effects at display rate. Refresh in staggered tiles
+on sudden weather changes. Budget the full refresh frame separately.
+
+The lab's shadeMiss count uses **fresh** depth. It conservatively requires
+all four neighbouring previous depths within 1% even when a tap has tiny
+weight. In the single-layer tree case 661236 / 744900 (88.77%) pass for
+the boat move, 616229 / 742455 (83.00%) for the turn. Two layers only
+increase boat eligibility to 90.24%. These are depth candidates. Surface
+ID, wind, lighting and material rejections will reduce useful hits.
+Even the control rejects edges because of the strict four-tap rule.
+
+1. First replace the static layer's fragment work with flat colour,
+   preserving all draws, alpha masks, depth and sample count. Then time
+   a depth-only version. Repeat inland, at sea and through the storm.
+   If the flat-colour difference is under 2 ms, go after geometry first.
+2. If geometry dominates, replace distant forest chunks with **world-space
+   cutouts carrying depth and normals**, generated per seed. Select two
+   neighbouring view sectors with stable coverage. Keep trunks as coarse
+   geometry. Test clipping, low sun, wind and stereo-like parallax during
+   fast strafes. Cap resident sectors and release them on scene changes.
+3. If shading dominates, implement the single-layer cache above. At 15 Hz
+   refresh and 60 Hz presentation, even perfect elimination of 75% of
+   the 11.47 ms ablation yields only 8.60 ms before overhead. For the
+   shading cache multiply that ceiling by the actual shading share and
+   the valid hit rate. Never add separate ablation numbers as savings.
+4. Require a net 2 ms paired win with p95 no worse, no new visible holes
+   on the nine-degree turn, and less than 24 MiB additional persistent
+   GPU storage. Only then spend the measured margin on finer wakes or
+   contact lighting. Keep at least 2 ms of headroom on the slow route.
+
+Background reading: [Layered Depth Images](https://www.microsoft.com/en-us/research/publication/layered-depth-images/)
+and [Automated Reprojection-Based Pixel Shader Optimization](https://www.microsoft.com/en-us/research/publication/automated-reprojection-based-pixel-shader-optimization/).
