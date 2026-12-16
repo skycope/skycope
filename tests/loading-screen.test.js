@@ -341,19 +341,19 @@ test("the title waits for the visible frame sequence to settle", () => {
   veil.dispose();
 });
 
-test("the light's way: lamps in order toward the horizon, the drift never reaches the next one", async () => {
+test("the light's way: milestones approach from the horizon toward the shore, drift never reaches the next", async () => {
   const { LAMPS, DRIFT, driftAfter, wayAt } = await import("../src/loading-sky.js");
   const names = Object.keys(STAGES);
   assert.deepEqual(LAMPS, names.slice(1), "a lamp for every milestone after the first");
   let last = wayAt(0);
   for (const name of names) {
     const at = wayAt(STAGES[name]);
-    assert.ok(at < last && at > 0, `${name} is nearer the horizon`);
+    assert.ok(at > last && at > 0 && at < 1, `${name} is nearer the shore`);
     const drift = driftAfter(name);
     const next = names[names.indexOf(name) + 1];
     assert.ok(drift.to > STAGES[name], `${name}: the light moves on`);
-    if (next) assert.ok(drift.to < STAGES[next], `${name}: but not to the next lamp`);
-    assert.ok(wayAt(drift.to) > 0, "nor over the horizon");
+    if (next) assert.ok(drift.to < STAGES[next], `${name}: but not to the next milestone`);
+    assert.ok(wayAt(drift.to) > 0 && wayAt(drift.to) < 1, "stays on the sea");
     assert.ok(DRIFT[name] > 0);
     last = at;
   }
@@ -408,4 +408,143 @@ test("the invitation: shown once the world is up, gone at the first input, not a
   assert.equal(make({ "skycope.invited": "1" }).handle, null);
   assert.equal(make({ "skycope.lessons": '["walk"]' }).handle, null, "someone who has walked here");
   assert.equal(invite({ doc: { querySelector: () => null } }), null);
+});
+
+test("loading scene: shader integrity, stall-proof progress clock, and 3D framing across devices", async () => {
+  const {
+    VERTEX_SHADER, fragmentShader, createProgressClock, wispDepthAt, wispLocalAt,
+    projectLocal, projectWorld, screenToSeaWorld,
+  } = await import("../src/loading-scene.js");
+  const { toneBlock, wgslToGlsl } = await import("../src/tone-glsl.js");
+  const toneGlsl = wgslToGlsl(toneBlock(shader("tone.wgsl")));
+  const frag = fragmentShader(toneGlsl);
+  assert.ok(VERTEX_SHADER.startsWith("#version 300 es"));
+  assert.ok(frag.startsWith("#version 300 es"));
+  assert.match(frag, /tone_curve\(/);
+  assert.doesNotMatch(frag.replace(/\/\/.*$/gm, ""), /\b(?:vec[234]f|f32|fn )\b/);
+  let braces = 0, parens = 0;
+  for (const ch of frag) {
+    if (ch === "{") braces++; else if (ch === "}") braces--;
+    if (ch === "(") parens++; else if (ch === ")") parens--;
+    assert.ok(braces >= 0 && parens >= 0);
+  }
+  assert.equal(braces, 0, "balanced shader braces");
+  assert.equal(parens, 0, "balanced shader parens");
+  // Ensure no helper function name is shadowed by a local variable declaration.
+  const fnNames = [...frag.matchAll(/^(?:float|vec[234]|void)\s+(\w+)\s*\(/gm)].map((m) => m[1]).filter((n) => n !== "main");
+  const mainBody = frag.slice(frag.indexOf("void main()"));
+  for (const fn of fnNames) {
+    assert.doesNotMatch(mainBody, new RegExp(`\\b(?:float|int|vec[234])\\s+${fn}\\b`), `local variable must not shadow ${fn}()`);
+  }
+  // Ensure every uniform name bound in JS is declared in the fragment shader.
+  const declared = new Set([...frag.matchAll(/^uniform\s+\w+\s+([^;]+);/gm)].flatMap((m) => m[1].split(",").map((s) => s.trim().replace(/\[\d+\]$/, ""))));
+  const sceneSrc = readFileSync(new URL("../src/loading-scene.js", import.meta.url), "utf8");
+  for (const m of sceneSrc.matchAll(/loc\("(\w+)(?:\[0\])?"\)/g)) {
+    assert.ok(declared.has(m[1]), `uniform ${m[1]} declared in shader`);
+  }
+
+  // Progress clock: pure function of wall time, never fakes past next milestone, survives 400ms stalls.
+  const clock = createProgressClock(1000);
+  assert.deepEqual(clock.milestoneTimes(), [-1, -1, -1, -1, -1]);
+  assert.equal(clock.mark("start", 1100).length, 0);
+  assert.ok(clock.progressAt(30000) < STAGES.gpu, "20s+ drift after start never reaches gpu");
+  assert.deepEqual(clock.mark("gpu", 1400), [0]);
+  assert.ok(clock.dipAt(1650) > 0.3, "milestone triggers surface-kiss dip");
+  assert.equal(clock.dipAt(3000), 0, "dip settles cleanly to zero");
+  assert.ok(clock.progressAt(40000) < STAGES.island, "long wait after gpu never reaches island");
+  // Same timestamp evaluated directly after a 400 ms stall equals continuous ticking.
+  const pAfterStall = clock.progressAt(2600);
+  const clockB = createProgressClock(1000);
+  clockB.mark("start", 1100);
+  clockB.mark("gpu", 1400);
+  for (let t = 1433; t < 2600; t += 33) clockB.progressAt(t);
+  assert.equal(clockB.progressAt(2600), pAfterStall, "pure function of time across stalls");
+  assert.deepEqual(clock.mark("gpu", 2700), [], "duplicate milestone ignored");
+
+  // 3D wisp depth and screen projection across phone portrait and ultrawide desktop.
+  assert.ok(wispDepthAt(0) > wispDepthAt(0.5) && wispDepthAt(0.5) > wispDepthAt(1));
+  assert.ok(wispDepthAt(1) > 4 && wispDepthAt(1) < 8);
+  const h = horizonAt(HOME_VIEW);
+  for (const aspect of [375 / 812, 16 / 10, 21 / 9]) {
+    for (const p of [0.04, 0.2, 0.36, 0.7, 0.86, 1]) {
+      const proj = projectLocal(HOME_VIEW, wispLocalAt(p, 1.7, 0.2), aspect);
+      assert.ok(proj && proj[0] > 0.15 && proj[0] < 0.85, `u in frame (${aspect}, ${p}): ${proj}`);
+      assert.ok(proj[1] > h && proj[1] < 0.9, `v on sea below horizon (${aspect}, ${p}): ${proj}`);
+    }
+    const world = screenToSeaWorld(HOME_VIEW, [0.44, 0.56], aspect, 0.25);
+    const back = projectWorld(HOME_VIEW, world, aspect);
+    assert.ok(Math.abs(back[0] - 0.44) < 1e-4 && Math.abs(back[1] - 0.56) < 1e-4, `screenToSeaWorld round-trip (${aspect})`);
+  }
+});
+
+test("WebGL2 ocean painter: draws immediately, caps at 30fps, hands over in alpha, and stops cleanly", async () => {
+  const uniforms = {};
+  let draws = 0, lost = 0;
+  const mockGl = {
+    VERTEX_SHADER: 1, FRAGMENT_SHADER: 2, COMPILE_STATUS: 3, LINK_STATUS: 4,
+    ARRAY_BUFFER: 5, STATIC_DRAW: 6, FLOAT: 7, TEXTURE0: 10, TEXTURE_2D: 11,
+    TEXTURE_MIN_FILTER: 12, TEXTURE_MAG_FILTER: 13, LINEAR: 14,
+    TEXTURE_WRAP_S: 15, TEXTURE_WRAP_T: 16, REPEAT: 17, CLAMP_TO_EDGE: 18,
+    RGBA16F: 19, RGBA: 20, HALF_FLOAT: 21, TRIANGLES: 22,
+    createShader: () => ({}), shaderSource() {}, compileShader() {},
+    getShaderParameter: () => true, getShaderInfoLog: () => "",
+    createProgram: () => ({}), attachShader() {}, linkProgram() {},
+    getProgramParameter: () => true, getProgramInfoLog: () => "",
+    useProgram() {}, createBuffer: () => ({}), bindBuffer() {}, bufferData() {},
+    getAttribLocation: () => 0, enableVertexAttribArray() {}, vertexAttribPointer() {},
+    getUniformLocation: (_, name) => name,
+    createTexture: () => ({}), activeTexture() {}, bindTexture() {}, texParameteri() {}, texImage2D() {},
+    viewport() {},
+    uniform1i: (n, v) => { uniforms[n] = v; },
+    uniform1f: (n, v) => { uniforms[n] = v; },
+    uniform2f: (n, a, b) => { uniforms[n] = [a, b]; },
+    uniform3f: (n, a, b, c) => { uniforms[n] = [a, b, c]; },
+    uniform4f: (n, a, b, c, d) => { uniforms[n] = [a, b, c, d]; },
+    uniform3fv: (n, v) => { uniforms[n] = [...v]; },
+    uniform4fv: (n, v) => { uniforms[n] = [...v]; },
+    drawArrays() { draws++; },
+    getExtension: (name) => (name === "WEBGL_lose_context" ? { loseContext() { lost++; } } : null),
+  };
+
+  // Full motion with WebGL2
+  const page = fakePage();
+  const canvas = page.root.querySelector("canvas");
+  canvas.getContext = (id) => (id === "webgl2" ? mockGl : null);
+  const veil = createLoadingScreen({ document: page.document, storage: null });
+  assert.equal(page.root.dataset.painted, "");
+  assert.equal(page.root.dataset.fallback, undefined);
+  assert.equal(draws, 1, "first frame drawn immediately");
+  assert.equal(uniforms.uReveal, 0);
+  // Rapid ticks within <30 ms do not trigger extra GPU draws (<= 30 fps cap).
+  const beforeRapid = draws;
+  page.flush();
+  assert.equal(draws, beforeRapid, "30fps gate skips sub-30ms RAF tick");
+  veil.progress("gpu");
+  page.flush();
+  assert.ok(uniforms["uRings[0]"][2] >= 0, "gpu milestone activates ring 0");
+  assert.ok(uniforms["uRings[0]"][6] < 0, "unreached island milestone stays inactive");
+  const walker = createWalker({ trunks: [], domes: [] });
+  veil.ready({ view: walker.camera, cat: walker.cat });
+  page.flush();
+  page.flush();
+  assert.equal(page.root.dataset.state, "leaving");
+  await new Promise((r) => setTimeout(r, 45));
+  page.flush();
+  assert.ok(uniforms.uReveal > 0 && uniforms.uReveal < 1, `reveal advances in alpha: ${uniforms.uReveal}`);
+  veil.dispose();
+  assert.equal(lost, 1, "WebGL context released on dispose");
+
+  // Reduced motion with WebGL2: single calm frame, no running loop, plain cross-fade.
+  draws = 0;
+  const rPage = fakePage({ reduced: true });
+  rPage.root.querySelector("canvas").getContext = (id) => (id === "webgl2" ? mockGl : null);
+  const rVeil = createLoadingScreen({ document: rPage.document, storage: null });
+  assert.equal(draws, 1, "reduced motion paints one still frame");
+  assert.equal(rPage.frames.length, 0, "reduced motion runs no continuous animation loop");
+  rVeil.ready();
+  rPage.flush();
+  rPage.flush();
+  assert.equal(rPage.root.dataset.state, "leaving");
+  assert.equal(uniforms.uReveal, 0, "reduced motion uses plain CSS fade, not aperture reveal");
+  rVeil.dispose();
 });

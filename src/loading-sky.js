@@ -19,15 +19,15 @@ export function progressAt(stage, current = 0) {
   return Math.max(current, STAGES[stage] ?? 0);
 }
 
-// The light's way over the sea. Loading is shown by the one light crossing
-// the water toward the horizon: each milestone after the first is a small
-// lamp on its way (LAMPS), dark until that milestone is really reached.
+// The light's way over the sea. Loading is shown by the wisp approaching
+// across the living ocean from near the horizon toward the shore: each
+// milestone after the first (LAMPS) kindles a ripple-ring and wake-spark.
 // `wayAt` is how far down the sea (0 the horizon, 1 the bottom edge) the
-// light is at a progress.
+// light is at a progress (shared with the no-WebGL2 CSS fallback).
 export const LAMPS = ["gpu", "island", "world", "shaders", "ready"];
 
 export function wayAt(progress) {
-  return 0.66 - 0.54 * Math.max(0, Math.min(1.1, progress));
+  return 0.06 + 0.42 * Math.max(0, Math.min(1.1, progress));
 }
 
 // Between milestones the light keeps drifting toward the next lamp without
@@ -309,7 +309,7 @@ export function skyField(celestial, weather = null, mean = MEAN) {
     for (let c = 0; c < 3; c++) out[c] = out[c] * fresnel + body[c] * (1 - fresnel);
     return out;
   };
-  return { light, sky, sea, adapt: toneAdapt(night, cover), cover, night, hidden };
+  return { light, sky, sea, body, moonLit, adapt: toneAdapt(night, cover), cover, night, hidden };
 }
 
 // One direction's display colour (sRGB 0…255), as the veil paints it.
@@ -351,7 +351,24 @@ export function skyTable(celestial, weather = null) {
   const clear = (1 - field.hidden) * (1 - field.night) * smoothstep(-0.01, 0.01, celestial.sun[1]);
   const disc = field.light.direct.map((v) => v * 60 * clear);
   const glow = field.light.direct.map((v) => v * 0.12 * clear);
-  return { hdr, half: toHalf(hdr), sun: celestial.sun, disc, glow, adapt: field.adapt, field };
+  const moonClear = (1 - field.hidden) * field.night * smoothstep(-0.02, 0.03, celestial.moon[1]) * field.moonLit;
+  return {
+    hdr,
+    half: toHalf(hdr),
+    sun: celestial.sun,
+    moon: celestial.moon,
+    moonClear,
+    disc,
+    glow,
+    direct: field.light.direct,
+    skyLight: field.light.sky,
+    waterBody: field.body,
+    night: field.night,
+    cover: field.cover,
+    hidden: field.hidden,
+    adapt: field.adapt,
+    field,
+  };
 }
 
 // A table entry's display colour (sRGB 0…255) through the JS twin of the

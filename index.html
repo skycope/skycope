@@ -952,23 +952,24 @@
       .loading-screen .quiet {
         position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
       }
-      /* The light: a warm point with a short glow (the wisp's lantern-light),
-         drifting up as the world builds (--y), sinking at the hand-over. */
+      /* The light (no-WebGL2 CSS fallback only; hidden once WebGL2 paints). */
       .wisp {
-        position: absolute; left: 0; top: 0; z-index: 1; pointer-events: none;
-        transform: translate3d(var(--x, 50vw), var(--y, 80vh), 0);
+        position: absolute; left: 0; top: 0; z-index: 1; pointer-events: none; opacity: 0;
+        transform: translate3d(var(--x, 50vw), var(--y, 38vh), 0);
         transition: transform var(--move, 2.4s) var(--ease, cubic-bezier(0.45, 0.05, 0.3, 1)), opacity 1.1s ease;
       }
+      .loading-screen[data-fallback] .wisp { opacity: 1; }
       /* The name, the place and its hour: the arrival title's own type, in
          its place, so the hand-over leaves it standing. */
       .veil-title {
         position: absolute; inset: 0; z-index: 2; display: grid; place-content: start center;
         padding-top: 11vh; text-align: center; pointer-events: none; letter-spacing: 0;
       }
-      /* The lamps on the light's way (loading-sky.js LAMPS): --f is how far
-         down the sea each stands, --h the horizon. Dark until its milestone
-         is reached, then lit as the light passes. */
-      .way { position: absolute; inset: 0; pointer-events: none; transition: opacity 0.7s ease; }
+      /* Fallback CSS milestone lamps (only when WebGL2 is unavailable). */
+      .way { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity 0.7s ease; }
+      .loading-screen[data-fallback] .way { opacity: 1; }
+      .loading-screen[data-painted] .way,
+      .loading-screen[data-painted] .wisp { display: none; }
       .way i {
         position: absolute; left: 0; top: 0; width: 3px; height: 3px; margin: -1.5px; border-radius: 50%;
         background: #fff1d2; opacity: 0.3;
@@ -1002,12 +1003,12 @@
         0%, 100% { transform: scale(1); }
         50% { transform: scale(0.86); }
       }
-      /* Leaving: the sky fades off the world (with its corners), the light
-         sinks a moment longer. Without a drawn sky the whole veil fades. */
-      .loading-screen canvas,
+      /* Leaving: the WebGL2 canvas parts in premultiplied alpha while the
+         corner vignette yields to .vignette underneath; without WebGL2 (or
+         with reduced motion) CSS cross-fades the veil. */
+      .loading-screen canvas { transition: opacity 0.35s ease-out; }
       .loading-screen::after { transition: opacity 0.7s cubic-bezier(0.4, 0, 0.6, 1); }
       .loading-screen[data-state="leaving"] { background: none; pointer-events: none; }
-      .loading-screen[data-state="leaving"] canvas,
       .loading-screen[data-state="leaving"]::after { opacity: 0; }
       .loading-screen[data-state="leaving"]:not([data-painted]) { opacity: 0; }
       .loading-screen[data-state="leaving"] .wisp { opacity: 0; transition-delay: 0s, 0.55s; }
