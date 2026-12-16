@@ -471,6 +471,43 @@ test("GPU compute culling, NPOT Hi-Z pyramid, visibility, tile classification, s
       }
     }
     assert.equal(nonZeroHdr, W * H, "every pixel should have valid positive HDR radiance");
+
+    // The visibility pass's barycentrics: terrain pixels match plain-JS
+    // perspective-correct barycentrics of their triangle at the pixel centre;
+    // every covered pixel's weights are non-negative and sum to at most 1.
+    const baryBytes = await readTexture2D(device, renderer.textures.baryTex, W, H, 4);
+    const baryU32 = new Uint32Array(baryBytes.buffer, baryBytes.byteOffset, W * H);
+    const tv = new Float32Array(packed.terrain.vertices.buffer, packed.terrain.vertices.byteOffset, packed.terrain.vertices.byteLength / 4);
+    const vpJ = mats1.viewProj;
+    const clipOf = (vi) => {
+      const x = tv[vi * 9], y = tv[vi * 9 + 1], z = tv[vi * 9 + 2];
+      return [0, 1, 3].map((r) => vpJ[r] * x + vpJ[4 + r] * y + vpJ[8 + r] * z + vpJ[12 + r]);
+    };
+    let checkedBary = 0, maxBaryErr = 0;
+    for (let i = 0; i < W * H; i++) {
+      const v = visU32[i];
+      if (v === 0) continue;
+      const b0 = (baryU32[i] & 0xffff) / 65535, b1 = (baryU32[i] >>> 16) / 65535;
+      assert.ok(b0 + b1 <= 1 + 1e-4, `barycentrics sum past 1 at pixel ${i}`);
+      if (!(v & 0x80000000)) continue;
+      const tri = v & 0x7fffffff;
+      const [c0, c1, c2] = [0, 1, 2].map((k) => clipOf(packed.terrain.indices[tri * 3 + k]));
+      const px = ((i % W) + 0.5) / W * 2 - 1, py = 1 - (Math.floor(i / W) + 0.5) / H * 2;
+      // 2D homogeneous barycentrics: solve for weights of (x/w, y/w) at the pixel, then perspective-correct.
+      const p = [c0, c1, c2].map((c) => [c[0] / c[2], c[1] / c[2], 1 / c[2]]);
+      const det = (p[1][0] - p[0][0]) * (p[2][1] - p[0][1]) - (p[2][0] - p[0][0]) * (p[1][1] - p[0][1]);
+      if (Math.abs(det) < 1e-9) continue;
+      const s1 = ((px - p[0][0]) * (p[2][1] - p[0][1]) - (p[2][0] - p[0][0]) * (py - p[0][1])) / det;
+      const s2 = ((p[1][0] - p[0][0]) * (py - p[0][1]) - (px - p[0][0]) * (p[1][1] - p[0][1])) / det;
+      const s0 = 1 - s1 - s2;
+      const w = s0 * p[0][2] + s1 * p[1][2] + s2 * p[2][2];
+      const ref0 = (s0 * p[0][2]) / w, ref1 = (s1 * p[1][2]) / w;
+      if (Math.min(s0, s1, s2) < 0.01) continue; // edge pixels: rasteriser tie rules
+      maxBaryErr = Math.max(maxBaryErr, Math.abs(ref0 - b0), Math.abs(ref1 - b1));
+      checkedBary++;
+    }
+    assert.ok(checkedBary > 100, `expected terrain barycentric checks, got ${checkedBary}`);
+    assert.ok(maxBaryErr < 2e-3, `terrain barycentrics differ from JS by ${maxBaryErr}`);
     assert.ok(checkedTerrainMv > 100 && maxTerrainMv > 0.005, "static terrain has exact non-zero camera motion vectors");
     assert.ok(maxPlantDisp > 0.01, `moving plants must report non-zero prev->curr world displacement (got ${maxPlantDisp})`);
 
