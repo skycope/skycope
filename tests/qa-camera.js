@@ -93,6 +93,11 @@ export function calmTraces(world, { landmarks = true, ceremonies = true } = {}) 
   const { walker } = world;
   const list = [];
   const at = (x, z, heading) => () => placeCat(walker, x, z, heading);
+  // Somewhere a cat can stand: not in a wall, not up on a roof.
+  const standable = (x, z) => {
+    const y = walker.surface(x, z);
+    return walker.solids.distance(x, y + 0.3, z, 1) > 0.1 && y < groundHeight(x, z) + 1;
+  };
   const places = world.places.layout;
   const site = world.home.site;
   const marks = [...places.map((p) => ({ id: p.id, x: p.x, z: p.z, r: p.r ?? 5, place: p })), { id: 'home-lantern', x: site.x, z: site.z, r: 1.5 }];
@@ -163,7 +168,7 @@ export function calmTraces(world, { landmarks = true, ceremonies = true } = {}) 
       for (let k = 0; k < 4; k++) {
         const a = out + (k * Math.PI) / 2;
         const sx = m.x + Math.sin(a) * (r + 9), sz = m.z + Math.cos(a) * (r + 9);
-        if (shoreDistance(sx, sz) < -1) continue;
+        if (shoreDistance(sx, sz) < -1 || !standable(sx, sz)) continue;
         list.push({ id: `to-${m.id}-${k}`, group: 'landmark', start: at(sx, sz, a + Math.PI), seconds: 17, input: (t) => (t < 10 ? walk() : t < 13 ? IDLE : { move: [0, -1], run: false, jump: false }) });
       }
       for (const s of [1, -1]) {
@@ -171,7 +176,7 @@ export function calmTraces(world, { landmarks = true, ceremonies = true } = {}) 
         const off = r + 1.2;
         const ox = Math.sin(a + Math.PI / 2) * off * s, oz = Math.cos(a + Math.PI / 2) * off * s;
         const sx = m.x + ox + Math.sin(a) * (r + 9), sz = m.z + oz + Math.cos(a) * (r + 9);
-        if (shoreDistance(sx, sz) < -1) continue;
+        if (shoreDistance(sx, sz) < -1 || !standable(sx, sz)) continue;
         list.push({ id: `past-${m.id}-${s > 0 ? 'l' : 'r'}`, group: 'landmark', start: at(sx, sz, a + Math.PI), seconds: 18, input: () => walk() });
       }
     }
@@ -189,12 +194,14 @@ export function calmTraces(world, { landmarks = true, ceremonies = true } = {}) 
       const c = pt(cu + su * du, cv + sv * dv);
       const a = Math.atan2(c.x - centre.x, c.z - centre.z);
       const sx = c.x + Math.sin(a) * 6, sz = c.z + Math.cos(a) * 6;
+      if (!standable(sx, sz)) continue;
       list.push({ id: `cottage-corner-${i}`, group: 'corner', start: at(sx, sz, a + Math.PI), seconds: 10, input: (t) => (t < 7 ? walk() : { move: [0, -1], run: false, jump: false }) });
     }
     for (const sv of [1, -1]) {
       // Along the long wall (u = front or back face), 0.35 m out from it.
       const a0 = pt(cu + du + 0.35, cv - sv * (dv + 5)), a1 = pt(cu + du + 0.35, cv + sv * (dv + 5));
       const h = Math.atan2(a1.x - a0.x, a1.z - a0.z);
+      if (!standable(a0.x, a0.z)) continue;
       list.push({ id: `cottage-wall-${sv > 0 ? 'a' : 'b'}`, group: 'corner', start: at(a0.x, a0.z, h), seconds: 13, input: () => walk() });
     }
     const ring = pt(cu, cv + side * (dv + 1.6));

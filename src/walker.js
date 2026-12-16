@@ -80,7 +80,7 @@ const FRAMING = { sit: -0.12, rate: 0.7, accel: 0.12 };
 // not stop it (the lens body keeps off that, see LENS). Each tilt costs
 // its shortening (`length`) and its tilt (`tilt`); the boom is their
 // soft-min blend (`softness`).
-const BOOM = { samples: 8, tilts: [0, 0.3, 0.65, 1.05], top: 1.35, groundNear: 0.05, ground: 0.45, sight: 0.04, sightFar: 0.1, band: 0.12, trunk: 0.4, trunkFollow: 0.1, trunkBand: 0.15, runPad: 0.4, runBand: 0.35, length: 2.4, tilt: 1.0, softness: 0.18, lead: 0.25, runLead: 0.15, min: 0.9 };
+const BOOM = { samples: 8, tilts: [0, 0.3, 0.65, 1.05], top: 1.35, groundNear: 0.05, ground: 0.45, sight: 0.04, sightFar: 0.1, band: 0.12, trunk: 0.4, trunkFollow: 0.1, trunkBand: 0.15, runPad: 0.4, runBand: 0.35, length: 2.4, tilt: 1.0, softness: 0.18, lead: 0.25, runLead: 0.15, followTilt: 0.3, min: 0.9 };
 // How the arm and the tilts follow what the solve asks. In: at once, on a
 // fast spring of bounded acceleration (m/s², rad/s²). Out again: only once
 // the solve has let go by more than a dead band (`armBand`, share; `tiltBand`,
@@ -1059,7 +1059,7 @@ export function createWalker(obstacles, sea = null, wake = null, world = ISLAND_
     }
     const elevation = camera.elevation + Math.max(0, rig.slope.x);
     const sticks = smooth(0.25, 0.85, rig.dwell);
-    const held = free || goal !== null || afloat || cat.idle > DWELL.still;
+    const held = free || goal !== null || afloat || cat.idle > DWELL.still || cat.swim > 0.5;
     // (At a run the berth is wider: see solveBoom.)
     const wide = smooth(1.4, 2.6, hyp(rig.travel.x, rig.travel.z));
     solveBoom(tx, ty, tz, yaw, elevation, distance, sticks, boom, held, wide);
@@ -1168,8 +1168,14 @@ export function createWalker(obstacles, sea = null, wake = null, world = ISLAND_
     let need = -Math.PI / 2;
     for (let m = 1; m <= N; m++) {
       const s = m / N;
-      const g = lensGround(tx + bx * run * s, tz + bz * run * s);
-      if (g === -Infinity) continue;
+      // (The land and its rocks, not a landmark's made tiles: the boom
+      // tilted up over the cottage's roof as if it were a hill. Those are
+      // solids, which the arm answers.)
+      const px = tx + bx * run * s, pz = tz + bz * run * s;
+      const inland = shoreDistance(px, pz);
+      if (inland <= -1) continue;
+      let g = Math.max(groundHeight(px, pz), grid.rockHeight(px, pz));
+      if (inland < 0) g = Math.max(g, seabed(px, pz, inland));
       const rise = (g + BOOM.groundNear + (BOOM.ground - BOOM.groundNear) * s - ty) / (distance * s);
       const e = Math.asin(rise < -1 ? -1 : rise > 1 ? 1 : rise);
       if (e > need) need = e;
@@ -1207,8 +1213,17 @@ export function createWalker(obstacles, sea = null, wake = null, world = ISLAND_
     solids.gatherBoom(tx, tz, tx + bx * run, tz + bz * run, margin);
     const tilts = BOOM.tilts;
     let best = Infinity;
+    // (Following the cat on foot, the boom tilts at most BOOM.followTilt over
+    // a wall or a trunk, and otherwise draws in: tilted further it swooped
+    // up to look straight down on the cat at every corner of the cottage.
+    // A held shot and the boat have the whole fan.)
+    const most = held ? Infinity : BOOM.followTilt;
     for (let j = 0; j < tilts.length; j++) {
       const e = Math.min(elevation + tilts[j], Math.max(elevation, BOOM.top));
+      if (tilts[j] > most) {
+        fan.len[j] = 1; fan.stick[j] = 1; fan.tilt[j] = e - elevation; fan.cost[j] = Infinity;
+        continue;
+      }
       const ch = Math.cos(e) * distance, sh = Math.sin(e) * distance;
       let slab = 1, stick = 1;
       for (let k = 1; k <= N; k++) {
@@ -1700,6 +1715,19 @@ function spatialGrid({ trunks, domes }) {
           return false;
         }
       return true;
+    },
+    // The highest rock here, not counting the made tiles (`gradient`: a
+    // wall, a roof, a hull, a log), for the slope the camera answers.
+    rockHeight(x, z) {
+      const c = at(x, z);
+      let best = -Infinity;
+      if (!c) return best;
+      for (const d of c.domes) {
+        if (d.gradient) continue;
+        const y = tileHeight(d, x, z);
+        if (y > best) best = y;
+      }
+      return best;
     },
     // The highest rock surface here (bilinear within each rock's tile).
     domeHeight(x, z) {
