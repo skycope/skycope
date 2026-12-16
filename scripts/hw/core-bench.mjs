@@ -128,15 +128,16 @@ try {
           const rgba = Buffer.from(shot.rgba, "base64");
           const name = `${seed}-${cam}-${v.name.replace(/[^\w.-]+/g, "_")}${frames > 1 ? `-f${f}` : ""}.png`;
           await savePng(join(opt.out, name), shot.width, shot.height, rgba);
-          images.push({ v: v.name, w: shot.width, h: shot.height, rgba, name });
+          images.push({ v: v.name, f, w: shot.width, h: shot.height, rgba, name });
         }
       }
-      if (mode === "shots" && images.length > 1) {
-        const a = images[0];
-        for (const b of images.slice(1)) {
+      if (images.length > frames) {
+        // Each variant's frame f against the first variant's frame f.
+        for (const b of images.slice(frames)) {
+          const a = images[b.f];
           const d = diff(a, b);
-          await savePng(join(opt.out, `${seed}-${cam}-diff-${b.v.replace(/[^\w.-]+/g, "_")}.png`), a.w, a.h, d.heat);
-          console.log(`${seed} ${cam} ${a.v} vs ${b.v}: mean ${d.mean.toFixed(4)} p99 ${d.p99} max ${d.max} changed(>2) ${(d.changed * 100).toFixed(3)}% box ${JSON.stringify(d.box)}`);
+          await savePng(join(opt.out, `${seed}-${cam}-diff-${b.v.replace(/[^\w.-]+/g, "_")}${frames > 1 ? `-f${b.f}` : ""}.png`), a.w, a.h, d.heat);
+          console.log(`${seed} ${cam}${frames > 1 ? ` f${b.f}` : ""} ${a.v} vs ${b.v}: mean ${d.mean.toFixed(4)} p99 ${d.p99} max ${d.max} changed(>2) ${(d.changed * 100).toFixed(3)}% box ${JSON.stringify(d.box)}`);
         }
       }
     }
