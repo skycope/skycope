@@ -337,11 +337,25 @@ fn ocean(
       + vec3f(0.004, 0.007, 0.014) * night;
     let clear = overcast_sky(table, settings.overcast, settings.rain);
     let grey = dot(clear, vec3f(0.2126, 0.7152, 0.0722));
-    // The rain-dark deck the sky pass draws is dimmer than the table's
-    // greyed clear sky: without this the off-screen reflection showed as
-    // pale wedges on the far sea at the frame's edges.
-    reflection = mix(clear, vec3f(grey) * vec3f(0.95, 0.98, 1.02), settings.overcast * 0.5)
-      * (1.0 - 0.42 * settings.overcast * smoothstep(0.3, 8.0, settings.rain));
+    reflection = mix(clear, vec3f(grey) * vec3f(0.95, 0.98, 1.02), settings.overcast * 0.5);
+    // The table knows the cloud cover but not the clouds nor the haze they
+    // colour, so it is paler than the sky as drawn (and green beside a peach
+    // dusk): the far sea had a pale wedge at each edge of the frame. Where
+    // the ray leaves the frame both skies are known at its edge, so the
+    // table is scaled there by their ratio, colour by colour, and they meet
+    // in any weather and at any hour.
+    if (reflected_depth > 0.05) {
+      let rim = clamp(reflected_uv, vec2f(0.04, 0.02), vec2f(0.96, 0.98));
+      let soft = vec2f(0.03, 0.012);
+      let drawn = (textureSampleLevel(sky_texture, filtering, rim + soft * vec2f(0.0, 1.0), 0.0).rgb
+        + textureSampleLevel(sky_texture, filtering, rim + soft * vec2f(1.0, -0.6), 0.0).rgb
+        + textureSampleLevel(sky_texture, filtering, rim - soft * vec2f(1.0, 0.6), 0.0).rgb) * 0.33333;
+      let at_rim = normalize(forward_c * 0.9 + right_c * ((rim.x - 0.5) / aspect + lean.x) + up_c * (0.5 - rim.y + lean.y));
+      let rim_world = normalize(vec3f(0.707107 * (at_rim.x - at_rim.z), max(at_rim.y, 0.01), 0.707107 * (at_rim.x + at_rim.z)));
+      let rim_table = overcast_sky(textureSampleLevel(sky_table, filtering, lut_uv(rim_world), 0.0).rgb * settings.exposure
+        + vec3f(0.004, 0.007, 0.014) * night, settings.overcast, settings.rain);
+      reflection *= clamp(drawn / max(rim_table, vec3f(1e-5)), vec3f(0.3), vec3f(1.6));
+    }
   }
   if (seen > 0.0) {
     // Blur grows with sub-pixel roughness: a calm sea mirrors clouds sharply,
