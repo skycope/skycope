@@ -43,6 +43,7 @@ import { renderSizes, baseSettings } from "./quality.js";
 
 const SEED = 1847;
 const SEED_NORM = (SEED % 65536) / 65536;
+const coastDirection = ([e, u, n]) => [(e + n) * Math.SQRT1_2, u, (n - e) * Math.SQRT1_2];
 const JITTER = [[0, 0], [1, 1], [1, 0], [0, 1]];
 const HOME = Math.atan2(-ISLAND.z, 6 - ISLAND.x);
 
@@ -403,7 +404,7 @@ async function boot() {
   function updateIslandFor(cam, cel) {
     const nRaw = Math.max(0, Math.min(1, cel.scene - 1));
     const night = nRaw * nRaw * (3 - 2 * nRaw);
-    const sunVis = archipelagoSunVisibility(SEED, { x: cam.eye[0], y: cam.eye[1], z: cam.eye[2] }, night > 0.5 ? cel.moon : cel.sun);
+    const sunVis = archipelagoSunVisibility([cam.eye[0], cam.eye[1], cam.eye[2]], coastDirection(night > 0.5 ? cel.moon : cel.sun), SEED);
     for (let i = 0; i < islandData.length; i++) islandTexels.set(islandData[i], i * 4);
     islandTexels[1] = sunVis;
     gpu.gpu.queue.writeTexture({ texture: islandTable }, islandTexels, { bytesPerRow: ISLAND_SLOTS * 16 }, [ISLAND_SLOTS, 1]);
