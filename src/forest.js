@@ -2097,7 +2097,13 @@ export function patchMaterial(material, shared, { sway = false, flutter = 0, fol
                // them. Sharpened to a pixel's width about its middle, the
                // coverage antialiases the ragged waterline instead.
                float waterline = smoothstep( -0.08, 0.18, vWorld.y + ( dNoise( vec2( vWorld.x, -vWorld.z ) * 3.0 ) - 0.5 ) * 0.12 );
-               diffuseColor.a *= clamp( ( waterline - 0.5 ) / max( fwidth( waterline ), 1e-4 ) + 0.5, 0.0, 1.0 );
+               // Above the band the rock is whole: at a grazing silhouette
+               // the quad's derivatives span metres, fwidth reached into
+               // the band, and the edge pixels came out part transparent
+               // (the sea showed through a boulder's outline against the
+               // hill: land-mask hole test).
+               float cut = clamp( ( waterline - 0.5 ) / max( fwidth( waterline ), 1e-4 ) + 0.5, 0.0, 1.0 );
+               diffuseColor.a *= waterline >= 1.0 ? 1.0 : cut;
              }
              #include <alphatest_fragment>`,
       );

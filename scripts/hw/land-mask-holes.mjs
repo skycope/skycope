@@ -47,6 +47,8 @@ function views() {
   for (let a = 0; a < 3; a++) at(`jump-${a}`, `(() => { __kit.place(${70 + 6 * a}, ${52 + 5 * a}, ${a * 2.1}, 0.22, 4.2); const c = skycope.walker.cat; c.vy = 5; c.air = 0.01; })()`, 350);
   // Behind boulders on the beach.
   for (let r = 0; r < 4; r++) at(`rock-${r}`, `(() => { const k = __kit.rock(${r}); if (!k) return; __kit.place(k.x, k.z, k.yaw, 0.12, 3); })()`);
+  // Close to boulders, looking past their outlines at the hill.
+  for (let r = 0; r < 12; r++) at(`rockface-${r}`, `(() => { const k = __kit.rock(${r * 2 + 1}, ${[2.5, 5][r % 2]}); if (!k) return; __kit.place(k.x, k.z, k.yaw + ${(r % 3 - 1) * 0.35}, ${[0.05, 0.15, 0.3][r % 3]}, ${[2, 3.5][r % 2]}); })()`);
   // The boat, afloat.
   at("boat-0", `(() => { const r = skycope.boat?.ride; if (!r) return; r.ride.state = "aboard"; r.ride.t = 0; r.ride.still = 0; __kit.keys(["w"]); })()`, 2500);
   at("boat-1", `(() => { __kit.keys(["w", "a"]); })()`, 2500);
@@ -63,7 +65,7 @@ const KIT = `__kit.shore = (t, inland) => {
   return { x: cx + Math.cos(t) * r, z: cz + Math.sin(t) * r, out: Math.atan2(Math.cos(t), Math.sin(t)), along: Math.atan2(-Math.sin(t), Math.cos(t)) };
 };
 __kit.hill = () => { let best = { y: -1 }; for (let x = ${ISLAND.x} - 60; x < ${ISLAND.x} + 60; x += 3) for (let z = ${ISLAND.z} - 60; z < ${ISLAND.z} + 60; z += 3) { const y = skycope.walker.surface(x, z); if (y > best.y) best = { x, z, y }; } return best; };
-__kit.rock = (i) => { const r = (skycope.landscape.shoreRocks?.list ?? skycope.landscape.obstacles?.domes ?? [])[i * 7]; if (!r) return null; const x = r.x ?? r.position?.x, z = r.z ?? r.position?.z; const dx = x - ${ISLAND.x}, dz = z - ${ISLAND.z}, d = Math.hypot(dx, dz); return { x: x + dx / d * 4, z: z + dz / d * 4, yaw: Math.atan2(-dx, -dz) }; };
+__kit.rock = (i, out = 4) => { const all = skycope.landscape.shoreRocks?.list ?? skycope.landscape.obstacles?.domes ?? []; const r = all[(i * 7) % Math.max(1, all.length)]; if (!r) return null; const x = r.x ?? r.position?.x, z = r.z ?? r.position?.z; const dx = x - ${ISLAND.x}, dz = z - ${ISLAND.z}, d = Math.hypot(dx, dz); return { x: x + dx / d * out, z: z + dz / d * out, yaw: Math.atan2(-dx, -dz) }; };
 // One frame stepped, then (same task) the land's alpha; then the mask.
 __kit.holes = async () => {
   const s = skycope, L = s.landscape, gl = L.renderer.getContext();
