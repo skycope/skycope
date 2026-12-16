@@ -135,6 +135,36 @@ function warp(side,lift,turn) {
   }
   return {hit,miss,wrong,leak,tiles};
 }
+// Forward project each valid texel to a single pixel and keep the closest.
+// The typed array emulates an atomic minimum on positive linear depth.
+const splats=new Float32Array(W*H);
+function forwardWarp(side,lift,turn) {
+  const u=Math.sin(baseYaw+turn),v=Math.cos(baseYaw+turn);
+  splats.fill(0);
+  for(const source of layers?[ref,canopy]:[ref]){
+    for(let k=0;k<source.length;k++){
+      const d=source[k];
+      if(!d) continue;
+      const r=(k%(W+pad*2)-pad-W/2)*d/F,up=(H/2-Math.floor(k/(W+pad*2)))*d/F;
+      const f=d*C+up*S, y=up*C-d*S-lift;
+      const x=fx*f+fz*r-v*side,z=fz*f-fx*r+u*side;
+      const forward=x*u+z*v,dist=forward*C-y*S;
+      if(dist<=0) continue;
+      const px=Math.round(W/2+F*(x*v-z*u)/dist),py=Math.round(H/2-F*(y*C+forward*S)/dist);
+      if(px<0||py<0||px>=W||py>=H)continue;
+      const index=py*W+px;
+      if(!splats[index]||dist<splats[index])splats[index]=dist;
+    }
+  }
+  let hit=0,miss=0,wrong=0,leak=0;
+  for(let i=0;i<splats.length;i++){
+    if(!depth[i]){ if(splats[i])leak++; }
+    else if(!splats[i])miss++;
+    else if(Math.abs(depth[i]-splats[i])>.01*depth[i])wrong++;
+    else hit++;
+  }
+  return {hit,miss,wrong,leak};
+}
 function compare(side,lift,turn){
   render(side,lift,turn,depth);
   const u=Math.sin(baseYaw+turn),v=Math.cos(baseYaw+turn);
@@ -158,11 +188,11 @@ function compare(side,lift,turn){
     if(Math.hypot(rx-px,ry-py)>1)parallax++;
   }
   assert.ok(n>1000);
-  return {pixels:n,edge:out,depthMismatch:missing,rotationError:parallax,...warp(side,lift,turn)};
+  return {pixels:n,edge:out,depthMismatch:missing,rotationError:parallax,...warp(side,lift,turn),forward:forwardWarp(side,lift,turn)};
 }
 render(0,0,0,ref);
 for(const [label,side,lift,yaw] of [['control',0,0,0],['drift',.04,.02,0],['boat',.25,.07,2],['turn',.25,.07,9],['fast',.5,.15,15]]){
   const r=compare(side,lift,yaw*Math.PI/180);
-  if(label==='control')assert.equal(r.edge+r.depthMismatch+r.rotationError+r.miss+r.wrong+r.leak,0);
+  if(label==='control')assert.equal(r.edge+r.depthMismatch+r.rotationError+r.miss+r.wrong+r.leak+r.forward.miss+r.forward.wrong+r.forward.leak,0);
   console.log(label,JSON.stringify(r));
 }
