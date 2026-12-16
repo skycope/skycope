@@ -177,6 +177,10 @@ void ringSetup() {
   float az = blade.z + ringA.w;
   float lean = blade.w;
   float h = bladeHash( seed * 91.7 + blade.z * 3.1 );
+  // Where along the organ its colour is taken (-1: at t), and how much of
+  // a stem's browner tint it takes.
+  float shadeT = -1.0;
+  float stemTint = 0.0;
   vec3 out1 = vec3( cos( az ), 0.0, sin( az ) );
   vec3 side = vec3( -out1.z, 0.0, out1.x );
   vec3 up = vec3( 0.0, 1.0, 0.0 );
@@ -200,8 +204,51 @@ void ringSetup() {
     ringPosition.y += dot( ringPosition.xz - base, slope );
     ringNormal = normalize( vec3( -slope.x, 1.0, -slope.y ) - across3 * across * 0.35 );
     ringWind = 0.0;
+  } else if ( kind > 0.5 && kind < 1.5 ) {
+    // A leafy sprig (fynbos): one stem, drawn, bowed under its own weight,
+    // and leaflets springing alternately from it, the lower ones larger.
+    // Organ 0 is the stem (a strip on its three nodes); organ k a leaflet
+    // whose petiole straddles the stem's drawn midline 0.92, 0.72, 0.52
+    // or 0.32 of the way up (on the strip, not the curve, so it touches).
+    // The organ's index is its azimuth over the golden angle (clumpGeometry).
+    float organ = floor( blade.z / 2.39996 + 0.5 );
+    float hs = bladeHash( seed * 91.7 );
+    float stemAz = ringA.w + hs * 6.2832;
+    vec3 out0 = vec3( cos( stemAz ), 0.0, sin( stemAz ) );
+    vec3 side0 = vec3( -out0.z, 0.0, out0.x );
+    float stemH = ( 0.08 + hs * 0.07 ) * size;
+    float stemBend = 0.15 + hs * 0.25;
+    vec3 foot = vec3( base.x, ringA.y, base.y );
+    foot.y += -0.007;
+    vec3 node1 = foot + out0 * ( stemBend * stemH * 0.3025 ) + up * ( stemH * ( 0.55 - stemBend * 0.166375 ) );
+    vec3 node2 = foot + out0 * ( stemBend * stemH ) + up * ( stemH * ( 1.0 - stemBend * 0.55 ) );
+    if ( organ < 0.5 ) {
+      vec3 mid = t < 0.3 ? foot : t < 0.8 ? node1 : node2;
+      ringPosition = mid + side0 * across * 0.0016 * size * ( 1.0 - 0.6 * t );
+      vec3 along = normalize( t < 0.3 ? node1 - foot : node2 - node1 );
+      ringNormal = normalize( cross( along, side0 ) + side0 * across * 0.32 );
+      shadeT = t * 0.6;
+      stemTint = 1.0;
+    } else {
+      float s = 0.92 - 0.2 * ( organ - 1.0 );
+      vec3 at = s < 0.55 ? mix( foot, node1, s / 0.55 ) : mix( node1, node2, ( s - 0.55 ) / 0.45 );
+      float turn = mod( organ, 2.0 ) > 0.5 ? 1.0 : -1.0;
+      float leafAz = stemAz + turn * ( 1.5708 + ( h - 0.5 ) * 0.7 ) + organ * 0.35;
+      vec3 outL = vec3( cos( leafAz ), 0.0, sin( leafAz ) );
+      vec3 acrossL = vec3( -outL.z, 0.0, outL.x );
+      float len = ( 0.05 + h * 0.03 ) * size * ( 1.15 - 0.45 * s );
+      float rise = 0.35 + h * 0.35;
+      vec3 dir = outL * cos( rise ) + up * sin( rise );
+      float width = len * ( 0.22 + h * 0.1 ) * ( t < 0.01 ? 0.18 : t < 0.9 ? 1.0 : 0.0 );
+      ringPosition = at + dir * ( len * t ) - up * ( 0.35 * len * t * t ) + acrossL * across * width;
+      vec3 along = normalize( dir - up * ( 0.7 * t ) );
+      ringNormal = normalize( cross( along, acrossL ) + acrossL * across * 0.32 );
+      shadeT = 0.35 + 0.65 * t;
+    }
+    ringPosition.y += dot( ringPosition.xz - base, slope );
+    ringWind = 0.5;
   } else {
-    // A blade (grass), a leafy sprig (fynbos) or a fleshy finger (sour fig),
+    // A blade (grass) or a fleshy finger (sour fig),
     // rising from the clump's root and arching out under its own weight.
     // Bury the base a few millimetres so the downhill edge cannot hover.
     root.y += dot( root.xz - base, slope ) - 0.007;
@@ -228,8 +275,8 @@ void ringSetup() {
   canopyShade = ringB.w;
   // Colour along the organ: dark at the root, a dry straw tip on some grass
   // blades, figs reddening at the tips, leaves mottled.
-  float k = 0.42 + 0.58 * smoothstep( 0.0, 0.6, t );
-  vec3 tint = ringTint.rgb * k;
+  float k = 0.42 + 0.58 * smoothstep( 0.0, 0.6, shadeT < 0.0 ? t : shadeT );
+  vec3 tint = ringTint.rgb * k * mix( vec3( 1.0 ), vec3( 0.85, 0.78, 0.6 ), stemTint );
   if ( kind < 0.5 ) tint = mix( tint, vec3( 0.36, 0.3, 0.17 ) * k, step( 0.62, h ) * smoothstep( 0.45, 1.0, t ) * 0.8 );
   else if ( kind > 1.5 && kind < 2.5 ) tint = mix( tint, vec3( 0.2, 0.06, 0.04 ), smoothstep( 0.6, 1.0, t ) * 0.5 );
   else if ( kind > 2.5 ) tint *= 0.8 + 0.4 * h;
@@ -287,7 +334,35 @@ export function clumpForm(kind, { blades = NEAR_GROUND.desktopBlades, size = 1, 
     const side = [-out1[2], 0, out1[0]];
     const root = [out1[0] * b2.getY(v) * size, 0, out1[2] * b2.getY(v) * size];
     let p;
-    if (kind > 2.5) {
+    let shadeT = t, stemTint = 0;
+    if (kind > 0.5 && kind < 1.5) {
+      const organ = Math.floor(bl.getZ(v) / 2.39996 + 0.5);
+      const hs = bladeHash(seed * 91.7);
+      const stemAz = yaw + hs * 6.2832;
+      const out0 = [Math.cos(stemAz), 0, Math.sin(stemAz)], side0 = [-out0[2], 0, out0[0]];
+      const stemH = (0.08 + hs * 0.07) * size, stemBend = 0.15 + hs * 0.25;
+      const foot = [0, -0.007, 0];
+      const node1 = [0, 1, 2].map((k) => foot[k] + out0[k] * stemBend * stemH * 0.3025 + (k === 1 ? stemH * (0.55 - stemBend * 0.166375) : 0));
+      const node2 = [0, 1, 2].map((k) => foot[k] + out0[k] * stemBend * stemH + (k === 1 ? stemH * (1 - stemBend * 0.55) : 0));
+      if (organ < 0.5) {
+        const mid = t < 0.3 ? foot : t < 0.8 ? node1 : node2;
+        p = [0, 1, 2].map((k) => mid[k] + side0[k] * across * 0.0016 * size * (1 - 0.6 * t));
+        shadeT = t * 0.6;
+        stemTint = 1;
+      } else {
+        const s = 0.92 - 0.2 * (organ - 1);
+        const at = s < 0.55 ? [0, 1, 2].map((k) => foot[k] + (node1[k] - foot[k]) * s / 0.55) : [0, 1, 2].map((k) => node1[k] + (node2[k] - node1[k]) * (s - 0.55) / 0.45);
+        const turn = organ % 2 > 0.5 ? 1 : -1;
+        const leafAz = stemAz + turn * (1.5708 + (h - 0.5) * 0.7) + organ * 0.35;
+        const outL = [Math.cos(leafAz), 0, Math.sin(leafAz)], acrossL = [-outL[2], 0, outL[0]];
+        const len = (0.05 + h * 0.03) * size * (1.15 - 0.45 * s);
+        const rise = 0.35 + h * 0.35;
+        const dir = [outL[0] * Math.cos(rise), Math.sin(rise), outL[2] * Math.cos(rise)];
+        const width = len * (0.22 + h * 0.1) * (t < 0.01 ? 0.18 : t < 0.9 ? 1 : 0);
+        p = [0, 1, 2].map((k) => at[k] + dir[k] * len * t - (k === 1 ? 0.35 * len * t * t : 0) + acrossL[k] * across * width);
+        shadeT = 0.35 + 0.65 * t;
+      }
+    } else if (kind > 2.5) {
       const len = (0.035 + h * 0.045) * size * b2.getX(v);
       const lt = t < 0.01 ? 0.08 : t;
       const width = len * (0.3 + h * 0.16) * (t < 0.01 ? 0.25 : t < 0.9 ? 1 : 0);
@@ -309,8 +384,9 @@ export function clumpForm(kind, { blades = NEAR_GROUND.desktopBlades, size = 1, 
       p = [0, 1, 2].map((k) => root[k] + out1[k] * (bend * height * t * t) + (k === 1 ? height * (t - bend * 0.55 * t * t) : 0) + a3[k] * across * width);
     }
     positions.push(...p);
-    const k = 0.42 + 0.58 * smooth(0, 0.6, t);
-    colours.push(tint[0] * k, tint[1] * k, tint[2] * k);
+    const k = 0.42 + 0.58 * smooth(0, 0.6, kind > 2.5 ? t : shadeT);
+    const brown = [1 - 0.15 * stemTint, 1 - 0.22 * stemTint, 1 - 0.4 * stemTint];
+    colours.push(tint[0] * k * brown[0], tint[1] * k * brown[1], tint[2] * k * brown[2]);
   }
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
