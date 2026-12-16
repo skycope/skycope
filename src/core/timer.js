@@ -56,7 +56,8 @@ export function createCoreTimer(device) {
   });
   const resolveBuf = device.createBuffer({
     label: "core-ts-resolve",
-    size: RING_SLOTS * QUERIES_PER_SLOT * 8,
+    // (resolveQuerySet writes at multiples of 256 bytes.)
+    size: RING_SLOTS * Math.ceil((QUERIES_PER_SLOT * 8) / 256) * 256,
     usage: BUF_U.QUERY_RESOLVE | BUF_U.COPY_SRC,
   });
   const readBufs = Array.from({ length: RING_SLOTS }, (_, i) =>
@@ -116,7 +117,7 @@ export function createCoreTimer(device) {
     resolve(encoder) {
       if (curSlot < 0 || curCount === 0) return;
       const qStart = curSlot * QUERIES_PER_SLOT;
-      const byteOffset = qStart * 8;
+      const byteOffset = curSlot * Math.ceil((QUERIES_PER_SLOT * 8) / 256) * 256;
       const byteLen = curCount * 16;
       encoder.resolveQuerySet(querySet, qStart, curCount * 2, resolveBuf, byteOffset);
       encoder.copyBufferToBuffer(resolveBuf, byteOffset, readBufs[curSlot], 0, byteLen);
