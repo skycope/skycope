@@ -1032,12 +1032,15 @@ async function startAtmosphere() {
     if (passes.clouds) currentFrame.pass(timedPass("clouds", cloudTarget), cloudPass);
     if (passes.sky) currentFrame.pass(timedPass("sky", skyTarget.write), skyPass);
     // land-mask: with the camera the land was just drawn with, on the
-    // island only, the eye clear of the ground; else the water reads 1×1.
+    // island only, the eye over the island and clear of the ground; else
+    // the water reads 1×1. (From the water the island is small on screen,
+    // and ocean.wgsl already skips the sea under it cheaply: there the
+    // mask cost more than it saved, 0.12 ms swimming.)
     let landMask = maskOff;
     const mask = state.landMask;
     if (mask?.ready && passes.water && (!host || host.phase === "island")) {
       const v = state.landscape.maskView(maskView);
-      if (v.eye[1] > groundHeight(v.eye[0], v.eye[2]) + MASK.clearance) {
+      if (shoreDistance(v.eye[0], v.eye[2]) > 0 && v.eye[1] > groundHeight(v.eye[0], v.eye[2]) + MASK.clearance) {
         landMask = mask.pass.draw(currentFrame, { ...v, k: maskMargin(state.output.size, state.sizes.land) * LAND_MASK_K, size: state.output.size }, spans?.mask) ?? maskOff;
       }
     }
