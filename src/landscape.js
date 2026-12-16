@@ -350,6 +350,15 @@ export function createLandscape(canvas, seed, { light = false, worldFactory = nu
     lens: perf ? lens : null,
     get weatherSurface() { return precipitation.surface; },
     get cloudTransmission() { return cloudBeam ?? 1; },
+    // `?perf` QA (land-mask hole test): what the land draws at a screen
+    // point (−1…1): the nearest few hits, by object and material name.
+    whoAt: perf ? (x, y) => {
+      ndc.set(x, y);
+      raycaster.setFromCamera(ndc, camera);
+      return raycaster.intersectObject(scene, true).slice(0, 4).map((h) => ({
+        object: h.object.name || h.object.type, material: [h.object.material].flat()[0]?.name ?? "", transparent: [h.object.material].flat()[0]?.transparent ?? null, distance: Math.round(h.distance * 100) / 100,
+      }));
+    } : null,
     // A screen point (−1…1) to a ray in coast metres, for tap-to-walk.
     pick(x, y) {
       ndc.set(x, y);

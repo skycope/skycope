@@ -134,17 +134,12 @@ try {
         }
         const r = await tab.evaluate(`await __kit.holes()`);
         const cam = await tab.evaluate(`(() => { const v = skycope.landscape.maskView({ viewProj: new Float32Array(16), eye: [0,0,0] }); return v.eye.map((x) => Math.round(x * 100) / 100); })()`);
-        if (r.worst?.at) {
+        if (r.worst?.at && arg("who", false)) {
           // What the land drew at the least opaque pixel: the nearest hit of
           // a ray from the land camera (`skycope.landscape.pick`).
           r.who = await tab.evaluate(`(() => {
             const L = skycope.landscape, [x, y] = ${JSON.stringify(r.worst.at.slice(0, 2))};
-            const { origin, direction } = L.pick(((x + 0.5) / ${r.lw}) * 2 - 1, ((y + 0.5) / ${r.lh}) * -2 + 1);
-            const hits = [];
-            const o = { x: origin[0], y: origin[1], z: -origin[2] }, d = { x: direction[0], y: direction[1], z: -direction[2] };
-            const ray = new L.camera.position.constructor(); // a Vector3, for its class
-            const Ray = Object.getPrototypeOf(L.camera.position).constructor;
-            return { origin, direction };
+            return L.whoAt(((x + 0.5) / ${r.lw}) * 2 - 1, ((y + 0.5) / ${r.lh}) * -2 + 1);
           })()`).catch((e) => String(e).slice(0, 200));
         }
         if (MARKS && r.holes) {
