@@ -397,13 +397,13 @@ function instanced(geometry, material, list, cast) {
 }
 
 // A milkwood shoot: small, oval, leathery leaves in opposite pairs, each
-// pair turned a quarter from the last, on a drawn twiglet (a three-sided
-// taper from the origin, set back in the bark, to a point past the last
-// pair), so every leaf springs from wood. Near, each leaf is folded on its
-// midrib (raised at its widest, the halves falling away) and curves down at
-// the tip: six triangles, seven leaves and the twiglet 46 (the old seven
-// were flat kites round no stem, 14). `detail` 0: three broad two-triangle
-// cards on a one-triangle sliver, for distance (7).
+// pair turned a quarter from the last, on a drawn twiglet (a sliver from
+// the origin, set back in the bark, to a point past the last pair), so
+// every leaf springs from wood. Each leaf is two triangles folded on its
+// midrib (the side points sit below the base-tip line) and curving down at
+// the tip. Seven leaves and the twiglet: 15 triangles (the old fourteen
+// hung round no stem; 2,550 shoots keep the near crown under 40k).
+// `detail` 0: three broad cards on the same sliver, for distance (7).
 export function milkwoodShootGeometry(leaves = 8, detail = 1) {
   const positions = [];
   const colours = [];
@@ -421,13 +421,7 @@ export function milkwoodShootGeometry(leaves = 8, detail = 1) {
   };
   // The twiglet.
   const bark = [0.62, 0.55, 0.42], young = [0.8, 0.85, 0.6];
-  if (detail) {
-    const r = 0.018;
-    const ring = [0, 1, 2].map((k) => vertex(Math.cos((k / 3) * Math.PI * 2) * r, 0, Math.sin((k / 3) * Math.PI * 2) * r, bark, 0, 0));
-    const tip = vertex(0, top, 0, young, 0, 0.3);
-    index.push(ring[0], ring[2], ring[1]);
-    for (let k = 0; k < 3; k++) index.push(ring[k], ring[(k + 1) % 3], tip);
-  } else index.push(vertex(-0.025, 0, 0, bark, 0, 0), vertex(0, top, 0, young, 0, 0.3), vertex(0.025, 0, 0, bark, 0, 0));
+  index.push(vertex(-0.025, 0, 0, bark, 0, 0), vertex(0, top, 0, young, 0, 0.3), vertex(0.025, 0, 0, bark, 0, 0));
   for (let i = 0; i < leaves; i++) {
     const pair = Math.floor(i / 2);
     const side = i % 2 ? 1 : -1;
@@ -445,31 +439,14 @@ export function milkwoodShootGeometry(leaves = 8, detail = 1) {
     const c = [base.r, base.g, base.b], rib = [base.r * 1.08, base.g * 1.1, base.b * 1.02];
     const phase = i / leaves;
     const fold = width * 0.18;
-    if (!detail) {
-      const [ax, ay, az2] = along(0, 0);
-      const [mx, my, mz] = along(0.45, fold);
-      const [tx, ty, tz] = along(1, -length * 0.08);
-      const o = vertex(ax, ay, az2, c, phase, 0);
-      const l = vertex(mx + px * width / 2, my - fold, mz + pz * width / 2, c, phase, 0.7);
-      const r = vertex(mx - px * width / 2, my - fold, mz - pz * width / 2, c, phase, 0.7);
-      const t = vertex(tx, ty, tz, c, phase, 1);
-      index.push(o, l, t, o, t, r);
-      continue;
-    }
-    // Base; at its widest (0.42) the two edges and the raised midrib; the
-    // shoulders (0.78); the tip, curving down.
     const [ax, ay, az2] = along(0, 0);
-    const [mx, my, mz] = along(0.42, fold);
-    const [sx, sy, sz] = along(0.78, fold * 0.4);
+    const [mx, my, mz] = along(0.45, fold);
     const [tx, ty, tz] = along(1, -length * 0.08);
-    const o = vertex(ax, ay, az2, c, phase, 0);
-    const l1 = vertex(mx + px * width / 2, my - fold, mz + pz * width / 2, c, phase, 0.6);
-    const m1 = vertex(mx, my, mz, rib, phase, 0.5);
-    const r1 = vertex(mx - px * width / 2, my - fold, mz - pz * width / 2, c, phase, 0.6);
-    const l2 = vertex(sx + px * width * 0.3, sy - fold * 0.6, sz + pz * width * 0.3, c, phase, 0.85);
-    const r2 = vertex(sx - px * width * 0.3, sy - fold * 0.6, sz - pz * width * 0.3, c, phase, 0.85);
+    const o = vertex(ax, ay, az2, rib, phase, 0);
+    const l = vertex(mx + px * width / 2, my - fold, mz + pz * width / 2, c, phase, 0.7);
+    const r = vertex(mx - px * width / 2, my - fold, mz - pz * width / 2, c, phase, 0.7);
     const t = vertex(tx, ty, tz, rib, phase, 1);
-    index.push(o, l1, m1, o, m1, r1, l1, l2, m1, m1, l2, r2, m1, r2, r1, l2, t, r2);
+    index.push(o, l, t, o, t, r);
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
