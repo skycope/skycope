@@ -155,8 +155,8 @@ export function createWisp(group, { light = false } = {}) {
           // Far off (the star hanging over the sea before it falls) it is a
           // star, not a lantern: room for its rays.
           vFar = smoothstep( 25.0, 60.0, length( ( modelViewMatrix * vec4( centre, 1.0 ) ).xyz ) );
-          minPx = mix( minPx, 64.0 * clamp( core.w * 1.5, 0.0, 1.0 ), vFar );
-          maxPx = mix( maxPx, 64.0, vFar );
+          minPx = mix( minPx, 46.0 * clamp( core.w * 1.5, 0.0, 1.0 ), vFar );
+          maxPx = mix( maxPx, 46.0, vFar );
           lift = 0.8;
         } else if ( slot < ${SLOT.kindle + 0.5} ) {
           // waking: the kindled point, a few centimetres of light in the
@@ -187,8 +187,11 @@ export function createWisp(group, { light = false } = {}) {
         float world = clamp( size * px, minPx, maxPx ) / px;
         vBright *= lens( -mv.z );
         // Lift halo and core toward the eye so the ground does not cut them.
-        mv.z += world * lift;
-        mv.xy += corner * world;
+        // (Along the line of sight: straight along z, a star 120 m off and
+        // off-centre slid out of its own halo.)
+        float near = 1.0 - world * lift / max( -mv.z, world * 1.5 + 0.05 );
+        mv.xyz *= near;
+        mv.xy += corner * world * near;
         gl_Position = projectionMatrix * mv;
       }
     `,
