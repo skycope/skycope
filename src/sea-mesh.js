@@ -3,23 +3,28 @@
 // comparison lab (sea.html / src/sea-lab.js), and headless Node GPU tests.
 //
 // Pass graph per frame:
-//   1. seaDisplace  (compute, ~4k-8k verts): displaces culled clipmap + skirt
-//      vertices ONCE from cascade-0 modes + analytical swells -> SeaVertex buffer.
+//   1. seaDisplace  (compute, ~2k-8k verts): displaces culled clipmap + skirt
+//      vertices ONCE from cascade-0 modes + analytical broad swells -> 80 B SeaVertex.
 //   2. seaTransport (1/4-res ceil(W/2)xceil(H/2), 2x rgba16float + depth32float):
-//      blurred sky/archipelago/island reflections + seabed/caustics/kelp.
+//      per-triangle inland culling in VS + blurred sky/archipelago/island reflections
+//      + seabed/caustics/kelp. Writes valid weight 1.0 in envRefl.a (cleared 0.0).
 //   3. seaSurface   (full-res WxH, directly onto output + depth32float):
-//      Draw 2a: sea-surface mesh (Reversed-Z depth write ON, compare "greater")
-//      Draw 2b: sea-sky-bg fullscreen triangle (z = 0, depth write OFF, compare "equal")
-//               -> Hardware Early-Z skips 100% of drawn sea pixels!
-import { compute, draw, storage, target, uniforms } from "vgpu";
+//      Up to 3 specialized bucket draws (zero overdraw, fewest registers/bindings):
+//        Draw 3a: OPEN    (sea-surface-open.wgsl: offshore > 28 m, no wakes, ZERO discard!)
+//        Draw 3b: COAST   (sea-surface-coast.wgsl: shallow/swash, no rocks/wakes, VS tri cull)
+//        Draw 3c: CONTACT (sea-surface.wgsl: boulders, wakes, or unified mode, VS tri cull)
+//        Draw 3d: sea-sky-bg fullscreen triangle (z = 0, depth write OFF, compare "equal")
+//                 -> Hardware Early-Z skips 100% of drawn sea pixels!
+import { compute, draw, sampler, storage, target, uniforms } from "vgpu";
 import { magicVariant } from "./sea-sky-magic.js";
 import {
-  MAX_PATCHES, PATCH_INDICES, PATCH_VERTS,
-  buildPatchIndices, buildSeaPatches, packSeaFrame, seaFrameToObject,
+  DEFAULT_SEA_SWITCHES, MAX_PATCHES, PATCH_INDICES, PATCH_VERTS, SEA_SWITCH_NAMES,
+  buildPatchIndices, buildRockOccupancy, buildSeaPatches, extractWakeCircles,
+  packSeaFrame, packSwitchMask, seaFrameToObject,
 } from "./sea-mesh-grid.js";
 
 const PATCH_BYTES = 48;
-const VERTEX_BYTES = 48;
+const VERTEX_BYTES = 80;
 
 function transportDimensions(size) {
   return [Math.max(1, Math.ceil(size[0] / 2)), Math.max(1, Math.ceil(size[1] / 2))];
@@ -27,7 +32,7 @@ function transportDimensions(size) {
 
 // Zero-copy depth attachment adapter around a vgpu Surface or Target.
 // Attaches a managed depth32float texture (RENDER_ATTACHMENT | TEXTURE_BINDING)
-// directly to the color target so Pass 2 renders straight into the swapchain
+// directly to the color target so Pass 3 renders straight into the swapchain
 // with Reversed-Z depth (and exposes depthTexture for downstream TSR).
 function createDepthBackedTarget(gpu, colorTarget) {
   const device = gpu.gpu;
@@ -100,19 +105,15 @@ function createDepthBackedTarget(gpu, colorTarget) {
 }
 
 // Create the mesh + frequency-decoupled sea renderer.
-// `shaders`: { displace, transport, surface, skyBg } (WGSL strings or ShaderSource).
-// `resources`: initial shared textures/buffers from the host:
-//   { atmosphere, modes, cloudNoise, skyTexture, starCatalog,
-//     waves0, waves1, waves2, waves3, foamLayer, skyTable, filtering,
-//     shoreRocks?, shoreGrid?, landField?, catWake?, islandTable?,
-//     worldLayer?, coverageLayer? }
+// `shaders`: { displace, transport, surfaceOpen, surfaceCoast, surface, skyBg }.
+// `resources`: initial shared textures/buffers from the host.
 export function createSeaMesh(gpu, { output, shaders, resources, vgpu = null }) {
-  const api = vgpu ?? { compute, draw, storage, target, uniforms };
+  const api = vgpu ?? { compute, draw, sampler, storage, target, uniforms };
   const device = gpu.gpu;
   let fullSize = [output.size[0], output.size[1]];
   let tSize = transportDimensions(fullSize);
 
-  // ---- Buffers & Targets ----
+  // ---- Buffers, Samplers & Targets ----
   const patchIndices = buildPatchIndices();
   const patchIndexBuffer = device.createBuffer({
     label: "skycope-sea-patch-indices",
@@ -126,6 +127,13 @@ export function createSeaMesh(gpu, { output, shaders, resources, vgpu = null }) 
     indexCount: PATCH_INDICES,
   };
 
+  const clampSampler = api.sampler(gpu, {
+    minFilter: "linear",
+    magFilter: "linear",
+    addressModeU: "clamp-to-edge",
+    addressModeV: "clamp-to-edge",
+  });
+
   const patchesBytes = MAX_PATCHES * PATCH_BYTES;
   const verticesBytes = MAX_PATCHES * PATCH_VERTS * VERTEX_BYTES;
   const patchesBuf = api.storage(gpu, patchesBytes, "read");
@@ -133,9 +141,11 @@ export function createSeaMesh(gpu, { output, shaders, resources, vgpu = null }) 
   const patchScratch = new ArrayBuffer(patchesBytes);
   const frameScratch = new ArrayBuffer(26 * 16);
 
+  const switches = { ...DEFAULT_SEA_SWITCHES };
   const initialFrameBuf = packSeaFrame({
     uniforms: resources.atmosphere,
     patchCount: 0,
+    flags: packSwitchMask(switches),
     transportSize: tSize,
     fullSize,
     out: frameScratch,
@@ -149,13 +159,9 @@ export function createSeaMesh(gpu, { output, shaders, resources, vgpu = null }) 
     depth: "depth32float",
   });
 
-  // If `output` already has a depth32float attachment (e.g. offscreen Target),
-  // use it directly; otherwise wrap with a zero-copy managed depth32float texture.
   const ownsDepth = !output.depth;
   const surfaceTarget = ownsDepth ? createDepthBackedTarget(gpu, output) : output;
 
-  // Placeholder 1x1 textures until setStatic() binds shore/world textures
-  // (matches main.js prewarm flow where pipelines compile before island finishes).
   const dummyF32 = device.createTexture({
     size: [1, 1], format: "rgba32float", usage: GPUTextureUsage.TEXTURE_BINDING,
   });
@@ -190,35 +196,37 @@ export function createSeaMesh(gpu, { output, shaders, resources, vgpu = null }) 
     },
   });
 
-  const transportSet = {
-    atmosphere: resources.atmosphere,
-    seaFrame,
-    vertices: verticesBuf,
-    filtering: resources.filtering,
-    cloudNoise: resources.cloudNoise,
-    skyTexture: resources.skyTexture,
-    waves0: resources.waves0,
-    waves1: resources.waves1,
-    waves2: resources.waves2,
-    waves3: resources.waves3,
-    skyTable: resources.skyTable,
-    landField: staticTex.landField,
-    islandTable: staticTex.islandTable,
-  };
+  // Non-indexed (384 verts/patch) so vs_main collapses wholly-inland triangles to zero area.
   const transportPass = api.draw(gpu, {
     label: "skycope-sea-transport",
     shader: shaders.transport,
-    geometry: patchGeometry,
+    vertices: PATCH_INDICES,
     depth: { write: true, compare: "greater" },
     cull: "none",
-    set: transportSet,
+    set: {
+      atmosphere: resources.atmosphere,
+      seaFrame,
+      vertices: verticesBuf,
+      filtering: resources.filtering,
+      cloudNoise: resources.cloudNoise,
+      skyTexture: resources.skyTexture,
+      waves0: resources.waves0,
+      waves1: resources.waves1,
+      waves2: resources.waves2,
+      waves3: resources.waves3,
+      skyTable: resources.skyTable,
+      landField: staticTex.landField,
+      islandTable: staticTex.islandTable,
+    },
   });
 
-  const surfaceCommonSet = () => ({
+  // Lean Open-Sea & Coast shared binding set (11 textures: NO rocks, NO wakes, NO worldLayer).
+  const leanSurfaceSet = () => ({
     atmosphere: resources.atmosphere,
     seaFrame,
     vertices: verticesBuf,
     filtering: resources.filtering,
+    clampSampler,
     cloudNoise: resources.cloudNoise,
     skyTexture: resources.skyTexture,
     starCatalog: resources.starCatalog,
@@ -227,31 +235,73 @@ export function createSeaMesh(gpu, { output, shaders, resources, vgpu = null }) 
     waves2: resources.waves2,
     waves3: resources.waves3,
     foamLayer: resources.foamLayer,
-    shoreRocks: staticTex.shoreRocks,
-    shoreGrid: staticTex.shoreGrid,
-    catWake: staticTex.catWake,
     islandTable: staticTex.islandTable,
     envReflTex: transportTarget.colors[0],
     bedTransTex: transportTarget.colors[1],
+  });
+
+  // Bucket 0: OPEN (indexed 81 verts/patch, zero discard -> 100% Hardware Early-Z).
+  const openShaderSrc = shaders.surfaceOpen ?? shaders.surface;
+  const openAsleep = api.draw(gpu, {
+    label: "skycope-sea-surface-open",
+    shader: magicVariant(openShaderSrc, false),
+    geometry: patchGeometry,
+    depth: { write: true, compare: "greater" },
+    cull: "none",
+    set: shaders.surfaceOpen ? leanSurfaceSet() : null,
+  });
+  const openAwake = api.draw(gpu, {
+    label: "skycope-sea-surface-open-magic",
+    shader: magicVariant(openShaderSrc, true),
+    geometry: patchGeometry,
+    depth: { write: true, compare: "greater" },
+    cull: "none",
+    set: shaders.surfaceOpen ? leanSurfaceSet() : null,
+  });
+
+  // Bucket 1: COAST (non-indexed 384 verts/patch for VS inland triangle culling, zero rocks/wakes).
+  const coastShaderSrc = shaders.surfaceCoast ?? shaders.surface;
+  const coastAsleep = api.draw(gpu, {
+    label: "skycope-sea-surface-coast",
+    shader: magicVariant(coastShaderSrc, false),
+    vertices: PATCH_INDICES,
+    depth: { write: true, compare: "greater" },
+    cull: "none",
+    set: shaders.surfaceCoast ? leanSurfaceSet() : null,
+  });
+  const coastAwake = api.draw(gpu, {
+    label: "skycope-sea-surface-coast-magic",
+    shader: magicVariant(coastShaderSrc, true),
+    vertices: PATCH_INDICES,
+    depth: { write: true, compare: "greater" },
+    cull: "none",
+    set: shaders.surfaceCoast ? leanSurfaceSet() : null,
+  });
+
+  // Bucket 2: CONTACT (full rocks + wakes + unified Beer-Lambert, non-indexed VS inland tri culling).
+  const contactSurfaceSet = () => ({
+    ...leanSurfaceSet(),
+    shoreRocks: staticTex.shoreRocks,
+    shoreGrid: staticTex.shoreGrid,
+    catWake: staticTex.catWake,
     worldLayer: staticTex.worldLayer,
     coverageLayer: staticTex.coverageLayer,
   });
-
   const surfaceAsleep = api.draw(gpu, {
-    label: "skycope-sea-surface",
+    label: "skycope-sea-surface-contact",
     shader: magicVariant(shaders.surface, false),
-    geometry: patchGeometry,
+    vertices: PATCH_INDICES,
     depth: { write: true, compare: "greater" },
     cull: "none",
-    set: surfaceCommonSet(),
+    set: contactSurfaceSet(),
   });
   const surfaceAwake = api.draw(gpu, {
-    label: "skycope-sea-surface-magic",
+    label: "skycope-sea-surface-contact-magic",
     shader: magicVariant(shaders.surface, true),
-    geometry: patchGeometry,
+    vertices: PATCH_INDICES,
     depth: { write: true, compare: "greater" },
     cull: "none",
-    set: surfaceCommonSet(),
+    set: contactSurfaceSet(),
   });
 
   const skyBgCommonSet = () => ({
@@ -262,7 +312,6 @@ export function createSeaMesh(gpu, { output, shaders, resources, vgpu = null }) 
     worldLayer: staticTex.worldLayer,
     coverageLayer: staticTex.coverageLayer,
   });
-
   const skyBgAsleep = api.draw(gpu, {
     label: "skycope-sea-sky-bg",
     shader: magicVariant(shaders.skyBg, false),
@@ -283,11 +332,35 @@ export function createSeaMesh(gpu, { output, shaders, resources, vgpu = null }) 
   // ---- State ----
   let enabled = true;
   let visiblePatches = 0;
+  let openCount = 0;
+  let coastCount = 0;
+  let contactCount = 0;
+  let openFirst = 0;
+  let coastFirst = 0;
+  let contactFirst = 0;
   let awakeNow = false;
   let prevCamera = null;
   let jitterPx = [0, 0];
   let prevJitterPx = [0, 0];
   let displaceCpuMs = 0;
+  let rockSat = null;
+  let wakeCircles = [];
+
+  function setRockData(shoreData) {
+    rockSat = shoreData ? buildRockOccupancy(shoreData) : null;
+  }
+
+  function setWakeData(wakeFloat32) {
+    wakeCircles = extractWakeCircles(wakeFloat32);
+  }
+
+  function setSwitch(name, on) {
+    if (!SEA_SWITCH_NAMES.includes(name)) {
+      throw new Error(`Unknown sea switch "${name}". Valid: ${SEA_SWITCH_NAMES.join(", ")}`);
+    }
+    switches[name] = !!on;
+    return { ...switches };
+  }
 
   function setStatic(tex) {
     Object.assign(staticTex, tex);
@@ -295,7 +368,16 @@ export function createSeaMesh(gpu, { output, shaders, resources, vgpu = null }) 
       landField: staticTex.landField,
       islandTable: staticTex.islandTable,
     });
-    const surfPatch = {
+    const leanPatch = { islandTable: staticTex.islandTable };
+    if (shaders.surfaceOpen) {
+      openAsleep.set(leanPatch);
+      openAwake.set(leanPatch);
+    }
+    if (shaders.surfaceCoast) {
+      coastAsleep.set(leanPatch);
+      coastAwake.set(leanPatch);
+    }
+    const contactPatch = {
       shoreRocks: staticTex.shoreRocks,
       shoreGrid: staticTex.shoreGrid,
       catWake: staticTex.catWake,
@@ -303,8 +385,8 @@ export function createSeaMesh(gpu, { output, shaders, resources, vgpu = null }) 
       worldLayer: staticTex.worldLayer,
       coverageLayer: staticTex.coverageLayer,
     };
-    surfaceAsleep.set(surfPatch);
-    surfaceAwake.set(surfPatch);
+    surfaceAsleep.set(contactPatch);
+    surfaceAwake.set(contactPatch);
     const bgPatch = {
       worldLayer: staticTex.worldLayer,
       coverageLayer: staticTex.coverageLayer,
@@ -325,23 +407,38 @@ export function createSeaMesh(gpu, { output, shaders, resources, vgpu = null }) 
       envReflTex: transportTarget.colors[0],
       bedTransTex: transportTarget.colors[1],
     };
+    if (shaders.surfaceOpen) {
+      openAsleep.set(rebind);
+      openAwake.set(rebind);
+    }
+    if (shaders.surfaceCoast) {
+      coastAsleep.set(rebind);
+      coastAwake.set(rebind);
+    }
     surfaceAsleep.set(rebind);
     surfaceAwake.set(rebind);
   }
 
   async function compile() {
     const surfSig = { colors: [output.format], depth: "depth32float" };
-    await Promise.all([
+    const jobs = [
       transportPass.compile(transportTarget),
       surfaceAsleep.compile(surfSig),
       surfaceAwake.compile(surfSig),
       skyBgAsleep.compile(surfSig),
       skyBgAwake.compile(surfSig),
-    ]);
+    ];
+    if (shaders.surfaceOpen) {
+      jobs.push(openAsleep.compile(surfSig), openAwake.compile(surfSig));
+    }
+    if (shaders.surfaceCoast) {
+      jobs.push(coastAsleep.compile(surfSig), coastAwake.compile(surfSig));
+    }
+    await Promise.all(jobs);
   }
 
-  // Prepare CPU patch cull, update uniforms, and dispatch vertex displacement
-  // compute pass. Call BEFORE `encode()` submits the render passes.
+  // Prepare CPU patch cull, 3-bucket classification, update uniforms, and
+  // dispatch vertex displacement compute pass. Call BEFORE `encode()`.
   function prepare(atmosphereUniforms, {
     skyTexture,
     foamLayer,
@@ -349,13 +446,13 @@ export function createSeaMesh(gpu, { output, shaders, resources, vgpu = null }) 
     coverageLayer,
     awake = false,
     cull = true,
+    unified = false,
   } = {}) {
     const t0 = performance.now();
-    // Keep internal targets synchronized if output resized externally.
     if (output.size[0] !== fullSize[0] || output.size[1] !== fullSize[1]) {
       resize(output.size);
     }
-    awakeNow = !!awake;
+    awakeNow = !!(awake && switches.magic);
     const camera = {
       eye: [atmosphereUniforms.flight[0], atmosphereUniforms.flight[1], atmosphereUniforms.flight[2]],
       azimuth: atmosphereUniforms.flight[3],
@@ -363,15 +460,32 @@ export function createSeaMesh(gpu, { output, shaders, resources, vgpu = null }) 
       pointer: atmosphereUniforms.pointer ?? [0.5, 0.5],
       time: atmosphereUniforms.time,
     };
-    const built = buildSeaPatches(camera, fullSize, { cull, outBuffer: patchScratch });
+    const splitPipelines = !!(switches.split && shaders.surfaceOpen && shaders.surfaceCoast);
+    const built = buildSeaPatches(camera, fullSize, {
+      cull,
+      rockSat,
+      wakeCircles,
+      unified,
+      splitPipelines,
+      outBuffer: patchScratch,
+    });
     visiblePatches = built.count;
+    openCount = built.openCount;
+    coastCount = built.coastCount;
+    contactCount = built.contactCount;
+    openFirst = built.openFirst;
+    coastFirst = built.coastFirst;
+    contactFirst = built.contactFirst;
 
+    // If transport pass is disabled, also disable upsample reads so surface falls back cleanly.
+    const effectiveSwitches = switches.transport ? switches : { ...switches, upsample: false };
     const frameBuf = packSeaFrame({
       uniforms: { ...atmosphereUniforms, resolution: fullSize },
       prevCamera,
       jitterPx,
       prevJitterPx,
       patchCount: visiblePatches,
+      flags: packSwitchMask(effectiveSwitches),
       transportSize: tSize,
       fullSize,
       out: frameScratch,
@@ -388,17 +502,28 @@ export function createSeaMesh(gpu, { output, shaders, resources, vgpu = null }) 
       atmosphere: { ...atmosphereUniforms, resolution: fullSize },
       ...(skyTexture ? { skyTexture } : {}),
     };
-    transportPass.set(commonUpdate);
+    if (switches.transport) {
+      transportPass.set(commonUpdate);
+    }
 
-    const activeSurface = awakeNow ? surfaceAwake : surfaceAsleep;
-    const activeSkyBg = awakeNow ? skyBgAwake : skyBgAsleep;
-    activeSurface.set({
+    const leanUpdate = {
       ...commonUpdate,
       ...(foamLayer ? { foamLayer } : {}),
-      ...(worldLayer ? { worldLayer } : {}),
-      ...(coverageLayer ? { coverageLayer } : {}),
-    });
-    activeSkyBg.set({
+    };
+    if (openCount > 0) {
+      (awakeNow ? openAwake : openAsleep).set(leanUpdate);
+    }
+    if (coastCount > 0) {
+      (awakeNow ? coastAwake : coastAsleep).set(leanUpdate);
+    }
+    if (contactCount > 0) {
+      (awakeNow ? surfaceAwake : surfaceAsleep).set({
+        ...leanUpdate,
+        ...(worldLayer ? { worldLayer } : {}),
+        ...(coverageLayer ? { coverageLayer } : {}),
+      });
+    }
+    (awakeNow ? skyBgAwake : skyBgAsleep).set({
       ...commonUpdate,
       ...(worldLayer ? { worldLayer } : {}),
       ...(coverageLayer ? { coverageLayer } : {}),
@@ -409,8 +534,6 @@ export function createSeaMesh(gpu, { output, shaders, resources, vgpu = null }) 
     displaceCpuMs = performance.now() - t0;
   }
 
-  // Encode Pass 1 (1/4-res transport) and Pass 2 (full-res sea surface + Early-Z sky bg)
-  // into the active vgpu Frame.
   function passOpts(timedPass, name, tgt, extra) {
     if (!timedPass) return { target: tgt, ...extra };
     const res = timedPass(name, tgt);
@@ -418,22 +541,32 @@ export function createSeaMesh(gpu, { output, shaders, resources, vgpu = null }) 
   }
 
   function encode(currentFrame, { timedPass = null } = {}) {
-    currentFrame.pass(
-      passOpts(timedPass, "seaTransport", transportTarget, { clear: [0, 0, 0, 0], clearDepth: 0 }),
-      (pass) => {
-        if (visiblePatches > 0) {
-          pass.draw(transportPass, { indices: PATCH_INDICES, instances: visiblePatches });
-        }
-      },
-    );
+    if (switches.transport) {
+      currentFrame.pass(
+        passOpts(timedPass, "seaTransport", transportTarget, { clear: [0, 0, 0, 0], clearDepth: 0 }),
+        (pass) => {
+          if (visiblePatches > 0) {
+            pass.draw(transportPass, { vertices: PATCH_INDICES, instances: visiblePatches });
+          }
+        },
+      );
+    }
 
-    const activeSurface = awakeNow ? surfaceAwake : surfaceAsleep;
+    const activeOpen = awakeNow ? openAwake : openAsleep;
+    const activeCoast = awakeNow ? coastAwake : coastAsleep;
+    const activeContact = awakeNow ? surfaceAwake : surfaceAsleep;
     const activeSkyBg = awakeNow ? skyBgAwake : skyBgAsleep;
     currentFrame.pass(
       passOpts(timedPass, "seaSurface", surfaceTarget, { clear: [0, 0, 0, 1], clearDepth: 0 }),
       (pass) => {
-        if (visiblePatches > 0) {
-          pass.draw(activeSurface, { indices: PATCH_INDICES, instances: visiblePatches });
+        if (openCount > 0) {
+          pass.draw(activeOpen, { indices: PATCH_INDICES, instances: openCount, firstInstance: openFirst });
+        }
+        if (coastCount > 0) {
+          pass.draw(activeCoast, { vertices: PATCH_INDICES, instances: coastCount, firstInstance: coastFirst });
+        }
+        if (contactCount > 0) {
+          pass.draw(activeContact, { vertices: PATCH_INDICES, instances: contactCount, firstInstance: contactFirst });
         }
         pass.draw(activeSkyBg, { vertices: 3 });
       },
@@ -457,11 +590,15 @@ export function createSeaMesh(gpu, { output, shaders, resources, vgpu = null }) 
     return {
       enabled,
       visiblePatches,
+      openPatches: openCount,
+      coastPatches: coastCount,
+      contactPatches: contactCount,
       vertices: visiblePatches * PATCH_VERTS,
       triangles: visiblePatches * 128,
       fullSize: [...fullSize],
       transportSize: [...tSize],
       displaceCpuMs,
+      switches: { ...switches },
       buffers,
       totalVramBytes,
     };
@@ -470,11 +607,15 @@ export function createSeaMesh(gpu, { output, shaders, resources, vgpu = null }) 
   return {
     get enabled() { return enabled; },
     set enabled(v) { enabled = !!v; },
+    get switches() { return { ...switches }; },
     get depthTexture() { return ownsDepth ? surfaceTarget.depthTexture : output.depth?.gpu ?? null; },
     get transportTarget() { return transportTarget; },
     get verticesBuffer() { return verticesBuf; },
     setJitter(jx, jy) { jitterPx = [jx, jy]; },
     resetHistory() { prevCamera = null; },
+    setRockData,
+    setWakeData,
+    setSwitch,
     setStatic,
     resize,
     compile,

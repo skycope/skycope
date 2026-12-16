@@ -35,7 +35,7 @@ import { placesLayout } from "../src/place-layout.js";
 const resolveWgsl = async (rel) =>
   (await resolveShader({ entry: fileURLToPath(new URL(rel, import.meta.url)), validate: "off" })).wgsl;
 
-const vgpuNodeApi = { compute, draw, storage, target, uniforms };
+const vgpuNodeApi = { compute, draw, sampler, storage, target, uniforms };
 
 function coastBearingToAzimuth(dx, dz) {
   // coast_forward(az, 0) = ((sin az + cos az)/sqrt2, 0, (cos az - sin az)/sqrt2)
@@ -77,7 +77,7 @@ test("GPU sea-displace compute matches JS reference and agrees within 1 cm with 
     const patchesBuf = storage(gpu, built.count * 48, "read");
     patchesBuf.write(new Uint8Array(built.buffer, 0, built.count * 48));
     const vertCount = built.count * PATCH_VERTS;
-    const verticesBuf = storage(gpu, vertCount * 48, "read-write");
+    const verticesBuf = storage(gpu, vertCount * 80, "read-write");
 
     const prevCamera = { ...camera, eye: [catPt.x - 0.1, 2.4, catPt.z], azimuth: camera.azimuth + 0.02 };
     const frameBuf = packSeaFrame({
@@ -160,16 +160,21 @@ test("GPU sea-displace compute matches JS reference and agrees within 1 cm with 
       for (let iz = 0; iz <= PATCH_QUADS; iz++) {
         for (let ix = 0; ix <= PATCH_QUADS; ix++) {
           const vi = pi * PATCH_VERTS + iz * PATCH_VERTS_SIDE + ix;
-          const o = vi * 12;
+          const o = vi * 20;
           const gx = gpuVerts[o + 0];
           const gy = gpuVerts[o + 1];
           const gz = gpuVerts[o + 2];
           const gDisp = gpuVerts[o + 3];
           const gClip = [gpuVerts[o + 4], gpuVerts[o + 5], gpuVerts[o + 6], gpuVerts[o + 7]];
           const gPrev = [gpuVerts[o + 8], gpuVerts[o + 9], gpuVerts[o + 10], gpuVerts[o + 11]];
+          const gOffshore = gpuVerts[o + 16];
 
           const [rx, rz] = patchVertexXZ(p, ix, iz);
           assert.ok(Math.abs(gx - rx) < 1e-4 && Math.abs(gz - rz) < 1e-4, `world XZ mismatch at patch ${pi}`);
+          if (p.ringIndex !== SKIRT_RING) {
+            const refOff = -shoreDistance(rx, rz);
+            assert.ok(Math.abs(gOffshore - refOff) < 1e-3, `shore_meta.x mismatch: ${gOffshore} vs ${refOff}`);
+          }
 
           const ref = p.ringIndex === SKIRT_RING
             ? { y: 0, displacement: 0 }
@@ -202,8 +207,8 @@ test("GPU sea-displace compute matches JS reference and agrees within 1 cm with 
       if (p.ringIndex === 0) {
         for (let iz = 0; iz < PATCH_QUADS; iz++) {
           for (let ix = 0; ix < PATCH_QUADS; ix++) {
-            const i00 = (pi * PATCH_VERTS + iz * PATCH_VERTS_SIDE + ix) * 12;
-            const i11 = (pi * PATCH_VERTS + (iz + 1) * PATCH_VERTS_SIDE + (ix + 1)) * 12;
+            const i00 = (pi * PATCH_VERTS + iz * PATCH_VERTS_SIDE + ix) * 20;
+            const i11 = (pi * PATCH_VERTS + (iz + 1) * PATCH_VERTS_SIDE + (ix + 1)) * 20;
             if (gpuVerts[i00 + 3] < 0.999 || gpuVerts[i11 + 3] < 0.999) continue;
             const mx = 0.5 * (gpuVerts[i00 + 0] + gpuVerts[i11 + 0]);
             const my = 0.5 * (gpuVerts[i00 + 1] + gpuVerts[i11 + 1]);
@@ -269,7 +274,8 @@ test("full sea-mesh pipeline renders all 5 cameras + rocks + night with zero err
 
     const waveModes = createWaveModes(seed);
     const modesBuf = storage(gpu, waveModes.data.byteLength, "read");
-    const shore = createShoreTextures(gpu.gpu, shoreRockData(rockLayout(seededRandom(seed))));
+    const shoreData = shoreRockData(rockLayout(seededRandom(seed)));
+    const shore = createShoreTextures(gpu.gpu, shoreData);
     const land = createLandTexture(gpu.gpu, landFieldData(createVegetation(seed).clusters));
     const islandTable = gpu.gpu.createTexture({
       size: [ISLAND_SLOTS, 1], format: "rgba32float", usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
@@ -282,7 +288,10 @@ test("full sea-mesh pipeline renders all 5 cameras + rocks + night with zero err
       size: [1, 1], format: "rgba16float", usage: GPUTextureUsage.TEXTURE_BINDING,
     }).createView();
 
-    const [tableWgsl, cloudsWgsl, skyWgsl, wavesWgsl, foamWgsl, waterWgsl, displaceWgsl, transportWgsl, surfaceWgsl, skyBgWgsl] = await Promise.all([
+    const [
+      tableWgsl, cloudsWgsl, skyWgsl, wavesWgsl, foamWgsl, waterWgsl,
+      displaceWgsl, transportWgsl, surfaceOpenWgsl, surfaceCoastWgsl, surfaceWgsl, skyBgWgsl,
+    ] = await Promise.all([
       resolveWgsl("../src/shaders/sky-table.wgsl"),
       resolveWgsl("../src/shaders/clouds.wgsl"),
       resolveWgsl("../src/shaders/sky.wgsl"),
@@ -291,6 +300,8 @@ test("full sea-mesh pipeline renders all 5 cameras + rocks + night with zero err
       resolveWgsl("../src/shaders/water.wgsl"),
       resolveWgsl("../src/shaders/sea-displace.wgsl"),
       resolveWgsl("../src/shaders/sea-transport.wgsl"),
+      resolveWgsl("../src/shaders/sea-surface-open.wgsl"),
+      resolveWgsl("../src/shaders/sea-surface-coast.wgsl"),
       resolveWgsl("../src/shaders/sea-surface.wgsl"),
       resolveWgsl("../src/shaders/sea-sky-bg.wgsl"),
     ]);
@@ -364,10 +375,18 @@ test("full sea-mesh pipeline renders all 5 cameras + rocks + night with zero err
     });
     const seaMesh = createSeaMesh(gpu, {
       output: meshOut,
-      shaders: { displace: displaceWgsl, transport: transportWgsl, surface: surfaceWgsl, skyBg: skyBgWgsl },
+      shaders: {
+        displace: displaceWgsl,
+        transport: transportWgsl,
+        surfaceOpen: surfaceOpenWgsl,
+        surfaceCoast: surfaceCoastWgsl,
+        surface: surfaceWgsl,
+        skyBg: skyBgWgsl,
+      },
       resources: { ...commonWaterSet, atmosphere: initU, modes: modesBuf },
       vgpu: vgpuNodeApi,
     });
+    seaMesh.setRockData(shoreData);
     await seaMesh.compile();
 
     // Populate a realistic swimming cat + boat wake for the "boat" scene!
@@ -436,7 +455,9 @@ test("full sea-mesh pipeline renders all 5 cameras + rocks + night with zero err
     const zeroWake = new Float32Array(WAKE.width * 4);
 
     for (const c of cases) {
-      gpu.gpu.queue.writeTexture({ texture: catWake }, c.useWake && wakePacked ? wakePacked : zeroWake, { bytesPerRow: WAKE.width * 16 }, [WAKE.width, 1]);
+      const activeWake = c.useWake && wakePacked ? wakePacked : zeroWake;
+      gpu.gpu.queue.writeTexture({ texture: catWake }, activeWake, { bytesPerRow: WAKE.width * 16 }, [WAKE.width, 1]);
+      seaMesh.setWakeData(activeWake);
       modesBuf.write(waveModes.update(c.time, c.wind));
       const u = makeUniforms(c);
       const skyU = { ...u, resolution: [skyW, skyH], temporal: [0, 0, 0, 0] };
@@ -486,13 +507,57 @@ test("full sea-mesh pipeline renders all 5 cameras + rocks + night with zero err
       const mae = absSum / nPx;
       const lumaDiff = Math.abs(classicLumaSum - meshLumaSum) / nPx;
       const st = seaMesh.stats();
-      console.log(`cam=${c.name.padEnd(6)} patches=${String(st.visiblePatches).padStart(3)} tris=${String(st.triangles).padStart(5)} | MAE=${mae.toFixed(2)}/255 RMS=${rms.toFixed(2)}/255 dLuma=${lumaDiff.toFixed(2)}`);
+      console.log(`cam=${c.name.padEnd(6)} p=${String(st.visiblePatches).padStart(3)} (O${String(st.openPatches).padStart(3)}/C${String(st.coastPatches).padStart(2)}/K${String(st.contactPatches).padStart(2)}) | MAE=${mae.toFixed(2)}/255 RMS=${rms.toFixed(2)}/255 dLuma=${lumaDiff.toFixed(2)}`);
 
       // Assert strong parity: mean absolute error < 10/255 (< 4%!) and mean luminance within 6/255!
-      // (Small differences come from 1/4-res transport smoothing + integrate-dec16 rim-sky & soft rock/beach fixes.)
       assert.ok(mae < 12, `${c.name}: MAE ${mae.toFixed(2)} too high vs water.wgsl`);
       assert.ok(lumaDiff < 8, `${c.name}: mean luminance drift ${lumaDiff.toFixed(2)} too high`);
       assert.ok(st.visiblePatches > 10, `${c.name}: expected visible sea patches`);
+      if (c.name === "open") {
+        assert.equal(st.openPatches, st.visiblePatches, "open sea must run 100% on the lean OPEN pipeline");
+      }
+      if (c.name === "storm") {
+        // Verify storm left-third water has no warm brown shift vs classic!
+        let cRB = 0, mRB = 0, cnt = 0;
+        for (let y = Math.floor(H * 0.5); y < H; y++) {
+          for (let x = 0; x < Math.floor(W / 3); x++) {
+            const idx = (y * W + x) * 4;
+            cRB += classicPx[idx] - classicPx[idx + 2];
+            mRB += meshPx[idx] - meshPx[idx + 2];
+            cnt++;
+          }
+        }
+        const rbShift = (mRB - cRB) / cnt;
+        console.log(`  storm left-third (R-B) shift: ${rbShift.toFixed(2)}/255`);
+        assert.ok(Math.abs(rbShift) < 4.5, `storm left-third warm/brown shift too large: ${rbShift.toFixed(2)}/255`);
+      }
+      if (c.name === "back") {
+        // Verify back-view lower half (boulder reflections) has no green bleed shift vs classic!
+        let cGB = 0, mGB = 0, cnt = 0;
+        for (let y = Math.floor(H * 0.55); y < H; y++) {
+          for (let x = Math.floor(W * 0.25); x < Math.floor(W * 0.85); x++) {
+            const idx = (y * W + x) * 4;
+            cGB += classicPx[idx + 1] - classicPx[idx + 2];
+            mGB += meshPx[idx + 1] - meshPx[idx + 2];
+            cnt++;
+          }
+        }
+        const gbShift = (mGB - cGB) / cnt;
+        console.log(`  back lower-water (G-B) shift: ${gbShift.toFixed(2)}/255`);
+        assert.ok(Math.abs(gbShift) < 5.0, `back boulder reflection green shift too large: ${gbShift.toFixed(2)}/255`);
+      }
+    }
+
+    // Verify per-feature switches execute cleanly with zero GPU errors.
+    for (const sw of ["glitter", "foam", "split", "upsample", "transport"]) {
+      seaMesh.setSwitch(sw, false);
+      const u = makeUniforms(cases[0]);
+      seaMesh.prepare(u, { skyTexture: skyTarget.write.color, foamLayer: foamTarget.write.color, awake: false });
+      frame(gpu, (f) => { seaMesh.encode(f); });
+      await meshOut.read();
+      await gpu.settled();
+      assert.equal(errors.length, 0, `switch ${sw}=false caused GPU errors: ${errors.map(String).join("; ")}`);
+      seaMesh.setSwitch(sw, true);
     }
 
     // Verify depthTexture & jitter hook for downstream TSR

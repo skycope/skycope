@@ -225,7 +225,8 @@ async function boot() {
   const starCatalog = createStarCatalog(gpu.gpu);
   const waveModes = createWaveModes(SEED);
   const modes = storage(gpu, waveModes.data.byteLength, "read");
-  const shore = createShoreTextures(gpu.gpu, shoreRockData(rockLayout(seededRandom(SEED))));
+  const shoreData = shoreRockData(rockLayout(seededRandom(SEED)));
+  const shore = createShoreTextures(gpu.gpu, shoreData);
   const land = createLandTexture(gpu.gpu, landFieldData(createVegetation(SEED).clusters));
   const islandData = archipelagoUniform(SEED);
   const islandTexels = new Float32Array(ISLAND_SLOTS * 4);
@@ -366,6 +367,7 @@ async function boot() {
     shaders: SEA_MESH_SHADERS,
     resources: { ...waterSet, modes },
   });
+  seaMesh.setRockData(shoreData);
 
   await Promise.all([
     tablePass.compile(skyTable),
@@ -411,12 +413,14 @@ async function boot() {
   }
 
   function applyCameraResources(cam) {
+    const activeWake = cam.useWake && boatWakeData ? boatWakeData : zeroWakeData;
     gpu.gpu.queue.writeTexture(
       { texture: catWake },
-      cam.useWake && boatWakeData ? boatWakeData : zeroWakeData,
+      activeWake,
       { bytesPerRow: WAKE.width * 16 },
       [WAKE.width, 1],
     );
+    seaMesh.setWakeData(activeWake);
     skyFrames = 0;
     foamFrames = 0;
     tableKey = "";
@@ -539,7 +543,7 @@ async function boot() {
     for (const btn of camBarEl.querySelectorAll("button")) {
       btn.classList.toggle("active", btn.dataset.cam === camName);
     }
-    statusEl.textContent = `${sizes.sea[0]}x${sizes.sea[1]} (1/4: ${st.transportSize[0]}x${st.transportSize[1]}) · t=${simTime.toFixed(2)}s · ${mode === "mesh" ? `${st.visiblePatches} patches / ${st.triangles} tris` : "full-res Newton march"} · VRAM ${(st.totalVramBytes / 1048576).toFixed(1)} MiB`;
+    statusEl.textContent = `${sizes.sea[0]}x${sizes.sea[1]} (1/4: ${st.transportSize[0]}x${st.transportSize[1]}) · t=${simTime.toFixed(2)}s · ${mode === "mesh" ? `${st.visiblePatches}p (O${st.openPatches}/C${st.coastPatches}/K${st.contactPatches}) / ${st.triangles} tris` : "full-res Newton march"} · VRAM ${(st.totalVramBytes / 1048576).toFixed(1)} MiB`;
     const report = summarize(mode);
     if (report.length) {
       timingsEl.textContent = report
@@ -616,6 +620,13 @@ async function boot() {
     get timings() { return timings; },
     get lastTimings() { return lastTimings; },
     get errors() { return errors; },
+    get switches() { return seaMesh.switches; },
+    setSwitch(name, on) {
+      const next = seaMesh.setSwitch(name, on);
+      if (mode === "mesh") renderFrame(0, { skipSky: skyFrames > 0 });
+      updateHud();
+      return next;
+    },
     setCamera(name) {
       camName = resolveCameraName(name);
       applyCameraResources(CAMERAS[camName]);

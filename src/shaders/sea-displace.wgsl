@@ -1,7 +1,7 @@
 // Compute pass: displaces all visible clipmap + horizon-skirt vertices ONCE per
-// frame using the exact same geometric wave field as ocean.wgsl & sea-surface.js.
-// Both sea-transport (1/4-res) and sea-surface (full-res) read the resulting
-// SeaVertex buffer, guaranteeing identical silhouettes and depths.
+// frame AND pre-evaluates the 6 broad analytical swells (breaking train, 3 shore
+// swells, 3 groundswells) + offshore/depth per vertex so fragment shaders skip
+// ~35 transcendentals and 12 hashes per pixel!
 import { cascade_size } from "./spectrum.wgsl";
 import {
   SeaMeshFrame, SeaPatch, SeaVertex,
@@ -39,10 +39,18 @@ fn patch_world_xz(sp: SeaPatch, ix: u32, iz: u32) -> vec2f {
   return sp.origin_cell.xy + vec2f(f32(sx), f32(sz)) * sp.origin_cell.z;
 }
 
-// Exact geometric wave displacement matching ocean.wgsl (geometry = true)
-// and src/sea-surface.js drawn(x, z). Sums cascade 0's 32 modes directly so
-// there is zero dependency on wavesPass completing before compute dispatch.
-fn geometric_wave_height(p: vec2f, footprint: mat2x2f) -> f32 {
+struct VertexSeaEval {
+  geom_y: f32,
+  swell_data: vec4f, // xy = broad slope, z = broad variance, w = broad height
+  shore_meta: vec4f, // x = signed offshore, y = cellSize, z = depth, w = breaking swell cos
+};
+
+fn evaluate_vertex_sea(
+  p: vec2f,
+  footprint: mat2x2f,
+  cell_size: f32,
+  do_geom: bool,
+) -> VertexSeaEval {
   let metrics = shore_metrics(p);
   let offshore = max(0.0, metrics.x);
   let radial = metrics.yz;
@@ -56,14 +64,26 @@ fn geometric_wave_height(p: vec2f, footprint: mat2x2f) -> f32 {
   let shallows = exp(-offshore / 12.0);
   let refracted_distance = offshore + 9.0 * (1.0 - shallows);
   let distance_gradient = (radial - angular * dr) * (1.0 + 0.75 * shallows);
+  let return_strength = 0.2 * exp(-offshore / 18.0);
   let shoal = clamp(pow(3.7 / max(depth, 0.08), 0.25), 1.0, 2.6);
   let cap = 0.39 * depth + 0.012;
   let open_sea = smoothstep(8.0, 70.0, offshore);
   let shore_weight = 1.0 - open_sea * 0.65;
+  let reflecting = return_strength > 0.01;
   let time = seaFrame.eye_time.w;
-  var h = 0.0;
 
-  // Breaking train
+  // Vertex-level anti-aliasing floor: on coarse distant rings (dx >= 4 m),
+  // unresolved broad swell slope transfers smoothly into variance so triangles
+  // never alias swell crests.
+  let v_floor = cell_size * 0.65;
+
+  var geom_h = 0.0;
+  var s_height = 0.0;
+  var s_slope = vec2f(0.0);
+  var s_var = 0.0;
+  var s_cos = 0.0;
+
+  // 1. Breaking train
   {
     let k = 0.4;
     let along = seaFrame.swell.x / k;
@@ -74,62 +94,121 @@ fn geometric_wave_height(p: vec2f, footprint: mat2x2f) -> f32 {
     let psi = (-refracted_distance * across + along_coord * along) * k - seaFrame.swell.y * time + seaFrame.swell.z;
     let warp = breaker_warp(psi, 0.08 + 0.57 * breaking, 0.25 + 0.5 * breaking);
     let gradient = (-distance_gradient * across + tangent * along) * k;
-    let projected = max(abs(dot(gradient, footprint[0])), abs(dot(gradient, footprint[1]))) * (1.0 + breaking);
-    let retained = exp(-0.65 * projected * projected) * shore_weight;
-    h += a * cos(warp.x) * retained;
+    let proj_px = max(abs(dot(gradient, footprint[0])), abs(dot(gradient, footprint[1]))) * (1.0 + breaking);
+    let proj_v = max(proj_px, length(gradient) * v_floor * (1.0 + breaking));
+    let ret_px = exp(-0.65 * proj_px * proj_px) * shore_weight;
+    let ret_v = exp(-0.65 * proj_v * proj_v) * shore_weight;
+    let c = cos(warp.x);
+    s_cos = a * c;
+    if (do_geom) {
+      geom_h += s_cos * ret_px;
+    }
+    var h = s_cos;
+    var sl = -a * sin(warp.x) * warp.y * gradient;
+    if (reflecting) {
+      let returning = (refracted_distance * across + along_coord * along) * k - seaFrame.swell.y * time + seaFrame.swell.z;
+      let refl = return_strength * (1.0 - breaking) * a;
+      h += refl * sin(returning);
+      sl += refl * cos(returning) * (distance_gradient * across + tangent * along) * k;
+    }
+    s_height = h * ret_v;
+    s_slope = sl * ret_v;
+    let ak = a * k * (1.0 + breaking);
+    s_var = ak * ak * (shore_weight - ret_v * ret_v / shore_weight) * 0.5;
   }
 
-  // Two shorter shore swells (matches geometry=true: i = 1, 2)
-  for (var i = 0; i < 2; i++) {
+  // 2. Three shorter shore swells (geometry uses i=0,1; shading uses i=0,1,2)
+  for (var i = 0; i < 3; i++) {
     let sk = seaFrame.shore_k[i];
     let st = seaFrame.shore_t[i];
     let kk = sk.x;
     let along = sk.y;
     let across = sk.z;
     let a = min(sk.w * shoal, cap);
-    let phase = (-refracted_distance * across + along_coord * along) * kk - st.x;
     let gradient = (-distance_gradient * across + tangent * along) * kk;
-    let projected = max(abs(dot(gradient, footprint[0])), abs(dot(gradient, footprint[1])));
-    let retained = exp(-0.65 * projected * projected) * shore_weight;
-    let c = cos(phase);
-    h += (c + 0.18 * (c * c - 0.5)) * a * retained;
+    let proj_px = max(abs(dot(gradient, footprint[0])), abs(dot(gradient, footprint[1])));
+    let proj_v = max(proj_px, length(gradient) * v_floor);
+    let ret_px = exp(-0.65 * proj_px * proj_px) * shore_weight;
+    let ret_v = exp(-0.65 * proj_v * proj_v) * shore_weight;
+    if (ret_v > 0.005 || (do_geom && i < 2 && ret_px > 0.005)) {
+      let phase = (-refracted_distance * across + along_coord * along) * kk - st.x;
+      let s = sin(phase);
+      let c = cos(phase);
+      let h0 = c + 0.18 * (c * c - 0.5);
+      if (do_geom && i < 2) {
+        geom_h += h0 * a * ret_px;
+      }
+      if (ret_v > 0.005) {
+        var h = h0;
+        var sl = -s * (1.0 + 0.36 * c) * gradient;
+        if (reflecting) {
+          let returning = (refracted_distance * across + along_coord * along) * kk - st.x;
+          let refl = return_strength * st.y;
+          h += refl * sin(returning);
+          sl += refl * cos(returning) * (distance_gradient * across + tangent * along) * kk;
+        }
+        s_height += h * a * ret_v;
+        s_slope += sl * a * ret_v;
+      }
+    }
+    s_var += (a * kk) * (a * kk) * (shore_weight - ret_v * ret_v / shore_weight) * 0.5;
   }
 
-  // Three open-ocean groundswells
+  // 3. Three open-ocean groundswells
   if (open_sea > 0.001) {
     for (var j = 0; j < 3; j++) {
       let gk = seaFrame.ground_k[j];
       let gg = seaFrame.ground_g[j];
       let kv = gk.xy;
+      let f = gk.z;
       let amp = gk.w * open_sea;
-      let phase = dot(kv, p) + gg.x;
-      let projected = max(abs(dot(kv, footprint[0])), abs(dot(kv, footprint[1])));
-      let retained = exp(-0.65 * projected * projected);
+      let proj_px = max(abs(dot(kv, footprint[0])), abs(dot(kv, footprint[1])));
+      let proj_v = max(proj_px, f * v_floor);
+      let ret_px = exp(-0.65 * proj_px * proj_px);
+      let ret_v = exp(-0.65 * proj_v * proj_v);
       let group = 0.35 + 1.1 * smoothstep(0.2, 0.8, sea_value_noise(p * gg.y + gg.zw));
-      let s = sin(phase);
-      h += (s + 0.18 * (s * s - 0.5)) * amp * group * retained;
+      if (ret_v > 0.005 || (do_geom && ret_px > 0.005)) {
+        let phase = dot(kv, p) + gg.x;
+        let s = sin(phase);
+        let h0 = (s + 0.18 * (s * s - 0.5)) * amp * group;
+        if (do_geom) {
+          geom_h += h0 * ret_px;
+        }
+        if (ret_v > 0.005) {
+          s_height += h0 * ret_v;
+          s_slope += kv * cos(phase) * (1.0 + 0.36 * s) * amp * group * ret_v;
+        }
+      }
+      s_var += (amp * group * f) * (amp * group * f) * (1.0 - ret_v * ret_v) * 0.5;
     }
   }
 
-  // Cascade 0 wind-sea (32 modes directly, damped by felt & filter_area)
-  let felt = smoothstep(0.3, 3.5, depth);
-  if (felt > 0.0) {
-    let xx = dot(footprint[0], footprint[0]);
-    let yy = dot(footprint[1], footprint[1]);
-    let filter_area = 0.65 * max(xx, yy);
-    let size = cascade_size(0);
-    let k0 = TAU * 10.0 / size;
-    let gain = felt * exp(-k0 * k0 * filter_area);
-    if (gain > 0.001) {
-      var sum = 0.0;
-      for (var m = 0; m < 32; m++) {
-        let mode = modes[m];
-        sum += mode.z * cos(dot(mode.xy, p) + mode.w);
+  // 4. Cascade 0 wind-sea for geometric displacement (32 modes directly)
+  if (do_geom) {
+    let felt = smoothstep(0.3, 3.5, depth);
+    if (felt > 0.0) {
+      let xx = dot(footprint[0], footprint[0]);
+      let yy = dot(footprint[1], footprint[1]);
+      let filter_area = 0.65 * max(xx, yy);
+      let size = cascade_size(0);
+      let k0 = TAU * 10.0 / size;
+      let gain = felt * exp(-k0 * k0 * filter_area);
+      if (gain > 0.001) {
+        var sum = 0.0;
+        for (var m = 0; m < 32; m++) {
+          let mode = modes[m];
+          sum += mode.z * cos(dot(mode.xy, p) + mode.w);
+        }
+        geom_h += sum * gain;
       }
-      h += sum * gain;
     }
   }
-  return h;
+
+  return VertexSeaEval(
+    geom_h,
+    vec4f(s_slope, s_var, s_height),
+    vec4f(metrics.x, cell_size, depth, s_cos),
+  );
 }
 
 @compute @workgroup_size(64)
@@ -147,22 +226,40 @@ fn cs_main(@builtin(global_invocation_id) gid: vec3u) {
   let flat_rel = vec3f(world_xz.x - eye.x, -eye.y, world_xz.y - eye.z);
   let flat_dist = max(length(flat_rel), 1e-4);
   let flat_dir = flat_rel / flat_dist;
+  let is_skirt = sp.flags.y == SKIRT_RING;
+  let cell_size = select(sp.origin_cell.z, 256.0, is_skirt);
+
+  let footprint = sea_footprint(
+    flat_dir,
+    flat_dist,
+    seaFrame.forward_aspect.xyz,
+    seaFrame.right_near.xyz,
+    seaFrame.up_resy.xyz,
+    seaFrame.up_resy.w,
+  );
 
   var y = 0.0;
   var displacement = 0.0;
-  if (sp.flags.y != SKIRT_RING) {
+  var swell_data = vec4f(0.0);
+  var shore_meta = vec4f(500.0, cell_size, 100.0, 0.0);
+
+  if (!is_skirt) {
     displacement = smoothstep(0.10, 0.28, -flat_dir.y);
-    if (displacement > 0.0) {
-      let footprint = sea_footprint(
-        flat_dir,
-        flat_dist,
-        seaFrame.forward_aspect.xyz,
-        seaFrame.right_near.xyz,
-        seaFrame.up_resy.xyz,
-        seaFrame.up_resy.w,
-      );
-      y = geometric_wave_height(world_xz, footprint) * displacement;
+    let eval = evaluate_vertex_sea(world_xz, footprint, cell_size, displacement > 0.0);
+    y = eval.geom_y * displacement;
+    swell_data = eval.swell_data;
+    shore_meta = eval.shore_meta;
+  } else {
+    // Horizon skirt (>= 512 m): swells are fully sub-pixel -> variance only.
+    let speed = length(seaFrame.wind_seed_res.xy);
+    var v_var = 0.0;
+    for (var j = 0; j < 3; j++) {
+      let gk = seaFrame.ground_k[j];
+      let af = gk.w * 0.9 * gk.z;
+      v_var += af * af * 0.5;
     }
+    swell_data = vec4f(0.0, 0.0, v_var, 0.0);
+    shore_meta = vec4f(max(flat_dist - 87.0, 400.0), cell_size, 100.0, 0.0);
   }
 
   let world_pos = vec3f(world_xz.x, y, world_xz.y);
@@ -177,8 +274,6 @@ fn cs_main(@builtin(global_invocation_id) gid: vec3u) {
     seaFrame.lean_jitter.xy,
     seaFrame.lean_jitter.zw,
   );
-  // Previous-frame clip position for TSR motion vectors (tracks camera motion;
-  // wave vertical motion is tiny at 60 Hz and well within TSR neighborhood clamp).
   let prev_clip = project_coast_point(
     world_pos,
     seaFrame.prev_eye_dt.xyz,
@@ -191,5 +286,11 @@ fn cs_main(@builtin(global_invocation_id) gid: vec3u) {
     seaFrame.prev_lean_pad.zw,
   );
 
-  vertices[idx] = SeaVertex(vec4f(world_pos, displacement), clip_pos, prev_clip);
+  vertices[idx] = SeaVertex(
+    vec4f(world_pos, displacement),
+    clip_pos,
+    prev_clip,
+    swell_data,
+    shore_meta,
+  );
 }

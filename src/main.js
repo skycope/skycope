@@ -858,6 +858,7 @@ async function startAtmosphere() {
   water.set(waterSet);
   magicPipelines.water.set(waterSet);
   state.seaMesh?.setStatic(waterSet);
+  state.seaMesh?.setRockData(state.landscape.shoreRocks);
   state.sea = createSea(state.seed, waveModes.data);
   state.walker = createWalker(state.landscape.obstacles, state.sea, state.wake);
   // worlds: the scene host. It swaps state.walker, state.flight and
@@ -1024,7 +1025,10 @@ async function startAtmosphere() {
     });
     updateIslandTable(islandTable, state.flight, state.celestial);
     const wake = state.wake.pack();
-    if (wake) gpu.gpu.queue.writeTexture({ texture: state.wakeTexture }, wake, { bytesPerRow: WAKE.width * 16 }, [WAKE.width, 1]);
+    if (wake) {
+      gpu.gpu.queue.writeTexture({ texture: state.wakeTexture }, wake, { bytesPerRow: WAKE.width * 16 }, [WAKE.width, 1]);
+      state.seaMesh?.setWakeData(wake);
+    }
     // worlds: each pass only where the world keeps it (scene-host.js
     // passes: all six on the island).
     if (passes.waves) currentFrame.pass(timedPass("waves", wavesTarget), wavesPass);

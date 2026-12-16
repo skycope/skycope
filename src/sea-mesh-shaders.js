@@ -3,7 +3,9 @@
 // src/sea-mesh.js stays bundler-free and runnable in plain Node.
 import displace from "./shaders/sea-displace.wgsl";
 import transport from "./shaders/sea-transport.wgsl";
+import surfaceOpen from "./shaders/sea-surface-open.wgsl";
+import surfaceCoast from "./shaders/sea-surface-coast.wgsl";
 import surface from "./shaders/sea-surface.wgsl";
 import skyBg from "./shaders/sea-sky-bg.wgsl";
 
-export const SEA_MESH_SHADERS = { displace, transport, surface, skyBg };
+export const SEA_MESH_SHADERS = { displace, transport, surfaceOpen, surfaceCoast, surface, skyBg };

@@ -1,19 +1,14 @@
-// Shared pure-WGSL library for the projected/clipmap frequency-decoupled sea.
+// Shared pure-WGSL library for the clipmap + frequency-decoupled sea.
 // Zero @group/@binding declarations so it composes cleanly across compute and
 // render entry shaders.
 import { band_variance, cascade_size, SEA_TILE } from "./spectrum.wgsl";
 import { RockSea, RockHit, RockHits } from "./rocks.wgsl";
 
 // ---- Shoreline fade constants (keep easy to update with wet-sand work) ----
-// Matches ocean.wgsl & integrate-dec16.
 export const SHORE_INLAND_CUTOFF: f32 = -1.5;
-// Quarter-res transport keeps an extra 1.1 m inland margin so bilateral
-// upsampling at the waterline always has 4 valid neighbors (zero dark halo).
 export const SHORE_TRANSPORT_CUTOFF: f32 = -2.6;
-// Land reflection fades out across the waterline (integrate-dec16).
 export const SHORE_LAND_REFL_MIN: f32 = -0.35;
 export const SHORE_LAND_REFL_MAX: f32 = 0.35;
-// Unified depth blend margin (ocean.wgsl:147).
 export const UNIFIED_DEPTH_MARGIN: f32 = 0.14;
 
 export const ABSORPTION: vec3f = vec3f(0.8, 0.085, 0.045);
@@ -29,18 +24,66 @@ export const STITCH_POS_X: u32 = 2u;
 export const STITCH_NEG_Z: u32 = 4u;
 export const STITCH_POS_Z: u32 = 8u;
 
+// Feature switch bitmasks packed in SeaMeshFrame.counts.z (keep in step with sea-mesh-grid.js).
+export const SW_TRANSPORT: u32 = 1u << 0u;
+export const SW_WAVES: u32 = 1u << 1u;
+export const SW_CAPILLARIES: u32 = 1u << 2u;
+export const SW_FOAM: u32 = 1u << 3u;
+export const SW_GLITTER: u32 = 1u << 4u;
+export const SW_ROCKS: u32 = 1u << 5u;
+export const SW_WAKES: u32 = 1u << 6u;
+export const SW_UPSAMPLE: u32 = 1u << 7u;
+export const SW_SPLIT: u32 = 1u << 8u;
+export const SW_MAGIC: u32 = 1u << 9u;
+
+export fn sw_on(flags: u32, bit: u32) -> bool {
+  return (flags & bit) != 0u;
+}
+
+// Non-indexed triangle vertex lookup matching buildPatchIndices() in sea-mesh-grid.js.
+// Returns (i0, i1, i2, corner) in 0..80 so vs_main can inspect all 3 vertices of a
+// triangle and collapse wholly-inland triangles cleanly to zero area before rasterization.
+export fn patch_tri_verts(vid: u32) -> vec4u {
+  let tri = vid / 3u;
+  let corner = vid - tri * 3u;
+  let quad = tri >> 1u;
+  let half = tri & 1u;
+  let iz = quad >> 3u;
+  let ix = quad & 7u;
+  let a = iz * 9u + ix;
+  let b = a + 1u;
+  let c = a + 9u;
+  let d = a + 10u;
+  let even = ((ix + iz) & 1u) == 0u;
+  var i0: u32;
+  var i1: u32;
+  var i2: u32;
+  if (even) {
+    if (half == 0u) { i0 = a; i1 = c; i2 = d; }
+    else            { i0 = a; i1 = d; i2 = b; }
+  } else {
+    if (half == 0u) { i0 = a; i1 = c; i2 = b; }
+    else            { i0 = b; i1 = c; i2 = d; }
+  }
+  return vec4u(i0, i1, i2, corner);
+}
+
 // 48-byte patch descriptor uploaded each frame after CPU frustum + inland cull.
 export struct SeaPatch {
-  origin_cell: vec4f, // xy = origin (or ring7 center C for skirt), z = cellSize (or H), w = 0
-  skirt_edge: vec4f,  // skirt only: xy = B0, zw = B1 on Ring 7 perimeter
-  flags: vec4u,       // x = stitchMask, y = ringIndex (8 = skirt), z = skirtSide, w = skirtSeg
+  origin_cell: vec4f,
+  skirt_edge: vec4f,
+  flags: vec4u,
 };
 
-// 48-byte pre-displaced vertex shared by sea-transport (1/4-res) and sea-surface (full-res).
+// 80-byte pre-displaced vertex shared by sea-transport and all 3 sea-surface buckets.
+// Carries broad analytical swell slope/variance/height so fragment shaders skip
+// all 6 analytical wave trains (~35 transcendentals + 12 hashes/px).
 export struct SeaVertex {
   world_disp: vec4f, // xyz = coast-space world pos (m), w = displacement factor (0..1)
-  clip_pos: vec4f,   // current-frame clip position (Reversed-Z, optional TSR jitter)
-  prev_clip: vec4f,  // previous-frame clip position (for TSR motion vectors)
+  clip_pos: vec4f,   // current-frame clip pos (Reversed-Z, optional TSR jitter)
+  prev_clip: vec4f,  // previous-frame clip pos (TSR motion vectors)
+  swell_data: vec4f, // xy = broad swell slope, z = broad swell variance, w = broad swell height
+  shore_meta: vec4f, // x = signed offshore (m), y = cellSize (m), z = seabed depth (m), w = breaking swell cos
 };
 
 // 416-byte frame-constant uniform block (26 x vec4, 16-byte aligned).
@@ -75,8 +118,6 @@ export struct Sea {
   excursion: f32,
 };
 
-// Exact coast-space point projection to WebGPU clip space (Reversed-Z infinite far).
-// Matches view_ray() in view.wgsl to machine precision when jitter == 0.
 export fn project_coast_point(
   p: vec3f,
   eye: vec3f,
@@ -97,8 +138,6 @@ export fn project_coast_point(
   return vec4f(cx, cy, z_near, z_cam);
 }
 
-// Signed shore geometry for the island, matching terrain.js & ocean.wgsl:
-// (offshore distance, unit radial x, unit radial z, tangential arc coordinate).
 export fn shore_metrics(p: vec2f) -> vec4f {
   let d = p - vec2f(58.0, 70.0);
   let r = max(length(d), 0.001);
@@ -130,7 +169,6 @@ export fn breaker_warp(psi: f32, beta: f32, q: f32) -> vec2f {
   return vec2f(theta, derivative);
 }
 
-// Compute pixel footprint on the sea plane (matches ocean.wgsl:127-130).
 export fn sea_footprint(
   direction: vec3f,
   distance: f32,
@@ -145,159 +183,118 @@ export fn sea_footprint(
   return mat2x2f(horizontal, vertical);
 }
 
-// Single-evaluation shading wave surface using precomputed frame-constant wave trains.
-// Matches ocean.wgsl wave_surface(..., geometry = false) with ~25 fewer transcendentals/px.
-// `filter_scale` is 1.0 at full-res and 2.0 at 1/4-res transport (energy-conserving:
-// damped sub-texel waves automatically transfer into `sea.variance`).
-export fn sea_wave_surface(
+// Per-pixel wind-sea cascades ONLY: adds waves0..3 onto vertex-interpolated
+// broad swells (`swell_data`). Zero analytical swell trig per pixel!
+export fn sea_wind_surface(
   p: vec2f,
-  metrics: vec4f,
+  depth: f32,
+  swell_data: vec4f,
+  swell_cos: f32,
   footprint_in: mat2x2f,
-  frame: SeaMeshFrame,
+  speed: f32,
   filter_scale: f32,
+  waves_on: bool,
   waves0: texture_2d<f32>,
   waves1: texture_2d<f32>,
   waves2: texture_2d<f32>,
   waves3: texture_2d<f32>,
   filtering: sampler,
 ) -> Sea {
-  let footprint = mat2x2f(footprint_in[0] * filter_scale, footprint_in[1] * filter_scale);
-  let offshore = max(0.0, metrics.x);
-  let radial = metrics.yz;
-  let inv_r = 1.0 / max(length(p - vec2f(58.0, 70.0)), 1.0);
-  let theta = metrics.w / 62.0;
-  let dr = 28.0 * cos(2.0 * theta + 0.8) + 21.0 * cos(3.0 * theta + 2.1) + 24.5 * cos(7.0 * theta + 4.5);
-  let angular = vec2f(-metrics.z, metrics.y) * inv_r;
-  let tangent = angular * 62.0;
-  let along_coord = metrics.w;
-  let depth = seabed_depth(offshore, along_coord);
-  let shallows = exp(-offshore / 12.0);
-  let refracted_distance = offshore + 9.0 * (1.0 - shallows);
-  let distance_gradient = (radial - angular * dr) * (1.0 + 0.75 * shallows);
-  let return_strength = 0.2 * exp(-offshore / 18.0);
-  let speed = length(frame.wind_seed_res.xy);
-  let shoal = clamp(pow(3.7 / max(depth, 0.08), 0.25), 1.0, 2.6);
-  let cap = 0.39 * depth + 0.012;
-  let open_sea = smoothstep(8.0, 70.0, offshore);
-  let shore_weight = 1.0 - open_sea * 0.65;
-  let reflecting = return_strength > 0.01;
-  let time = frame.eye_time.w;
   var sea: Sea;
-
-  // The breaking train.
-  {
-    let k = 0.4;
-    let along = frame.swell.x / k;
-    let across = sqrt(max(1.0 - along * along, 0.0));
-    let grown = frame.swell.w * set_envelope(along_coord, time) * shoal;
-    let a = min(grown, cap);
-    let breaking = smoothstep(0.75, 1.0, grown / cap);
-    let psi = (-refracted_distance * across + along_coord * along) * k - frame.swell.y * time + frame.swell.z;
-    let warp = breaker_warp(psi, 0.08 + 0.57 * breaking, 0.25 + 0.5 * breaking);
-    let gradient = (-distance_gradient * across + tangent * along) * k;
-    let projected = max(abs(dot(gradient, footprint[0])), abs(dot(gradient, footprint[1]))) * (1.0 + breaking);
-    let retained = exp(-0.65 * projected * projected) * shore_weight;
-    let c = cos(warp.x);
-    var height = a * c;
-    var slope = -a * sin(warp.x) * warp.y * gradient;
-    if (reflecting) {
-      let returning = (refracted_distance * across + along_coord * along) * k - frame.swell.y * time + frame.swell.z;
-      let reflected = return_strength * (1.0 - breaking) * a;
-      height += reflected * sin(returning);
-      slope += reflected * cos(returning) * (distance_gradient * across + tangent * along) * k;
-    }
-    sea.height = height * retained;
-    sea.slope = slope * retained;
-    let ak = a * k * (1.0 + breaking);
-    sea.variance = ak * ak * (shore_weight - retained * retained / shore_weight) * 0.5;
-    sea.swell = a * c;
-    sea.phase = warp.x - TAU * round(warp.x / TAU);
-    sea.breaking = breaking * smoothstep(0.0, 0.05, grown);
-    sea.excursion = min(a / (k * max(depth, 0.25)), 1.1);
-  }
-
-  // Three shorter shore-relative swells (precomputed frame constants).
-  for (var i = 0; i < 3; i++) {
-    let sk = frame.shore_k[i];
-    let st = frame.shore_t[i];
-    let kk = sk.x;
-    let along = sk.y;
-    let across = sk.z;
-    let a = min(sk.w * shoal, cap);
-    let gradient = (-distance_gradient * across + tangent * along) * kk;
-    let projected = max(abs(dot(gradient, footprint[0])), abs(dot(gradient, footprint[1])));
-    let retained = exp(-0.65 * projected * projected) * shore_weight;
-    if (retained > 0.005) {
-      let phase = (-refracted_distance * across + along_coord * along) * kk - st.x;
-      let s = sin(phase);
-      let c = cos(phase);
-      var height = c + 0.18 * (c * c - 0.5);
-      var slope = -s * (1.0 + 0.36 * c) * gradient;
-      if (reflecting) {
-        let returning = (refracted_distance * across + along_coord * along) * kk - st.x;
-        let reflected = return_strength * st.y;
-        height += reflected * sin(returning);
-        slope += reflected * cos(returning) * (distance_gradient * across + tangent * along) * kk;
-      }
-      sea.height += height * a * retained;
-      sea.slope += slope * a * retained;
-    }
-    sea.variance += (a * kk) * (a * kk) * (shore_weight - retained * retained / shore_weight) * 0.5;
-  }
-
-  // Open-ocean groundswells (precomputed wavevectors and phase offsets).
-  if (open_sea > 0.001) {
-    for (var j = 0; j < 3; j++) {
-      let gk = frame.ground_k[j];
-      let gg = frame.ground_g[j];
-      let kv = gk.xy;
-      let f = gk.z;
-      let amp = gk.w * open_sea;
-      let projected = max(abs(dot(kv, footprint[0])), abs(dot(kv, footprint[1])));
-      let retained = exp(-0.65 * projected * projected);
-      let group_p = p * gg.y + gg.zw;
-      let group = 0.35 + 1.1 * smoothstep(0.2, 0.8, sea_value_noise(group_p));
-      if (retained > 0.005) {
-        let phase = dot(kv, p) + gg.x;
-        let s = sin(phase);
-        sea.height += (s + 0.18 * (s * s - 0.5)) * amp * group * retained;
-        sea.slope += kv * cos(phase) * (1.0 + 0.36 * s) * amp * group * retained;
-      }
-      sea.variance += (amp * group * f) * (amp * group * f) * (1.0 - retained * retained) * 0.5;
-    }
-  }
-
-  // Four wind-sea cascades.
-  let xx = dot(footprint[0], footprint[0]);
-  let yy = dot(footprint[1], footprint[1]);
-  let filter_area = 0.12 * (xx + yy);
+  sea.slope = swell_data.xy;
+  sea.variance = max(swell_data.z, 0.0);
+  sea.height = swell_data.w;
+  sea.swell = swell_cos;
+  let f0 = footprint_in[0] * filter_scale;
+  let f1 = footprint_in[1] * filter_scale;
+  let filter_area = 0.12 * (dot(f0, f0) + dot(f1, f1));
   let felt = smoothstep(0.3, 3.5, depth);
   let band = band_variance(speed);
   var wind_slope = vec2f(0.0);
   var compression = 0.0;
   let weight = vec4f(felt, mix(0.35, 1.0, felt), 1.0, 1.0);
-  for (var c = 0; c < 4; c++) {
-    let size = cascade_size(c);
-    let k = TAU * 10.0 / size;
-    let retained = exp(-k * k * filter_area);
-    sea.variance += band * (1.0 - retained * retained);
-    if (retained > 0.01 && weight[c] > 0.0) {
-      var w = vec4f(0.0);
-      switch c {
-        case 0: { w = textureSampleLevel(waves0, filtering, p / size, 0.0); }
-        case 1: { w = textureSampleLevel(waves1, filtering, p / size, 0.0); }
-        case 2: { w = textureSampleLevel(waves2, filtering, p / size, 0.0); }
-        default: { w = textureSampleLevel(waves3, filtering, p / size, 0.0); }
+  if (waves_on) {
+    // Unrolled 4 cascades (160, 40, 10, 2.5 m) with k^2*filter_area early-out.
+    // c = 0 (size = 160 m, k = 0.3927, k^2 = 0.1542)
+    {
+      let r0 = exp(-0.154213 * filter_area);
+      sea.variance += band * (1.0 - r0 * r0);
+      if (r0 > 0.01 && weight.x > 0.0) {
+        let w = textureSampleLevel(waves0, filtering, p * (1.0 / 160.0), 0.0);
+        let g = r0 * weight.x;
+        sea.height += w.x * g;
+        wind_slope += w.yz * g;
+        compression += w.w * g;
       }
-      let g = retained * weight[c];
-      sea.height += w.x * g;
-      wind_slope += w.yz * g;
-      compression += w.w * g * select(1.0, 0.0, c == 3);
     }
+    // c = 1 (size = 40 m, k = 1.5708, k^2 = 2.4674)
+    {
+      let r1 = exp(-2.467401 * filter_area);
+      sea.variance += band * (1.0 - r1 * r1);
+      if (r1 > 0.01 && weight.y > 0.0) {
+        let w = textureSampleLevel(waves1, filtering, p * (1.0 / 40.0), 0.0);
+        let g = r1 * weight.y;
+        sea.height += w.x * g;
+        wind_slope += w.yz * g;
+        compression += w.w * g;
+      }
+    }
+    // c = 2 (size = 10 m, k = 6.2832, k^2 = 39.4784)
+    {
+      let r2 = exp(-39.478418 * filter_area);
+      sea.variance += band * (1.0 - r2 * r2);
+      if (r2 > 0.01) {
+        let w = textureSampleLevel(waves2, filtering, p * (1.0 / 10.0), 0.0);
+        sea.height += w.x * r2;
+        wind_slope += w.yz * r2;
+        compression += w.w * r2;
+      }
+    }
+    // c = 3 (size = 2.5 m, k = 25.1327, k^2 = 631.6547)
+    {
+      let r3 = exp(-631.65468 * filter_area);
+      sea.variance += band * (1.0 - r3 * r3);
+      if (r3 > 0.01) {
+        let w = textureSampleLevel(waves3, filtering, p * (1.0 / 2.5), 0.0);
+        sea.height += w.x * r3;
+        wind_slope += w.yz * r3;
+      }
+    }
+    sea.slope += wind_slope / clamp(1.0 - compression * 0.9, 0.45, 1.6);
+  } else {
+    sea.variance += band * 4.0;
   }
-  sea.slope += wind_slope / clamp(1.0 - compression * 0.9, 0.45, 1.6);
   sea.variance += (0.003 + 0.00512 * max(speed, 2.0)) * 0.332;
   return sea;
+}
+
+// Lightweight breaking-train state (phase, breaking, excursion) ONLY evaluated
+// on coastal pixels inside the surf zone (offshore < 28 m).
+export fn sea_surf_breaker(
+  metrics: vec4f,
+  depth: f32,
+  swell: vec4f,
+  time: f32,
+) -> vec3f {
+  let offshore = max(0.0, metrics.x);
+  if (offshore > 28.0) { return vec3f(0.0); }
+  let along_coord = metrics.w;
+  let shallows = exp(-offshore / 12.0);
+  let refracted_distance = offshore + 9.0 * (1.0 - shallows);
+  let shoal = clamp(pow(3.7 / max(depth, 0.08), 0.25), 1.0, 2.6);
+  let cap = 0.39 * depth + 0.012;
+  let k = 0.4;
+  let along = swell.x / k;
+  let across = sqrt(max(1.0 - along * along, 0.0));
+  let grown = swell.w * set_envelope(along_coord, time) * shoal;
+  let a = min(grown, cap);
+  let breaking = smoothstep(0.75, 1.0, grown / cap);
+  let psi = (-refracted_distance * across + along_coord * along) * k - swell.y * time + swell.z;
+  let warp = breaker_warp(psi, 0.08 + 0.57 * breaking, 0.25 + 0.5 * breaking);
+  let phase = warp.x - TAU * round(warp.x / TAU);
+  let b = breaking * smoothstep(0.0, 0.05, grown);
+  let excursion = min(a / (k * max(depth, 0.25)), 1.1);
+  return vec3f(phase, b, excursion);
 }
 
 // Capillary ripples near the eye (matches ocean.wgsl:1388-1415).
@@ -341,10 +338,47 @@ export fn sea_mirror_lobe(variance: f32, rows: f32) -> f32 {
   return sqrt(max(variance, 0.0) * 2.0 + pixel_angle * pixel_angle + 0.000036);
 }
 
-// Improved boulder traces: fixes two known faults in rocks.wgsl:
-//  1. Hard-edged rock reflection streaks -> wider roughness-scaled reflection lobe.
-//  2. Dark stepped shapes under boulders -> smooth waterline/ellipsoid transition
-//     with continuous submerged depth instead of snapping own.t to 0.
+// Shared GGX + sub-pixel glints helpers.
+export fn sea_smith(cosine: f32, a2: f32) -> f32 {
+  return 2.0 * cosine / max(cosine + sqrt(a2 + (1.0 - a2) * cosine * cosine), 0.0001);
+}
+
+export fn sea_ggx(nh: f32, nv: f32, nl: f32, a2: f32) -> f32 {
+  let d = nh * nh * (a2 - 1.0) + 1.0;
+  let distribution = a2 / max(3.141593 * d * d, 0.000001);
+  return distribution * sea_smith(nv, a2) * sea_smith(nl, a2) / (4.0 * nv);
+}
+
+export fn sea_fresnel_glint(nv: f32) -> f32 {
+  return 0.02 + 0.98 * pow(1.0 - clamp(nv, 0.0, 1.0), 5.0);
+}
+
+export fn sea_glints(p: vec2f, ray: vec3f, light: vec3f, normal: vec3f, variance: f32, pixel: f32) -> f32 {
+  let sigma = sqrt(max(variance, 0.0004));
+  var total = 0.0;
+  for (var layer = 0; layer < 2; layer++) {
+    let weight = select(1.0 - smoothstep(0.008, 0.033, pixel),
+      smoothstep(0.004, 0.024, pixel) * (1.0 - smoothstep(0.04, 0.14, pixel)), layer == 1);
+    if (weight <= 0.0) { continue; }
+    let q = p / select(0.042, 0.18, layer == 1) + f32(layer) * 17.3;
+    let cell = floor(q);
+    let local = fract(q) - 0.5;
+    let r = sea_hash22(cell + f32(layer) * 41.0);
+    let radius = sqrt(-2.0 * log(max(r.x, 0.0001))) * sigma * 1.2;
+    let slope = vec2f(cos(r.y * TAU), sin(r.y * TAU)) * radius;
+    let facet = normalize(normal + vec3f(-slope.x, 0.0, -slope.y));
+    let mirror = dot(reflect(ray, facet), light);
+    let hit = smoothstep(0.9993, 0.99992, mirror);
+    let shape = 1.0 - smoothstep(0.1, 0.42, length(local));
+    total += hit * shape * weight;
+  }
+  return total * 1150.0 / (1.0 + sigma * 40.0);
+}
+
+// Improved boulder traces:
+//  - Clamped blur (<= 0.60 * RCORE) keeps the boulder reflection interior solid
+//    blue-grey (no green forest bleed-through in back view) while feathering edges.
+//  - Smooth waterline/ellipsoid transition prevents dark stepped shapes under boulders.
 const RGRID_CELLS: u32 = 100u;
 const RCORE: f32 = 0.93;
 const RLIST_MAX: u32 = 48u;
@@ -384,9 +418,9 @@ fn r_corestone(
   let t_near = -b / max(a, 1e-6);
   if (t_near <= 0.0) { return; }
   let closest = sqrt(max(dot(o, o) - b * b / max(a, 1e-6), 0.0));
-  let blur = soft + spread * t_near * sqrt(max(a, 1e-6));
-  // Symmetric smoothstep feathers rock edges cleanly instead of hard streaks.
-  let cover = (1.0 - smoothstep(RCORE - blur, RCORE + blur, closest)) * fade;
+  // Clamp blur <= 0.60 * RCORE so boulder centers stay solid (no green forest bleed).
+  let blur = min(soft + spread * t_near * sqrt(max(a, 1e-6)), RCORE * 0.60);
+  let cover = (1.0 - smoothstep(RCORE - blur, RCORE + blur * 0.75, closest)) * fade;
   if (cover <= 0.0) { return; }
   let half_chord = sqrt(max(RCORE * RCORE - closest * closest, 0.0)) / sqrt(max(a, 1e-6));
   let t = max(t_near - half_chord, 0.0);
@@ -431,9 +465,8 @@ export fn sea_rock_traces(
       r_corestone(ol, vec3f(dot(m0.xyz, light), dot(m1.xyz, light), dot(m2.xyz, light)), 0.08, 0.04, fade, &shadow, m0, m1, m2, colour.rgb, lifted.y, light.y);
     }
     if (to_sky) {
-      // Softened reflection lobe prevents hard-edged streaks on rippled water.
-      let refl_soft = 0.07 + roughness * 0.45;
-      let refl_spread = max(roughness * 0.65, 0.04);
+      let refl_soft = 0.05 + roughness * 0.14;
+      let refl_spread = max(roughness * 0.30, 0.025);
       r_corestone(o, vec3f(dot(m0.xyz, reflected), dot(m1.xyz, reflected), dot(m2.xyz, reflected)), refl_soft, refl_spread, fade, &hits.mirrored, m0, m1, m2, colour.rgb, origin.y, reflected.y);
     }
     if (to_bed) {
@@ -446,7 +479,6 @@ export fn sea_rock_traces(
         let reach = length(out_xz);
         if (reach < info.z + 0.5) {
           let contact = r_waterline(rocks, n, atan2(out_xz.y, out_xz.x));
-          // Smooth collar transition avoids dark stepped polygons under boulders.
           let within = 1.0 - smoothstep(-0.14, 0.14, reach - contact);
           let shallow = 1.0 - smoothstep(0.08, 0.45, origin.y - own.y);
           if (own.cover > 0.0) {

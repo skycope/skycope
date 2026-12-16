@@ -1,12 +1,8 @@
 // Quarter-resolution sea transport pass (ceil(W/2) x ceil(H/2), 2 x rgba16float + depth32float).
-// Rasterizes the pre-displaced sea mesh and evaluates ONLY the physically blurred,
-// rock-free, hull-free transport terms:
-//   @location(0) envRefl:  sky (3-tap blur + rim-matched skyTable fallback + horizon clamp)
-//                          + archipelago + 16-step land_reflection, valid distance in .a (0 = sky/invalid)
-//   @location(1) bedTrans: seabed albedo * lit caustics * seabed_shadows, kelp canopy in .a
-//
-// Incorporates integrate-dec16 fixes (rim-matched offscreen sky, shoreline land-reflection
-// fade, land_reflection risen guard) and softens grazing beach/dune streaks.
+// Uses vertex-interpolated broad swells + wind cascades (~35 fewer transcendentals/px).
+// Writes premultiplied valid weight 1.0 in envRefl.a (cleared 0.0) so full-res
+// shaders perform exact valid-weighted bilinear upsampling in 1 hardware texture read!
+// Fixes storm left-third brown tint by clamping rim.y strictly above the horizon.
 import { Atmosphere } from "./view.wgsl";
 import { cascade_size } from "./spectrum.wgsl";
 import { lut_uv, overcast_sky } from "./skyview.wgsl";
@@ -15,7 +11,8 @@ import {
   SeaMeshFrame, SeaVertex, Sea,
   PATCH_VERTS, ABSORPTION, SCATTERING,
   SHORE_TRANSPORT_CUTOFF, SHORE_LAND_REFL_MIN, SHORE_LAND_REFL_MAX,
-  shore_metrics, seabed_depth, sea_footprint, sea_wave_surface,
+  SW_WAVES, sw_on, patch_tri_verts,
+  shore_metrics, seabed_depth, sea_footprint, sea_wind_surface,
   sea_mirror_lobe, sea_field, sea_hash22,
 } from "./sea-common.wgsl";
 
@@ -36,6 +33,8 @@ import {
 struct VsOut {
   @builtin(position) pos: vec4f,
   @location(0) world_pos: vec3f,
+  @location(1) swell_data: vec4f,
+  @location(2) shore_meta: vec4f,
 };
 
 struct TransportOut {
@@ -44,9 +43,20 @@ struct TransportOut {
 };
 
 @vertex
-fn vs_main(@builtin(vertex_index) v: u32, @builtin(instance_index) inst: u32) -> VsOut {
-  let sv = vertices[inst * PATCH_VERTS + v];
-  return VsOut(sv.clip_pos, sv.world_disp.xyz);
+fn vs_main(@builtin(vertex_index) vid: u32, @builtin(instance_index) inst: u32) -> VsOut {
+  let tv = patch_tri_verts(vid);
+  let base = inst * PATCH_VERTS;
+  let own_i = select(select(tv.x, tv.y, tv.w == 1u), tv.z, tv.w == 2u);
+  let sv = vertices[base + own_i];
+  let max_off = max(
+    max(vertices[base + tv.x].shore_meta.x, vertices[base + tv.y].shore_meta.x),
+    vertices[base + tv.z].shore_meta.x,
+  );
+  // Collapse triangles wholly inland of transport cutoff to zero area (100% watertight).
+  if (max_off < SHORE_TRANSPORT_CUTOFF - sv.shore_meta.y * 0.35 - 0.25) {
+    return VsOut(vec4f(0.0, 0.0, 0.0, 1.0), sv.world_disp.xyz, sv.swell_data, sv.shore_meta);
+  }
+  return VsOut(sv.clip_pos, sv.world_disp.xyz, sv.swell_data, sv.shore_meta);
 }
 
 const LAND_ORIGIN: vec2f = vec2f(-42.0, -30.0);
@@ -62,8 +72,6 @@ fn land_sample(q: vec2f) -> vec4f {
   return textureSampleLevel(landField, filtering, uv, 0.0);
 }
 
-// 16-step island heightfield reflection march (with integrate-dec16 risen guard
-// and softened grazing beach feather so reflections never form hard-edged streaks).
 fn land_reflection(p: vec3f, dir: vec3f, sigma: f32, light: vec3f, sun: vec3f, skylight: vec3f) -> vec4f {
   let centre = vec2f(58.0, 70.0);
   let flat_len = max(length(dir.xz), 1e-4);
@@ -134,8 +142,6 @@ fn land_reflection(p: vec3f, dir: vec3f, sigma: f32, light: vec3f, sun: vec3f, s
   let q = p + dir * t;
   let here = land_sample(q.xz);
   if (here.r < -0.5) { return vec4f(0.0); }
-  // Feather razor-thin grazing beach hits into the rough mirror lobe so low
-  // beach reflections stay soft rather than hard-edged streaks.
   let beach_feather = smoothstep(-0.02, 0.14 + t * soft_sigma * 0.45, here.r);
   cover *= mix(beach_feather, 1.0, smoothstep(0.25, 0.75, here.g));
   if (cover <= 0.001) { return vec4f(0.0); }
@@ -242,10 +248,8 @@ fn fs_main(in: VsOut) -> TransportOut {
   let direction = rel / distance;
   if (direction.y >= -0.0001) { discard; }
 
-  let metrics = shore_metrics(p.xz);
-  // Extra inland margin (-2.6 m) so full-res shoreline pixels (-1.5 m) always
-  // have 4 valid 1/4-res neighbors with zero dark halo.
-  if (metrics.x < SHORE_TRANSPORT_CUTOFF) { discard; }
+  let signed_off = in.shore_meta.x;
+  if (signed_off < SHORE_TRANSPORT_CUTOFF) { discard; }
 
   let forward_c = seaFrame.forward_aspect.xyz;
   let right_c = seaFrame.right_near.xyz;
@@ -254,9 +258,14 @@ fn fs_main(in: VsOut) -> TransportOut {
   let footprint = sea_footprint(direction, distance, forward_c, right_c, up_c, res_y);
   let pixel = max(length(footprint[0]), length(footprint[1]));
 
-  // Energy-conserving 2x footprint prefilter at 1/4-res prevents sub-texel ripple
-  // aliasing in reflections while transferring unresolved slope into variance.
-  let sea = sea_wave_surface(p.xz, metrics, footprint, seaFrame, 2.0, waves0, waves1, waves2, waves3, filtering);
+  let speed = length(atmosphere.wind);
+  let depth = max(in.shore_meta.z, 0.0);
+  // filter_scale = 1.15 keeps seabed caustic streak alignment & crisp tree reflections.
+  let sea = sea_wind_surface(
+    p.xz, depth, in.swell_data, in.shore_meta.w, footprint, speed, 1.15,
+    sw_on(seaFrame.counts.z, SW_WAVES),
+    waves0, waves1, waves2, waves3, filtering,
+  );
 
   let night = smoothstep(1.0, 2.0, atmosphere.scene);
   let light_sum = mix(atmosphere.sun, atmosphere.moon, night);
@@ -275,7 +284,7 @@ fn fs_main(in: VsOut) -> TransportOut {
   let normal = normalize(vec3f(-sea.slope.x * grazing, 1.0, -sea.slope.y * grazing));
   let view = -direction;
   let elevation = max(-direction.y, 0.005);
-  let slope_share = min(sea.variance, 0.003 + 0.00512 * max(length(atmosphere.wind), 2.0)) * 0.5;
+  let slope_share = min(sea.variance, 0.003 + 0.00512 * max(speed, 2.0)) * 0.5;
   let facing = min(slope_share / elevation, sqrt(slope_share) * 0.8) * grazing;
   let toward = -direction.xz / max(length(direction.xz), 0.0001);
   let seen_normal = normalize(normal + vec3f(toward.x, 0.0, toward.y) * facing);
@@ -283,7 +292,7 @@ fn fs_main(in: VsOut) -> TransportOut {
   let reflected = reflect(direction, seen_normal);
   let fresnel = 0.02 + 0.98 * pow(1.0 - nv, 5.0);
 
-  // ---- Sky & Cloud Reflection (with integrate-dec16 rim ratio matching) ----
+  // ---- Sky & Cloud Reflection (integrate-dec16 rim match, clamped ABOVE horizon) ----
   let inv_aspect = 1.0 / max(seaFrame.forward_aspect.w, 1e-4);
   let reflected_depth = dot(reflected, forward_c);
   let lean = seaFrame.lean_jitter.xy;
@@ -303,18 +312,24 @@ fn fs_main(in: VsOut) -> TransportOut {
     let clear = overcast_sky(table, overcast, rain);
     let grey = dot(clear, vec3f(0.2126, 0.7152, 0.0722));
     reflection = mix(clear, vec3f(grey) * vec3f(0.95, 0.98, 1.02), overcast * 0.5);
-    // integrate-dec16: scale offscreen skyTable by the drawn/table ratio at the frame rim.
     if (reflected_depth > 0.05) {
-      let rim = clamp(reflected_uv, vec2f(0.04, 0.02), vec2f(0.96, 0.98));
+      // Never sample skyTexture below the horizon (where clouds are not drawn,
+      // which caused a warm brown tint on the left third of storm views).
+      let horizon_y = 0.5 + lean.y + 0.9 * forward_c.y / max(up_c.y, 0.05);
+      let max_rim_y = clamp(horizon_y - 0.03, 0.05, 0.95);
+      let rim = vec2f(clamp(reflected_uv.x, 0.04, 0.96), clamp(reflected_uv.y, 0.02, max_rim_y));
       let soft = vec2f(0.03, 0.012);
-      let drawn = (textureSampleLevel(skyTexture, filtering, rim + soft * vec2f(0.0, 1.0), 0.0).rgb
+      let drawn = (textureSampleLevel(skyTexture, filtering, vec2f(rim.x, min(rim.y + soft.y, max_rim_y)), 0.0).rgb
         + textureSampleLevel(skyTexture, filtering, rim + soft * vec2f(1.0, -0.6), 0.0).rgb
         + textureSampleLevel(skyTexture, filtering, rim - soft * vec2f(1.0, 0.6), 0.0).rgb) * 0.33333;
       let at_rim = normalize(forward_c * 0.9 + right_c * ((rim.x - 0.5) / inv_aspect + lean.x) + up_c * (0.5 - rim.y + lean.y));
       let rim_world = normalize(vec3f(0.707107 * (at_rim.x - at_rim.z), max(at_rim.y, 0.01), 0.707107 * (at_rim.x + at_rim.z)));
       let rim_table = overcast_sky(textureSampleLevel(skyTable, filtering, lut_uv(rim_world), 0.0).rgb * exposure
         + vec3f(0.004, 0.007, 0.014) * night, overcast, rain);
-      reflection *= clamp(drawn / max(rim_table, vec3f(1e-5)), vec3f(0.3), vec3f(1.6));
+      let rgb_ratio = clamp(drawn / max(rim_table, vec3f(1e-5)), vec3f(0.3), vec3f(1.6));
+      // Under full overcast/storm, match luminance ratio so cool cloud grey never shifts brown.
+      let lum_ratio = clamp(dot(drawn, vec3f(0.2126, 0.7152, 0.0722)) / max(dot(rim_table, vec3f(0.2126, 0.7152, 0.0722)), 1e-5), 0.3, 1.3);
+      reflection *= mix(rgb_ratio, vec3f(lum_ratio), smoothstep(0.7, 0.98, overcast));
     }
   }
   if (seen > 0.0) {
@@ -335,36 +350,33 @@ fn fs_main(in: VsOut) -> TransportOut {
     reflection *= mix(1.0, squeezed, low);
   }
 
-  // ---- Distant Archipelago Reflection ----
   let lobe = sea_mirror_lobe(sea.variance, res_y);
   let islands = archipelago_radiance(p, reflected, islandTable, lobe, light, direct * sun_up, skylight, reflection);
   reflection = mix(reflection, islands.rgb, islands.a);
 
-  // ---- Island Land Reflection (integrate-dec16 shoreline fade) ----
   let mirror = normalize(vec3f(reflected.x, max(reflected.y, 0.002), reflected.z));
-  if (atmosphere.ocean.z > 0.5 && mirror.y < 0.6 && fresnel > 0.025 && metrics.x < 100.0 && metrics.x > SHORE_LAND_REFL_MIN) {
+  if (atmosphere.ocean.z > 0.5 && mirror.y < 0.6 && fresnel > 0.025 && signed_off < 100.0 && signed_off > SHORE_LAND_REFL_MIN) {
     let land = land_reflection(p, mirror, lobe, light, direct * sun_up, skylight);
     if (land.a > 0.0) {
       let visibility = (1.0 - smoothstep(0.48, 0.6, mirror.y))
-        * (1.0 - smoothstep(75.0, 100.0, metrics.x))
-        * smoothstep(SHORE_LAND_REFL_MIN, SHORE_LAND_REFL_MAX, metrics.x);
+        * (1.0 - smoothstep(75.0, 100.0, signed_off))
+        * smoothstep(SHORE_LAND_REFL_MIN, SHORE_LAND_REFL_MAX, signed_off);
       reflection = mix(reflection, land.rgb, land.a * visibility * smoothstep(0.025, 0.045, fresnel));
     }
   }
 
-  // ---- Seabed, Caustics, Seabed Shadows & Kelp Canopy ----
-  let offshore = max(0.0, metrics.x);
-  let depth = seabed_depth(offshore, metrics.w);
+  // ---- Seabed, Caustics, Seabed Shadows & Kelp ----
+  let offshore = max(0.0, signed_off);
   let refracted = refract(direction, normal, 0.7519);
   let down = max(-refracted.y, 0.05);
   let path = min(depth / down, 60.0);
   let column = exp(-(ABSORPTION + SCATTERING) * path);
   let bed_seen = column.b * exp(-ABSORPTION.b * depth * 1.2);
-  let distant_light_seen = archipelago_sun(islandTable);
   let time = seaFrame.eye_time.w;
 
   var bed_lit = vec3f(0.0);
   if (bed_seen > 0.005) {
+    let distant_light_seen = archipelago_sun(islandTable);
     let bed = p.xz + refracted.xz * path;
     let bed_metrics = shore_metrics(bed);
     let bed_depth = seabed_depth(max(0.0, bed_metrics.x), bed_metrics.w);
@@ -386,8 +398,9 @@ fn fs_main(in: VsOut) -> TransportOut {
   }
   let kelp = kelp_canopy(p.xz, offshore, time);
 
+  // Store valid = 1.0 in env_refl.a (cleared 0.0) for 1-tap hardware bilinear join.
   return TransportOut(
-    vec4f(reflection, distance),
+    vec4f(reflection, 1.0),
     vec4f(bed_lit, kelp),
   );
 }

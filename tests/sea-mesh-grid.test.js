@@ -4,8 +4,13 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   PATCH_QUADS, PATCH_VERTS_SIDE, RING_COUNT, SKIRT_RING, BASE_CELL,
-  buildPatchIndices, buildSeaPatches, patchVertexXZ, coastBasis, projectCoastPoint,
+  SEA_SWITCH_BITS, DEFAULT_SEA_SWITCHES,
+  buildPatchIndices, buildSeaPatches, buildRockOccupancy, aabbHasRocks,
+  extractWakeCircles, packSwitchMask, patchVertexXZ, coastBasis, projectCoastPoint,
 } from "../src/sea-mesh-grid.js";
+import { rockLayout, shoreRockData } from "../src/rocks.js";
+import { seededRandom } from "../src/random.js";
+import { createWake } from "../src/wake.js";
 import { ISLAND, islandPoint, shoreDistance } from "../src/terrain.js";
 
 // Reference view_ray() from view.wgsl rotated into coast space (ocean.wgsl:95-97).
@@ -187,5 +192,90 @@ test("horizon skirt reaches past -0.0001 elevation even from hilltop height", ()
     const dist = Math.hypot(far[0] - cam.eye[0], far[1] - cam.eye[2]);
     const elev = cam.eye[1] / dist;
     assert.ok(elev < 0.0001, `horizon skirt elevation ${elev} >= 0.0001 at dist=${dist}`);
+  }
+});
+
+test("3-bucket pipeline classification, rock occupancy SAT, wake routing, and switch bitmasks", () => {
+  const shoreData = shoreRockData(rockLayout(seededRandom(1847)));
+  const rockSat = buildRockOccupancy(shoreData);
+
+  // Spot-check SAT against direct grid scan over several AABBs.
+  const boxes = [
+    [-10, -10, 20, 20],
+    [100, 40, 140, 80],
+    [-100, -100, -50, -50],
+    [20, 20, 90, 90],
+  ];
+  for (const [minX, minZ, maxX, maxZ] of boxes) {
+    let brute = false;
+    const i0 = Math.max(0, Math.floor((minX - (-42)) / 2));
+    const j0 = Math.max(0, Math.floor((minZ - (-30)) / 2));
+    const i1 = Math.min(99, Math.floor((maxX - (-42)) / 2));
+    const j1 = Math.min(99, Math.floor((maxZ - (-30)) / 2));
+    for (let j = j0; j <= j1 && !brute; j++) {
+      for (let i = i0; i <= i1; i++) {
+        if (shoreData.grid[(j * 100 + i) * 4 + 1] > 0) { brute = true; break; }
+      }
+    }
+    assert.equal(aabbHasRocks(rockSat, minX, minZ, maxX, maxZ), brute, `SAT mismatch for box ${minX},${minZ},${maxX},${maxZ}`);
+  }
+
+  const res = [1549, 968];
+  const az = (dx, dz) => Math.atan2(dx, dz) - Math.PI / 4;
+
+  // Open sea looking away from island: 100% OPEN bucket (zero COAST, zero CONTACT)!
+  const open = buildSeaPatches(
+    { eye: [-12, 5.5, -26], azimuth: az(-0.8, -0.6), pitch: -0.14, pointer: [0.5, 0.5] },
+    res,
+    { rockSat },
+  );
+  assert.equal(open.openCount, open.count, `open sea should be 100% OPEN, got O=${open.openCount} C=${open.coastCount} K=${open.contactCount}`);
+  assert.equal(open.coastCount, 0);
+  assert.equal(open.contactCount, 0);
+
+  // Shore camera: tight 5x5 inland cull drops inland patches while keeping beach water.
+  const HOME = Math.atan2(-ISLAND.z, 6 - ISLAND.x);
+  const shorePt = islandPoint(HOME - 0.7, 3);
+  const shore = buildSeaPatches(
+    { eye: [shorePt.x, 2.0, shorePt.z], azimuth: az(-Math.sin(HOME - 0.7), Math.cos(HOME - 0.7)), pitch: -0.16, pointer: [0.5, 0.5] },
+    res,
+    { rockSat },
+  );
+  assert.equal(shore.openCount + shore.coastCount + shore.contactCount, shore.count);
+  assert.equal(shore.openFirst, 0);
+  assert.equal(shore.coastFirst, shore.openCount);
+  assert.equal(shore.contactFirst, shore.openCount + shore.coastCount);
+  assert.ok(shore.count < 110, `shore should tightly cull inland patches, got ${shore.count}`);
+
+  // Boat camera with active wake: wake-touching patches route into CONTACT.
+  const wake = createWake();
+  const boatPt = islandPoint(-1.7, -14);
+  wake.tick(15);
+  wake.boat(boatPt.x, boatPt.z, 2.2, 0.05, 1.8, 0.05, 0.3, 0.1);
+  const wakeCircles = extractWakeCircles(wake.pack());
+  assert.ok(wakeCircles.length > 0, "expected active wake bounding circles");
+  const boat = buildSeaPatches(
+    { eye: [boatPt.x + 2, 1.45, boatPt.z + 2.5], azimuth: az(3.4, -6.0), pitch: -0.14, pointer: [0.5, 0.5] },
+    res,
+    { rockSat, wakeCircles },
+  );
+  assert.ok(boat.contactCount > 0, "wake-touching patches must route to CONTACT");
+
+  // splitPipelines: false puts every patch into CONTACT.
+  const unsplit = buildSeaPatches(
+    { eye: [-12, 5.5, -26], azimuth: az(-0.8, -0.6), pitch: -0.14, pointer: [0.5, 0.5] },
+    res,
+    { rockSat, splitPipelines: false },
+  );
+  assert.equal(unsplit.openCount, 0);
+  assert.equal(unsplit.coastCount, 0);
+  assert.equal(unsplit.contactCount, unsplit.count);
+
+  // Switch bitmask packing.
+  const fullMask = packSwitchMask(DEFAULT_SEA_SWITCHES);
+  for (const [name, bit] of Object.entries(SEA_SWITCH_BITS)) {
+    assert.ok((fullMask & bit) !== 0, `default mask missing ${name}`);
+    const offMask = packSwitchMask({ ...DEFAULT_SEA_SWITCHES, [name]: false });
+    assert.equal(offMask & bit, 0, `turning off ${name} must clear its bit`);
   }
 });
