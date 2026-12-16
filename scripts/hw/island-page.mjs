@@ -59,7 +59,7 @@ async function run(sites) {
     };
     const q=(a,p=.5)=>[...a].sort((x,y)=>x-y)[Math.floor((a.length-1)*p)].toFixed(2);
     say(s.gpu.gpu.adapterInfo?.vendor+' land '+s.sizes.land+' · '+mats.map(m=>m.name));
-    const modes=['base','solid','flat','trees','understory','ground','rocks','hide'];
+    const modes=['base','solid','flat','trees','understory','ground','rocks','hide','compact'];
     for(const {name,x,z,yaw} of sites) {
       kit.place(x,z,yaw,.24,3.4);
       await wait(1600);
@@ -68,19 +68,84 @@ async function run(sites) {
       if(!target) throw Error('No near scene target');
       R.shadowMap.autoUpdate=false;
       R.autoClear=true;
+      const gl=R.getContext(),pixel=new Uint8Array(4);
+      R.setRenderTarget(target);
+      const fbo=gl.getParameter(gl.FRAMEBUFFER_BINDING),samples=gl.getParameter(gl.SAMPLES);
+      R.setRenderTarget(null);
+      if(!samples||!fbo)throw Error('Expected multisample FBO');
+      // Hold the visible set fixed. Excludes classification and upload cost.
+      const eye=L.camera.position;
+      const vp=L.camera.projectionMatrix.clone().multiply(L.camera.matrixWorldInverse).elements;
+      const planes=[];
+      for(let a=0;a<3;a++)for(const sign of [-1,1]){
+        const p=[0,4,8,12].map(k=>vp[k+3]+sign*vp[k+a]);
+        const len=Math.hypot(...p.slice(0,3));
+        planes.push(p.map(v=>v/len));
+      }
+      const edits=[];
+      L.scene.traverseVisible(root=>{
+        for(const c of root.userData.lodChunks??[])c.meshes.forEach((m,l)=>{
+          if(!m?.visible||!m.count)return;
+          const indices=[],fade=c.outputs[l].fade;
+          for(let k=0;k<m.count;k++){
+            const j=Math.floor((c.plan.rows[l][k]-1)/c.levels.length);
+            const x=c.positions[3*j],y=c.positions[3*j+1],z=-c.positions[3*j+2];
+            const r=c.radii[j]*c.extent[l]+1.501;
+            const d=Math.hypot(x-eye.x,y-eye.y,z-eye.z);
+            if(d<fade[4*k]-.001||(fade[4*k+2]>0&&d>fade[4*k+2]+.001))continue;
+            if(planes.every(([a,b,c,h])=>a*x+b*y+c*z+h>=-r))indices.push(k);
+          }
+          if(indices.length===m.count)return;
+          const count=m.count;
+          const attrs=[m.instanceMatrix,m.instanceColor,...Object.values(m.geometry.attributes).filter(a=>a.isInstancedBufferAttribute)].filter(Boolean);
+          const updates=attrs.map(a=>{
+            const n=a.itemSize,full=a.array.slice(0,count*n),pack=full.slice(0,indices.length*n);
+            indices.forEach((k,i)=>pack.set(full.subarray(k*n,k*n+n),i*n));
+            return on=>{a.array.set(on?pack:full);a.clearUpdateRanges();a.needsUpdate=true};
+          });
+          edits.push(on=>{m.count=on?indices.length:count;updates.forEach(update=>update(on))});
+        });
+      });
+      let active=false;
+      function compact(on){
+        if(on===active)return;
+        for(const edit of edits)edit(on);
+        active=on;
+      }
+      const reset=restore;
+      restore=()=>{compact(false);reset()};
       const draw=()=>{
         R.setRenderTarget(target);
         R.info.reset();
         R.render(L.scene,L.camera);
+        R.state.setScissorTest(false);
+        R.state.bindFramebuffer(gl.READ_FRAMEBUFFER,fbo);
+        R.state.bindFramebuffer(gl.DRAW_FRAMEBUFFER,null);
+        gl.blitFramebuffer(0,0,target.width,target.height,0,0,target.width,target.height,gl.COLOR_BUFFER_BIT,gl.NEAREST);
+        R.state.bindFramebuffer(gl.READ_FRAMEBUFFER,null);
         R.setRenderTarget(null);
       };
-      const gl=R.getContext(),pixel=new Uint8Array(4);
       const drain=()=>gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel);
+      const capture=on=>{
+        compact(on);draw();draw();
+        const data=new Uint8Array(target.width*target.height*4);
+        gl.readPixels(0,0,target.width,target.height,gl.RGBA,gl.UNSIGNED_BYTE,data);
+        return new Uint32Array(data.buffer);
+      };
+      const ref=capture(false),test=capture(true);
+      let diff=0,covered=0;
+      for(let k=0;k<ref.length;k++){
+        if(ref[k]!==test[k])diff++;
+        if(ref[k]>>>24)covered++;
+      }
+      compact(false);
+      say(name+' '+edits.length+' changed batches '+diff+' changed pixels '+covered+' covered');
       const rows=[];
       for(let i=-2;i<8;i++){
         const row={};
         for(let j=0;j<modes.length;j++){
-          const mode=modes[(i+2+(i%2?-j:j)+8)%8];
+          const mode=modes[(i+2+(i%2?-j:j)+modes.length)%modes.length];
+          compact(mode==='compact');
           set(mode);
           draw();draw();drain();
           const t=performance.now();
@@ -95,13 +160,13 @@ async function run(sites) {
         if(i>=0)rows.push(row);
         await wait(15);
       }
-      say(name+' '+target.width+'x'+target.height+' '+target.samples+'x MSAA · '+cuts.size+' shader names');
+      say(name+' '+target.width+'x'+target.height+' '+samples+'x MSAA · '+cuts.size+' shader names');
       for(const mode of modes){
         const d=rows.map(r=>r.base.ms-r[mode].ms);
         const {calls,triangles}=rows[0][mode];
         say(mode+' '+q(rows.map(r=>r[mode].ms))+' CPU '+q(rows.map(r=>r[mode].cpu))+' saved '+q(d)+' ['+q(d,.25)+','+q(d,.75)+'] '+calls+' draws '+triangles+' tri');
       }
-      set('base');R.autoClear=auto;R.shadowMap.autoUpdate=shadow;
+      compact(false);restore=reset;set('base');R.autoClear=auto;R.shadowMap.autoUpdate=shadow;
       kit.resume();
     }
     say('Complete');
