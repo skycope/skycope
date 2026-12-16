@@ -100,6 +100,7 @@ export function createWisp(group, { light = false } = {}) {
       varying vec2 vUv;
       varying float vKind;
       varying float vBright;
+      varying float vFar;
       varying float vAlong;
       float pxPerMetre( float depth ) {
         return projectionMatrix[1][1] * 0.5 * viewHeight / max( depth, 0.05 );
@@ -131,6 +132,7 @@ export function createWisp(group, { light = false } = {}) {
           gl_Position = projectionMatrix * vec4( here, 1.0 );
           return;
         }
+        vFar = 0.0;
         vec3 centre = core.xyz;
         float size;
         float minPx;
@@ -150,6 +152,11 @@ export function createWisp(group, { light = false } = {}) {
           minPx = 20.0 * clamp( core.w * 1.5, 0.0, 1.0 );
           maxPx = 28.0;
           vBright = core.w;
+          // Far off (the star hanging over the sea before it falls) it is a
+          // star, not a lantern: room for its rays.
+          vFar = smoothstep( 25.0, 60.0, length( ( modelViewMatrix * vec4( centre, 1.0 ) ).xyz ) );
+          minPx = mix( minPx, 64.0 * clamp( core.w * 1.5, 0.0, 1.0 ), vFar );
+          maxPx = mix( maxPx, 64.0, vFar );
           lift = 0.8;
         } else if ( slot < ${SLOT.kindle + 0.5} ) {
           // waking: the kindled point, a few centimetres of light in the
@@ -195,6 +202,7 @@ export function createWisp(group, { light = false } = {}) {
       varying vec2 vUv;
       varying float vKind;
       varying float vBright;
+      varying float vFar;
       varying float vAlong;
       // Soft spectral shimmer (a dewdrop's colours), and the woken gifts'
       // colours one into the next.
@@ -245,6 +253,17 @@ export function createWisp(group, { light = false } = {}) {
           float r = sqrt( r2 );
           float glint = pow( abs( cos( a * 2.0 ) ), 80.0 ) * exp( -r * 4.0 ) * ( 1.0 - r ) * night;
           c = ( hot * mix( 0.9, 3.4, night ) + tint * body * 1.1 + mix( tint, vec3( 1.0 ), 0.6 ) * glint * 0.9 ) * vBright;
+          if ( vFar > 0.0 ) {
+            // A fine point and four thin rays, breathing a little. (The soft
+            // body above, held to a few pixels and this bright, clipped to a
+            // flat white disc in a grey sky.)
+            vec2 q = abs( vUv );
+            float rays = ( exp( -q.x * 60.0 - q.y * 5.0 ) + exp( -q.y * 60.0 - q.x * 5.0 ) ) * ( 1.0 - r );
+            float star = exp( -r2 * 220.0 ) * 2.4 + exp( -r2 * 30.0 ) * 0.22;
+            vec3 far = ( mix( tint, vec3( 1.0 ), 0.7 ) * star + mix( tint, vec3( 1.0 ), 0.35 ) * rays * 0.75 )
+              * min( vBright, 1.3 ) * ( 0.88 + 0.12 * sin( time * 2.1 ) ) * mix( 1.0, 3.4, night );
+            c = mix( c, far, vFar );
+          }
         } else if ( vKind < 2.5 ) {
           // Ribbon: soft across, fading along; faint by day, and after dark
           // its colour running a little through the gifts.

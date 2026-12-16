@@ -898,9 +898,9 @@ export function createLandscape(canvas, seed, { light = false, worldFactory = nu
     scene.environmentIntensity = exposure * nightFill;
     // Under a closed deck the sun's beam is gone (see the beam floor in
     // update): what the cloud passes of it is the deck's own diffuse light,
-    // so the dome lights the land that much more (shade +20%, open ground
-    // about two thirds of what the old 7% beam gave it, and no shadows).
-    const deckSky = 1 + cover * 0.45 + 0.3 * THREE.MathUtils.smoothstep(cover, 0.6, 0.95);
+    // so the dome lights the land that much more (open ground dimmer than the
+    // old 7% beam gave it, the forest as bright as it was, and no shadows).
+    const deckSky = 1 + cover * 0.45 + 0.5 * THREE.MathUtils.smoothstep(cover, 0.6, 0.95);
     const sky = lighting.sky.map((v, i) => v * (domeMean[i] * (1 - uniform) + uniform) * deckSky);
     // Ground bounce: the island's mean albedo (sand, soil and leaves) under
     // sun and sky, at its true brightness relative to the sky, so undersides

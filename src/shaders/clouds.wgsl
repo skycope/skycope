@@ -131,6 +131,17 @@ fn cloud_deck(ray: vec3f, sky: vec3f, radiance_in: vec3f, transmission_in: f32) 
   let deck = smoothstep(0.35, 0.9, heavy) * (1.0 - smoothstep(0.0, 0.12, ray.y)) * transmission_in;
   var radiance = radiance_in;
   var transmission = transmission_in;
+  if (deck > 0.001) {
+    let base = (atmosphere.ambient.rgb * 0.55 + sky * 0.2) * (1.0 - smoothstep(0.3, 8.0, atmosphere.rain) * 0.4);
+    // In rain the marched deck at the horizon is about two thirds of this
+    // mix; undimmed, the strip of sky under the horizon line (where no ray
+    // enters the cloud) showed as a pale hard band between sea and storm.
+    let underside = mix(base, sky, 0.6) * (1.0 - 0.33 * smoothstep(0.3, 8.0, atmosphere.rain));
+    radiance += underside * deck;
+    transmission *= 1.0 - deck;
+  }
+  // (After the horizon's deck, on what it leaves: before it, both added
+  // light for the same gap and drew a white line along the horizon.)
   // A closed deck (storm, heavy overcast) lets no direct sun through: the
   // few percent the march leaves (it stops at 1.8%, and thin edges between
   // its billows keep a little more) drew the sun's disc, 60x the sky, as a
@@ -144,15 +155,6 @@ fn cloud_deck(ray: vec3f, sky: vec3f, radiance_in: vec3f, transmission_in: f32) 
     let shut = transmission * closed;
     radiance += sky * shut;
     transmission -= shut;
-  }
-  if (deck > 0.001) {
-    let base = (atmosphere.ambient.rgb * 0.55 + sky * 0.2) * (1.0 - smoothstep(0.3, 8.0, atmosphere.rain) * 0.4);
-    // In rain the marched deck at the horizon is about two thirds of this
-    // mix; undimmed, the strip of sky under the horizon line (where no ray
-    // enters the cloud) showed as a pale hard band between sea and storm.
-    let underside = mix(base, sky, 0.6) * (1.0 - 0.33 * smoothstep(0.3, 8.0, atmosphere.rain));
-    radiance += underside * deck;
-    transmission *= 1.0 - deck;
   }
   return vec4f(radiance, transmission);
 }
