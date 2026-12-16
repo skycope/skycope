@@ -3,12 +3,49 @@
 // Compare each new visible point with the previous capture. No GPU or DOM.
 import {GROUND, ISLAND, islandPoint, groundHeight} from '../src/terrain.js';
 import assert from 'node:assert/strict';
+import {vegetationLayout} from '../src/vegetation.js';
 const W=1857,H=1045,F=.9*H,N=GROUND.segments, stride=N+1;
 const vertices=new Float32Array(stride*stride*3);
 for(let i=0;i<=N;i++) for(let j=0;j<=N;j++){
   const x=ISLAND.x+(i/N-.5)*GROUND.size,z=ISLAND.z+(j/N-.5)*GROUND.size;
   const k=3*(j*stride+i);
   vertices[k]=x; vertices[k+1]=groundHeight(x,z); vertices[k+2]=z;
+}
+// Optional perforated crown and trunk proxies. Real seed locations and
+// heights, synthetic silhouettes. These stress depth discontinuities only.
+const trees=process.argv.includes('--trees')?vegetationLayout(1847).filter(t=>t.kind==='tree'):[];
+for(const t of trees) t.base=groundHeight(t.x,t.z);
+function addTrees(buffer,width,side,lift,u,v) {
+  for(const t of trees) {
+    const dx=t.x-eye.x-v*side,dz=t.z-eye.z+u*side;
+    const f=dx*u+dz*v;
+    // Fixed plane parallel to the reference view. Intersect each new ray
+    // in world space to keep the same holes through camera rotation.
+    const x0=dx*v-dz*u, y0=t.base-2-lift;
+    if(f<5)continue;
+    const center=width/2+F*x0/(f*C-(y0+t.height*.5)*S);
+    const radius=F*t.height*1.2/f;
+    const top=H/2-F*((y0+t.height)*C+f*S)/(f*C-(y0+t.height)*S);
+    const bottom=H/2-F*(y0*C+f*S)/(f*C-y0*S);
+    for(let px=Math.max(0,Math.floor(center-radius));px<=Math.min(width-1,center+radius);px++){
+      const r=(px-width/2)/F;
+      for(let py=Math.max(0,Math.floor(top-3));py<=Math.min(H-1,bottom+3);py++){
+        const up=(H/2-py)/F;
+        const rx=u*(C+up*S)+v*r,rz=v*(C+up*S)-u*r;
+        const d=(dx*fx+dz*fz)/(rx*fx+rz*fz);
+        const k=py*width+px;
+        if(d<=0||(buffer[k]&&buffer[k]<d))continue;
+        const h=(d*(up*C-S)-y0)/t.height;
+        if(h<0||h>1)continue;
+        const x=((d*rx-dx)*fz-(d*rz-dz)*fx)/t.height;
+        if(Math.abs(x)>.016||h>.68){
+          if((x/.28)**2+((h-.72)/.28)**2>1)continue;
+          if(Math.sin(x*103+t.seed)+Math.cos(h*94)+Math.sin(x*47+h*53)<-.65)continue;
+        }
+        buffer[k]=d;
+      }
+    }
+  }
 }
 const projected=new Float64Array(vertices.length);
 const pad=Number(process.argv[2]??0);
@@ -50,6 +87,7 @@ function render(side,lift,turn,buffer){
     const a=(j*stride+i)*3,b=a+3,c=a+3*stride;
     tri(a,b,c);tri(c,b,c+3);
   }
+  addTrees(buffer,width,side,lift,u,v);
 }
 // Inverse warp without access to the new depth. A pure rotation gives
 // the first UV. Two translation refinements sample only the old linear
