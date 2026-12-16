@@ -60,7 +60,7 @@ try {
   }
   const configure = (v, cam, px) => `(() => {
     const c = window.core;
-    const want = Object.assign({}, ${JSON.stringify(defaultSwitchesProbe())}, ${JSON.stringify(v.switches)});
+    const want = Object.assign({}, c.defaultSwitches ?? ${JSON.stringify(defaultSwitchesProbe())}, ${JSON.stringify(v.switches)});
     for (const [k, on] of Object.entries(want)) if (k in c.switches && c.switches[k] !== on) c.setSwitch(k, on);
     if (c.cameraName !== ${JSON.stringify(cam)}) c.setCamera(${JSON.stringify(cam)});
     if (c.pixelScale !== ${px}) c.setPixelScale(${px});

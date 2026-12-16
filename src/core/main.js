@@ -304,6 +304,7 @@ async function boot() {
     get size() { return [state.renderer.width, state.renderer.height]; },
     get pixelScale() { return state.pixelScale; },
     get switches() { return state.switches; },
+    get defaultSwitches() { return { ...DEFAULT_SWITCHES }; },
     get paused() { return state.paused; },
     get debugMode() { return DEBUG_MODES[state.debugMode]; },
     setCamera,
