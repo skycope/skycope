@@ -1090,13 +1090,19 @@
   if (explicit) {
     // The deck is off; the last deck arrival is still the one to avoid.
     return {
-      deck: false, seed: seed, hour: null, weather: null, minutes: null, at: o.now, offset: 0,
+      deck: false, seed: seed, returned: false, hour: null, weather: null, minutes: null, at: o.now, offset: 0,
       record: { hour: last ? last.hour || null : null, weather: last ? last.weather || null : null, seed: seed, t: o.now },
     };
   }
 
-  // xorshift32, as random.js seededRandom, on the seed stirred once.
-  var state = (seed ^ 0x9e3779b9) >>> 0 || 1;
+  // Back to an unfinished island. The draw below stays on the fresh number,
+  // or the same island would deal itself the same hours every time.
+  var draw = seed;
+  var returned = o.island > 0 && o.island <= 0xffffffff;
+  if (returned) seed = o.island;
+
+  // xorshift32, as random.js seededRandom, on the draw stirred once.
+  var state = (draw ^ 0x9e3779b9) >>> 0 || 1;
   var rand = function () {
     state ^= state << 13;
     state ^= state >>> 17;
@@ -1184,7 +1190,7 @@
   }
   var at = day + minutes * 6e4;
   return {
-    deck: true, seed: seed, hour: hour, weather: chosen[1], minutes: minutes, at: at, offset: at - o.now,
+    deck: true, seed: seed, returned: returned, hour: hour, weather: chosen[1], minutes: minutes, at: at, offset: at - o.now,
     record: { hour: hour, weather: chosen[1], seed: seed, t: o.now },
   };
 }
@@ -1192,15 +1198,26 @@
   var last = null;
   var returning = false;
   var seen = null;
+  var island = null;
   try {
     last = JSON.parse(storage.getItem("skycope.arrival") || "null");
     returning = Boolean(last || storage.getItem("skycope.memory") || storage.getItem("skycope.invited") || storage.getItem("skycope.lessons"));
     var memory = JSON.parse(storage.getItem("skycope.memory") || "null");
     if (memory && typeof memory === "object") seen = { hours: memory.hours, weathers: memory.weathers };
+    // The last island with a light lit (visits.js lists them latest first;
+    // the home lantern alone, the first minute's lesson, is not enough),
+    // unless its ending has happened.
+    var islands = (memory && memory.islands) || [];
+    for (var i = 0; i < islands.length; i++) {
+      var gifts = JSON.parse(storage.getItem("skycope.gifts." + islands[i][0]) || "[]");
+      if (!gifts.some(function (g) { return g !== "home"; })) continue;
+      if (gifts.indexOf("finale") < 0) island = islands[i][0];
+      break;
+    }
   } catch (e) {
-    last = null;
+    // Damaged or refused: what was read before it still counts.
   }
-  var arrival = drawArrival({ search: search, now: now, fresh: fresh, last: last, returning: returning, seen: seen });
+  var arrival = drawArrival({ search: search, now: now, fresh: fresh, island: island, last: last, returning: returning, seen: seen });
   try {
     storage.setItem("skycope.arrival", JSON.stringify(arrival.record));
   } catch (e) {

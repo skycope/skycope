@@ -166,8 +166,8 @@ export function createQuest({ seed, places = [], magic, storage = defaultStorage
     get done() {
       return magic.isAwake("finale");
     },
-    // Every light out, the star out of the sky; the next load opens with
-    // the fall.
+    // Every light out, the star out of the sky; the next load opens on a
+    // new island (arrival.js), with the fall.
     beginAgain() {
       pending = null;
       woken.clear();

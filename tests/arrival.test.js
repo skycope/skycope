@@ -238,3 +238,44 @@ test("the deck favours the hours and weathers this browser has seen least", () =
   const a = drawArrival({ search: "", now: moments[4], fresh: 9, last: { hour: "night", weather: "overcast" }, returning: true, seen });
   assert.ok(a.hour !== "night" && a.weather !== "overcast");
 });
+
+test("a visit returns to the last unfinished island, in a new light each time", () => {
+  const now = moments[7];
+  const island = (seed) => [seed, now, 1, 0, 0];
+  const saved = (gifts, islands = [5, 9]) =>
+    memory({
+      "skycope.memory": JSON.stringify({ v: 1, visits: 2, islands: islands.map(island) }),
+      ...Object.fromEntries(Object.entries(gifts).map(([seed, g]) => [`skycope.gifts.${seed}`, JSON.stringify(g)])),
+    });
+  const visit = (storage, search = "", fresh = 777) => arrivalFrom(search, storage, now, fresh);
+
+  // Unfinished: the same island, over and over, never the same hour twice running.
+  const storage = saved({ 9: ["home", "boat"] });
+  const opened = new Set();
+  let last = null;
+  for (let k = 1; k <= 30; k++) {
+    const a = visit(storage, "", k * 2654435761);
+    assert.equal(a.seed, 9);
+    assert.equal(a.returned, true);
+    assert.notEqual(a.hour, last);
+    opened.add((last = a.hour));
+  }
+  assert.ok(opened.size >= 4, `the returns open on many hours: ${[...opened]}`);
+
+  // The latest island with a light wins; a new one with nothing lit does not hide it.
+  assert.equal(visit(saved({ 5: ["home", "lamp"], 9: ["home", "boat"] })).seed, 5);
+  // Finished, put out, or only the home lantern: a new island.
+  for (const gifts of [{ 9: ["home", "boat", "stars", "finale"] }, { 5: ["lamp", "finale"], 9: ["boat"] }, { 9: [] }, { 9: ["home"] }, {}]) {
+    const a = visit(saved(gifts));
+    assert.equal(a.seed, 777, JSON.stringify(gifts));
+    assert.equal(a.returned, false);
+  }
+  // An explicit URL never returns to one, and damaged progress is a new island.
+  assert.equal(visit(saved({ 9: ["boat"] }), "?seed=1847").seed, 1847);
+  assert.equal(visit(saved({ 9: ["boat"] }), "?minutes=750").seed, 777);
+  for (const bad of ["{", "null", "7", "{}"]) {
+    const broken = saved({});
+    broken.store["skycope.gifts.9"] = bad;
+    assert.equal(visit(broken).seed, 777, bad);
+  }
+});

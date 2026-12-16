@@ -15,6 +15,12 @@
 // the world (main.js) read that same object through currentArrival(), so
 // the veil's sky is the world's sky.
 //
+// The island: a visit returns to the last island where one of the five
+// lights was lit and the ending has not happened yet, under its new hour
+// and weather; otherwise (finished, put out by "begin again", or nothing
+// lit there) it is a new island. A URL that switches the deck off never
+// returns to one.
+//
 // The arrival runs as a clock: `offset` (ms) is added to the real time, so
 // the arrival hour moves on minute by minute as the live sky would. The time
 // panel's live button and the weather panel's live button return to the
@@ -30,9 +36,9 @@ export const HOURS = ["dawn", "morning", "noon", "golden", "dusk", "night"];
 export const WEATHERS = ["clear", "cloudy", "overcast", "rain"];
 
 // Pure: one arrival from { search, now (ms), fresh (a random uint32 for a
-// seedless URL), last (the stored record or null), returning (seen this
+// seedless URL), island (the seed to return to, or null), last (the stored record or null), returning (seen this
 // browser before), seen ({ hours, weathers }: how often each has been an
-// arrival here, visits.js; the least seen are favoured) }. Returns { deck, seed, hour, weather, minutes, at,
+// arrival here, visits.js; the least seen are favoured) }. Returns { deck, seed, returned, hour, weather, minutes, at,
 // offset, record }: `at` the arrival moment (ms), `offset` at − now, and
 // `record` what to remember for the next visit.
 export function drawArrival(o) {
@@ -56,13 +62,19 @@ export function drawArrival(o) {
   if (explicit) {
     // The deck is off; the last deck arrival is still the one to avoid.
     return {
-      deck: false, seed: seed, hour: null, weather: null, minutes: null, at: o.now, offset: 0,
+      deck: false, seed: seed, returned: false, hour: null, weather: null, minutes: null, at: o.now, offset: 0,
       record: { hour: last ? last.hour || null : null, weather: last ? last.weather || null : null, seed: seed, t: o.now },
     };
   }
 
-  // xorshift32, as random.js seededRandom, on the seed stirred once.
-  var state = (seed ^ 0x9e3779b9) >>> 0 || 1;
+  // Back to an unfinished island. The draw below stays on the fresh number,
+  // or the same island would deal itself the same hours every time.
+  var draw = seed;
+  var returned = o.island > 0 && o.island <= 0xffffffff;
+  if (returned) seed = o.island;
+
+  // xorshift32, as random.js seededRandom, on the draw stirred once.
+  var state = (draw ^ 0x9e3779b9) >>> 0 || 1;
   var rand = function () {
     state ^= state << 13;
     state ^= state >>> 17;
@@ -150,7 +162,7 @@ export function drawArrival(o) {
   }
   var at = day + minutes * 6e4;
   return {
-    deck: true, seed: seed, hour: hour, weather: chosen[1], minutes: minutes, at: at, offset: at - o.now,
+    deck: true, seed: seed, returned: returned, hour: hour, weather: chosen[1], minutes: minutes, at: at, offset: at - o.now,
     record: { hour: hour, weather: chosen[1], seed: seed, t: o.now },
   };
 }
@@ -161,15 +173,26 @@ export function arrivalFrom(search, storage, now, fresh) {
   var last = null;
   var returning = false;
   var seen = null;
+  var island = null;
   try {
     last = JSON.parse(storage.getItem("skycope.arrival") || "null");
     returning = Boolean(last || storage.getItem("skycope.memory") || storage.getItem("skycope.invited") || storage.getItem("skycope.lessons"));
     var memory = JSON.parse(storage.getItem("skycope.memory") || "null");
     if (memory && typeof memory === "object") seen = { hours: memory.hours, weathers: memory.weathers };
+    // The last island with a light lit (visits.js lists them latest first;
+    // the home lantern alone, the first minute's lesson, is not enough),
+    // unless its ending has happened.
+    var islands = (memory && memory.islands) || [];
+    for (var i = 0; i < islands.length; i++) {
+      var gifts = JSON.parse(storage.getItem("skycope.gifts." + islands[i][0]) || "[]");
+      if (!gifts.some(function (g) { return g !== "home"; })) continue;
+      if (gifts.indexOf("finale") < 0) island = islands[i][0];
+      break;
+    }
   } catch (e) {
-    last = null;
+    // Damaged or refused: what was read before it still counts.
   }
-  var arrival = drawArrival({ search: search, now: now, fresh: fresh, last: last, returning: returning, seen: seen });
+  var arrival = drawArrival({ search: search, now: now, fresh: fresh, island: island, last: last, returning: returning, seen: seen });
   try {
     storage.setItem("skycope.arrival", JSON.stringify(arrival.record));
   } catch (e) {
