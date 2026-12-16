@@ -211,6 +211,9 @@ export function createWalker(obstacles, sea = null, wake = null, world = ISLAND_
     afloat: 0,
     // What the rig last wrote to camera.yaw, elevation, distance, targetY.
     wrote: [NaN, NaN, NaN, NaN],
+    // For the camera's QA (tests/qa-camera.js): the pivot, the boom's point
+    // before the floor and its height after (written each frame, read never).
+    at: { tx: 0, ty: 0, tz: 0, bx: 0, by: 0, bz: 0, fy: 0 },
   };
   // The boom solve's answer and scratch (no allocation per frame).
   const boom = { len: 1, tilt: 0, stick: 1 };
@@ -253,6 +256,8 @@ export function createWalker(obstacles, sea = null, wake = null, world = ISLAND_
     bed: base,
     solids,
     world, // worlds: the land this walker stands on (world.js)
+    // The camera rig's insides, for tests/qa-camera.js (read only).
+    probe: { rig, aim, boom, state: () => ({ homing, free, goal, look }), solve: (tx, ty, tz, yaw, elevation, distance, sticks = 0) => solveBoom(tx, ty, tz, yaw, elevation, distance, sticks, { len: 1, tilt: 0, stick: 1 }), fan, lensGround: (x, z) => lensGround(x, z), trunksNear: (x, z, r) => { const n = grid.trunksNear(x, z, r); return grid.found.slice(0, n); } },
     // boat: boat.js attaches itself ({ deck(x, z), carries(cat), update(dt,
     // input, cat, yaw) → true while it has the cat, view }); null detaches.
     set ride(r) {
@@ -1047,7 +1052,10 @@ export function createWalker(obstacles, sea = null, wake = null, world = ISLAND_
     const floor = spring(rig.floor, floorAt, RIG.floor, dt);
     // (A soft max: the lens settles onto the floor and lifts off it without
     // a kink in its path.)
+    const at = rig.at;
+    at.tx = tx; at.ty = ty; at.tz = tz; at.bx = x; at.by = y; at.bz = z;
     y = Math.max(softMax(y, floor, 0.25), ground + 0.25, 0.9);
+    at.fy = y;
     // 5. The lens moves there as a body.
     moveLens(x, y, z, placing, tx, ty, tz, dt);
     rig.placed = true;
