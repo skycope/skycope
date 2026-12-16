@@ -264,7 +264,7 @@ export const ROCK_BOUNDS = {
   shortAir: { max: 0 },
   flicker: { max: 2 },
   // A planted paw's sole turning in one frame (°): it snaps.
-  pawTurn: { max: 45 },
+  pawTurn: { max: 25 },
   // The drawn belly against the stone under it (m): below 0 it is in the
   // rock. (Not yet 0: see the hand-back.)
   belly: { min: -0.05 },
