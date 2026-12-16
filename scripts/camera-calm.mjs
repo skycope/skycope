@@ -14,6 +14,12 @@ const hz = +arg('hz', 60);
 const only = arg('only', null)?.split(',') ?? null;
 const out = arg('out', null);
 const quick = process.argv.includes('--quick');
+// --tune '{"DWELL":{"build":0}}': a variant of the rig's constants.
+const tune = arg('tune', null);
+if (tune) {
+  const { CAMERA_TUNING } = await import('../src/walker.js');
+  for (const [k, v] of Object.entries(JSON.parse(tune))) Object.assign(CAMERA_TUNING[k], v);
+}
 const all = [];
 for (const seed of seeds) {
   const t0 = performance.now();

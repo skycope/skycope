@@ -12,8 +12,10 @@
 // split by cause, from the rig's own stages (walker.probe):
 //   zoom     camera.distance: the player's wheel, a ceremony, the hand-back
 //   breadth  the follow shot's breadth (FRAMING: run, rest, trees)
-//   arm      the boom's length from the clearance solve
-//   tilt     the boom's tilt from the clearance solve (e only)
+//   arm      the boom's length from the clearance solve (its share of the
+//            framed distance)
+//   tilt     the boom's rise over the player's elevation (e only): the
+//            clearance solve and the slope
 //   aim      camera.elevation: the player's drag, a ceremony, the hand-back
 //   floor    the lens floor over the ground (rig.floor, softMax)
 //   lens     the lens body sliding off solids and trunks (moveLens)
@@ -293,6 +295,7 @@ export function measureTrace(world, trace, { hz = 60, keepLog = false } = {}) {
   trace.start();
   cam.distance = CAMERA.distance;
   cam.elevation = CAMERA.elevation;
+  cam.targetY = cat.y;
   for (let f = 0; f < Math.round(hz * 0.5); f++) stepWorld(world, dt, IDLE);
   const frames = Math.round(trace.seconds * hz);
   const log = { t: [], key: [], player: [], free: [], lnD: [], e: [], b: [], yaw: [], h: [], sy: [], sx: [], parts: Object.fromEntries(CAUSES.map((c) => [c, []])) };
@@ -326,8 +329,11 @@ export function measureTrace(world, trace, { hz = 60, keepLog = false } = {}) {
       const p = log.parts;
       p.zoom.push(Math.log(cam.distance));
       p.breadth.push(Math.log(r.frame.x));
-      p.arm.push(Math.log(r.arm.x));
-      p.tilt.push(r.tilt.x);
+      // (The boom's own length and tilt from the geometry: whatever the rig's
+      // solve made of them, the share of the framed distance and the rise
+      // over the player's elevation.)
+      p.arm.push(Math.log(dB / (cam.distance * r.frame.x)));
+      p.tilt.push(eB - cam.elevation);
       p.aim.push(cam.elevation);
       p.floor.push([Math.log(dF / dB), eF - eB]);
       p.lens.push([Math.log(dL / dF), eL - eF]);
