@@ -224,7 +224,7 @@ void main() {
   vec3 ray = normalize(fw * ${LENS.toFixed(1)} + rt * scr.x + cross(fw, rt) * scr.y), sc = vec3(0.0);
   float ab = clamp(gl_FragCoord.y - (1.0 - uCam.z) * uRes.y + 0.5, 0.0, 1.0);
   float awake = smoothstep(0.0, 10.0, t), swellBuild = mix(0.80, 1.12, awake) * (1.0 + 0.07 * sin(t * 0.42)), lightBuild = mix(0.76, 1.24, awake);
-  float skyA = uReveal > 0.0005 ? (1.0 - smoothstep(0.02, 0.48, uReveal)) : 1.0, seaA = 1.0;
+  float skyA = uReveal > 0.0005 ? (1.0 - smoothstep(0.0, 0.26, uReveal)) : 1.0, seaA = 1.0;
   if (ab > 0.001) {
     vec3 sky = lut(ray, 0.0); float dS = length(ray - uSun);
     sky += uC[1] * exp(-dS * 90.0);
@@ -263,7 +263,7 @@ void main() {
     if (rRim > 0.001) sea += mix(lut(normalize(vec3(ray.x, 0.04, ray.z)), 0.0), GOLD, 0.60) * rRim * mix(0.06, 0.10, uW.w) * rM;
     if (uReveal > 0.0005) {
       vec2 anc = mix(uWS.xy, uTarget, smoothstep(0.0, 0.38, uReveal)), dv = uv - anc;
-      float pr = smoothstep(0.0, 0.92, uReveal);
+      float pr = smoothstep(0.12, 0.95, uReveal);
       vec2 sheet = vec2(dv.x * asp * 0.44, dv.y > 0.0 ? dv.y * 0.56 : dv.y * 1.35);
       float sc1 = sin(seaP.x * 1.05 + seaP.y * 0.65 + t * 1.3) + 0.55 * sin(seaP.x * 2.7 - seaP.y * 1.9 - t * 1.8) + 0.28 * sin(seaP.x * 6.2 + seaP.y * 4.8 + t * 2.5);
       float od = length(sheet) - (sc1 * 0.020 + wH * 0.055) * smoothstep(0.0, 0.14, uReveal);
