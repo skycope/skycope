@@ -26,9 +26,10 @@ struct DitherOut {
 
 @vertex
 fn vs_dither(
-  @builtin(vertex_index) vertIdx: u32,
-  @builtin(instance_index) instIdx: u32,
+  @builtin(vertex_index) flatIdx: u32,
 ) -> DitherOut {
+  let instIdx = flatIdx / bin.indexCount;
+  let vertIdx = flatIdx - instIdx * bin.indexCount;
   let visSlot = bin.sliceEnd - 1u - instIdx;
   let visRec = visible[visSlot];
   let instId = visRec.instAndLevel & 0xFFFFFFu;

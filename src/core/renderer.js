@@ -170,7 +170,7 @@ export function createCoreRenderer(device, packed, shaders, { presentationFormat
     binUniformData[bo + 3] = s.isDither ? 1 : 0;
     binUniformData[bo + 4] = s.firstTri >>> 0;
     binUniformData[bo + 5] = s.triCount >>> 0;
-    binUniformData[bo + 6] = 0;
+    binUniformData[bo + 6] = s.vertexCount >>> 0; // index count of one row (flattened draws)
     binUniformData[bo + 7] = 0;
   }
 

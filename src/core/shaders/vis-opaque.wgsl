@@ -25,9 +25,10 @@ struct VisOut {
 
 @vertex
 fn vs_opaque(
-  @builtin(vertex_index) vertIdx: u32,
-  @builtin(instance_index) instIdx: u32,
+  @builtin(vertex_index) flatIdx: u32,
 ) -> VisOut {
+  let instIdx = flatIdx / bin.indexCount;
+  let vertIdx = flatIdx - instIdx * bin.indexCount;
   let visSlot = bin.sliceBase + instIdx;
   let visRec = visible[visSlot];
   let instId = visRec.instAndLevel & 0xFFFFFFu;

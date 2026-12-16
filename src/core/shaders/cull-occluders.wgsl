@@ -121,7 +121,7 @@ fn cs_cull_occluders(@builtin(global_invocation_id) gid: vec3u) {
     let fading = (lodIn < 0.9999) || (lodOut > 0.0001);
     let useDither = fading || !doSplit;
     if (!useDither) {
-      let slot = atomicAdd(&drawIndirect[geo.opaqueDrawIdx].instanceCount, 1u);
+      let slot = atomicAdd(&drawIndirect[geo.opaqueDrawIdx].vertexCount, geo.indexCount) / geo.indexCount;
       visible[geo.sliceStart + slot] = VisibleInstance(
         (instId & 0xFFFFFFu) | ((l & 0xFFu) << 24u),
         pack2x16unorm(vec2f(1.0, 0.0)),
@@ -129,7 +129,7 @@ fn cs_cull_occluders(@builtin(global_invocation_id) gid: vec3u) {
       atomicAdd(&stats[STAT_INST_OPAQUE], 1u);
       atomicAdd(&stats[STAT_TRIS_OPAQUE], tris);
     } else {
-      let slot = atomicAdd(&drawIndirect[geo.ditherDrawIdx].instanceCount, 1u);
+      let slot = atomicAdd(&drawIndirect[geo.ditherDrawIdx].vertexCount, geo.indexCount) / geo.indexCount;
       visible[geo.sliceStart + geo.sliceCap - 1u - slot] = VisibleInstance(
         (instId & 0xFFFFFFu) | ((l & 0xFFu) << 24u),
         pack2x16unorm(vec2f(lodIn, lodOut)),

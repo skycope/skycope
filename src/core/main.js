@@ -145,9 +145,9 @@ async function boot() {
     state.motion.windOn = state.switches.wind ? 1 : 0;
   }
 
-  function renderOne(dt = 1 / 60) {
+  function renderOne(dt = 1 / 60, targetOverride = null) {
     advanceMotion(dt);
-    const targetView = state.switches.present ? ctx.getCurrentTexture().createView() : null;
+    const targetView = targetOverride ?? (state.switches.present ? ctx.getCurrentTexture().createView() : null);
     state.renderer.render({
       camera: state.cameras[state.cameraName],
       lighting: state.lighting,
@@ -349,6 +349,43 @@ async function boot() {
       if (wave) state.motion.wakeWave = wave;
       if (echo) state.motion.wakeEcho = echo;
       if (state.paused) renderOne(0);
+    },
+    // Puts the wind clock at a fixed time so two builds draw the same frame.
+    setTime(t) {
+      state.simTime = Number(t) || 0;
+      state.gustTravel = state.simTime * (2 + state.lighting.breezeStrength * 3);
+      if (state.paused) renderOne(0);
+    },
+    // Renders one frame at the current time into an offscreen target and
+    // returns its tonemapped RGBA8 pixels as base64 (for image comparisons).
+    async capture() {
+      const w = state.renderer.width, h = state.renderer.height;
+      const T = globalThis.GPUTextureUsage;
+      const tex = device.createTexture({ size: [w, h], format: presentationFormat, usage: T.RENDER_ATTACHMENT | T.COPY_SRC });
+      const rowBytes = Math.ceil((w * 4) / 256) * 256;
+      const buf = device.createBuffer({ size: rowBytes * h, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
+      renderOne(0, tex.createView());
+      const enc = device.createCommandEncoder();
+      enc.copyTextureToBuffer({ texture: tex }, { buffer: buf, bytesPerRow: rowBytes }, [w, h]);
+      device.queue.submit([enc.finish()]);
+      await buf.mapAsync(GPUMapMode.READ);
+      const src = new Uint8Array(buf.getMappedRange());
+      const out = new Uint8Array(w * h * 4);
+      const bgra = presentationFormat.startsWith("bgra");
+      for (let y = 0; y < h; y++) {
+        const row = src.subarray(y * rowBytes, y * rowBytes + w * 4);
+        if (!bgra) { out.set(row, y * w * 4); continue; }
+        for (let x = 0; x < w * 4; x += 4) {
+          const o = y * w * 4 + x;
+          out[o] = row[x + 2]; out[o + 1] = row[x + 1]; out[o + 2] = row[x]; out[o + 3] = 255;
+        }
+      }
+      buf.unmap();
+      buf.destroy();
+      tex.destroy();
+      let bin = "";
+      for (let i = 0; i < out.length; i += 0x8000) bin += String.fromCharCode.apply(null, out.subarray(i, i + 0x8000));
+      return { width: w, height: h, rgba: btoa(bin) };
     },
     pause() { state.paused = true; },
     resume() { state.paused = false; state.lastRafMs = performance.now(); },

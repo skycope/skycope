@@ -204,17 +204,17 @@ fn cs_cull_instances(
       );
 
       if (isCutout) {
-        let slot = atomicAdd(&drawIndirect[geo.opaqueDrawIdx].instanceCount, 1u);
+        let slot = atomicAdd(&drawIndirect[geo.opaqueDrawIdx].vertexCount, geo.indexCount) / geo.indexCount;
         visible[geo.sliceStart + slot] = packed;
         atomicAdd(&wgStats[STAT_INST_CUTOUT - 2u], 1u);
         atomicAdd(&wgStats[STAT_TRIS_CUTOUT - 2u], tris);
       } else if (!fading && doSplit) {
-        let slot = atomicAdd(&drawIndirect[geo.opaqueDrawIdx].instanceCount, 1u);
+        let slot = atomicAdd(&drawIndirect[geo.opaqueDrawIdx].vertexCount, geo.indexCount) / geo.indexCount;
         visible[geo.sliceStart + slot] = packed;
         atomicAdd(&wgStats[STAT_INST_OPAQUE - 2u], 1u);
         atomicAdd(&wgStats[STAT_TRIS_OPAQUE - 2u], tris);
       } else {
-        let slot = atomicAdd(&drawIndirect[geo.ditherDrawIdx].instanceCount, 1u);
+        let slot = atomicAdd(&drawIndirect[geo.ditherDrawIdx].vertexCount, geo.indexCount) / geo.indexCount;
         visible[geo.sliceStart + geo.sliceCap - 1u - slot] = packed;
         atomicAdd(&wgStats[STAT_INST_DITHER - 2u], 1u);
         atomicAdd(&wgStats[STAT_TRIS_DITHER - 2u], tris);

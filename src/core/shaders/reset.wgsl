@@ -13,8 +13,11 @@ import { FrameUniforms, DrawIndirectArgs, DrawSlotMeta } from "./common.wgsl";
 fn cs_reset(@builtin(global_invocation_id) gid: vec3u) {
   let idx = gid.x;
   if (idx < frame.counts.w) {
-    drawIndirect[idx].vertexCount = drawMeta[idx].vertexCount;
-    atomicStore(&drawIndirect[idx].instanceCount, 0u);
+    // Terrain chunks keep their vertex count and are switched on by instance
+    // count; instance rows start empty and grow by vertex count.
+    let isTerrain = drawMeta[idx].geoId == 0xFFFFFFFFu;
+    atomicStore(&drawIndirect[idx].vertexCount, select(0u, drawMeta[idx].vertexCount, isTerrain));
+    atomicStore(&drawIndirect[idx].instanceCount, select(1u, 0u, isTerrain));
     drawIndirect[idx].firstVertex = 0u;
     drawIndirect[idx].firstInstance = 0u;
   }

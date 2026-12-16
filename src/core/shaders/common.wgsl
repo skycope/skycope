@@ -195,8 +195,11 @@ export struct VisibleInstance {
 }
 
 // 16 bytes — matches WebGPU drawIndirect buffer layout
+// Instanced rows are flattened into one long non-instanced draw: vertexCount
+// grows by the geometry's index count per visible row and instanceCount
+// stays 1, so vertices of neighbouring rows share SIMD groups.
 export struct DrawIndirectArgs {
-  vertexCount: u32,
+  vertexCount: atomic<u32>,
   instanceCount: atomic<u32>,
   firstVertex: u32,
   firstInstance: u32,
@@ -218,7 +221,7 @@ export struct DrawBinUniform {
   isDither: u32,
   firstTri: u32,
   triCount: u32,
-  flags: u32,
+  indexCount: u32,
   pad: u32,
 }
 
