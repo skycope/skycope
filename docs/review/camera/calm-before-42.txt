@@ -1,4 +1,4 @@
-seed 42: 89 traces in 12 s
+seed 42: 96 traces in 10 s
 seed	trace	zoomTravel	zoomWander	zoomReversals	tiltTravel	tiltWander	tiltReversals	yawWander	yawReversals	screenSwing	catHeight	inside	top causes (d %, e °)
 42	walk-beach	0	0	0	0	0	0	0	0	4.6	14.5	0	pivot 4.9/1.2
 42	run-beach	13.9	9.8	1	3.3	2.8	1	0	0	20	12.8	0	pivot 35.6/9.6, breadth 13.7/0, floor 2/3.3
@@ -34,10 +34,17 @@ seed	trace	zoomTravel	zoomWander	zoomReversals	tiltTravel	tiltWander	tiltReversa
 42	crest-out	122	114.8	2	40.4	40.4	1	4.5	1	51.8	14.9	0	arm 110.8/0, tilt 0/40.2, pivot 14.5/11.9
 42	crest-across	5.2	5.1	0	0	0	0	0	0	3.8	14.6	0	pivot 8.4/9.2, breadth 5.2/0
 42	cross-island	174.3	166.7	2	90.1	90.1	1	44.5	2	87.4	15.5	0	arm 165.6/0, tilt 0/90.1, pivot 27.8/23.5
-42	scattered-trunks	135.5	128.2	1	62	62	1	43.9	1	56.3	15.2	0	arm 134/0, tilt 0/62, pivot 23.8/16.8
-42	scattered-trunks-run	227.6	179.9	3	76.5	43	2	46.4	1	152.6	38.2	0	arm 234.9/0, pivot 106.2/91, tilt 0/76.5
+42	run-up	121.8	14.9	1	37.3	37.3	4	97	3	176.3	13.8	0	pivot 131.7/112.8, arm 114.1/0, tilt 0/36.5
+42	run-down	96.8	65.5	6	68.9	56.7	6	14.6	1	94.8	12.8	0	pivot 54.1/40.3, arm 82.1/0, tilt 0/67.7
+42	run-contour	229.2	204.2	3	53.5	53.3	3	29.5	3	93.5	12.6	0	arm 126.8/0, lens 116.8/8.1, pivot 86.5/23.8
+42	run-from-standing	122.5	16	1	28.2	28.1	1	108.8	6	164.5	14.4	0	pivot 154.2/105.2, arm 115.1/0, tilt 0/27.8
+42	run-trunks	49.1	37.6	3	39.8	39.8	3	20.7	1	17.7	12.8	0	pivot 29.4/26.3, arm 44.2/0, tilt 0/39.8
+42	run-boulder	55.3	42.2	2	9.1	9.1	3	6.3	0	23.9	12.3	0	arm 41.9/0, pivot 27.8/13.9, breadth 12.5/0
+42	run-beach-rocks	17.3	4.9	0	8.6	8.6	1	48.6	3	19.1	12.1	0	pivot 51.1/15.8, breadth 12.5/0, tilt 0/8.6
+42	scattered-trunks	120.5	115	1	67.2	67.2	1	43.9	1	51.8	15.2	0	arm 119.5/0, tilt 0/67.2, pivot 24.7/18.3
+42	scattered-trunks-run	283.9	236.7	3	85.8	57.5	5	78.9	2	152.6	34.8	0	arm 291.4/0, pivot 164.7/120.7, tilt 0/85.8
 42	scattered-trunks-stop-go	1	0	0	0	0	0	0	0	0	15	0	pivot 42.3/30.1, breadth 1/0
-42	scrub	271	264	3	159.6	159.6	3	79	3	105.1	15.5	0	arm 251.5/0, tilt 0/155.8, pivot 43.4/21.1
+42	scrub	214.4	209	1	100.4	100.4	3	56.5	2	116.8	15.5	0	arm 191.6/0, tilt 0/95.4, pivot 33.6/17.6
 42	scrub-run	35.8	27.7	2	7.3	7.3	1	49	1	15.3	13.1	0	pivot 39.5/20.6, arm 31.1/0, breadth 8.8/0
 42	scrub-stop-go	9.3	0	0	0	0	0	0	0	0	15.2	0	pivot 53.9/15.3, breadth 9.3/0
 42	to-lighthouse-1	0.7	0.4	0	0	0	0	49.5	2	8.9	14.5	0	pivot 33.4/30.3, breadth 0.6/0
@@ -57,27 +64,27 @@ seed	trace	zoomTravel	zoomWander	zoomReversals	tiltTravel	tiltWander	tiltReversa
 42	past-milkwood-r	20.2	5.6	0	1	1	0	0.4	0	14.8	14.9	0	pivot 9.6/9.7, arm 15.7/0, lens 3.8/1
 42	to-wreck-2	195.4	195.1	3	90.7	73.8	4	15.3	1	85.1	14.1	0	arm 187.5/0, tilt 0/97.4, pivot 44.1/14.3
 42	to-wreck-3	91.3	61.9	3	57.4	44.6	2	0	0	28.5	15.2	0	arm 79/0, tilt 0/53.8, lens 40.8/8.8
-42	past-wreck-l	9.9	0	0	0	0	0	28	1	4.1	14.7	0	pivot 10.7/12.5, breadth 9.9/0
+42	past-wreck-l	19	9	2	0.2	0.2	0	0	0	4.9	14.9	0	pivot 10.8/13.4, breadth 10.4/0, arm 8.6/0
 42	to-boat-1	53.2	52.4	3	21.8	4.6	2	20.9	1	17.8	14.9	0	arm 51.5/0, pivot 26.7/5.7, tilt 0/21.7
 42	to-boat-2	75.9	61.6	4	68.5	43.3	4	2.5	0	20.2	12.8	0	arm 73.1/0, tilt 0/71.2, pivot 34.1/10.2
 42	to-boat-3	11.7	5	0	28.6	24.8	1	0	0	18.9	14.5	0	pivot 22.7/6.5, tilt 0/28.6, arm 11/0
 42	past-boat-l	95.2	91.6	1	33.6	16.4	2	3.3	0	47.4	14.9	0	arm 87.1/0, tilt 0/35.4, pivot 13.6/7.5
 42	past-boat-r	0	0	0	0	0	0	0	0	4.7	14.5	0	pivot 5/1.1
-42	to-pool-1	22.2	18.3	2	65.9	50.1	3	91.4	2	55.2	14.7	0	tilt 0/65.5, pivot 45.5/18.4, arm 21.8/0
+42	to-pool-1	22.2	17.7	2	66.3	50.7	3	91.8	2	55.1	14.7	0	tilt 0/65.8, pivot 41.4/11.5, arm 21.8/0
 42	to-pool-2	96.1	78.4	3	37.3	20.1	3	40.4	1	38.4	14.8	0	arm 88.3/0, pivot 39.9/42.3, tilt 0/37.7
 42	past-pool-l	0	0	0	0	0	0	0	0	4.2	14.5	0	pivot 5.8/3.8
-42	to-home-lantern-0	2.7	1.4	0	0.5	0	0	0	0	7.2	14.6	0	pivot 19.3/8.9, arm 2.3/0, floor 0.3/0.5
+42	to-home-lantern-0	1.9	1	0	0.5	0	0	0	0	7.2	14.6	0	pivot 19.3/8.9, arm 1.5/0, floor 0.3/0.5
 42	to-home-lantern-1	43.6	40	2	1.9	1.9	0	0.4	0	15.4	15.3	0	arm 37.9/0, pivot 23.9/7.3, breadth 6.7/0
 42	to-home-lantern-2	36.7	29.8	3	18.4	4.5	1	20.2	1	12.7	12.9	0	pivot 28.2/7.7, arm 28/0, tilt 0/18.4
 42	to-home-lantern-3	19.6	15.3	2	41.4	31	2	20.2	1	16.5	14.6	0	tilt 0/41.4, pivot 21.1/11.1, arm 18.4/0
-42	past-home-lantern-l	151.4	144.2	1	85.5	85.5	1	46.8	3	70.5	14.8	0	arm 141/0, tilt 0/85.4, pivot 21.2/16.3
+42	past-home-lantern-l	153.6	148.4	2	85.6	85.4	1	61.6	4	70.5	15	0	arm 141.6/0, tilt 0/85.4, pivot 24.7/17.2
 42	past-home-lantern-r	1.1	0	0	0	0	0	0	0	4.1	14.6	0	pivot 5.6/3.6, breadth 1.1/0
 42	cottage-corner-0	25.7	3.8	0	4.9	0	0	0	0	14.3	14.6	0	pivot 22.2/11.2, arm 25/0, tilt 0/4.6
-42	cottage-corner-1	7.9	0.1	0	17.5	0	0	0	0	17	14.5	0	pivot 20.9/6.1, tilt 0/17.5, arm 7.9/0
+42	cottage-corner-1	18.4	4	0	25.4	2.2	1	0	0	19.3	14.5	0	pivot 21.4/6.8, tilt 0/25.4, arm 18.4/0
 42	cottage-corner-2	205.4	180.1	3	73.8	35.6	2	4.8	0	234.8	12.2	0	arm 206.3/0, tilt 0/77.1, pivot 59.5/16.1
 42	cottage-corner-3	595.1	555	9	344.8	304.8	12	864.5	10	251.8	16	0	lens 274.1/211.8, pivot 140.6/145.5, floor 138.8/81.9
 42	cottage-wall-a	151.5	128.7	1	86.1	78.4	1	148.1	1	119.5	14.6	0	arm 153.6/0, tilt 0/86.1, pivot 33/11.3
-42	round-cottage	233.9	233.4	3	157	98.5	4	4	0	142.9	14.5	0	arm 232.2/0, tilt 0/152.7, pivot 31.3/17.3
+42	round-cottage	234.5	233.7	3	157.9	100.1	4	4	0	142.7	14.5	0	arm 232.2/0, tilt 0/152.7, pivot 29.9/17
 42	round-tower	15.5	7.3	2	5.1	5.1	1	1.7	0	5.3	14.9	0	pivot 18.4/21.5, breadth 8.2/0, arm 7.4/0
 42	ceremony-lighthouse	123	59.6	1	68.6	59.3	3	4.8	1	37.1	10.5	0	zoom 127.1/0, arm 112.9/0, tilt 0/68.7
 42	ceremony-lighthouse-early	167.9	0	0	16.4	0	0	0.1	0	91.7	14.5	0	zoom 160.5/0, aim 0/15.9, arm 7.4/0
@@ -95,19 +102,20 @@ census	22	32.0	34.1	14.8	16.0	52.0	1.2/1.2/1.6	13.5/70.2	0
 player	3	68.7	38.2	1.9	-2.3	22.6	0.3/0.0/1.0	10.1/14.5	0
 hill	8	76.5	123.8	34.5	57.9	35.8	2.1/2.3/2.5	66.6/171.7	0
 stopgo	3	2.9	0.0	0.0	0.0	0.0	0.0/0.0/0.0	0.0/0.0	0
-plants	4	128.8	150.0	58.7	68.0	54.6	2.3/1.8/1.5	82.3/152.6	0
-landmark	32	35.5	50.4	19.9	27.5	15.9	1.7/1.4/0.8	28.0/85.1	0
-corner	7	138.8	158.3	77.4	74.6	146.2	2.6/2.9/1.6	112.2/251.8	0
+run	7	106.5	55.0	37.8	33.3	46.5	2.3/3.0/2.4	84.3/176.3	0
+plants	4	125.9	147.1	50.1	58.1	57.1	1.8/2.5/1.5	84.1/152.6	0
+landmark	32	35.7	50.8	19.9	27.5	15.5	1.8/1.4/0.8	28.0/85.1	0
+corner	7	140.0	158.9	78.4	75.2	146.2	2.6/3.0/1.6	112.5/251.8	0
 ceremony	10	86.9	43.7	26.5	28.0	17.8	0.7/1.8/0.7	63.5/134.4	0
 
 cause	distance travel % (share)	elevation travel ° (share)
-zoom	829 (10%)	0 (0%)
-breadth	450 (6%)	0 (0%)
-arm	5810 (72%)	0 (0%)
-tilt	0 (0%)	2931 (78%)
-aim	0 (0%)	95 (3%)
-floor	272 (3%)	234 (6%)
-lens	682 (8%)	515 (14%)
-pivot	2889 (36%)	1922 (51%)
+zoom	829 (9%)	0 (0%)
+breadth	555 (6%)	0 (0%)
+arm	6343 (72%)	0 (0%)
+tilt	0 (0%)	3129 (78%)
+aim	0 (0%)	95 (2%)
+floor	304 (3%)	268 (7%)
+lens	818 (9%)	523 (13%)
+pivot	3472 (39%)	2284 (57%)
 
-score (86 traces, 1319 s): zoom 55.4 %/10s (wander 41.7), tilt 26.1 °/10s (wander 21.0), yaw wander 25.5 °/10s, reversals d/e/b 132/134/105, screen swing mean 40.4% (p90 105.1%), inside 0
+score (93 traces, 1384 s): zoom 57.8 %/10s (wander 42.6), tilt 26.4 °/10s (wander 21.4), yaw wander 26.6 °/10s, reversals d/e/b 149/159/122, screen swing mean 43.8% (p90 119.5%), inside 0

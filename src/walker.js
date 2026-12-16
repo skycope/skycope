@@ -80,7 +80,7 @@ const FRAMING = { sit: -0.12, rate: 0.7, accel: 0.12 };
 // not stop it (the lens body keeps off that, see LENS). Each tilt costs
 // its shortening (`length`) and its tilt (`tilt`); the boom is their
 // soft-min blend (`softness`).
-const BOOM = { samples: 8, tilts: [0, 0.3, 0.65, 1.05], top: 1.35, groundNear: 0.05, ground: 0.45, sight: 0.04, sightFar: 0.1, band: 0.12, trunk: 0.4, trunkFollow: 0.1, trunkBand: 0.15, runPad: 0.4, runBand: 0.35, length: 2.4, tilt: 1.0, softness: 0.18, lead: 0.25, runLead: 0.15, followTilt: 0.3, min: 0.9 };
+const BOOM = { samples: 8, tilts: [0, 0.3, 0.65, 1.05], top: 1.35, groundNear: 0.05, ground: 0.45, sight: 0.04, sightFar: 0.1, band: 0.12, trunk: 0.4, trunkFollow: 0.1, trunkBand: 0.15, runGround: 0.3, runTop: 0.75, length: 2.4, tilt: 1.0, softness: 0.18, lead: 0.25, followTilt: 0.3, min: 0.9 };
 // How the arm and the tilts follow what the solve asks. In: at once, on a
 // fast spring of bounded acceleration (m/s², rad/s²). Out again: only once
 // the solve has let go by more than a dead band (`armBand`, share; `tiltBand`,
@@ -1047,8 +1047,13 @@ export function createWalker(obstacles, sea = null, wake = null, world = ISLAND_
     // clears the ground behind the cat, held (ARM).
     const yaw = camera.yaw;
     const distance = camera.distance * rig.frame.x;
-    const need = slopeElevation(tx, ty, tz, yaw, camera.elevation + rig.slope.x, distance);
-    const lift = Math.max(0, need - camera.elevation);
+    // (Running: what the cat runs past is let go by, see solveBoom and
+    // slopeElevation, and the boom is never lifted past BOOM.runTop: on a
+    // steep run down, the lens rides the floor over the hill behind instead
+    // of looking down from overhead.)
+    const running = afloat || free ? 0 : smooth(1.2, 2, hyp(rig.travel.x, rig.travel.z));
+    const need = slopeElevation(tx, ty, tz, yaw, camera.elevation + rig.slope.x, distance, running);
+    const lift = Math.max(0, Math.min(need, lerp(BOOM.top, Math.max(camera.elevation, BOOM.runTop), running)) - camera.elevation);
     if (placing) {
       rig.slopeGoal.goal = lift;
       settle(rig.slope, lift);
@@ -1060,22 +1065,15 @@ export function createWalker(obstacles, sea = null, wake = null, world = ISLAND_
     const elevation = camera.elevation + Math.max(0, rig.slope.x);
     const sticks = smooth(0.25, 0.85, rig.dwell);
     const held = free || goal !== null || afloat || cat.idle > DWELL.still || cat.swim > 0.5;
-    // (At a run the berth is wider: see solveBoom.)
-    const wide = smooth(1.4, 2.6, hyp(rig.travel.x, rig.travel.z));
-    solveBoom(tx, ty, tz, yaw, elevation, distance, sticks, boom, held, wide);
+    solveBoom(tx, ty, tz, yaw, elevation, distance, sticks, boom, held, running);
     const stick = boom.stick;
     // A swinging boom is also solved where the swing will have taken it
     // BOOM.lead s on, so it draws in before it sweeps into a wall, not
     // after. (Only the swing: what the cat walks toward or past is met as
     // it comes.)
-    // At a run, the trunks it passes come down the boom faster than the arm
-    // can follow them in, and the lens met them: it is also solved where the
-    // cat will be BOOM.runLead s on. (Not at a walk: that drew the arm in for
-    // things the cat then walked past.)
-    const run = wide * BOOM.runLead;
-    if (!placing && (Math.abs(rig.yaw.v) * BOOM.lead > 0.02 || run > 0)) {
+    if (!placing && Math.abs(rig.yaw.v) * BOOM.lead > 0.02) {
       const len = boom.len, tilt = boom.tilt;
-      solveBoom(tx + rig.travel.x * run, ty, tz + rig.travel.z * run, yaw + rig.yaw.v * BOOM.lead, elevation, distance, sticks, boom, held, wide);
+      solveBoom(tx, ty, tz, yaw + rig.yaw.v * BOOM.lead, elevation, distance, sticks, boom, held, running);
       boom.len = Math.min(len, boom.len);
       boom.tilt = Math.max(tilt, boom.tilt);
     }
@@ -1111,7 +1109,7 @@ export function createWalker(obstacles, sea = null, wake = null, world = ISLAND_
     // ground under the lens on a spring (so bumps do not jog it), and a
     // harder one close to the ground; never toward the sea surface.
     const ground = lensGround(x, z);
-    const floorAt = ground > -Infinity ? ground + (afloat ? 0.6 : 0.45) : afloat ? 1.1 : 0.9;
+    const floorAt = ground > -Infinity ? ground + (afloat ? 0.6 : lerp(0.45, BOOM.runGround, running)) : afloat ? 1.1 : 0.9;
     if (placing) settle(rig.floor, floorAt);
     const floor = spring(rig.floor, floorAt, RIG.floor, dt);
     // (A soft max: the lens settles onto the floor and lifts off it without
@@ -1161,7 +1159,7 @@ export function createWalker(obstacles, sea = null, wake = null, world = ISLAND_
   // lens. Each sample's height is exact for a boom at `elevation` (the one
   // last aimed), which is near enough; the most of them moves as
   // continuously as the ground does. Pure.
-  function slopeElevation(tx, ty, tz, yaw, elevation, distance) {
+  function slopeElevation(tx, ty, tz, yaw, elevation, distance, running = 0) {
     const bx = -Math.sin(yaw), bz = -Math.cos(yaw);
     const N = BOOM.samples;
     const run = distance * Math.cos(Math.min(elevation, BOOM.top));
@@ -1174,9 +1172,16 @@ export function createWalker(obstacles, sea = null, wake = null, world = ISLAND_
       const px = tx + bx * run * s, pz = tz + bz * run * s;
       const inland = shoreDistance(px, pz);
       if (inland <= -1) continue;
-      let g = Math.max(groundHeight(px, pz), grid.rockHeight(px, pz));
+      // At a run (`running` 0…1), a rock counts only where it would hide
+      // the cat (between it and the lens's last metre, a hand's clearance);
+      // one the lens itself passes over is the floor's, for the moment it
+      // takes: the boom lifted for every boulder and beach rock run past.
+      let g = groundHeight(px, pz);
       if (inland < 0) g = Math.max(g, seabed(px, pz, inland));
-      const rise = (g + BOOM.groundNear + (BOOM.ground - BOOM.groundNear) * s - ty) / (distance * s);
+      const rock = grid.rockHeight(px, pz);
+      let clear = g + BOOM.groundNear + (lerp(BOOM.ground, BOOM.runGround, running) - BOOM.groundNear) * s;
+      if (rock > g) clear = Math.max(clear, running > 0.5 && s > 0.75 ? -Infinity : rock + lerp(BOOM.groundNear + (BOOM.ground - BOOM.groundNear) * s, BOOM.sight + (BOOM.sightFar - BOOM.sight) * s, running));
+      const rise = (clear - ty) / (distance * s);
       const e = Math.asin(rise < -1 ? -1 : rise > 1 ? 1 : rise);
       if (e > need) need = e;
     }
@@ -1189,12 +1194,12 @@ export function createWalker(obstacles, sea = null, wake = null, world = ISLAND_
   // (stick, for the dwell). `sticks` (0…1) is how much the sticks count. The
   // ground is the slope's (slopeElevation), not this. Pure: reads the
   // world, moves nothing.
-  function solveBoom(tx, ty, tz, yaw, elevation, distance, sticks, out, held = false, wide = 0) {
+  function solveBoom(tx, ty, tz, yaw, elevation, distance, sticks, out, held = false, running = 0) {
     const bx = -Math.sin(yaw), bz = -Math.cos(yaw);
     const N = BOOM.samples;
     const run = distance * Math.cos(Math.min(elevation, BOOM.top));
     // The trunks and solids near it, gathered once.
-    const margin = Math.max(BOOM.trunk, BOOM.runPad) + Math.max(BOOM.trunkBand, BOOM.runBand) + 0.3;
+    const margin = BOOM.trunk + BOOM.trunkBand + 0.3;
     const nt = grid.trunksNear(tx + (bx * run) / 2, tz + (bz * run) / 2, run / 2 + margin);
     let trunks = 0;
     const ll = run * run || 1;
@@ -1208,7 +1213,9 @@ export function createWalker(obstacles, sea = null, wake = null, world = ISLAND_
       if (qx * qx + qz * qz > reach * reach) continue;
       fan.trunks[trunks] = t;
       fan.tops[trunks] = trunkTop(t);
-      fan.sticks[trunks++] = 2 * t.r < STICK ? 1 : 0;
+      // (At a run every trunk is passed, as a stick is: it crosses the line
+      // to the cat for a moment and is gone; the lens body slides by it.)
+      fan.sticks[trunks++] = 2 * t.r < STICK || running > 0.5 ? 1 : 0;
     }
     solids.gatherBoom(tx, tz, tx + bx * run, tz + bz * run, margin);
     const tilts = BOOM.tilts;
@@ -1217,7 +1224,7 @@ export function createWalker(obstacles, sea = null, wake = null, world = ISLAND_
     // a wall or a trunk, and otherwise draws in: tilted further it swooped
     // up to look straight down on the cat at every corner of the cottage.
     // A held shot and the boat have the whole fan.)
-    const most = held ? Infinity : BOOM.followTilt;
+    const most = held ? Infinity : running > 0.5 ? 0 : BOOM.followTilt;
     for (let j = 0; j < tilts.length; j++) {
       const e = Math.min(elevation + tilts[j], Math.max(elevation, BOOM.top));
       if (tilts[j] > most) {
@@ -1235,11 +1242,8 @@ export function createWalker(obstacles, sea = null, wake = null, world = ISLAND_
         // (A pad of 0.4 m at the lens, as once, pulled the arm in all the
         // way for a wall alongside the cat, and in and out for every trunk
         // passed within half a metre of the lens.)
-        // (At a run, `wide` 0…1, the berth widens toward BOOM.runPad and
-        // BOOM.runBand: the arm must start in well before a trunk or a wall
-        // the cat passes reaches the lens, or it is met in a frame.)
-        const pad = lerp(BOOM.sight + (BOOM.sightFar - BOOM.sight) * s, BOOM.sight + (BOOM.runPad - BOOM.sight) * s, wide);
-        const band = lerp(BOOM.band, BOOM.runBand, wide);
+        const pad = BOOM.sight + (BOOM.sightFar - BOOM.sight) * s;
+        const band = BOOM.band;
         solids.field(x, y, z, Math.max(pad, BOOM.trunk) + Math.max(band, BOOM.trunkBand), fan.field);
         let qSlab = (fan.field.slab - pad) / band;
         let qStick = (fan.field.stick - pad) / band;
@@ -1258,13 +1262,13 @@ export function createWalker(obstacles, sea = null, wake = null, world = ISLAND_
           // BOOM.trunk off it, so a shot the cat sits or a ceremony holds is
           // not of bark. Following, the lens body slides by it instead: a
           // pad there drew the arm in and out for every tree it passed.)
-          const q = k >= N - 1 ? (d - Math.max(pad, held ? BOOM.trunk : BOOM.trunkFollow)) / Math.max(band, BOOM.trunkBand) : (d - pad) / band;
-          if (fan.sticks[i] && k < N - 1) { if (q < qStick) qStick = q; }
+          const q = k >= N - 1 && running <= 0.5 ? (d - Math.max(pad, held ? BOOM.trunk : BOOM.trunkFollow)) / Math.max(band, BOOM.trunkBand) : (d - pad) / band;
+          if (fan.sticks[i] && (k < N - 1 || running > 0.5)) { if (q < qStick) qStick = q; }
           else if (q < qSlab) qSlab = q;
         }
         // A stick is passed, but not with the lens: near the lens's end it
         // keeps the arm off as a slab does.
-        if (k >= N - 1 && qStick < qSlab) qSlab = qStick;
+        if (k >= N - 1 && running <= 0.5 && qStick < qSlab) qSlab = qStick;
         // At none left the boom stops just short of here; from a band clear
         // it is not limited at all; smoothly in between.
         const at = s * 0.9;

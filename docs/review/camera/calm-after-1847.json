@@ -60,7 +60,9 @@
      "e": 14.2
     }
    },
-   "inside": 0
+   "inside": 0,
+   "nearer": 0,
+   "lifted": 0
   },
   {
    "seed": 1847,
@@ -118,7 +120,9 @@
      "e": 17.3
     }
    },
-   "inside": 0
+   "inside": 0,
+   "nearer": 0,
+   "lifted": 2.4
   },
   {
    "seed": 1847,
@@ -176,7 +180,9 @@
      "e": 3.8
     }
    },
-   "inside": 0
+   "inside": 0,
+   "nearer": 0,
+   "lifted": 0
   },
   {
    "seed": 1847,
@@ -234,7 +240,9 @@
      "e": 3.4
     }
    },
-   "inside": 0
+   "inside": 0,
+   "nearer": 0,
+   "lifted": 0
   },
   {
    "seed": 1847,
@@ -292,7 +300,9 @@
      "e": 18.3
     }
    },
-   "inside": 0
+   "inside": 0,
+   "nearer": 0,
+   "lifted": 0.5
   },
   {
    "seed": 1847,
@@ -350,7 +360,9 @@
      "e": 279.5
     }
    },
-   "inside": 0
+   "inside": 0,
+   "nearer": 0,
+   "lifted": 0
   },
   {
    "seed": 1847,
@@ -359,21 +371,21 @@
    "hz": 60,
    "seconds": 16,
    "counted": 960,
-   "zoomTravel": 31.7,
-   "zoomWander": 28.5,
-   "zoomPer10": 19.8,
-   "tiltTravel": 30.3,
-   "tiltWander": 28.6,
-   "tiltPer10": 18.9,
+   "zoomTravel": 0,
+   "zoomWander": 0,
+   "zoomPer10": 0,
+   "tiltTravel": 0,
+   "tiltWander": 0,
+   "tiltPer10": 0,
    "yawWander": 0,
-   "zoomReversals": 3,
-   "tiltReversals": 1,
+   "zoomReversals": 0,
+   "tiltReversals": 0,
    "yawReversals": 0,
    "screenSwing": 13.8,
    "screenSwingAt": 0,
    "screenDrift": 13.2,
    "windows": 57,
-   "catHeight": 13.6,
+   "catHeight": 13.4,
    "causes": {
     "zoom": {
      "d": 0,
@@ -384,12 +396,12 @@
      "e": 0
     },
     "arm": {
-     "d": 31.7,
+     "d": 0,
      "e": 0
     },
     "tilt": {
      "d": 0,
-     "e": 30.3
+     "e": 0
     },
     "aim": {
      "d": 0,
@@ -404,11 +416,13 @@
      "e": 0
     },
     "pivot": {
-     "d": 38.1,
-     "e": 44.1
+     "d": 35.5,
+     "e": 42.6
     }
    },
-   "inside": 0
+   "inside": 0,
+   "nearer": 0,
+   "lifted": 0
   },
   {
    "seed": 1847,
@@ -417,21 +431,21 @@
    "hz": 60,
    "seconds": 16,
    "counted": 960,
-   "zoomTravel": 76.1,
-   "zoomWander": 75.2,
-   "zoomPer10": 47.5,
-   "tiltTravel": 73.9,
-   "tiltWander": 72.2,
-   "tiltPer10": 46.2,
-   "yawWander": 40.6,
-   "zoomReversals": 5,
-   "tiltReversals": 7,
+   "zoomTravel": 28.8,
+   "zoomWander": 28,
+   "zoomPer10": 18,
+   "tiltTravel": 38.5,
+   "tiltWander": 36.5,
+   "tiltPer10": 24.1,
+   "yawWander": 40.9,
+   "zoomReversals": 2,
+   "tiltReversals": 6,
    "yawReversals": 3,
-   "screenSwing": 23.2,
-   "screenSwingAt": 0,
-   "screenDrift": 13.9,
+   "screenSwing": 19.5,
+   "screenSwingAt": 6.75,
+   "screenDrift": 13.6,
    "windows": 57,
-   "catHeight": 13.2,
+   "catHeight": 12.9,
    "causes": {
     "zoom": {
      "d": 0,
@@ -442,31 +456,33 @@
      "e": 0
     },
     "arm": {
-     "d": 61.7,
+     "d": 14.3,
      "e": 0
     },
     "tilt": {
      "d": 0,
-     "e": 62.6
+     "e": 22.7
     },
     "aim": {
      "d": 0,
      "e": 0
     },
     "floor": {
-     "d": 15.2,
-     "e": 20.3
+     "d": 10.9,
+     "e": 16
     },
     "lens": {
-     "d": 6.6,
-     "e": 1.5
+     "d": 7.9,
+     "e": 1.7
     },
     "pivot": {
-     "d": 77.9,
-     "e": 57.1
+     "d": 72.8,
+     "e": 52.6
     }
    },
-   "inside": 0
+   "inside": 0,
+   "nearer": 7,
+   "lifted": 11
   },
   {
    "seed": 1847,
@@ -524,7 +540,9 @@
      "e": 12.3
     }
    },
-   "inside": 0
+   "inside": 0,
+   "nearer": 0,
+   "lifted": 5.7
   },
   {
    "seed": 1847,
@@ -582,7 +600,9 @@
      "e": 6.1
     }
    },
-   "inside": 0
+   "inside": 0,
+   "nearer": 0,
+   "lifted": 6.5
   },
   {
    "seed": 1847,
@@ -640,7 +660,9 @@
      "e": 0
     }
    },
-   "inside": 0
+   "inside": 0,
+   "nearer": 0,
+   "lifted": 0
   },
   {
    "seed": 1847,
@@ -698,7 +720,9 @@
      "e": 8.1
     }
    },
-   "inside": 0
+   "inside": 0,
+   "nearer": 0,
+   "lifted": 0.1
   },
   {
    "seed": 1847,
@@ -756,7 +780,9 @@
      "e": 5.7
     }
    },
-   "inside": 0
+   "inside": 0,
+   "nearer": 0,
+   "lifted": 0
   },
   {
    "seed": 1847,
@@ -814,7 +840,9 @@
      "e": 0
     }
    },
-   "inside": 0
+   "inside": 0,
+   "nearer": 0,
+   "lifted": 0
   },
   {
    "seed": 1847,
@@ -823,21 +851,21 @@
    "hz": 60,
    "seconds": 12,
    "counted": 720,
-   "zoomTravel": 373.6,
-   "zoomWander": 358,
-   "zoomPer10": 311.3,
-   "tiltTravel": 20.9,
-   "tiltWander": 20.1,
-   "tiltPer10": 17.4,
-   "yawWander": 67.8,
-   "zoomReversals": 4,
-   "tiltReversals": 3,
+   "zoomTravel": 23.6,
+   "zoomWander": 23.6,
+   "zoomPer10": 19.6,
+   "tiltTravel": 4.4,
+   "tiltWander": 4.4,
+   "tiltPer10": 3.6,
+   "yawWander": 56.1,
+   "zoomReversals": 2,
+   "tiltReversals": 1,
    "yawReversals": 5,
-   "screenSwing": 89.8,
-   "screenSwingAt": 2.75,
-   "screenDrift": 10.1,
+   "screenSwing": 16,
+   "screenSwingAt": 0,
+   "screenDrift": 5.8,
    "windows": 41,
-   "catHeight": 14.9,
+   "catHeight": 13.1,
    "causes": {
     "zoom": {
      "d": 0,
@@ -848,31 +876,33 @@
      "e": 0
     },
     "arm": {
-     "d": 374,
+     "d": 0,
      "e": 0
     },
     "tilt": {
      "d": 0,
-     "e": 20.4
+     "e": 0
     },
     "aim": {
      "d": 0,
      "e": 0
     },
     "floor": {
-     "d": 0.3,
-     "e": 0.3
+     "d": 0,
+     "e": 0
     },
     "lens": {
-     "d": 18.9,
-     "e": 4.1
+     "d": 23.6,
+     "e": 4.4
     },
     "pivot": {
-     "d": 128,
-     "e": 45.8
+     "d": 52.1,
+     "e": 29.8
     }
    },
-   "inside": 0
+   "inside": 0,
+   "nearer": 4,
+   "lifted": 0.8
   },
   {
    "seed": 1847,
@@ -918,7 +948,7 @@
      "e": 0
     },
     "floor": {
-     "d": 4.1,
+     "d": 4,
      "e": 6.2
     },
     "lens": {
@@ -930,7 +960,9 @@
      "e": 22.1
     }
    },
-   "inside": 0
+   "inside": 0,
+   "nearer": 8,
+   "lifted": 5.7
   },
   {
    "seed": 1847,
@@ -988,7 +1020,9 @@
      "e": 198.3
     }
    },
-   "inside": 0
+   "inside": 0,
+   "nearer": 0,
+   "lifted": 1.8
   },
   {
    "seed": 1847,
@@ -1046,7 +1080,9 @@
      "e": 7.8
     }
    },
-   "inside": 0
+   "inside": 0,
+   "nearer": 0,
+   "lifted": 2.1
   },
   {
    "seed": 1847,
@@ -1104,7 +1140,9 @@
      "e": 16
     }
    },
-   "inside": 0
+   "inside": 0,
+   "nearer": 0,
+   "lifted": 0.1
   },
   {
    "seed": 1847,
@@ -1162,7 +1200,9 @@
      "e": 4.7
     }
    },
-   "inside": 0
+   "inside": 0,
+   "nearer": 0,
+   "lifted": 0
   },
   {
    "seed": 1847,
@@ -1220,7 +1260,9 @@
      "e": 4.3
     }
    },
-   "inside": 0
+   "inside": 0,
+   "nearer": 0,
+   "lifted": 0
   },
   {
    "seed": 1847,
@@ -1278,7 +1320,9 @@
      "e": 4.7
     }
    },
-   "inside": 0
+   "inside": 0,
+   "nearer": 0,
+   "lifted": 7.8
   },
   {
    "seed": 1847,
@@ -1336,7 +1380,9 @@
      "e": 1.3
     }
    },
-   "inside": 0
+   "inside": 0,
+   "nearer": 0,
+   "lifted": 5.9
   },
   {
    "seed": 1847,
@@ -1394,7 +1440,9 @@
      "e": 4
     }
    },
-   "inside": 0
+   "inside": 0,
+   "nearer": 0,
+   "lifted": 0
   },
   {
    "seed": 1847,
@@ -1406,16 +1454,16 @@
    "zoomTravel": 1.8,
    "zoomWander": 0.8,
    "zoomPer10": 1.8,
-   "tiltTravel": 3,
-   "tiltWander": 1.4,
-   "tiltPer10": 3,
+   "tiltTravel": 2.9,
+   "tiltWander": 1.3,
+   "tiltPer10": 2.9,
    "yawWander": 66.9,
    "zoomReversals": 0,
    "tiltReversals": 0,
    "yawReversals": 3,
-   "screenSwing": 18.1,
+   "screenSwing": 17.4,
    "screenSwingAt": 0,
-   "screenDrift": 6.1,
+   "screenDrift": 6.3,
    "windows": 33,
    "catHeight": 13.5,
    "causes": {
@@ -1441,7 +1489,7 @@
     },
     "floor": {
      "d": 1.8,
-     "e": 3
+     "e": 2.9
     },
     "lens": {
      "d": 0,
@@ -1449,10 +1497,12 @@
     },
     "pivot": {
      "d": 107.1,
-     "e": 22.8
+     "e": 23
     }
    },
-   "inside": 0
+   "inside": 0,
+   "nearer": 0,
+   "lifted": 2.2
   },
   {
    "seed": 1847,
@@ -1510,7 +1560,9 @@
      "e": 7.5
     }
    },
-   "inside": 0
+   "inside": 0,
+   "nearer": 0,
+   "lifted": 0
   },
   {
    "seed": 1847,
@@ -1519,9 +1571,9 @@
    "hz": 60,
    "seconds": 9,
    "counted": 540,
-   "zoomTravel": 12.2,
+   "zoomTravel": 2.2,
    "zoomWander": 0,
-   "zoomPer10": 13.6,
+   "zoomPer10": 2.4,
    "tiltTravel": 3.4,
    "tiltWander": 0,
    "tiltPer10": 3.8,
@@ -1544,7 +1596,7 @@
      "e": 0
     },
     "arm": {
-     "d": 10.1,
+     "d": 0,
      "e": 0
     },
     "tilt": {
@@ -1564,11 +1616,13 @@
      "e": 0
     },
     "pivot": {
-     "d": 51,
-     "e": 41.6
+     "d": 49.6,
+     "e": 42.6
     }
    },
-   "inside": 0
+   "inside": 0,
+   "nearer": 0,
+   "lifted": 3.4
   },
   {
    "seed": 1847,
@@ -1626,7 +1680,9 @@
      "e": 4.4
     }
    },
-   "inside": 0
+   "inside": 0,
+   "nearer": 0,
+   "lifted": 33.7
   },
   {
    "seed": 1847,
@@ -1684,7 +1740,9 @@
      "e": 5
     }
    },
-   "inside": 0
+   "inside": 0,
+   "nearer": 0,
+   "lifted": 3.7
   },
   {
    "seed": 1847,
@@ -1742,7 +1800,9 @@
      "e": 4.8
     }
    },
-   "inside": 0
+   "inside": 0,
+   "nearer": 0,
+   "lifted": 0
   },
   {
    "seed": 1847,
@@ -1800,7 +1860,9 @@
      "e": 33.4
     }
    },
-   "inside": 0
+   "inside": 0,
+   "nearer": 0,
+   "lifted": 0
   },
   {
    "seed": 1847,
@@ -1809,13 +1871,13 @@
    "hz": 60,
    "seconds": 24,
    "counted": 1440,
-   "zoomTravel": 17.2,
-   "zoomWander": 15.5,
+   "zoomTravel": 17.3,
+   "zoomWander": 15.6,
    "zoomPer10": 7.2,
    "tiltTravel": 18.3,
    "tiltWander": 1.8,
    "tiltPer10": 7.6,
-   "yawWander": 13.5,
+   "yawWander": 13.4,
    "zoomReversals": 1,
    "tiltReversals": 0,
    "yawReversals": 1,
@@ -1858,7 +1920,9 @@
      "e": 8
     }
    },
-   "inside": 0
+   "inside": 0,
+   "nearer": 6,
+   "lifted": 16.4
   },
   {
    "seed": 1847,
@@ -1916,7 +1980,9 @@
      "e": 13.2
     }
    },
-   "inside": 0
+   "inside": 0,
+   "nearer": 1,
+   "lifted": 0.2
   },
   {
    "seed": 1847,
@@ -1974,7 +2040,429 @@
      "e": 13.8
     }
    },
-   "inside": 0
+   "inside": 0,
+   "nearer": 0,
+   "lifted": 0
+  },
+  {
+   "seed": 1847,
+   "trace": "run-up",
+   "group": "run",
+   "hz": 60,
+   "seconds": 9,
+   "counted": 540,
+   "zoomTravel": 3.4,
+   "zoomWander": 0,
+   "zoomPer10": 3.8,
+   "tiltTravel": 5.1,
+   "tiltWander": 0,
+   "tiltPer10": 5.6,
+   "yawWander": 3.3,
+   "zoomReversals": 0,
+   "tiltReversals": 0,
+   "yawReversals": 0,
+   "screenSwing": 13.9,
+   "screenSwingAt": 5.25,
+   "screenDrift": 25.4,
+   "windows": 29,
+   "catHeight": 13.8,
+   "causes": {
+    "zoom": {
+     "d": 0,
+     "e": 0
+    },
+    "breadth": {
+     "d": 0,
+     "e": 0
+    },
+    "arm": {
+     "d": 0,
+     "e": 0
+    },
+    "tilt": {
+     "d": 0,
+     "e": 0
+    },
+    "aim": {
+     "d": 0,
+     "e": 0
+    },
+    "floor": {
+     "d": 3.4,
+     "e": 5.1
+    },
+    "lens": {
+     "d": 0,
+     "e": 0
+    },
+    "pivot": {
+     "d": 41.4,
+     "e": 33.1
+    }
+   },
+   "inside": 0,
+   "nearer": 0,
+   "lifted": 5.1
+  },
+  {
+   "seed": 1847,
+   "trace": "run-down",
+   "group": "run",
+   "hz": 60,
+   "seconds": 9,
+   "counted": 540,
+   "zoomTravel": 68,
+   "zoomWander": 68,
+   "zoomPer10": 75.6,
+   "tiltTravel": 55.6,
+   "tiltWander": 44.9,
+   "tiltPer10": 61.8,
+   "yawWander": 53.2,
+   "zoomReversals": 5,
+   "tiltReversals": 2,
+   "yawReversals": 2,
+   "screenSwing": 69,
+   "screenSwingAt": 4,
+   "screenDrift": 14.4,
+   "windows": 29,
+   "catHeight": 11.6,
+   "causes": {
+    "zoom": {
+     "d": 0,
+     "e": 0
+    },
+    "breadth": {
+     "d": 0,
+     "e": 0
+    },
+    "arm": {
+     "d": 0,
+     "e": 0
+    },
+    "tilt": {
+     "d": 0,
+     "e": 38.6
+    },
+    "aim": {
+     "d": 0,
+     "e": 0
+    },
+    "floor": {
+     "d": 30.2,
+     "e": 19.9
+    },
+    "lens": {
+     "d": 39,
+     "e": 2.8
+    },
+    "pivot": {
+     "d": 63,
+     "e": 25.4
+    }
+   },
+   "inside": 0,
+   "nearer": 8,
+   "lifted": 32
+  },
+  {
+   "seed": 1847,
+   "trace": "run-contour",
+   "group": "run",
+   "hz": 60,
+   "seconds": 9,
+   "counted": 540,
+   "zoomTravel": 2.7,
+   "zoomWander": 2.4,
+   "zoomPer10": 3,
+   "tiltTravel": 4.4,
+   "tiltWander": 4,
+   "tiltPer10": 4.9,
+   "yawWander": 113.4,
+   "zoomReversals": 0,
+   "tiltReversals": 0,
+   "yawReversals": 2,
+   "screenSwing": 20.3,
+   "screenSwingAt": 0.75,
+   "screenDrift": 15.3,
+   "windows": 29,
+   "catHeight": 13.1,
+   "causes": {
+    "zoom": {
+     "d": 0,
+     "e": 0
+    },
+    "breadth": {
+     "d": 0,
+     "e": 0
+    },
+    "arm": {
+     "d": 0,
+     "e": 0
+    },
+    "tilt": {
+     "d": 0,
+     "e": 0
+    },
+    "aim": {
+     "d": 0,
+     "e": 0
+    },
+    "floor": {
+     "d": 2.7,
+     "e": 4.4
+    },
+    "lens": {
+     "d": 0,
+     "e": 0
+    },
+    "pivot": {
+     "d": 92.3,
+     "e": 35.1
+    }
+   },
+   "inside": 0,
+   "nearer": 0,
+   "lifted": 2.1
+  },
+  {
+   "seed": 1847,
+   "trace": "run-from-standing",
+   "group": "run",
+   "hz": 60,
+   "seconds": 10,
+   "counted": 600,
+   "zoomTravel": 2.5,
+   "zoomWander": 0.4,
+   "zoomPer10": 2.5,
+   "tiltTravel": 3.9,
+   "tiltWander": 0.5,
+   "tiltPer10": 3.9,
+   "yawWander": 4.9,
+   "zoomReversals": 0,
+   "tiltReversals": 0,
+   "yawReversals": 1,
+   "screenSwing": 13.9,
+   "screenSwingAt": 5,
+   "screenDrift": 28.1,
+   "windows": 27,
+   "catHeight": 14.4,
+   "causes": {
+    "zoom": {
+     "d": 0,
+     "e": 0
+    },
+    "breadth": {
+     "d": 0,
+     "e": 0
+    },
+    "arm": {
+     "d": 0,
+     "e": 0
+    },
+    "tilt": {
+     "d": 0,
+     "e": 0
+    },
+    "aim": {
+     "d": 0,
+     "e": 0
+    },
+    "floor": {
+     "d": 2.5,
+     "e": 3.9
+    },
+    "lens": {
+     "d": 0,
+     "e": 0
+    },
+    "pivot": {
+     "d": 42.3,
+     "e": 36.4
+    }
+   },
+   "inside": 0,
+   "nearer": 0,
+   "lifted": 3.7
+  },
+  {
+   "seed": 1847,
+   "trace": "run-trunks",
+   "group": "run",
+   "hz": 60,
+   "seconds": 9,
+   "counted": 540,
+   "zoomTravel": 0.8,
+   "zoomWander": 0.8,
+   "zoomPer10": 0.9,
+   "tiltTravel": 0.1,
+   "tiltWander": 0.1,
+   "tiltPer10": 0.2,
+   "yawWander": 28,
+   "zoomReversals": 0,
+   "tiltReversals": 0,
+   "yawReversals": 1,
+   "screenSwing": 11.8,
+   "screenSwingAt": 5,
+   "screenDrift": 16,
+   "windows": 29,
+   "catHeight": 13.6,
+   "causes": {
+    "zoom": {
+     "d": 0,
+     "e": 0
+    },
+    "breadth": {
+     "d": 0,
+     "e": 0
+    },
+    "arm": {
+     "d": 0,
+     "e": 0
+    },
+    "tilt": {
+     "d": 0,
+     "e": 0
+    },
+    "aim": {
+     "d": 0,
+     "e": 0
+    },
+    "floor": {
+     "d": 0,
+     "e": 0
+    },
+    "lens": {
+     "d": 0.8,
+     "e": 0.1
+    },
+    "pivot": {
+     "d": 35.6,
+     "e": 31.8
+    }
+   },
+   "inside": 0,
+   "nearer": 0,
+   "lifted": 0.1
+  },
+  {
+   "seed": 1847,
+   "trace": "run-boulder",
+   "group": "run",
+   "hz": 60,
+   "seconds": 9,
+   "counted": 540,
+   "zoomTravel": 1,
+   "zoomWander": 1,
+   "zoomPer10": 1.1,
+   "tiltTravel": 30.5,
+   "tiltWander": 30.5,
+   "tiltPer10": 33.9,
+   "yawWander": 4.2,
+   "zoomReversals": 0,
+   "tiltReversals": 1,
+   "yawReversals": 1,
+   "screenSwing": 23.5,
+   "screenSwingAt": 0.5,
+   "screenDrift": 27,
+   "windows": 29,
+   "catHeight": 13.5,
+   "causes": {
+    "zoom": {
+     "d": 0,
+     "e": 0
+    },
+    "breadth": {
+     "d": 0,
+     "e": 0
+    },
+    "arm": {
+     "d": 0,
+     "e": 0
+    },
+    "tilt": {
+     "d": 0,
+     "e": 30.5
+    },
+    "aim": {
+     "d": 0,
+     "e": 0
+    },
+    "floor": {
+     "d": 1,
+     "e": 1
+    },
+    "lens": {
+     "d": 0,
+     "e": 0
+    },
+    "pivot": {
+     "d": 69,
+     "e": 42.6
+    }
+   },
+   "inside": 0,
+   "nearer": 0,
+   "lifted": 15.3
+  },
+  {
+   "seed": 1847,
+   "trace": "run-beach-rocks",
+   "group": "run",
+   "hz": 60,
+   "seconds": 10,
+   "counted": 600,
+   "zoomTravel": 13.9,
+   "zoomWander": 13.9,
+   "zoomPer10": 13.9,
+   "tiltTravel": 32.2,
+   "tiltWander": 22.4,
+   "tiltPer10": 32.2,
+   "yawWander": 80.2,
+   "zoomReversals": 1,
+   "tiltReversals": 4,
+   "yawReversals": 3,
+   "screenSwing": 20.5,
+   "screenSwingAt": 1.75,
+   "screenDrift": 5.7,
+   "windows": 33,
+   "catHeight": 13.1,
+   "causes": {
+    "zoom": {
+     "d": 0,
+     "e": 0
+    },
+    "breadth": {
+     "d": 0,
+     "e": 0
+    },
+    "arm": {
+     "d": 0,
+     "e": 0
+    },
+    "tilt": {
+     "d": 0,
+     "e": 16.3
+    },
+    "aim": {
+     "d": 0,
+     "e": 0
+    },
+    "floor": {
+     "d": 13.9,
+     "e": 17.7
+    },
+    "lens": {
+     "d": 0,
+     "e": 0
+    },
+    "pivot": {
+     "d": 77,
+     "e": 22.2
+    }
+   },
+   "inside": 0,
+   "nearer": 0,
+   "lifted": 10.3
   },
   {
    "seed": 1847,
@@ -1986,16 +2474,16 @@
    "zoomTravel": 0,
    "zoomWander": 0,
    "zoomPer10": 0,
-   "tiltTravel": 57.9,
+   "tiltTravel": 49.4,
    "tiltWander": 0,
-   "tiltPer10": 32.2,
-   "yawWander": 21.1,
+   "tiltPer10": 27.4,
+   "yawWander": 18.4,
    "zoomReversals": 0,
    "tiltReversals": 0,
    "yawReversals": 1,
-   "screenSwing": 125.4,
+   "screenSwing": 66.1,
    "screenSwingAt": 0,
-   "screenDrift": 4.9,
+   "screenDrift": 2.7,
    "windows": 65,
    "catHeight": 14.7,
    "causes": {
@@ -2013,7 +2501,7 @@
     },
     "tilt": {
      "d": 0,
-     "e": 57.9
+     "e": 49.4
     },
     "aim": {
      "d": 0,
@@ -2028,11 +2516,13 @@
      "e": 0
     },
     "pivot": {
-     "d": 10.4,
-     "e": 12
+     "d": 11.5,
+     "e": 7.8
     }
    },
-   "inside": 0
+   "inside": 0,
+   "nearer": 0,
+   "lifted": 50.5
   },
   {
    "seed": 1847,
@@ -2041,21 +2531,21 @@
    "hz": 60,
    "seconds": 8,
    "counted": 480,
-   "zoomTravel": 14.3,
-   "zoomWander": 14.2,
-   "zoomPer10": 17.9,
-   "tiltTravel": 55.7,
-   "tiltWander": 5.5,
-   "tiltPer10": 69.7,
-   "yawWander": 25.9,
-   "zoomReversals": 1,
-   "tiltReversals": 2,
-   "yawReversals": 1,
+   "zoomTravel": 0.2,
+   "zoomWander": 0.2,
+   "zoomPer10": 0.3,
+   "tiltTravel": 49.4,
+   "tiltWander": 0,
+   "tiltPer10": 61.8,
+   "yawWander": 40.1,
+   "zoomReversals": 0,
+   "tiltReversals": 0,
+   "yawReversals": 2,
    "screenSwing": 74.2,
    "screenSwingAt": 0,
-   "screenDrift": 20.8,
+   "screenDrift": 16.9,
    "windows": 25,
-   "catHeight": 13.9,
+   "catHeight": 14.1,
    "causes": {
     "zoom": {
      "d": 0,
@@ -2066,12 +2556,12 @@
      "e": 0
     },
     "arm": {
-     "d": 14.3,
+     "d": 0,
      "e": 0
     },
     "tilt": {
      "d": 0,
-     "e": 55.7
+     "e": 49.4
     },
     "aim": {
      "d": 0,
@@ -2082,15 +2572,17 @@
      "e": 0
     },
     "lens": {
-     "d": 0,
+     "d": 0.2,
      "e": 0
     },
     "pivot": {
-     "d": 35.4,
-     "e": 45.7
+     "d": 42.2,
+     "e": 43.7
     }
    },
-   "inside": 0
+   "inside": 0,
+   "nearer": 0,
+   "lifted": 50.5
   },
   {
    "seed": 1847,
@@ -2148,7 +2640,9 @@
      "e": 29.5
     }
    },
-   "inside": 0
+   "inside": 0,
+   "nearer": 0,
+   "lifted": 50.5
   },
   {
    "seed": 1847,
@@ -2206,7 +2700,9 @@
      "e": 12.1
     }
    },
-   "inside": 0
+   "inside": 0,
+   "nearer": 66,
+   "lifted": 11.2
   },
   {
    "seed": 1847,
@@ -2215,21 +2711,21 @@
    "hz": 60,
    "seconds": 8,
    "counted": 480,
-   "zoomTravel": 60.3,
-   "zoomWander": 48.4,
-   "zoomPer10": 75.4,
-   "tiltTravel": 15.2,
-   "tiltWander": 12.9,
-   "tiltPer10": 19,
-   "yawWander": 42.9,
-   "zoomReversals": 3,
-   "tiltReversals": 3,
+   "zoomTravel": 1.8,
+   "zoomWander": 1.8,
+   "zoomPer10": 2.3,
+   "tiltTravel": 0.3,
+   "tiltWander": 0.3,
+   "tiltPer10": 0.4,
+   "yawWander": 43.3,
+   "zoomReversals": 0,
+   "tiltReversals": 0,
    "yawReversals": 2,
-   "screenSwing": 26.7,
-   "screenSwingAt": 0.25,
-   "screenDrift": 8.9,
+   "screenSwing": 14.6,
+   "screenSwingAt": 0,
+   "screenDrift": 7.6,
    "windows": 25,
-   "catHeight": 14.8,
+   "catHeight": 13.1,
    "causes": {
     "zoom": {
      "d": 0,
@@ -2240,12 +2736,12 @@
      "e": 0
     },
     "arm": {
-     "d": 60.3,
+     "d": 0,
      "e": 0
     },
     "tilt": {
      "d": 0,
-     "e": 15.2
+     "e": 0
     },
     "aim": {
      "d": 0,
@@ -2256,15 +2752,17 @@
      "e": 0
     },
     "lens": {
-     "d": 0.5,
-     "e": 0.1
+     "d": 1.8,
+     "e": 0.3
     },
     "pivot": {
-     "d": 58.2,
-     "e": 24.4
+     "d": 47.1,
+     "e": 21.2
     }
    },
-   "inside": 0
+   "inside": 0,
+   "nearer": 1,
+   "lifted": 0.1
   },
   {
    "seed": 1847,
@@ -2322,7 +2820,9 @@
      "e": 10.3
     }
    },
-   "inside": 0
+   "inside": 0,
+   "nearer": 14,
+   "lifted": 2.9
   },
   {
    "seed": 1847,
@@ -2380,7 +2880,9 @@
      "e": 31.2
     }
    },
-   "inside": 0
+   "inside": 0,
+   "nearer": 0,
+   "lifted": 3
   },
   {
    "seed": 1847,
@@ -2438,7 +2940,9 @@
      "e": 9.1
     }
    },
-   "inside": 0
+   "inside": 0,
+   "nearer": 11,
+   "lifted": 23.7
   },
   {
    "seed": 1847,
@@ -2496,7 +3000,9 @@
      "e": 12.6
     }
    },
-   "inside": 0
+   "inside": 0,
+   "nearer": 0,
+   "lifted": 8.3
   },
   {
    "seed": 1847,
@@ -2554,7 +3060,9 @@
      "e": 7.5
     }
    },
-   "inside": 0
+   "inside": 0,
+   "nearer": 0,
+   "lifted": 0
   },
   {
    "seed": 1847,
@@ -2612,7 +3120,9 @@
      "e": 7.9
     }
    },
-   "inside": 0
+   "inside": 0,
+   "nearer": 0,
+   "lifted": 0
   },
   {
    "seed": 1847,
@@ -2670,7 +3180,9 @@
      "e": 9
     }
    },
-   "inside": 0
+   "inside": 0,
+   "nearer": 24,
+   "lifted": 9.5
   },
   {
    "seed": 1847,
@@ -2728,7 +3240,9 @@
      "e": 7.9
     }
    },
-   "inside": 0
+   "inside": 0,
+   "nearer": 0,
+   "lifted": 0
   },
   {
    "seed": 1847,
@@ -2786,7 +3300,9 @@
      "e": 5.6
     }
    },
-   "inside": 0
+   "inside": 0,
+   "nearer": 0,
+   "lifted": 0
   },
   {
    "seed": 1847,
@@ -2844,7 +3360,9 @@
      "e": 4.4
     }
    },
-   "inside": 0
+   "inside": 0,
+   "nearer": 0,
+   "lifted": 0
   },
   {
    "seed": 1847,
@@ -2902,7 +3420,9 @@
      "e": 430.8
     }
    },
-   "inside": 32
+   "inside": 32,
+   "nearer": 100,
+   "lifted": 0.2
   },
   {
    "seed": 1847,
@@ -2960,7 +3480,9 @@
      "e": 11.5
     }
    },
-   "inside": 0
+   "inside": 0,
+   "nearer": 0,
+   "lifted": 0
   },
   {
    "seed": 1847,
@@ -3018,7 +3540,9 @@
      "e": 7.8
     }
    },
-   "inside": 0
+   "inside": 0,
+   "nearer": 0,
+   "lifted": 0.2
   },
   {
    "seed": 1847,
@@ -3076,7 +3600,9 @@
      "e": 13
     }
    },
-   "inside": 0
+   "inside": 0,
+   "nearer": 23,
+   "lifted": 16.6
   },
   {
    "seed": 1847,
@@ -3134,7 +3660,9 @@
      "e": 6.3
     }
    },
-   "inside": 0
+   "inside": 0,
+   "nearer": 12,
+   "lifted": 0.2
   },
   {
    "seed": 1847,
@@ -3192,7 +3720,9 @@
      "e": 155.7
     }
    },
-   "inside": 58
+   "inside": 58,
+   "nearer": 77,
+   "lifted": 0
   },
   {
    "seed": 1847,
@@ -3250,7 +3780,9 @@
      "e": 9.5
     }
    },
-   "inside": 0
+   "inside": 0,
+   "nearer": 0,
+   "lifted": 53
   },
   {
    "seed": 1847,
@@ -3308,7 +3840,9 @@
      "e": 8
     }
    },
-   "inside": 0
+   "inside": 0,
+   "nearer": 0,
+   "lifted": 16.2
   },
   {
    "seed": 1847,
@@ -3366,7 +3900,9 @@
      "e": 5.1
     }
    },
-   "inside": 0
+   "inside": 0,
+   "nearer": 0,
+   "lifted": 3.9
   },
   {
    "seed": 1847,
@@ -3424,7 +3960,9 @@
      "e": 4.8
     }
    },
-   "inside": 0
+   "inside": 0,
+   "nearer": 0,
+   "lifted": 0
   },
   {
    "seed": 1847,
@@ -3482,7 +4020,9 @@
      "e": 7.3
     }
    },
-   "inside": 0
+   "inside": 0,
+   "nearer": 0,
+   "lifted": 0
   },
   {
    "seed": 1847,
@@ -3540,7 +4080,9 @@
      "e": 9
     }
    },
-   "inside": 0
+   "inside": 0,
+   "nearer": 12,
+   "lifted": 34.6
   },
   {
    "seed": 1847,
@@ -3598,7 +4140,9 @@
      "e": 9.7
     }
    },
-   "inside": 0
+   "inside": 0,
+   "nearer": 0,
+   "lifted": 28
   },
   {
    "seed": 1847,
@@ -3656,7 +4200,9 @@
      "e": 8.5
     }
    },
-   "inside": 0
+   "inside": 0,
+   "nearer": 0,
+   "lifted": 0.4
   },
   {
    "seed": 1847,
@@ -3714,7 +4260,9 @@
      "e": 4.5
     }
    },
-   "inside": 0
+   "inside": 0,
+   "nearer": 0,
+   "lifted": 0
   },
   {
    "seed": 1847,
@@ -3726,16 +4274,16 @@
    "zoomTravel": 0,
    "zoomWander": 0,
    "zoomPer10": 0,
-   "tiltTravel": 81.8,
-   "tiltWander": 30.4,
-   "tiltPer10": 48.1,
-   "yawWander": 15.4,
+   "tiltTravel": 61.8,
+   "tiltWander": 54.1,
+   "tiltPer10": 36.3,
+   "yawWander": 60.4,
    "zoomReversals": 0,
    "tiltReversals": 3,
-   "yawReversals": 2,
-   "screenSwing": 97.8,
-   "screenSwingAt": 15,
-   "screenDrift": 10.7,
+   "yawReversals": 1,
+   "screenSwing": 23.1,
+   "screenSwingAt": 13.75,
+   "screenDrift": 11.5,
    "windows": 47,
    "catHeight": 14.5,
    "causes": {
@@ -3753,7 +4301,7 @@
     },
     "tilt": {
      "d": 0,
-     "e": 81.8
+     "e": 61.8
     },
     "aim": {
      "d": 0,
@@ -3768,11 +4316,13 @@
      "e": 0
     },
     "pivot": {
-     "d": 32.3,
-     "e": 27.5
+     "d": 36.1,
+     "e": 27.6
     }
    },
-   "inside": 0
+   "inside": 0,
+   "nearer": 0,
+   "lifted": 21.5
   },
   {
    "seed": 1847,
@@ -3781,19 +4331,19 @@
    "hz": 60,
    "seconds": 17,
    "counted": 1020,
-   "zoomTravel": 43.1,
-   "zoomWander": 40.4,
-   "zoomPer10": 25.4,
-   "tiltTravel": 41.5,
-   "tiltWander": 23.4,
-   "tiltPer10": 24.4,
-   "yawWander": 19,
+   "zoomTravel": 33,
+   "zoomWander": 32.8,
+   "zoomPer10": 19.4,
+   "tiltTravel": 25.6,
+   "tiltWander": 7,
+   "tiltPer10": 15,
+   "yawWander": 18.5,
    "zoomReversals": 1,
-   "tiltReversals": 5,
-   "yawReversals": 4,
-   "screenSwing": 16.7,
-   "screenSwingAt": 6.75,
-   "screenDrift": 3.7,
+   "tiltReversals": 2,
+   "yawReversals": 2,
+   "screenSwing": 16.4,
+   "screenSwingAt": 6.5,
+   "screenDrift": 14.3,
    "windows": 47,
    "catHeight": 14.8,
    "causes": {
@@ -3806,31 +4356,33 @@
      "e": 0
     },
     "arm": {
-     "d": 32.2,
+     "d": 25.4,
      "e": 0
     },
     "tilt": {
      "d": 0,
-     "e": 44.2
+     "e": 26.3
     },
     "aim": {
      "d": 0,
      "e": 0
     },
     "floor": {
-     "d": 9.7,
-     "e": 9.2
+     "d": 6.5,
+     "e": 6.2
     },
     "lens": {
-     "d": 9.5,
-     "e": 2.6
+     "d": 7.5,
+     "e": 2
     },
     "pivot": {
-     "d": 28.5,
-     "e": 8.7
+     "d": 38.6,
+     "e": 37.8
     }
    },
-   "inside": 0
+   "inside": 0,
+   "nearer": 12,
+   "lifted": 18.5
   },
   {
    "seed": 1847,
@@ -3888,7 +4440,9 @@
      "e": 2.3
     }
    },
-   "inside": 0
+   "inside": 0,
+   "nearer": 0,
+   "lifted": 0
   },
   {
    "seed": 1847,
@@ -3903,13 +4457,13 @@
    "tiltTravel": 0,
    "tiltWander": 0,
    "tiltPer10": 0,
-   "yawWander": 0,
+   "yawWander": 4.4,
    "zoomReversals": 0,
    "tiltReversals": 0,
-   "yawReversals": 0,
-   "screenSwing": 7.4,
+   "yawReversals": 1,
+   "screenSwing": 5.4,
    "screenSwingAt": 15,
-   "screenDrift": 4.2,
+   "screenDrift": 4.3,
    "windows": 47,
    "catHeight": 14.7,
    "causes": {
@@ -3942,11 +4496,13 @@
      "e": 0
     },
     "pivot": {
-     "d": 20.1,
-     "e": 9.9
+     "d": 17.9,
+     "e": 9.7
     }
    },
-   "inside": 0
+   "inside": 0,
+   "nearer": 0,
+   "lifted": 0
   },
   {
    "seed": 1847,
@@ -4004,7 +4560,9 @@
      "e": 8
     }
    },
-   "inside": 0
+   "inside": 0,
+   "nearer": 0,
+   "lifted": 6
   },
   {
    "seed": 1847,
@@ -4062,7 +4620,9 @@
      "e": 7.6
     }
    },
-   "inside": 0
+   "inside": 0,
+   "nearer": 0,
+   "lifted": 10.4
   },
   {
    "seed": 1847,
@@ -4120,7 +4680,9 @@
      "e": 10.2
     }
    },
-   "inside": 0
+   "inside": 0,
+   "nearer": 7,
+   "lifted": 2.1
   },
   {
    "seed": 1847,
@@ -4178,7 +4740,9 @@
      "e": 6.6
     }
    },
-   "inside": 0
+   "inside": 0,
+   "nearer": 0,
+   "lifted": 0.1
   },
   {
    "seed": 1847,
@@ -4236,7 +4800,9 @@
      "e": 3.6
     }
    },
-   "inside": 0
+   "inside": 0,
+   "nearer": 0,
+   "lifted": 0.1
   },
   {
    "seed": 1847,
@@ -4294,7 +4860,9 @@
      "e": 10
     }
    },
-   "inside": 0
+   "inside": 0,
+   "nearer": 23,
+   "lifted": 12.3
   },
   {
    "seed": 1847,
@@ -4303,17 +4871,17 @@
    "hz": 60,
    "seconds": 10,
    "counted": 600,
-   "zoomTravel": 0.6,
+   "zoomTravel": 0.2,
    "zoomWander": 0,
-   "zoomPer10": 0.6,
+   "zoomPer10": 0.2,
    "tiltTravel": 0,
    "tiltWander": 0,
    "tiltPer10": 0,
-   "yawWander": 0,
+   "yawWander": 0.1,
    "zoomReversals": 0,
    "tiltReversals": 0,
    "yawReversals": 0,
-   "screenSwing": 5.3,
+   "screenSwing": 5.2,
    "screenSwingAt": 8,
    "screenDrift": 4,
    "windows": 26,
@@ -4328,7 +4896,7 @@
      "e": 0
     },
     "arm": {
-     "d": 0.6,
+     "d": 0.2,
      "e": 0
     },
     "tilt": {
@@ -4348,11 +4916,13 @@
      "e": 0
     },
     "pivot": {
-     "d": 23.1,
+     "d": 23.2,
      "e": 9.4
     }
    },
-   "inside": 0
+   "inside": 0,
+   "nearer": 0,
+   "lifted": 0
   },
   {
    "seed": 1847,
@@ -4410,7 +4980,9 @@
      "e": 5
     }
    },
-   "inside": 0
+   "inside": 0,
+   "nearer": 6,
+   "lifted": 9.7
   },
   {
    "seed": 1847,
@@ -4468,7 +5040,9 @@
      "e": 14.4
     }
    },
-   "inside": 0
+   "inside": 0,
+   "nearer": 67,
+   "lifted": 6.9
   },
   {
    "seed": 1847,
@@ -4526,7 +5100,9 @@
      "e": 11.5
     }
    },
-   "inside": 0
+   "inside": 0,
+   "nearer": 66,
+   "lifted": 21.9
   },
   {
    "seed": 1847,
@@ -4535,21 +5111,21 @@
    "hz": 60,
    "seconds": 20,
    "counted": 1200,
-   "zoomTravel": 71.2,
-   "zoomWander": 17,
-   "zoomPer10": 35.6,
-   "tiltTravel": 46.3,
-   "tiltWander": 39.4,
-   "tiltPer10": 23.1,
-   "yawWander": 2.5,
+   "zoomTravel": 70.6,
+   "zoomWander": 15.4,
+   "zoomPer10": 35.3,
+   "tiltTravel": 45.3,
+   "tiltWander": 40,
+   "tiltPer10": 22.6,
+   "yawWander": 10.1,
    "zoomReversals": 2,
-   "tiltReversals": 4,
-   "yawReversals": 0,
+   "tiltReversals": 3,
+   "yawReversals": 1,
    "screenSwing": 38.8,
    "screenSwingAt": 0.5,
-   "screenDrift": 4,
+   "screenDrift": 2.9,
    "windows": 73,
-   "catHeight": 14.6,
+   "catHeight": 14.5,
    "causes": {
     "zoom": {
      "d": 0,
@@ -4565,26 +5141,28 @@
     },
     "tilt": {
      "d": 0,
-     "e": 43.2
+     "e": 43.3
     },
     "aim": {
      "d": 0,
      "e": 0
     },
     "floor": {
-     "d": 2.9,
-     "e": 4.6
+     "d": 2.3,
+     "e": 3.6
     },
     "lens": {
-     "d": 4.4,
+     "d": 4.3,
      "e": 1.2
     },
     "pivot": {
-     "d": 25.1,
-     "e": 9.2
+     "d": 19.8,
+     "e": 5.2
     }
    },
-   "inside": 0
+   "inside": 0,
+   "nearer": 42,
+   "lifted": 17.2
   },
   {
    "seed": 1847,
@@ -4642,7 +5220,9 @@
      "e": 23.6
     }
    },
-   "inside": 0
+   "inside": 0,
+   "nearer": 0,
+   "lifted": 0
   },
   {
    "seed": 1847,
@@ -4700,7 +5280,9 @@
      "e": 2
     }
    },
-   "inside": 0
+   "inside": 0,
+   "nearer": 7,
+   "lifted": 31.8
   },
   {
    "seed": 1847,
@@ -4758,7 +5340,9 @@
      "e": 45.5
     }
    },
-   "inside": 0
+   "inside": 0,
+   "nearer": 7,
+   "lifted": 25.4
   },
   {
    "seed": 1847,
@@ -4816,7 +5400,9 @@
      "e": 2.5
     }
    },
-   "inside": 0
+   "inside": 0,
+   "nearer": 0,
+   "lifted": 0
   },
   {
    "seed": 1847,
@@ -4874,7 +5460,9 @@
      "e": 7.4
     }
    },
-   "inside": 0
+   "inside": 0,
+   "nearer": 0,
+   "lifted": 0
   },
   {
    "seed": 1847,
@@ -4932,7 +5520,9 @@
      "e": 1.9
     }
    },
-   "inside": 0
+   "inside": 0,
+   "nearer": 0,
+   "lifted": 18.3
   },
   {
    "seed": 1847,
@@ -4990,7 +5580,9 @@
      "e": 2.3
     }
    },
-   "inside": 0
+   "inside": 0,
+   "nearer": 0,
+   "lifted": 16.8
   },
   {
    "seed": 1847,
@@ -5048,7 +5640,9 @@
      "e": 1.9
     }
    },
-   "inside": 0
+   "inside": 0,
+   "nearer": 21,
+   "lifted": 37.3
   },
   {
    "seed": 1847,
@@ -5106,7 +5700,9 @@
      "e": 3.2
     }
    },
-   "inside": 0
+   "inside": 0,
+   "nearer": 21,
+   "lifted": 31.8
   },
   {
    "seed": 1847,
@@ -5164,7 +5760,9 @@
      "e": 25.2
     }
    },
-   "inside": 0
+   "inside": 0,
+   "nearer": 37,
+   "lifted": 18.9
   },
   {
    "seed": 1847,
@@ -5222,23 +5820,25 @@
      "e": 43.3
     }
    },
-   "inside": 0
+   "inside": 0,
+   "nearer": 37,
+   "lifted": 20.6
   }
  ],
  "groups": {
   "census": {
    "traces": 22,
    "seconds": 268,
-   "zoomTravel": 552.8,
-   "zoomWander": 504.20000000000005,
-   "tiltTravel": 209.1,
-   "tiltWander": 178.9,
-   "yawWander": 821.5,
-   "zoomReversals": 17,
-   "tiltReversals": 23,
+   "zoomTravel": 123.8,
+   "zoomWander": 94.1,
+   "tiltTravel": 126.80000000000003,
+   "tiltWander": 98.80000000000001,
+   "yawWander": 810.1,
+   "zoomReversals": 9,
+   "tiltReversals": 19,
    "yawReversals": 32,
-   "screenSwingMax": 89.8,
-   "screenSwingSum": 243.9,
+   "screenSwingMax": 19.5,
+   "screenSwingSum": 165.7,
    "inside": 0,
    "causes": {
     "zoom": {
@@ -5250,28 +5850,28 @@
      "e": 0
     },
     "arm": {
-     "d": 477.7,
+     "d": 24.6,
      "e": 0
     },
     "tilt": {
      "d": 0,
-     "e": 140.3
+     "e": 49.7
     },
     "aim": {
      "d": 0,
      "e": 0
     },
     "floor": {
-     "d": 57.99999999999999,
-     "e": 84.8
+     "d": 53.3,
+     "e": 80.10000000000002
     },
     "lens": {
-     "d": 34,
-     "e": 7.3999999999999995
+     "d": 40,
+     "e": 7.9
     },
     "pivot": {
-     "d": 1011,
-     "e": 787.9000000000001
+     "d": 927.4,
+     "e": 766.1000000000001
     }
    }
   },
@@ -5327,11 +5927,11 @@
   "hill": {
    "traces": 8,
    "seconds": 153,
-   "zoomTravel": 50.89999999999999,
-   "zoomWander": 34.9,
+   "zoomTravel": 41,
+   "zoomWander": 35,
    "tiltTravel": 63.7,
    "tiltWander": 9.5,
-   "yawWander": 33,
+   "yawWander": 32.9,
    "zoomReversals": 2,
    "tiltReversals": 2,
    "yawReversals": 4,
@@ -5348,7 +5948,7 @@
      "e": 0
     },
     "arm": {
-     "d": 15.4,
+     "d": 5.3,
      "e": 0
     },
     "tilt": {
@@ -5368,8 +5968,8 @@
      "e": 5.5
     },
     "pivot": {
-     "d": 123.1,
-     "e": 98.3
+     "d": 121.69999999999999,
+     "e": 99.3
     }
    }
   },
@@ -5422,19 +6022,19 @@
     }
    }
   },
-  "plants": {
-   "traces": 4,
-   "seconds": 52,
-   "zoomTravel": 291.8,
-   "zoomWander": 279.79999999999995,
-   "tiltTravel": 151.79999999999998,
-   "tiltWander": 41.4,
-   "yawWander": 139.5,
-   "zoomReversals": 5,
-   "tiltReversals": 6,
-   "yawReversals": 7,
-   "screenSwingMax": 125.4,
-   "screenSwingSum": 325.8,
+  "run": {
+   "traces": 7,
+   "seconds": 65,
+   "zoomTravel": 92.30000000000001,
+   "zoomWander": 86.50000000000001,
+   "tiltTravel": 131.8,
+   "tiltWander": 102.4,
+   "yawWander": 287.2,
+   "zoomReversals": 6,
+   "tiltReversals": 7,
+   "yawReversals": 10,
+   "screenSwingMax": 69,
+   "screenSwingSum": 172.9,
    "inside": 0,
    "causes": {
     "zoom": {
@@ -5446,12 +6046,61 @@
      "e": 0
     },
     "arm": {
-     "d": 286.2,
+     "d": 0,
      "e": 0
     },
     "tilt": {
      "d": 0,
-     "e": 148.99999999999997
+     "e": 85.39999999999999
+    },
+    "aim": {
+     "d": 0,
+     "e": 0
+    },
+    "floor": {
+     "d": 53.7,
+     "e": 52
+    },
+    "lens": {
+     "d": 39.8,
+     "e": 2.9
+    },
+    "pivot": {
+     "d": 420.6,
+     "e": 226.6
+    }
+   }
+  },
+  "plants": {
+   "traces": 4,
+   "seconds": 52,
+   "zoomTravel": 219.2,
+   "zoomWander": 219.2,
+   "tiltTravel": 122.1,
+   "tiltWander": 23.3,
+   "yawWander": 151.39999999999998,
+   "zoomReversals": 1,
+   "tiltReversals": 1,
+   "yawReversals": 8,
+   "screenSwingMax": 99.5,
+   "screenSwingSum": 254.4,
+   "inside": 0,
+   "causes": {
+    "zoom": {
+     "d": 0,
+     "e": 0
+    },
+    "breadth": {
+     "d": 0,
+     "e": 0
+    },
+    "arm": {
+     "d": 211.6,
+     "e": 0
+    },
+    "tilt": {
+     "d": 0,
+     "e": 119
     },
     "aim": {
      "d": 0,
@@ -5462,28 +6111,28 @@
      "e": 0
     },
     "lens": {
-     "d": 25.3,
-     "e": 7
+     "d": 26.8,
+     "e": 7.2
     },
     "pivot": {
-     "d": 132.39999999999998,
-     "e": 94.19999999999999
+     "d": 129.2,
+     "e": 84.8
     }
    }
   },
   "landmark": {
    "traces": 33,
    "seconds": 572,
-   "zoomTravel": 4687.400000000001,
-   "zoomWander": 4351.099999999999,
-   "tiltTravel": 1226.8999999999996,
-   "tiltWander": 956.6,
-   "yawWander": 688.0999999999999,
+   "zoomTravel": 4677.3,
+   "zoomWander": 4343.5,
+   "tiltTravel": 1190.9999999999995,
+   "tiltWander": 963.9000000000001,
+   "yawWander": 736.9999999999999,
    "zoomReversals": 53,
-   "tiltReversals": 70,
-   "yawReversals": 33,
+   "tiltReversals": 67,
+   "yawReversals": 31,
    "screenSwingMax": 337.6,
-   "screenSwingSum": 952.1000000000001,
+   "screenSwingSum": 875.1000000000001,
    "inside": 90,
    "causes": {
     "zoom": {
@@ -5495,44 +6144,44 @@
      "e": 0
     },
     "arm": {
-     "d": 490.50000000000006,
+     "d": 483.70000000000005,
      "e": 0
     },
     "tilt": {
      "d": 0,
-     "e": 451.8
+     "e": 413.90000000000003
     },
     "aim": {
      "d": 0,
      "e": 0
     },
     "floor": {
-     "d": 158.89999999999998,
-     "e": 122.8
+     "d": 155.7,
+     "e": 119.8
     },
     "lens": {
-     "d": 4281.8,
-     "e": 853.5
+     "d": 4279.8,
+     "e": 852.9
     },
     "pivot": {
-     "d": 4185.9,
-     "e": 871.1
+     "d": 4197.5999999999985,
+     "e": 900.1
     }
    }
   },
   "corner": {
    "traces": 7,
    "seconds": 89,
-   "zoomTravel": 472.90000000000003,
-   "zoomWander": 274.5,
-   "tiltTravel": 139.39999999999998,
-   "tiltWander": 107.80000000000001,
-   "yawWander": 141.1,
+   "zoomTravel": 471.9,
+   "zoomWander": 272.9,
+   "tiltTravel": 138.39999999999998,
+   "tiltWander": 108.4,
+   "yawWander": 148.79999999999998,
    "zoomReversals": 8,
-   "tiltReversals": 9,
-   "yawReversals": 3,
+   "tiltReversals": 8,
+   "yawReversals": 4,
    "screenSwingMax": 91,
-   "screenSwingSum": 250.2,
+   "screenSwingSum": 250.10000000000002,
    "inside": 0,
    "causes": {
     "zoom": {
@@ -5544,28 +6193,28 @@
      "e": 0
     },
     "arm": {
-     "d": 418.7,
+     "d": 418.29999999999995,
      "e": 0
     },
     "tilt": {
      "d": 0,
-     "e": 104.60000000000001
+     "e": 104.7
     },
     "aim": {
      "d": 0,
      "e": 0
     },
     "floor": {
-     "d": 39.1,
-     "e": 35.4
+     "d": 38.5,
+     "e": 34.4
     },
     "lens": {
-     "d": 88.80000000000001,
+     "d": 88.7,
      "e": 22.299999999999997
     },
     "pivot": {
-     "d": 204.1,
-     "e": 83.1
+     "d": 198.89999999999998,
+     "e": 79.1
     }
    }
   },

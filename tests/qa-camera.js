@@ -139,6 +139,56 @@ export function calmTraces(world, { landmarks = true, ceremonies = true } = {}) 
     list.push({ id: 'cross-island', group: 'hill', start: at(HOME_START.x, HOME_START.z, h), seconds: 40, input: () => walk() });
   }
 
+  // Runs (Sky: "when you're running it zooms in / changes to overhead before
+  // backing off"): 8 s and more at a run, no camera input, up, down and
+  // along the hill, through scattered trunks, past the biggest boulder on
+  // land, along the beach past the rocks by the sea, and from a standing
+  // start into a run.
+  if (steep) {
+    const { x, z, ux, uz } = steep;
+    const up = Math.atan2(ux, uz);
+    list.push({ id: 'run-up', group: 'run', start: at(x - ux * 16, z - uz * 16, up), seconds: 9, input: () => walk({ run: true }) });
+    list.push({ id: 'run-down', group: 'run', start: at(x + ux * 16, z + uz * 16, up + Math.PI), seconds: 9, input: () => walk({ run: true }) });
+    list.push({ id: 'run-contour', group: 'run', start: at(x + uz * 14, z - ux * 14, up + Math.PI / 2), seconds: 9, input: () => walk({ run: true }) });
+    list.push({ id: 'run-from-standing', group: 'run', start: at(x - ux * 14, z - uz * 14, up), seconds: 10, input: (t) => (t < 1.5 ? IDLE : walk({ run: true })) });
+  }
+  {
+    const near = trunks.filter((t) => t.r > 0.08 && shoreDistance(t.x, t.z) > 10 && clearOfMarks(t.x, t.z, 8));
+    let best = null;
+    for (let k = 0; k < near.length; k += Math.max(1, Math.floor(near.length / 300))) {
+      const t = near[k];
+      const n = trunkCount(t.x, t.z, 10, 0.08);
+      if (n >= 4 && n <= 10 && (!best || Math.abs(n - 7) < Math.abs(best.n - 7))) best = { t, n };
+    }
+    if (best) {
+      const h = Math.atan2(best.t.x - ISLAND.x, best.t.z - ISLAND.z) + 1.9;
+      list.push({ id: 'run-trunks', group: 'run', start: at(best.t.x - Math.sin(h) * 14, best.t.z - Math.cos(h) * 14, h), seconds: 9, input: () => walk({ run: true }) });
+    }
+  }
+  {
+    const rocks = [...world.forest.rocks];
+    const land = rocks.filter((r) => shoreDistance(r.position.x, r.position.z) > 4 && clearOfMarks(r.position.x, r.position.z, 6)).sort((a, b) => b.scale.x - a.scale.x)[0];
+    if (land) {
+      const p = land.position, h = Math.atan2(p.x - ISLAND.x, p.z - ISLAND.z) + Math.PI / 2, off = land.scale.x + 0.8;
+      const ox = Math.sin(h + Math.PI / 2) * off, oz = Math.cos(h + Math.PI / 2) * off;
+      list.push({ id: 'run-boulder', group: 'run', start: at(p.x + ox - Math.sin(h) * 14, p.z + oz - Math.cos(h) * 14, h), seconds: 9, input: () => walk({ run: true }) });
+    }
+    // Along the beach, a couple of metres up from the water, past the most
+    // rocks by the sea within 30 m of the home beach's side of the island.
+    let beach = null;
+    for (let k = 0; k < 72; k++) {
+      const th = (k / 72) * Math.PI * 2;
+      const p = islandPoint(th, 2.5);
+      if (!clearOfMarks(p.x, p.z, 4)) continue;
+      const n = rocks.filter((r) => Math.hypot(r.position.x - p.x, r.position.z - p.z) < 12 && shoreDistance(r.position.x, r.position.z) > -2 && shoreDistance(r.position.x, r.position.z) < 6).length;
+      if (!beach || n > beach.n) beach = { th, n };
+    }
+    if (beach) {
+      const a = islandPoint(beach.th - 0.12, 2.5), b = islandPoint(beach.th - 0.1, 2.5);
+      list.push({ id: 'run-beach-rocks', group: 'run', start: at(a.x, a.z, Math.atan2(b.x - a.x, b.z - a.z)), seconds: 10, input: () => walk({ run: true }) });
+    }
+  }
+
   // Plants and trunks: a sparse stand (a few trunks within 8 m) and the
   // densest thin stems (scrub: sticks the boom passes).
   let sparse = null, scrub = null;
@@ -306,7 +356,7 @@ export function measureTrace(world, trace, { hz = 60, keepLog = false } = {}) {
   for (let f = 0; f < Math.round(hz * 0.5); f++) stepWorld(world, dt, IDLE);
   const frames = Math.round(trace.seconds * hz);
   const log = { t: [], key: [], player: [], free: [], lnD: [], e: [], b: [], yaw: [], h: [], sy: [], sx: [], parts: Object.fromEntries(CAUSES.map((c) => [c, []])) };
-  let inside = 0;
+  let inside = 0, nearer = 0, lifted = 0;
   let player = false;
   // Player camera input this frame (a drag or a wheel from the trace).
   const orbit0 = walker.orbit, zoom0 = walker.zoom;
@@ -332,6 +382,9 @@ export function measureTrace(world, trace, { hz = 60, keepLog = false } = {}) {
       const dB = dist(a.bx, a.by, a.bz), dF = dist(a.bx, a.fy, a.bz), dL = dist(cam.x, cam.y, cam.z);
       const eB = elev(a.bx, a.by, a.bz), eF = elev(a.bx, a.fy, a.bz), eL = elev(cam.x, cam.y, cam.z);
       const D = dL, e = eL;
+      // How much nearer than the player's (framed) distance, and how far
+      // above their elevation, the lens is (the run bound).
+      if (!player) { nearer = Math.max(nearer, 1 - dL / (cam.distance * r.frame.x)); lifted = Math.max(lifted, (eL - cam.elevation) * DEG); }
       const Dh = dist(cam.x, cam.y, cam.z, hx, hy, hz_), eh = elev(cam.x, cam.y, cam.z, hx, hy, hz_);
       const p = log.parts;
       p.zoom.push(Math.log(cam.distance));
@@ -377,6 +430,8 @@ export function measureTrace(world, trace, { hz = 60, keepLog = false } = {}) {
   }
   const row = summarise(trace, log, hz);
   row.inside = inside;
+  row.nearer = +(100 * nearer).toFixed(0);
+  row.lifted = +lifted.toFixed(1);
   return keepLog ? { row, log } : { row };
 }
 
@@ -467,7 +522,11 @@ export function calmCensus(world, { hz = 60, only = null, census = true, ...opts
 // and the cat's height on screen swinging at most `swing` % in any 2 s of
 // held keys. (Before the rework, seeds 1847, 42 and 1: 43 of 258 traces
 // over; after: 16, all in the register.)
-export const CALM = { zoom: 150, tilt: 120, reversals: 8, swing: 150 };
+// At a run (the `run` traces), the boom holds still: at most `runNearer` %
+// nearer than the player's distance and `runLift` ° over their elevation
+// (the latter for a run down a steep hill, where the hill behind would hide
+// the cat).
+export const CALM = { zoom: 150, tilt: 120, reversals: 8, swing: 150, runNearer: 15, runLift: 38 };
 export function calmFindings(world, { hz = 60, rows = null } = {}) {
   rows ??= calmCensus(world, { hz });
   const findings = [];
@@ -479,6 +538,8 @@ export function calmFindings(world, { hz = 60, rows = null } = {}) {
     if (r.tiltPer10 > CALM.tilt) over.push(`tilts ${r.tiltPer10} °/10 s (bound ${CALM.tilt})`);
     if (r.zoomReversals + r.tiltReversals > CALM.reversals) over.push(`turns back ${r.zoomReversals + r.tiltReversals}× (bound ${CALM.reversals})`);
     if (r.screenSwing > CALM.swing) over.push(`the cat's size on screen swings ${r.screenSwing}% in 2 s of held keys at t=${r.screenSwingAt}s (bound ${CALM.swing})`);
+    if (r.group === 'run' && r.nearer > CALM.runNearer) over.push(`comes ${r.nearer}% nearer on a run (bound ${CALM.runNearer})`);
+    if (r.group === 'run' && r.lifted > CALM.runLift) over.push(`lifts ${r.lifted}° on a run (bound ${CALM.runLift})`);
     if (over.length) findings.push({ rule: 'camera-wander', class: `camera:${r.trace}`, seed: world.seed, hz, severity: 2, message: `${r.trace} @${hz} Hz: the camera ${over.join('; ')}` });
   }
   return { rows, findings };
