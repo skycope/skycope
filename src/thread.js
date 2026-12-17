@@ -109,12 +109,28 @@ export function createThread({ state, signal, reduced, capture, preview, light =
   let lapse = null;
 
   const music = $("#music");
+  const volume = $("#volume");
   const sync = () => {
     $("#sound")?.setAttribute("aria-pressed", String(state.sound.enabled));
     music?.setAttribute("aria-pressed", String(state.sound.music));
     if (music) music.disabled = !state.sound.enabled;
+    if (volume) {
+      volume.disabled = !state.sound.enabled;
+      volume.value = String(Math.round(state.sound.volume * 100));
+      volume.setAttribute("aria-valuetext", `${volume.value}%`);
+    }
   };
   sync();
+  // The slider (keys and touch are the browser's own): heard as it moves.
+  volume?.addEventListener(
+    "input",
+    () => {
+      state.sound.start();
+      state.sound.setVolume(Number(volume.value) / 100);
+      volume.setAttribute("aria-valuetext", `${volume.value}%`);
+    },
+    { signal },
+  );
   $("#sound")?.addEventListener("click", () => queueMicrotask(sync), { signal });
   music?.addEventListener(
     "click",

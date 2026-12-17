@@ -4,7 +4,10 @@
 import { FRAME_MS, createSceneLoop, createScenePainter } from "./loading-scene.js";
 
 const epochNow = () => (performance.timeOrigin || 0) + performance.now();
-const raf = (fn) => (typeof self.requestAnimationFrame === "function" ? self.requestAnimationFrame(fn) : setTimeout(fn, FRAME_MS));
+// Without a worker requestAnimationFrame, a timer at the display's 60 Hz
+// (a 15 ms timer beats against a 60 Hz display: a doubled, then a dropped frame).
+const TIMER_MS = Math.max(FRAME_MS, 1000 / 60);
+const raf = (fn) => (typeof self.requestAnimationFrame === "function" ? self.requestAnimationFrame(fn) : setTimeout(fn, TIMER_MS));
 const cancelRaf = (id) => (typeof self.cancelAnimationFrame === "function" ? self.cancelAnimationFrame(id) : clearTimeout(id));
 let loop = null, painted = false;
 
@@ -15,7 +18,7 @@ self.onmessage = ({ data: m }) => {
       if (!painter) return self.postMessage({ type: "fail" });
       loop = createSceneLoop({ painter, startAt: m.startAt, raf, cancelRaf, now: epochNow, view: m.view, weather: m.weather ?? null, width: m.width, height: m.height });
       if (m.table) { loop.setTable(m.table, false, m.weather ?? null, m.startAt); painted = true; self.postMessage({ type: "ready" }); }
-    } catch { self.postMessage({ type: "fail" }); }
+    } catch (e) { console.warn("loading veil worker:", e); self.postMessage({ type: "fail" }); }
     return;
   }
   if (!loop) return;

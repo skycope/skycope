@@ -461,6 +461,68 @@
         opacity: 0.4;
         cursor: default;
       }
+      /* The volume: a thin line and a dot in the round buttons' glass. */
+      .volume {
+        display: flex;
+        align-items: center;
+        height: 36px;
+        padding: 0 12px;
+        box-sizing: border-box;
+        border: 1px solid rgba(255, 255, 255, 0.3);
+        border-radius: 18px;
+        background: rgba(225, 236, 240, 0.14);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+      }
+      .volume:has(input:disabled) {
+        opacity: 0.4;
+      }
+      .volume:has(input:focus-visible) {
+        outline: 2px solid currentColor;
+        outline-offset: 2px;
+      }
+      #volume {
+        -webkit-appearance: none;
+        appearance: none;
+        width: 64px;
+        height: 34px;
+        margin: 0;
+        background: none;
+        color: inherit;
+        cursor: pointer;
+      }
+      #volume:disabled {
+        cursor: default;
+      }
+      #volume:focus {
+        outline: none;
+      }
+      #volume::-webkit-slider-runnable-track {
+        height: 1px;
+        background: currentColor;
+        opacity: 0.75;
+      }
+      #volume::-moz-range-track {
+        height: 1px;
+        background: currentColor;
+        opacity: 0.75;
+      }
+      #volume::-webkit-slider-thumb {
+        -webkit-appearance: none;
+        width: 10px;
+        height: 10px;
+        margin-top: -4.5px;
+        border: 0;
+        border-radius: 50%;
+        background: currentColor;
+      }
+      #volume::-moz-range-thumb {
+        width: 10px;
+        height: 10px;
+        border: 0;
+        border-radius: 50%;
+        background: currentColor;
+      }
       #sound[aria-pressed="false"] .waves {
         display: none;
       }
@@ -827,6 +889,19 @@
       /* That you can move, without a word (loading-screen.js invite): the
          keys, or a tap ring on touch, in the hint's place until the first
          input. Opacity and transforms only. */
+      /* The plain line (#notice): above the veil, in the invite's voice. */
+      .notice {
+        position: fixed; z-index: 101; left: 50%; bottom: 22vh; transform: translateX(-50%);
+        max-width: min(32rem, calc(100vw - 2rem)); margin: 0; padding: 0.55rem 0.9rem;
+        border-radius: 0.9rem; background: rgba(20, 35, 45, 0.55); color: #f4f7f8;
+        font-size: 0.64rem; line-height: 1.5; text-align: center; letter-spacing: 0.04em;
+        -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+      }
+      .notice[hidden] { display: none; }
+      .notice button {
+        margin-left: 0.4rem; padding: 0; border: 0; background: none; color: inherit;
+        font: inherit; text-decoration: underline; text-underline-offset: 0.2em; cursor: pointer;
+      }
       .invite {
         position: fixed; z-index: 2; left: 50%; bottom: max(1.8rem, env(safe-area-inset-bottom));
         transform: translateX(-50%); pointer-events: none; opacity: 0; transition: opacity 0.9s ease;
@@ -1045,6 +1120,103 @@
         }
       }
     </style>
+    <!-- boot watch: begin -->
+    <script data-boot-watch>
+      // The loading watch, before any module: whatever stalls or throws on
+      // the way in, the visitor gets the island or a plain line within a
+      // bounded time, and the console names the stage it stopped at. The
+      // app marks each stage (window.__skycopeBoot.mark) and calls done()
+      // when the veil lifts or the fallback takes over. Hidden time does
+      // not count (a background tab draws nothing). The last trace is kept
+      // in localStorage, so the next visit can say where this one stopped.
+      (function (w) {
+        var WARN_MS = 15000, NOTE_MS = 40000, EARLY_MS = 4000, KEY = "skycope.load-trace";
+        var d = w.document, perf = w.performance, now = function () { return perf && perf.now ? perf.now() : Date.now(); };
+        var t0 = now(), at = t0, stage = "page", marks = [], errors = [], warned = false, over = false, shown = null, timer = 0;
+        var store = null;
+        try { store = w.localStorage; } catch (e) {}
+        try {
+          var last = JSON.parse((store && store.getItem(KEY)) || "null");
+          if (last && !last.done) w.console.warn("skycope loading: the last visit stopped at \"" + last.stage + "\" after " + last.s + " s", last);
+        } catch (e) {}
+        var secs = function (ms) { return Math.round(ms / 100) / 10; };
+        var trace = function () { return { stage: stage, s: secs(now() - t0), done: over, marks: marks.slice(), errors: errors.slice(0, 5) }; };
+        var save = function () { try { store && store.setItem(KEY, JSON.stringify(trace())); } catch (e) {} };
+        var say = function (kind, text) {
+          var el = d.querySelector && d.querySelector("#notice");
+          if (!el) return;
+          shown = kind;
+          el.querySelector(".notice-text").textContent = text;
+          el.hidden = false;
+        };
+        var unsay = function () {
+          var el = d.querySelector && d.querySelector("#notice");
+          if (el && shown && shown !== "app") el.hidden = true;
+          if (shown !== "app") shown = null;
+        };
+        var arm = function (ms) { clearTimeout(timer); if (!over) timer = setTimeout(check, ms); };
+        function check() {
+          if (over) return;
+          if (d.hidden) return arm(1000);
+          var idle = now() - at;
+          if (stage === "page" && errors.length && idle >= EARLY_MS) {
+            w.console.warn("skycope loading: the app never started (" + errors[0] + ")", trace());
+            say("start", "the island couldn't start in this browser");
+            return save();
+          }
+          if (idle >= NOTE_MS) {
+            w.console.warn("skycope loading: stalled at \"" + stage + "\" for " + secs(idle) + " s", trace());
+            say("stall", "still loading · this is taking far longer than it should");
+            return save();
+          }
+          if (idle >= WARN_MS && !warned) {
+            warned = true;
+            w.console.warn("skycope loading: no progress for " + secs(idle) + " s, still at \"" + stage + "\"", trace());
+            save();
+          }
+          arm(Math.max(250, (stage === "page" && errors.length ? EARLY_MS : warned ? NOTE_MS : WARN_MS) - idle));
+        }
+        var boot = {
+          mark: function (name) {
+            if (over) return;
+            stage = String(name); at = now(); warned = false;
+            marks.push([stage, secs(at - t0)]);
+            unsay(); save(); arm(WARN_MS);
+          },
+          // The app is in (or its own fallback has the screen): stop watching.
+          done: function (how) {
+            if (over) return;
+            boot.mark(how || "shown");
+            over = true; clearTimeout(timer); unsay(); save();
+            if (perf && perf.mark) try { perf.mark("loading:trace"); } catch (e) {}
+            w.console.info("skycope loading: " + marks.map(function (m) { return m[0] + " " + m[1] + " s"; }).join(" · "));
+          },
+          // The app's own words (main.js useFallback): shown until reload.
+          say: function (text) { say("app", text); },
+          trace: trace,
+        };
+        var failed = function (what) {
+          if (over) return;
+          errors.push(String(what).slice(0, 200));
+          save();
+          if (stage === "page") arm(EARLY_MS);
+        };
+        // Only the page's own scripts count: a missing image, or an
+        // extension's error, is not the app failing to start.
+        var origin = (w.location && w.location.origin) || "";
+        w.addEventListener("error", function (e) {
+          var el = e && e.target;
+          if (el && el.tagName) {
+            if (el.tagName === "SCRIPT" || (el.tagName === "LINK" && el.rel === "modulepreload")) failed("could not load " + (el.src || el.href));
+          } else if (!e.filename || e.filename.indexOf(origin) === 0) failed((e && e.message) || "error");
+        }, true);
+        w.addEventListener("unhandledrejection", function (e) { failed((e && e.reason && (e.reason.message || e.reason)) || "rejection"); });
+        d.addEventListener("visibilitychange", function () { if (!d.hidden && !over) { at = now() - Math.min(now() - at, WARN_MS / 2); arm(1000); } });
+        w.__skycopeBoot = boot;
+        arm(WARN_MS);
+      })(window);
+    </script>
+    <!-- boot watch: end -->
     <!-- veil palette: begin -->
     <script>
       // The veil's first paint: this moment's sky from a table (scripts/veil-palette.mjs).
@@ -1269,6 +1441,9 @@
       </div>
       <p class="quiet">loading</p>
     </div>
+    <!-- A plain line when the island cannot come (index.html boot watch,
+         loading-screen.js fail, main.js useFallback). -->
+    <p id="notice" class="notice" role="alert" hidden><span class="notice-text"></span> <button type="button" onclick="location.reload()">reload</button></p>
     <script>
       // The hour in Cape Town (UTC+2 all year) on the first paint: this
       // visit's arrival hour (src/arrival.js), or the real one.
@@ -1424,6 +1599,10 @@
           <path class="mute" d="M2.5 2.5l11 11" />
         </svg>
       </button>
+      <!-- The sound's level (thread.js): remembered, off while sound is. -->
+      <label class="volume" title="volume">
+        <input id="volume" type="range" min="0" max="100" step="5" value="70" aria-label="Volume" aria-valuetext="70%" />
+      </label>
       <button id="sound" class="round" type="button" aria-pressed="true" aria-label="Sound" title="sound">
         <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true">
           <path d="M2 6h3l4-3v10l-4-3H2z" fill="currentColor" stroke="none" />
@@ -1449,7 +1628,7 @@
       import { loading } from "/src/loading-screen.js";
       // /?audition: every sound cue with a play button (src/sound/audition.js), no world.
       if (new URLSearchParams(location.search).has("audition")) import("/src/sound/audition.js").then((m) => m.mount(document.body));
-      else import("/src/main.js").then(() => loading.progress("start"), (error) => loading.fail(error));
+      else import("/src/main.js").then(() => loading.progress("start"), (error) => loading.fail(error, "modules"));
     </script>
   </body>
 </html>

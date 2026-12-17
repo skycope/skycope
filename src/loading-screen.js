@@ -20,10 +20,25 @@ const packWeather = (w) => (w ? { cover: w.cover ?? 0, rain: w.rain ?? 0, wind: 
 
 export const createPainter = (canvas) => createScenePainter(canvas, TONE_GLSL);
 
-export function createLoadingScreen({ document: doc = globalThis.document, storage = safeStorage(), arrival = null } = {}) {
+// What the visitor reads when the island cannot come (#notice). Without
+// WebGPU there is no island to draw, so say what would draw it.
+export function failureText(error, gpu = globalThis.navigator?.gpu) {
+  const unsupported = !gpu || /UNSUPPORTED|requestAdapter\(\) returned null/.test(`${error?.code ?? ""} ${error?.message ?? error ?? ""}`);
+  return unsupported
+    ? "this browser can't draw the island yet · it needs webgpu: safari 26, or a recent chrome or edge"
+    : "the island couldn't start here";
+}
+
+// How long the worker may take to paint its first frame before the CSS
+// veil (wisp and lamps) moves instead, so a slow or silent worker never
+// leaves a still gradient. A late first frame still takes over.
+export const WORKER_PAINT_MS = 2500;
+
+export function createLoadingScreen({ document: doc = globalThis.document, storage = safeStorage(), arrival = null, boot = globalThis.window?.__skycopeBoot ?? null, workerPaintMs = WORKER_PAINT_MS } = {}) {
   const root = doc?.querySelector?.("#loading-screen");
   const noop = { progress() {}, scene() {}, ready(o) { o?.onShown?.(); }, fail() {}, dispose() {} };
   if (!root) return noop;
+  boot?.mark("veil");
   const view = doc.defaultView, body = doc.body;
   const reduced = Boolean(view?.matchMedia?.("(prefers-reduced-motion: reduce)").matches);
   let canvas = root.querySelector("canvas");
@@ -37,6 +52,8 @@ export function createLoadingScreen({ document: doc = globalThis.document, stora
     return [Math.round(w * s), Math.round(h * s)];
   };
   const hasGpu = () => Boolean(worker || loop);
+  // The CSS wisp and lamps move only while the CSS veil is what shows.
+  const cssVeil = () => root.dataset.fallback !== undefined;
 
   const dropWorker = () => {
     const w = worker;
@@ -107,13 +124,13 @@ export function createLoadingScreen({ document: doc = globalThis.document, stora
     dropWorker();
     if (state === "gone" || state === "failed" || !table) return;
     if (canvas?.cloneNode && canvas.replaceWith) { const fresh = canvas.cloneNode(); canvas.replaceWith(fresh); canvas = fresh; }
-    if (startLocal(canvas, table, epochNow())) root.dataset.painted = "";
+    if (startLocal(canvas, table, epochNow())) { root.dataset.painted = ""; delete root.dataset.fallback; }
     else { delete root.dataset.painted; root.dataset.fallback = ""; placeWisp(); }
   };
 
   // Fallback CSS wisp (only when WebGL2 is unavailable).
   const moveWisp = ([x, y], seconds) => {
-    if (!wisp || hasGpu()) return;
+    if (!wisp || !cssVeil()) return;
     wisp.style.setProperty("--move", `${reduced ? 0 : seconds}s`);
     wisp.style.setProperty("--x", `${(x * 100).toFixed(2)}vw`);
     wisp.style.setProperty("--y", `${(y * 100).toFixed(2)}vh`);
@@ -121,7 +138,7 @@ export function createLoadingScreen({ document: doc = globalThis.document, stora
   const placeWisp = () => {
     const h = horizonAt(viewTarget);
     root.style.setProperty("--h", h.toFixed(4));
-    if (hasGpu()) return;
+    if (!cssVeil()) return;
     const d = reduced || !stage ? null : driftAfter(stage);
     moveWisp([0.5, h + (1 - h) * wayAt(d ? d.to : progress)], d ? d.seconds : 2.4);
   };
@@ -137,6 +154,11 @@ export function createLoadingScreen({ document: doc = globalThis.document, stora
       if (worker) {
         const packed = packTable(table), halfCopy = packed.half.slice();
         worker.postMessage({ type: "table", table: { ...packed, half: halfCopy }, fade: !first && !reduced, weather: packWeather(weather), at: now }, [halfCopy.buffer]);
+        if (first) timers.push(setTimeout(() => {
+          if (!worker || root.dataset.painted !== undefined || state !== "loading") return;
+          console.warn(`loading veil: the worker has not painted after ${workerPaintMs} ms; the CSS veil moves meanwhile`);
+          root.dataset.fallback = ""; placeWisp();
+        }, workerPaintMs));
       } else if (first && canvas) {
         startLocal(canvas, table, now);
       } else loop?.setTable(table, !first && !reduced, packWeather(weather), now);
@@ -222,6 +244,8 @@ export function createLoadingScreen({ document: doc = globalThis.document, stora
       if (next > progress) { stage = name; recordMilestone(name, epochNow()); }
       setProgress(next); stamp();
       view.performance?.mark?.(`loading:${name}`);
+      // ("start" arrives after main.js has already marked its own stages.)
+      if (name !== "start") boot?.mark(name);
     },
     scene(next) {
       if (state !== "loading") return;
@@ -238,6 +262,7 @@ export function createLoadingScreen({ document: doc = globalThis.document, stora
     ready({ view: camera = null, cat = null, submitted = null, unified = false, settled = null, onShown = null } = {}) {
       if (state !== "loading") return;
       stage = "ready"; recordMilestone("ready", epochNow()); setProgress(1); stamp(); state = "arriving";
+      boot?.mark("ready");
       view.performance?.mark?.("loading:ready", { detail: { pitch: camera?.pitch ?? null, veilPitch: viewTarget.pitch } });
       if (camera) setView(camera, 0.22);
       let complete = !submitted;
@@ -261,6 +286,8 @@ export function createLoadingScreen({ document: doc = globalThis.document, stora
         if (ready || tNow - started > 8000) {
           if (fence) land.deleteSync(fence);
           view.performance?.mark?.("loading:shown");
+          if (!ready) console.warn("skycope loading: the first frames did not settle in 8 s; lifting the veil anyway");
+          boot?.done("shown");
           leave(camera, cat);
           onShown?.();
           return;
@@ -269,8 +296,13 @@ export function createLoadingScreen({ document: doc = globalThis.document, stora
       };
       wait();
     },
-    fail() {
+    // The island cannot come: say so plainly, name the stage in the
+    // console, and lift the veil onto the static sky.
+    fail(error = null, where = stage ?? "start") {
       if (state !== "loading" && state !== "arriving") return;
+      console.warn(`skycope loading: failed at "${error?.stage ?? boot?.trace?.().stage ?? where}"`, error);
+      boot?.say(failureText(error));
+      boot?.done("failed");
       state = "failed"; root.dataset.state = "failed"; delete body?.dataset.focus;
       finish(reduced ? 0 : 0.9);
     },

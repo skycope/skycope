@@ -719,3 +719,66 @@ test("ocean waves: no dominant period near lens, balanced left/right at noon & o
     assert.ok(pos[1] - peak >= 0.15 - 1e-9, `t=${t.toFixed(1)}s dip=${dip.toFixed(2)} clearance=${(pos[1] - peak).toFixed(3)}m`);
   }
 });
+
+// The way in always ends (src/boot-guard.js): a compile that never
+// resolves still ends with the veil lifted and a plain line, in bounded time.
+test("a pipeline that never resolves ends in the fallback and a plain line, not a veil left up", async () => {
+  const { within } = await import("../src/boot-guard.js");
+  const { failureText } = await import("../src/loading-screen.js");
+  const page = fakePage();
+  const said = [], marks = [];
+  let done = null;
+  const boot = { mark: (n) => marks.push(n), done: (how) => (done = how), say: (t) => said.push(t), trace: () => ({ stage: marks.at(-1) }) };
+  const veil = createLoadingScreen({ document: page.document, storage: null, boot });
+  const started = performance.now();
+  const load = async () => {
+    veil.progress("gpu");
+    veil.progress("island");
+    await within(new Promise(() => {}), "compile", { ms: 60 });
+    veil.progress("world");
+  };
+  const warn = console.warn;
+  const lines = [];
+  console.warn = (...a) => lines.push(a.join(" "));
+  try {
+    await load().catch((error) => veil.fail(error));
+  } finally {
+    console.warn = warn;
+  }
+  assert.deepEqual(marks.slice(0, 3), ["veil", "gpu", "island"]);
+  assert.equal(page.root.dataset.state, "failed");
+  assert.equal(done, "failed");
+  assert.equal(said.length, 1, "the visitor is told");
+  assert.ok(lines.some((l) => /failed at "compile"/.test(l)), "the console names the stage");
+  await new Promise((r) => setTimeout(r, 1000));
+  assert.equal(page.root.hidden, true, "the veil is gone");
+  assert.ok(performance.now() - started < 1500);
+  // What the line says: without WebGPU, what would draw it; else plainly.
+  assert.match(failureText(new Error("x"), undefined), /needs webgpu/);
+  assert.match(failureText({ code: "VGPU-RING1-UNSUPPORTED", message: "navigator.gpu.requestAdapter() returned null." }, {}), /needs webgpu/);
+  assert.match(failureText(new Error('loading stalled at "compile" after 60 s'), {}), /couldn't start/);
+});
+
+test("a worker that never paints: the CSS wisp moves instead, and a late first frame still takes over", async () => {
+  const PrevWorker = globalThis.Worker;
+  const workers = [];
+  globalThis.Worker = class { constructor() { this.sent = []; workers.push(this); } postMessage(m) { this.sent.push(m); } terminate() {} };
+  const warn = console.warn;
+  console.warn = () => {};
+  try {
+    const page = fakePage();
+    const canvas = page.root.querySelector("canvas");
+    canvas.transferControlToOffscreen = () => ({});
+    const veil = createLoadingScreen({ document: page.document, storage: null, workerPaintMs: 40 });
+    assert.equal(page.root.dataset.fallback, undefined);
+    await new Promise((r) => setTimeout(r, 80));
+    assert.equal(page.root.dataset.fallback, "", "the CSS veil shows while the worker is silent");
+    workers[0].onmessage({ data: { type: "ready" } });
+    assert.equal(page.root.dataset.painted, "");
+    assert.equal(page.root.dataset.fallback, undefined, "the worker's sea takes over");
+    veil.dispose();
+  } finally {
+    globalThis.Worker = PrevWorker;
+    console.warn = warn;
+  }
+});

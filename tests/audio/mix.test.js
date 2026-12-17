@@ -47,3 +47,33 @@ test("the limiter's makeup gain is cancelled: unity below threshold", async () =
   // page's soundCheck()); the formula agrees.
   assert.ok(Math.abs(20 * Math.log10(compressorMakeup(LIMITER)) - 3.42) < 0.02);
 });
+
+// The visitor's volume (Sky, 17 Dec: "very loud by default"): the default
+// sits 6 dB under the calibrated mix, measured on rendered audio, and the
+// slider's level is remembered.
+test("the default volume: the reference mix about 6 dB quieter, and remembered", async () => {
+  const { render, SR } = await import("./render.js");
+  const { MIX } = await import("./scenes.js");
+  const { DEFAULT_VOLUME, volumeGain } = await import("../../src/sound/mix.js");
+  const { createSound } = await import("../../src/sound.js");
+  const scene = { ...MIX, seconds: 12 };
+  const full = await render(scene);
+  const quiet = await render({ ...scene, setup: (s, ctx) => { MIX.setup?.(s, ctx); s.setVolume(DEFAULT_VOLUME); } });
+  const drop = A.integratedLoudness(quiet.channels, SR) - A.integratedLoudness(full.channels, SR);
+  assert.ok(Math.abs(drop - 20 * Math.log10(volumeGain(DEFAULT_VOLUME))) < 0.3, `drop ${drop.toFixed(2)} dB`);
+  assert.ok(drop < -5 && drop > -8, `default ${drop.toFixed(1)} dB under the calibrated mix`);
+  assert.ok(A.integratedLoudness(quiet.channels, SR) < -35, "the reference mix lands under −35 LUFS by default");
+  // Remembered: a later visit reads it back; nonsense reads as the default.
+  const store = new Map();
+  const storage = { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v)) };
+  const ctx = new OfflineAudioContext(2, 128, SR);
+  const first = createSound({ context: ctx, storage, volume: DEFAULT_VOLUME });
+  first.setVolume(0.35);
+  assert.equal(store.get("skycope.volume"), "0.35");
+  assert.equal(createSound({ storage }).volume, 0.35);
+  store.set("skycope.volume", "loud");
+  assert.equal(createSound({ storage }).volume, DEFAULT_VOLUME);
+  assert.equal(createSound({ storage: null }).volume, DEFAULT_VOLUME);
+  assert.equal(volumeGain(0), 0);
+  assert.equal(volumeGain(1), 1);
+});
