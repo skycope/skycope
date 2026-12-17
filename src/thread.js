@@ -115,7 +115,6 @@ export function createThread({ state, signal, reduced, capture, preview, light =
     music?.setAttribute("aria-pressed", String(state.sound.music));
     if (music) music.disabled = !state.sound.enabled;
     if (volume) {
-      volume.disabled = !state.sound.enabled;
       volume.value = String(Math.round(state.sound.volume * 100));
       volume.setAttribute("aria-valuetext", `${volume.value}%`);
     }
@@ -127,11 +126,12 @@ export function createThread({ state, signal, reduced, capture, preview, light =
     () => {
       state.sound.start();
       state.sound.setVolume(Number(volume.value) / 100);
-      volume.setAttribute("aria-valuetext", `${volume.value}%`);
+      // Whoever moves the slider wants to hear it.
+      if (!state.sound.enabled) state.sound.setEnabled(true);
+      sync();
     },
     { signal },
   );
-  $("#sound")?.addEventListener("click", () => queueMicrotask(sync), { signal });
   music?.addEventListener(
     "click",
     () => {
@@ -145,6 +145,9 @@ export function createThread({ state, signal, reduced, capture, preview, light =
   return {
     discoveries,
     photo,
+    // The sound, music and volume controls show the sound's state; main.js
+    // calls it after its sound button has changed that.
+    syncSound: sync,
     // The world is built: seed the island's own discoveries and the
     // walker-driven moments.
     attach() {

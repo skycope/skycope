@@ -302,8 +302,8 @@ function connectControls() {
     () => {
       state.debugMinutes = null;
       toLiveClock();
-      // The live sky: the arrival's weather goes too (a chosen one stays).
-      if (state.weatherOverride?.arrival) state.weatherPanel?.select("live");
+      // One button for the live sky: the weather goes back with the hour.
+      state.weatherPanel?.select("live");
     },
     options,
   );
@@ -322,7 +322,7 @@ function connectControls() {
     () => {
       state.sound.start();
       state.sound.setEnabled(!state.sound.enabled);
-      soundButton.setAttribute("aria-pressed", String(state.sound.enabled));
+      state.thread.syncSound();
     },
     options,
   );
@@ -577,8 +577,9 @@ function updateTime() {
     "aria-valuetext",
     `${capeTime(state.date)} Cape Town time${live ? ", live" : running ? ", this visit's hour" : ", preview"}`,
   );
-  liveButton.setAttribute("aria-pressed", String(live));
-  liveButton.textContent = live ? "live" : "back to live";
+  const allLive = live && !state.weatherOverride;
+  liveButton.setAttribute("aria-pressed", String(allLive));
+  liveButton.textContent = allLive ? "live" : "back to live";
   document.body.dataset.preview = String(!running);
   document.body.dataset.scene = String(Math.round(state.celestial.scene));
   document.querySelector('meta[name="theme-color"]').content = [

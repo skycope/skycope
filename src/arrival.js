@@ -1,12 +1,11 @@
 // The arrival: the hour and weather a visit opens on.
 //
-// Without `?seed=`, `?minutes=`, `?weather=` (or a review fixture) in the
-// URL, a visit no longer opens on the real Cape Town clock and the live
-// forecast: it draws an hour and a weather from a small deck, by the seed,
-// never the hour or the weather the last visit opened on (remembered in
-// storage under ARRIVAL_KEY). The very first visit on a browser opens on a
-// clear morning or noon. Any explicit URL parameter switches the deck off,
-// so `?seed=1847&minutes=750&weather=clear` is exactly what it always was.
+// A visit opens on the real Cape Town clock and the live forecast. With
+// `?arrival=deck` (and none of `?seed=`, `?minutes=`, `?weather=` or a review
+// fixture) it draws an hour and a weather from a small deck instead, by the
+// seed, never the hour or the weather the last such visit opened on
+// (remembered in storage under ARRIVAL_KEY); the very first visit on a
+// browser is then dealt a clear morning or noon.
 //
 // One draw per page. index.html draws it in <head>, before the veil's first
 // paint (scripts/veil-palette.mjs inlines `drawArrival` and `arrivalFrom` as
@@ -16,10 +15,10 @@
 // the veil's sky is the world's sky.
 //
 // The island: a visit returns to the last island where one of the five
-// lights was lit and the ending has not happened yet, under its new hour
-// and weather; otherwise (finished, put out by "begin again", or nothing
-// lit there) it is a new island. A URL that switches the deck off never
-// returns to one.
+// lights was lit and the ending has not happened yet, under this
+// visit's sky; otherwise (finished, put out by "begin again", or nothing
+// lit there) it is a new island. A URL with a seed, an hour or a weather
+// never returns to one.
 //
 // The arrival runs as a clock: `offset` (ms) is added to the real time, so
 // the arrival hour moves on minute by minute as the live sky would. The time
@@ -72,6 +71,15 @@ export function drawArrival(o) {
   var draw = seed;
   var returned = o.island > 0 && o.island <= 0xffffffff;
   if (returned) seed = o.island;
+
+  // A visit opens on Cape Town's real hour and weather (Sky, 17 Dec 2026);
+  // `?arrival=deck` deals it an hour and a weather instead.
+  if (params.get("arrival") !== "deck") {
+    return {
+      deck: false, seed: seed, returned: returned, hour: null, weather: null, minutes: null, at: o.now, offset: 0,
+      record: { hour: last ? last.hour || null : null, weather: last ? last.weather || null : null, seed: seed, t: o.now },
+    };
+  }
 
   // xorshift32, as random.js seededRandom, on the draw stirred once.
   var state = (draw ^ 0x9e3779b9) >>> 0 || 1;

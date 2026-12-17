@@ -474,9 +474,6 @@
         backdrop-filter: blur(12px);
         -webkit-backdrop-filter: blur(12px);
       }
-      .volume:has(input:disabled) {
-        opacity: 0.4;
-      }
       .volume:has(input:focus-visible) {
         outline: 2px solid currentColor;
         outline-offset: 2px;
@@ -490,9 +487,6 @@
         background: none;
         color: inherit;
         cursor: pointer;
-      }
-      #volume:disabled {
-        cursor: default;
       }
       #volume:focus {
         outline: none;
@@ -1273,6 +1267,15 @@
   var draw = seed;
   var returned = o.island > 0 && o.island <= 0xffffffff;
   if (returned) seed = o.island;
+
+  // A visit opens on Cape Town's real hour and weather (Sky, 17 Dec 2026);
+  // `?arrival=deck` deals it an hour and a weather instead.
+  if (params.get("arrival") !== "deck") {
+    return {
+      deck: false, seed: seed, returned: returned, hour: null, weather: null, minutes: null, at: o.now, offset: 0,
+      record: { hour: last ? last.hour || null : null, weather: last ? last.weather || null : null, seed: seed, t: o.now },
+    };
+  }
 
   // xorshift32, as random.js seededRandom, on the draw stirred once.
   var state = (draw ^ 0x9e3779b9) >>> 0 || 1;
