@@ -187,3 +187,11 @@ Comparing Round 1 measured pass p50s on M4 against Round 2 expected pass p50s:
 3. **`seaTransport` still takes `~0.55–0.80 ms` in `open`/`back`**: once `seaSurface` drops under 1 ms, `seaTransport` becomes ~45% of the remaining sea budget! Check `seaLab.setSwitch("transport", false)` on M4 to see the exact split; if `seaTransport` is > 0.6 ms in `open`, a Round 3 win is a lean open-sea transport path (skipping `land_reflection` and `seabed`/`caustics` for `OPEN` patches, or dropping `seaTransport` to `1/3`-res = `1/9` pixels).
 4. **Separate `displacePass.dispatch()` command buffer submission**: `vgpu`'s `compute.dispatch()` still submits before `frame()`, so its time appears in drained wall-clock rather than `seaTransport + seaSurface` spans. Watch `(drained - summed spans)` in `sea.html` to verify it stays `< 0.15 ms`.
 5. **1-tap hardware bilinear join at silhouette edges (rocks / shore)**: `env_s.rgb / env_s.a` cleanly excludes sky/inland (`a = 0`) in 1 hardware tap, which is rock-solid on the horizon and shoreline, and boulders/hulls are drawn full-rate *over* rock-free transport. Still inspect the 1–2 px waterline around foreground boulders in `back` and `rocks` at `1549×968` to confirm zero 2×2-block softness where shallow seabed depth jumps steeply.
+
+---
+
+## Measured on the GPU (Claude, 16 December, Apple M4, low battery; compare the ratios)
+
+Whole lab frame, today then new, after round two: open 5.94 / 2.39 ms (0.40), storm 5.89 / 2.42 (0.41), boat 8.70 / 5.16 (0.59), back 8.84 / 6.33 (0.72), night 9.08 / 6.56 (0.72), shore 1.52 / 3.05 (2.0). Waves, foam, clouds and sky are about 1 ms of both. Run `scripts/hw/sea-bench.mjs`.
+
+Seen side by side: very close. Faults left: open-sea foam is a soft white smudge where today's is fine lace; the beach view still costs twice today's (sea under and behind the land); sun streaks lie differently on the left of the back view. The lab draws no land, so check it in the game with `?sea=mesh` too: never done.
