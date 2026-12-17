@@ -1,94 +1,59 @@
-# Sky Cope · handover, 15 December 2026, 02:40 (Bangkok)
+# Skycope · handover to the next lead session, 17 December 2026
 
-For the next lead session. Read this, then `docs/progress/status.js` (the board), then `docs/review/qa-register.md`.
+Read this, then the hand-back named in each row you take up. Memory (`MEMORY.md`) holds Sky's standing preferences.
 
-## The rule that guides everything
+## Your job: direct, do not build
 
-Sky, 15 December: "performance is the overarching theme - this is what should guide everything."
+Sky, 17 December: "i want the next session just handing tasks to astra 3.6 and also neon and other opus 5.5 agents as needed, managing context / resources / orchestrating like a boss."
 
-- Every brief states its frame budget. Every change, visual or behavioural, comes back with an interleaved whole-frame A/B (`scripts/hw/ab.mjs`) in the scenes it touches; no A/B, no deploy.
-- Rank work that frees frame time first. Spend on realism only from measured headroom (`docs/review/performance-pass.md`: about 7.8 ms spare in the forest, 5 to 7 swimming, 2 in a storm, little at sea).
-- Debt from 14 December, to pay first: these went live WITHOUT an A/B and need one each (forest, shore, storm forest, swimming, sea-back, boat near shore, at Q0): the lighting and colour pass, the rebuilt camera (CPU), tide pool and animal wakes (wake shader worst case went from 37 to 61 trail segments per pixel), seals/penguins/birds (CPU), wisp (fixed 1/120 s substeps), floating-parts (+2,400 triangles on the far milkwood). Revert or fix anything that costs frames.
-- The governor now sheds quality only when frames arrive late; verify that on a real display, and on a phone.
+- You brief, review, merge, deploy and talk to Sky. Others write the code and do the long reading. Small fixes (a few lines, cause known) are fine to do yourself when a hand-over would cost more.
+- Guard your own context: the last session ran out of it. Ask for short hand-backs with the detail in a file, read diffs with `--stat` first, crop pictures, keep logs out of the chat.
+- Every result is a claim until checked. Look at the pictures yourself, rerun the number that decides, run the gate before every deploy. Three times on 16 December a picture showed a fault that all tests had passed.
 
-## State
+## Who to use for what
 
-- **Live:** `master` = `magic-round2` = `62997a5` plus this handover commit. 469 tests pass, 0 fail, 30 known findings tracked as `todo`. Six shaders validate. Build passes.
-- **Branch model:** integrate on `magic-round2`, fast-forward `master` from it (Vercel deploys master). Sky authorised rolling deploys once tests are green.
-- **Codex also commits to master** (it merged the seals and wisp branches overnight, and added `src/paw-contact.js`). Always `git fetch` and fast-forward before merging; never force-push.
-- **Hub:** `docs/progress/index.html` (untracked on purpose, local only). The lead owns `docs/progress/status.js`; each agent writes `docs/progress/lanes/<lane>.js` inside its own worktree and the page reads it from there (`LANE_FILES` map at the top of the script in `index.html`). Format is documented at the top of `status.js`. Sky watches this page: keep it current.
-- **Timeline:** `docs/timeline/index.html` (12 commits, Aug to Dec).
+| Who | How to run | Good for | Limits |
+|---|---|---|---|
+| **Opus 5.5 agents** | Agent tool, `model: "opus"` | Work in the real game with a browser: reproduce, fix the cause, time, film, hand back | Shares Sky's Claude limit: on 16 December three agents at once used it up in about five hours |
+| **Gemini 4 Neon** | `scripts/agents/neon.sh` | Large new pieces from a clear brief, shaders, visual design. Built the loading screen, the island core and the new sea | Sky's Google AI Pro plan: a 5-hour quota (three sessions at top effort emptied it in about 40 minutes) and a weekly one (67% left on 17 December, resets 23 December). No browser, no builds, no commits. A refused tool ends its run. Prefer `high` to `xhigh` |
+| **GPT-6.3 Astra** | `scripts/agents/astra.sh` | Sky's "Astra 3.6" is taken to be this one. New here: start it on one contained job and a review of someone else's diff, and compare | Sky's ChatGPT plan, shared with their own Codex use. Read-only runs are tested; `workspace-write` is not. No network, no commits |
 
-## Agents still running from the previous session (a new session cannot message them)
+All three launchers were run once on 17 December and answered. Write one brief per job: goal and why, the worktree, what is measured, what failed before, what is off limits, how it will be judged, what to hand back. Give each writer its own worktree, and no two the same files. You commit for Neon and Astra.
 
-Each was told to commit, merge `magic-round2`, and write its report to `docs/review/handback/<lane>.md` on its branch. Check each branch for that file and for commits, review, then merge.
+## Live
 
-| Lane | Branch (worktree under `.claude/worktrees/`) | Doing |
-|---|---|---|
-| Sea | `worktree-agent-a08fdb433f44c2b5e` | Swimmer meniscus and foam line, animal wake look, pool rings, night glow and boat trail seams, lighthouse reflection, green swash band, surf on rocks. Reflections step is already merged. |
-| Detail | `worktree-agent-a06283077d96eb213` | One projected-size rule for level of detail; wood cut-off mismatch (register QA-24); then about a third more land pixels. |
-| Look 2 | `worktree-agent-a59aa29496f28164d` | Storm (QA-23), moonless night, low sun, overcast sky, animal cast shadows, QA-20, cat leftovers, lamp light at night. |
+`master` = 9ee61db (skycope.co.za), all of Sky's reports from 16 December fixed. Integrate, test and push from `.claude/worktrees/integrate-dec16` (branch `integrate-dec16`, also pushed as `magic-round2`). Sky's main checkout may be in use by Codex: do not work in it.
 
-If a branch has no hand-back file, the agent was cut off (usage limit or network). Its commits are still there; start a new agent on the same brief from that branch. Briefs are in the previous session's transcript; the lane names above plus the register rows are enough to rewrite them.
+**To ship:** merge into `integrate-dec16`; `npm run test:quick` (5 s); for anything drawn, a paired A/B (`scripts/hw/ab.mjs`, builds from `build-ref.mjs`) and before/after pictures you have looked at; `caffeinate -i bash scripts/agents/gate.sh <log dir>` (about 2.5 min, all three must exit 0); `git fetch`; push to `magic-round2` and `master`, never forced; check the Vercel status with `gh api repos/skycope/skycope/commits/<sha>/status`. Sky allows deploys without asking once the gate is green.
 
-After any cut-off, look for orphans before starting work: `ps -axo pid,etime,command | grep -E "headless=new|vite.js|scripts/(hw|qa|boat|sea)"` and kill by PID.
+## Work in hand
 
-## How a branch gets merged
+The goal, from Sky: about 3 ms for a whole frame in every view on this M4, looking about the same, then add realism; "dont remove stuff you'd just have to re-add". Today's game: shore 6, forest 8.5, storm 9 to 10, boat and the view back from the sea 12 to 17 ms.
 
-1. `git merge --no-ff <branch>`. Source usually merges cleanly; the shared census files conflict (`docs/review/qa-register.md`, `docs/review/qa/scan.json`, `scan.md`, `tests/qa-known.js`).
-2. Resolve: union the register and `qa-known.js` (`git merge-file --union`), dedupe `qa-known.js` by `key`, take either side of `scan.json`/`scan.md`, then regenerate them with one full `node scripts/qa-scan.mjs` (5 min). Never hand-merge the scan files.
-3. `BOAT_SWEEP=1 node --test` (2 to 5 min), `npm run check:shader`, `npm run build`.
-4. Look at the agent's before/after images yourself before deploying anything visual.
-5. Push `magic-round2:magic-round2 magic-round2:master`. Update the hub.
+| # | Work | Worktree and notes | State | Next | Suggested |
+|---|---|---|---|---|---|
+| 1 | **Skip sea hidden by land** (live game) | `land-mask`, `docs/review/handback/land-mask.md` | Forest −0.74 ms, storm −0.76. The final build is untimed on night, swim, sea, boat and seaback; 21 rare one-pixel holes on seed 42 unexplained; pictures not compared. All measured on battery. Its last two commits are local only: auto mode refused the agent's push | Finish those checks on mains power, then merge | Opus |
+| 2 | **New island core** | `neon-core`, `CORE-NOTES.md` | Land only: forest 3.3 ms, storm 3.3, shore 1.8, seaback 2.9 (2.1, 2.1, 1.3, 2.1 at half the pixels). No shadows, no real surfaces | Sun shadows through the same culling; then the real sand, rock and bark, baked where they never change | Opus or Astra |
+| 3 | **New sea** | `neon-ocean`, `SEA-NOTES.md`, `scripts/hw/sea-bench.mjs` | Whole lab frame against today's: open 0.40, storm 0.41, boat 0.59, back and night 0.72, beach 2.0 | Foam is a smudge, not lace; beach cost; back and night; then try `?sea=mesh` in the game | Neon, conversation cb67dd7b-6ab3-4939-b080-c94dae553566 |
+| 4 | **Join 2 and 3** into one frame with shared depth, sky and clouds | none yet | Not started: the first honest number against 3 ms | Needs a short design first: who owns the frame, the depth format, how the cat, animals, boat and magic come across | Design by Astra and Neon separately, you choose |
+| 5 | Frame reuse (TAAU) | `radical`, `docs/review/perf/taau16.md` | Rejected on today's renderer: 4 to 30% faster, swimming 5% slower, softer in motion | Try again on the core, which has motion vectors | later |
+| 6 | Boat floats as a body; boat trails, spray, glow | `water-dec16` | Merged together but not shipped: the float test fails (keel clear of the water in 40% of frames, seed 1847) | Fix that, then look at it in storm and calm | Opus |
+| 7 | Labyrinth | `agent-abd9b415f590e0300`, `src/roots-maze.js` | Maze generator only; the scene host is live | Hold: Neon would drop it, the last lead preferred the undersea world first. Sky has not decided | ask Sky |
 
-Better: ask each agent to merge `magic-round2` and regenerate the scan before handing back.
+Also waiting, in rough order of what a player sees: plants up close (flat, hard-edged leaves), new coastlines and hills per visit (`docs/review/worlds-study.md` stage 3), moonless nights too dark, the storm sea still turquoise, whale and dolphin reactions, invented plants per island, sound and exploration. Small leftovers are in each hand-back and in `docs/review/qa-register.md`. Sky has been asked for a slower machine to test on and has not answered.
 
-## What Sky asked for, and where it stands
+**Performance over time, as a chart:** Sky asked for it on 16 December and it is still owed. Ten versions from 28 September on have the hooks `ab.mjs` needs (e1ae2cc, af71975, f66684f, 0bfe251, 6cf1ab4, bad9eec, 2a17cd7, ea39792, 87ad790, 9ee61db). Time each against today's build on the same views, on a quiet machine. A local HTML page.
 
-The full list with states is `docs/progress/status.js`. Summary:
+## The laptop
 
-- **Live and seen by eye:** loading screen, see-through hull, boat camera faults, penguins vs boat, coast phantom rock, lighting and colour pass 1, cat shadow, continuous bark, island reflections.
-- **Live, verified by census or tests only, nobody has looked:** rebuilt camera (needs Sky to play it), tide pool as real water, animal wakes, floating leaves and lanterns, seals/penguins/birds motion and scale, wisp motion. First job for a quiet machine: run `node scripts/qa-sweep.mjs <out>` and look at these.
-- **In progress:** the three lanes above.
-- **Not started:** up-close asset quality (leaf atlas, normal detail, low-poly animals; see `docs/review/architecture-review.md` section 4), one renderer (speed passes, materials do not match; `docs/review/performance-pass.md`), sound, weather, exploration, test-suite slimming, final HTML deck for Sky.
+16 GB, shared with Sky's own work and at times Codex. It ran flat on 16 December.
 
-## Newest feedback from Sky (15 Dec, not yet acted on beyond forwarding)
+- Two or three agents at once, counting Neon and Astra. Check `memory_pressure | tail -1` (over 45% free), `pmset -g batt` and `df -h` before starting one. Below about 20% and not charging, start nothing.
+- One headless Chrome at a time across everyone: wait on `pgrep -f "MacOS/[G]oogle Chrome --headless=new"`, at most five minutes. (A plain `headless=new` also matches waiting shells and never clears.) Kill by PID, never by pattern. Give each agent its own ports.
+- Timings on battery or under load are only good as paired ratios.
+- Disk: 14 GB free. The last session's scratch folder, `/private/tmp/claude-502/s/920403901238/scratchpad`, holds 6.6 GB of builds and browser profiles that nothing needs after item 1 (its `landmask/builds` are used there). About 30 old worktrees remain; several hold unmerged or uncommitted work, so check each, and use `git worktree remove` without force.
+- After a usage limit or a sleep: look for leftover servers, commit what agents left, then resume.
 
-Screenshots: `docs/review/feedback/2026-12-15-night-water-8.jpg`, `-9.jpg`.
+## Talking to Sky
 
-- "the phosphorescent / water trails / boat trails could be a lot cooler"; "the boat trails clearly have major seams when zoomed out"; "this ripple is off character given the waves". Sent to the sea lane.
-- "the reflections from the lighthouse at night look fake on the water". Sea lane.
-- "does the boat have lights? seems weird". Look 2 lane (lamp light at night).
-- "the dolphins / whales have zero water interactions or player interactions". Whale has wake marks now (unseen); dolphins have none; neither reacts to the player. Unassigned.
-- "basically 0 wave / water interactions with the boat; water interactions need to be 100x better across the board". Sea lane has bow wave and stern wash; the boat does not yet ride or shed waves visibly. Largely open.
-- "some of the sharp architectural edges are causing mega camera / cat movement glitches" (third image: cottage wall corner). Unassigned. The camera was rebuilt after this was likely observed; reproduce at the cottage and lighthouse corners first, then add census traces for building corners (`tests/qa-motion.js` `traces()`).
-- "can this be more procedural? more fun to actually come back to rather than a one off novelty". Unassigned design question: night glow, trails and wildlife encounters should vary with tide, weather, moon and what the player does.
-
-## Standing preferences (also in memory)
-
-- QA across the board, not one feature; fix causes at the class level; every fix adds a census invariant.
-- Lighting and colour are the top visual priority; real photographs are the reference; not washed out, not contrasty.
-- Performance must not suffer. Measure with interleaved whole-frame A/B (`scripts/hw/ab.mjs`); pass timers overlap and must not be summed.
-- Lean repo; delete bloat. Fable leads and researches, Opus agents implement.
-- 16 GB laptop: check `memory_pressure` and `uptime` before launching agents; one Chrome per agent, killed by PID; no unattended loops.
-- No published Artifacts; HTML is local files only. Box is read-only.
-
-## Owed by the lead
-
-1. Merge the three running lanes as they land.
-2. Visual sweep of everything marked unseen; fix what it shows.
-3. Slim the test suite. Slowest on a quiet machine: sound CPU budget 108 s, wet-sand paw contacts 66 s, three solidity seeds 34 to 64 s each, sound bus loudness tests about 57 s each, inventory per seed about 56 s, form-parts 43 s. Plan: fast default under 30 s, slow ones behind a pre-deploy flag, shorter replays where the same property holds.
-4. Delete stale worktrees and merged branches (about 30 worktrees, 59 merged branches, 2.4 GB) now that the timeline exists. Sky agreed. Keep the three running lanes.
-5. Stale `tests/qa-known.js` lines: the census gate prints "fixed" for entries the scan no longer finds; remove them after the next full scan.
-6. Codex experiment branch `origin/perf/ocean-reuse-lab` (wave displacement cache behind a `wavecache` flag): the sea lane was asked to judge it.
-7. Final deck for Sky: one local HTML page with what was found, fixed, measured and left, using real captures.
-
-## November archive
-
-The owner's earlier words, still the specification:
-
-- "Make this site 10x more realistic, 10x more fun and magical to explore."
-- "just make it more magical - beautiful colours magical elements and style and realism - not just 'look some random low res objects to check out'"
-- "the point isn't 'overwhelm the user with random new glitchy elements' it's 'make the world way more fun and magical to interact with'"
-- "all the new objects need to blend much more seamlessly into the environment. the animals too"
-- "currently its slow and low res so the worst of both world" · "drive to the absolute frontier of compute cost vs realism"
+Plain words, short, the result first; tables are welcome. They play the game and send screenshots: those reports come first, and each is a sample of a class of fault. Say what is live and what is not, what is measured and what is a guess. Show pictures by opening them on their screen, and serve a local link for anything that moves. The board is `docs/progress/status.js` in the main checkout (untracked, local): keep it current. No published artifacts.
