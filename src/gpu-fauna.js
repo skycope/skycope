@@ -95,6 +95,7 @@ fn fauna_pose(k:f32, v:Vertex) -> AnimalPose {
       let wave=max(0.0,d.x*s)*(1.0+0.2*sin(t*3.0));
       b=joint(b,vec3f(s*0.16,0.12,0.36),animal_z(s*wave*1.3)*animal_x(stride*0.5)*animal_y(-s*e.x*0.6),abs(part.y));
     }
+    b=joint(b,vec3f(0,0.06,-0.12),animal_x(-e.z),smoothstep(0.0,0.4,-b.p.z));
     b=joint(b,vec3f(0,0.06,0.12),animal_x(-a.z),smoothstep(0.0,0.4,b.p.z));
     b.p.x+=a.w*b.p.z*b.p.z*0.6;
     b.n=normalize(b.n+vec3f(0,0,-a.w*b.p.z*1.2*b.n.x));

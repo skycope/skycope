@@ -65,13 +65,21 @@ function build(seed, wind, data, omega, start) {
   const variance = bandVariance(u) / MODES;
   for (let c = 0; c < CASCADES; c++) {
     const size = SEA_TILE / 4 ** c;
+    // Each cascade deals its direction strata to its wavenumbers in its own
+    // seeded order: one shared order made every band a 4x copy of the next,
+    // and the same few crossings stacked into a criss-cross lattice.
+    const strata = Array.from({ length: MODES }, (_, i) => i);
+    for (let i = MODES - 1; i > 0; i--) {
+      const j = Math.floor(hash4(i, c + 17, seed % 65536)[0] * (i + 1));
+      [strata[i], strata[j]] = [strata[j], strata[i]];
+    }
     for (let i = 0; i < MODES; i++) {
       const r = hash4(i, c, seed % 65536);
       // Stratified in log wavenumber across the band.
       const magnitude = 4 * 4 ** ((i + r[0]) / MODES);
       // Stratified fixed directions cover a wind turn without lattice snaps.
       // A broad forward lobe and small opposing tail preserve older sea.
-      const angle = (((i * 13) % MODES + r[1]) / MODES) * 2 * Math.PI + r[2] * 0.15;
+      const angle = ((strata[i] + r[1]) / MODES) * 2 * Math.PI + r[2] * 0.15;
       const alignment = Math.cos(angle - windAngle);
       const forward = Math.max(alignment, 0);
       const backward = Math.max(-alignment, 0);

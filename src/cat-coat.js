@@ -292,7 +292,7 @@ Coat coatAt( vec3 p, vec4 region, vec3 n, vec3 flow, float nose, float mouth ) {
     float ax = abs( h.x );
     float front = smoothstep( 0.0, 0.025, h.z );
     // The forehead "M" and fine lines back over the crown.
-    float crown = smoothstep( 0.02, 0.04, h.y );
+    float crown = smoothstep( 0.012, 0.026, h.y );
     float m = band( fract( h.x * 84.0 + 0.5 + sin( h.y * 150.0 ) * 0.12 + ( cNoise( h * 180.0 ) - 0.5 ) * 0.25 ) - 0.5, 0.2 ) * ( 1.0 - smoothstep( 0.018, 0.034, ax ) );
     float hd = m * crown * mix( 0.45, 0.75, front ) * smoothstep( 0.2, 0.55, cNoise( h * vec3( 60.0, 25.0, 60.0 ) ) + 0.2 );
     // Mascara line from the outer eye corner, the cheek swirl below it.
@@ -301,18 +301,18 @@ Coat coatAt( vec3 p, vec4 region, vec3 n, vec3 flow, float nose, float mouth ) {
     float swirl = band( h.y + 0.012 + ( ax - 0.03 ) * 0.55, 0.0032 ) * smoothstep( 0.022, 0.036, ax ) * ( 1.0 - smoothstep( 0.0, 0.03, h.z + 0.012 ) );
     hd = max( hd, max( mascara, swirl * 0.85 ) );
     // Pale goggles round the eyes, the muzzle, chin and throat cream.
-    float goggle = band( length( vec2( ax - 0.018, ( h.y - 0.006 ) * 1.3 ) ) - 0.0118, 0.0028 ) * front;
-    float muzzle = ( 1.0 - smoothstep( -0.022, -0.012, h.y ) ) * smoothstep( 0.022, 0.035, h.z - ${MUZZLE.toFixed(4)} );
-    float chin = ( 1.0 - smoothstep( -0.03, -0.022, h.y ) );
+    float goggle = band( length( vec2( ax - 0.018, ( h.y - 0.0038 ) * 1.35 ) ) - 0.0122, 0.0028 ) * front;
+    float muzzle = ( 1.0 - smoothstep( -0.026, -0.016, h.y ) ) * smoothstep( 0.022, 0.035, h.z - ${MUZZLE.toFixed(4)} );
+    float chin = ( 1.0 - smoothstep( -0.034, -0.027, h.y ) ) * smoothstep( 0.004, 0.02, h.z );
     // Pale tear ducts continue into the whisker pads, with a darker
     // bridge down the centre of the nose.
     float cheek = band( ax - 0.014 + h.y * 0.28, 0.009 ) * front
       * ( 1.0 - smoothstep( -0.012, 0.005, h.y ) );
     float hp = max( max( goggle * 0.54, cheek * 0.62 ), max( muzzle, chin ) );
     // Rows of dark whisker spots on the pads.
-    vec2 pad = vec2( ax - 0.004, h.y + 0.018 );
+    vec2 pad = vec2( ax - 0.004, h.y + 0.022 );
     float spot = 1.0 - smoothstep( 0.00055, 0.0009, length( vec2( fract( ( h.z - 0.03 - ${MUZZLE.toFixed(4)} ) * 360.0 ) - 0.5, fract( pad.y * 360.0 + 0.5 ) - 0.5 ) / 360.0 ) );
-    spot *= smoothstep( 0.0, 0.003, ax - 0.003 ) * smoothstep( -0.024, -0.02, h.y ) * ( 1.0 - smoothstep( -0.017, -0.013, h.y ) ) * smoothstep( 0.034, 0.038, h.z - ${MUZZLE.toFixed(4)} );
+    spot *= smoothstep( 0.0, 0.003, ax - 0.003 ) * smoothstep( -0.028, -0.024, h.y ) * ( 1.0 - smoothstep( -0.021, -0.017, h.y ) ) * smoothstep( 0.034, 0.038, h.z - ${MUZZLE.toFixed(4)} );
     hd = max( hd, spot * 0.7 );
     // The lips are lined in black.
     hd = max( hd, smoothstep( 0.55, 0.9, mouth ) * 0.75 );

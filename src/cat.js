@@ -52,7 +52,9 @@ const smooth = THREE.MathUtils.smoothstep;
 const SOLE = 0.6, SOLE_COS = Math.cos(SOLE), SOLE_SIN = Math.sin(SOLE);
 const clamp = THREE.MathUtils.clamp;
 
-export function createCat(parent, { light = false, sync = typeof Worker === "undefined" } = {}) {
+// drawsWhiskers: false when nothing draws the three.js whisker lines (the
+// joined frame): their state still runs, their geometry is not rebuilt.
+export function createCat(parent, { light = false, sync = typeof Worker === "undefined", drawsWhiskers = true } = {}) {
   const uniforms = catUniforms();
   const rig = createRig();
   // Bone inverses from the bind pose, before anything moves.
@@ -164,7 +166,7 @@ export function createCat(parent, { light = false, sync = typeof Worker === "und
     }
   }
 
-  const whisk = whiskers();
+  const whisk = whiskers(drawsWhiskers);
   b.head.add(whisk.lines);
 
   // The cat's own shadow map: a small orthographic view from the sun, fit
@@ -358,25 +360,34 @@ export function createCat(parent, { light = false, sync = typeof Worker === "und
       // sides, and a soaked cat streams water from belly and legs as it comes
       // out. Water thrown forward keeps some of the body's speed.
       const g = SPLASH.gain * budget;
+      splash.landed = wake ? (lx, lz, strength, delay) => wake.ring(lx, lz, strength, 0, delay) : null;
       const fwd = [sin, cos];
       const level = inWater ? pose.waterY : -1e4;
+      // Whether a paw throws water at all goes with how hard it hits: a
+      // walking paw (under ~0.5 m/s) slips in and only rings the surface;
+      // drops leave at a trot and the sheets and crown only at a run.
+      const throwing = smooth(speed, 0.55, 1.9);
       const strike = (px, pz, depth) => {
         // Ankle-deep to belly-deep.
         const deep = clamp(depth / 0.08, 0.15, 2.5);
+        wake?.ring(px, pz, 0.3 + 0.25 * throwing * Math.min(deep, 1));
+        if (throwing <= 0) return;
         const carry = [sin * speed * 0.35, cos * speed * 0.35];
         const at = { x: px, y: level, z: pz, dir: fwd, carry, floor: level - 0.01, radius: 0.03 };
-        splash.burst(time, { ...at, n: g * (10 + 40 * speed) * Math.sqrt(deep), spread: 1.7, speed: [0.12 + 0.1 * speed, 0.4 + 0.45 * speed], up: [0.5 + 0.3 * speed, 0.9 + 0.6 * speed + 0.25 * deep], size: [0.005, 0.016] });
+        splash.burst(time, { ...at, n: g * 40 * speed * throwing * Math.sqrt(deep), spread: 1.7, speed: [0.12 + 0.1 * speed, 0.4 + 0.45 * speed], up: [0.5 + 0.3 * speed, 0.9 + 0.6 * speed + 0.25 * deep], size: [0.004, 0.012] });
         // Sheets torn off by the leg, thicker the deeper and faster it goes.
-        splash.burst(time, { ...at, n: g * (3 + 10 * speed) * Math.min(deep, 1.6), spread: 1.2, speed: [0.1 + 0.1 * speed, 0.3 + 0.3 * speed], up: [0.35 + 0.25 * speed, 0.7 + 0.5 * speed + 0.2 * deep], size: [0.025, 0.07 + 0.02 * speed], delay: 0.04 });
-        // The crown: white water heaped up round the leg where it went in.
-        splash.burst(time, { ...at, n: g * (3 + 5 * speed) * Math.min(deep, 1.5), spread: 2.2, speed: [0.05, 0.2 + 0.15 * speed], up: [0.2, 0.45 + 0.3 * speed], size: [0.07, 0.13 + 0.04 * speed], radius: 0.04 });
+        const hard = throwing * throwing;
+        splash.burst(time, { ...at, n: g * 10 * speed * hard * Math.min(deep, 1.6), spread: 1.2, speed: [0.1 + 0.1 * speed, 0.3 + 0.3 * speed], up: [0.35 + 0.25 * speed, 0.7 + 0.5 * speed + 0.2 * deep], size: [0.02, 0.05 + 0.02 * speed], delay: 0.04 });
+        // The crown: water heaped up round the leg where it went in.
+        splash.burst(time, { ...at, n: g * 5 * speed * hard * Math.min(deep, 1.5), spread: 2.2, speed: [0.05, 0.2 + 0.15 * speed], up: [0.2, 0.45 + 0.3 * speed], size: [0.04, 0.08 + 0.03 * speed], radius: 0.04 });
       };
       // A paw pulled out of the water drags a little up with it and, at a
       // run, flicks it back off the toes.
       const pullOut = (px, pz) => {
+        if (throwing <= 0) return;
         const at = { x: px, y: level, z: pz, carry: [sin * speed * 0.5, cos * speed * 0.5], floor: level - 0.01, radius: 0.02 };
-        splash.burst(time, { ...at, n: g * (2 + 9 * speed), dir: [-sin, -cos], spread: 1.1, speed: [0.05, 0.1 + 0.3 * speed], up: [0.25 + 0.2 * speed, 0.5 + 0.45 * speed], size: [0.005, 0.014] });
-        if (speed > 1) splash.burst(time, { ...at, n: g * 3 * smooth(speed, 1, 3), dir: [-sin, -cos], spread: 0.7, speed: [0.2, 0.2 + 0.25 * speed], up: [0.4 + 0.2 * speed, 0.6 + 0.35 * speed], size: [0.02, 0.05] });
+        splash.burst(time, { ...at, n: g * 9 * speed * throwing, dir: [-sin, -cos], spread: 1.1, speed: [0.05, 0.1 + 0.3 * speed], up: [0.25 + 0.2 * speed, 0.5 + 0.45 * speed], size: [0.004, 0.012] });
+        if (speed > 1) splash.burst(time, { ...at, n: g * 3 * smooth(speed, 1, 3), dir: [-sin, -cos], spread: 0.7, speed: [0.2, 0.2 + 0.25 * speed], up: [0.4 + 0.2 * speed, 0.6 + 0.35 * speed], size: [0.02, 0.04] });
       };
       uniforms.catWater.value.set(inWater ? pose.waterY : -100, pose.waterSlope?.[0] ?? 0, -(pose.waterSlope?.[1] ?? 0), inWater ? 1 : 0);
       uniforms.catWaterAt.value.set(x, -z);
@@ -487,7 +498,7 @@ export function createCat(parent, { light = false, sync = typeof Worker === "und
         const slopeZ = pose.waterSlope?.[1] ?? 0;
         const along = Math.atan(slopeX * sin + slopeZ * cos) * 0.7;
         const across = Math.atan(slopeX * cos - slopeZ * sin) * 0.7;
-        const floatY = state.waterLevel - 0.045 * S + Math.sin(strokeC * 2) * 0.004 * S + pose.air;
+        const floatY = state.waterLevel - 0.078 * S + Math.sin(strokeC * 2) * 0.004 * S + pose.air;
         height = lerp(height, floatY, swim);
         pitch = lerp(pitch, 0.2 - effort * 0.05 + along, swim);
         bodyRoll = lerp(bodyRoll, across + Math.sin(strokeC) * 0.05 + lean * 0.5, swim);
@@ -839,10 +850,8 @@ export function createCat(parent, { light = false, sync = typeof Worker === "und
             const ahead = 0.2 * S;
             const px = x + sin * ahead + cos * spec.side * 0.04 * S;
             const pz = z + cos * ahead - sin * spec.side * 0.04 * S;
-            wake.ring(px, pz, 0.35 + effort * 0.5);
-            // A cat swims quietly, head up: a few drops, more when it hurries.
-            splash.burst(time, { x: px, y: level, z: pz, n: g * (2 + 9 * effort), dir: fwd, spread: 1.4, speed: [0.05, 0.2 + 0.3 * effort], up: [0.2, 0.45 + 0.5 * effort], size: [0.005, 0.014], floor: level - 0.01 });
-            if (effort > 0.4) splash.burst(time, { x: px, y: level, z: pz, n: g * 2 * effort, dir: fwd, spread: 1, speed: [0.05, 0.25], up: [0.2, 0.5], size: [0.02, 0.045], floor: level - 0.01 });
+            // Photo 40: a paddling cat throws no water, only thin rings and a V.
+            wake.ring(px, pz, 0.25 + effort * 0.35);
           }
           leg.lastPhase = phase;
         }
@@ -1054,7 +1063,7 @@ export function createCat(parent, { light = false, sync = typeof Worker === "und
       // sides, a sheet at speed.
       const depth = pose.water ?? 0;
       if (inWater && swim < 0.5 && pose.air === 0) {
-        const plough = smooth(depth, 0.03, 0.2) * smooth(speed, 0.2, 2);
+        const plough = smooth(depth, 0.03, 0.2) * smooth(speed, 0.6, 2.2);
         state.bow += g * 120 * plough * speed * step;
         const n = Math.floor(state.bow);
         if (n > 0) {
@@ -1065,8 +1074,8 @@ export function createCat(parent, { light = false, sync = typeof Worker === "und
             const at = { x: bx, y: level, z: bz, dir: [sin * 0.6 + cos * side * 0.8, cos * 0.6 - sin * side * 0.8], carry: [sin * speed * 0.55, cos * speed * 0.55], floor: level - 0.01, radius: 0.03 };
             const up = [0.3 + 0.2 * speed + depth, 0.6 + 0.45 * speed + depth * 2];
             splash.burst(time, { ...at, n: n * 0.35, spread: 0.6, speed: [0.2 + 0.15 * speed, 0.4 + 0.4 * speed], up, size: [0.005, 0.015], delay: step });
-            splash.burst(time, { ...at, n: n * 0.15, spread: 0.45, speed: [0.2 + 0.1 * speed, 0.35 + 0.3 * speed], up, size: [0.03, 0.08], delay: step });
-            splash.burst(time, { ...at, n: n * 0.05, spread: 0.5, speed: [0.1, 0.3 + 0.2 * speed], up: [0.2, 0.4 + 0.3 * speed + depth], size: [0.08, 0.16], delay: step });
+            splash.burst(time, { ...at, n: n * 0.15, spread: 0.45, speed: [0.2 + 0.1 * speed, 0.35 + 0.3 * speed], up, size: [0.02, 0.05], delay: step });
+            splash.burst(time, { ...at, n: n * 0.05, spread: 0.5, speed: [0.1, 0.3 + 0.2 * speed], up: [0.2, 0.4 + 0.3 * speed + depth], size: [0.04, 0.08], delay: step });
           }
         }
       } else state.bow = 0;
@@ -1090,14 +1099,15 @@ export function createCat(parent, { light = false, sync = typeof Worker === "und
         }
         state.hitCool -= step;
         if (pose.rising > 0.035 && state.hitCool <= 0) {
-          state.hitCool = 1.2;
-          const s = clamp(pose.rising / 0.1, 0.4, 1.5);
+          state.hitCool = 1.15;
+          // Restrained on calm ripples, stronger when a real bore/wave front hits.
+          const s = clamp((pose.rising / 0.14) * 0.65 + (rush / 0.85) * 0.5, 0.22, 1.35);
           const bx = x - down[0] * 0.05 * S;
           const bz = z - down[1] * 0.05 * S;
-          const at = { x: bx, y: level, z: bz, dir: down, spread: 1.6, radius: 0.12 * S, floor: level - 0.01 };
-          splash.burst(time, { ...at, n: g * (25 + 90 * s), speed: [0.1, 0.4 + 0.6 * s], up: [0.4, 0.9 + 1.3 * s], size: [0.005, 0.016] });
-          splash.burst(time, { ...at, n: g * (6 + 22 * s), speed: [0.05, 0.3 + 0.4 * s], up: [0.3, 0.7 + 1 * s], size: [0.025, 0.07], delay: 0.05 });
-          if (wake) wake.ring(bx, bz, 0.6 + s);
+          const at = { x: bx, y: level, z: bz, dir: down, spread: 1.5, radius: 0.12 * S, floor: level - 0.01 };
+          splash.burst(time, { ...at, n: g * (16 + 75 * s), speed: [0.1, 0.35 + 0.55 * s], up: [0.35, 0.75 + 1.2 * s], size: [0.005, 0.015] });
+          splash.burst(time, { ...at, n: g * (4 + 18 * s), speed: [0.05, 0.28 + 0.38 * s], up: [0.28, 0.6 + 0.95 * s], size: [0.025, 0.065], delay: 0.045 });
+          if (wake) wake.ring(bx, bz, 0.5 + 0.8 * s);
         }
       } else state.surge = 0;
       // Coming out: water streams off the belly and legs, fast at first,
@@ -1156,8 +1166,8 @@ export function createCat(parent, { light = false, sync = typeof Worker === "und
       const g = SPLASH.gain * budget;
       const at = { x: p.x, y: level, z: p.z, radius: 0.14 * S, floor: level - 0.01 };
       splash.burst(time, { ...at, n: g * (50 + 130 * strength), speed: [0.4, 0.9 + 1.2 * strength], up: [0.8, 1.6 + 1.8 * strength], size: [0.005, 0.018] });
-      splash.burst(time, { ...at, n: g * (12 + 30 * strength), speed: [0.3, 0.6 + 0.8 * strength], up: [0.6, 1.2 + 1.4 * strength], size: [0.03, 0.09], delay: 0.05 });
-      splash.burst(time, { ...at, radius: 0.05 * S, n: g * (8 + 20 * strength), speed: [0, 0.2], up: [1.2, 1.8 + 1.6 * strength], size: [0.03, 0.08], delay: 0.12 });
+      splash.burst(time, { ...at, n: g * (12 + 30 * strength), speed: [0.3, 0.6 + 0.8 * strength], up: [0.6, 1.2 + 1.4 * strength], size: [0.02, 0.05], delay: 0.05 });
+      splash.burst(time, { ...at, radius: 0.05 * S, n: g * (8 + 20 * strength), speed: [0, 0.2], up: [1.2, 1.8 + 1.6 * strength], size: [0.02, 0.045], delay: 0.12 });
     },
     // Renders the cat's shadow map. Called by the landscape before the
     // frame.
@@ -1222,7 +1232,7 @@ export function pupilResponse(current, light, dt) {
 // when the cat is interested and flatten them back when it runs; each side
 // twitches on its own, a sniff flutters them, and the tips lag behind quick
 // head turns and bend back in the airflow.
-function whiskers() {
+function whiskers(drawn = true) {
   const SEGMENTS = 5;
   const strands = [];
   for (const side of [-1, 1]) {
@@ -1230,7 +1240,7 @@ function whiskers() {
       for (let k = 0; k < 3; k++)
         strands.push({
           side,
-          root: new THREE.Vector3(side * (0.0105 + k * 0.0022), -0.0158 - row * 0.0026, 0.0435 + MUZZLE - k * 0.0025).multiplyScalar(HEAD_SCALE),
+          root: new THREE.Vector3(side * (0.0105 + k * 0.0022), -0.0198 - row * 0.0026, 0.0435 + MUZZLE - k * 0.0025).multiplyScalar(HEAD_SCALE),
           spread: 0.85 + row * 0.12 + k * 0.05,
           droop: -0.1 - row * 0.1 + k * 0.03,
           length: (0.068 - row * 0.005 - k * 0.004) * HEAD_SCALE,
@@ -1238,7 +1248,7 @@ function whiskers() {
           alpha: 0.32,
         });
     for (let k = 0; k < 2; k++)
-      strands.push({ side, root: new THREE.Vector3(side * (0.013 + k * 0.005), 0.0175, 0.035).multiplyScalar(HEAD_SCALE), spread: 0.9 + k * 0.25, droop: 0.6, length: 0.022 - k * 0.005, phase: Math.random() * 6.28, alpha: 0.16 });
+      strands.push({ side, root: new THREE.Vector3(side * (0.013 + k * 0.005), 0.0155, 0.033).multiplyScalar(HEAD_SCALE), spread: 0.9 + k * 0.25, droop: 0.6, length: 0.022 - k * 0.005, phase: Math.random() * 6.28, alpha: 0.16 });
     strands.push({ side, root: new THREE.Vector3(side * 0.036, -0.004, 0.012).multiplyScalar(HEAD_SCALE), spread: 1.35, droop: 0.1, length: 0.02, phase: Math.random() * 6.28, alpha: 0.2 });
   }
   const vertices = strands.length * SEGMENTS * 2;
@@ -1326,7 +1336,7 @@ function whiskers() {
         swing.x += swing.v * dt;
       }
       lines.material.color.setRGB(0.95, 0.93, 0.86).multiplyScalar(mood.light);
-      build(time, mood);
+      if (drawn) build(time, mood);
     },
     dispose() {
       geometry.dispose();

@@ -41,18 +41,6 @@ export const FADER = { amb: 0.291, weather: 3.11, foley: 3.62, voice: 0.726, wor
 // quiet). Bus targets are measured with this taken out ("master at 1").
 export const MASTER = 1.45;
 
-// The visitor's volume (the slider by the sound button), 0…1, on top of
-// MASTER. Its gain is the square of the slider: equal steps sound like
-// roughly equal steps, and the top is the calibrated mix (volume 1 = the
-// −30 LUFS reference above). The default sits 6 dB under that: Sky, 17 Dec,
-// "very loud by default"; the reference mix lands near −37 LUFS and a storm
-// with the music (measured −23) near −29. Off-line renders (tests) use 1.
-export const DEFAULT_VOLUME = 0.7;
-export const volumeGain = (volume) => {
-  const v = Math.min(1, Math.max(0, Number.isFinite(volume) ? volume : DEFAULT_VOLUME));
-  return v * v;
-};
-
 export const LIMITER = { threshold: -6, knee: 0, ratio: 20, attack: 0.002, release: 0.25, post: 0.89 };
 
 // The spec's compression curve at 0 dBFS, and the makeup gain it implies.
@@ -64,7 +52,7 @@ export function compressorMakeup({ threshold, knee, ratio }) {
   return 10 ** ((-y * 0.6) / 20);
 }
 
-export function createMix(ctx, { on = true, fader = FADER, volume = 1 } = {}) {
+export function createMix(ctx, { on = true, fader = FADER } = {}) {
   const out = ctx.createGain();
   out.gain.value = 1 / compressorMakeup(LIMITER);
   const limiter = ctx.createDynamicsCompressor();
@@ -74,8 +62,7 @@ export function createMix(ctx, { on = true, fader = FADER, volume = 1 } = {}) {
   limiter.attack.value = LIMITER.attack;
   limiter.release.value = LIMITER.release;
   const master = ctx.createGain();
-  let level = volumeGain(volume), isOn = on;
-  master.gain.value = isOn ? LIMITER.post * MASTER * level : 0;
+  master.gain.value = on ? LIMITER.post * MASTER : 0;
   const sum = ctx.createGain();
   sum.connect(master).connect(limiter).connect(out).connect(ctx.destination);
 
@@ -111,14 +98,7 @@ export function createMix(ctx, { on = true, fader = FADER, volume = 1 } = {}) {
     master,
     input: (name) => buses[name]?.input ?? buses.world.input,
     setOn(on, time = 0.15) {
-      isOn = on;
-      master.gain.setTargetAtTime(on ? LIMITER.post * MASTER * level : 0, ctx.currentTime, time);
-    },
-    // The visitor's volume (0…1, see DEFAULT_VOLUME), eased so a drag
-    // of the slider never clicks.
-    setVolume(volume, time = 0.05) {
-      level = volumeGain(volume);
-      if (isOn) master.gain.setTargetAtTime(LIMITER.post * MASTER * level, ctx.currentTime, time);
+      master.gain.setTargetAtTime(on ? LIMITER.post * MASTER : 0, ctx.currentTime, time);
     },
     // A bus's own level (0…1+), e.g. music on/off.
     setLevel(name, level, time = 0.4) {

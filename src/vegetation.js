@@ -56,7 +56,7 @@ const CANOPY = {
 
 // `avoid(x, z, reach)`: true where nothing may root (a boulder: forest.js
 // rockFootprints), for plants and turf alike.
-export function createVegetation(seed, { avoid = null } = {}) {
+export function createVegetation(seed, { avoid = null, milkwood = false } = {}) {
   const wood = [];
   const leaves = [];
   const clusters = [];
@@ -128,6 +128,7 @@ export function createVegetation(seed, { avoid = null } = {}) {
         wood,
         clusters,
         fronds,
+        milkwood,
       );
     // Every part remembers its plant's ground height: wind bends a plant from
     // its own base, so trunks and stems stay anchored on any slope.
@@ -386,9 +387,25 @@ const SPECIES = {
   restiold: { hsl: [0.13, 0.22, 0.3], spread: [0.28, 0.52], tall: [0.66, 0.9] },
   dune: { hsl: [0.16, 0.13, 0.33], spread: [0.25, 0.5], tall: [0.6, 0.9] },
   sourfig: { hsl: [0.2, 0.3, 0.24], spread: [0.4, 0.85], tall: [0.18, 0.28], bloom: 0.25, flowers: [[0.86, 0.3, 0.62], [0.14, 0.42, 0.66]] },
+  // A low dune cushion of felted grey-green leaves, their hairs pale in
+  // the light, under white everlasting heads (photos 11, 47, 50).
+  cushion: { hsl: [0.25, 0.22, 0.24], spread: [0.38, 0.75], tall: [0.42, 0.58], form: "cushion" },
+  // A fine twig bush over a small leafy heart (photo 05).
+  twiggy: { hsl: [0.16, 0.14, 0.28], spread: [0.32, 0.6], tall: [0.85, 1.1], form: "twiggy" },
+};
+// The patchwork's other colours (sRGB HSL), mixed into a bush's own.
+const TONES = {
+  // (Hues near the species' 0.13-0.29, so a mix never passes through blue:
+  // wine is written as -0.02, not 0.98.)
+  silver: [0.2, 0.08, 0.4],
+  gold: [0.13, 0.3, 0.34],
+  lime: [0.21, 0.32, 0.32],
+  // Photo 05's reds are rust and wine-brown, never plum.
+  rust: [0.055, 0.42, 0.28],
+  wine: [0.015, 0.34, 0.21],
 };
 // Drifts: one species holds a few metres of slope, as real fynbos does.
-const HEATH = ["renoster", "renoster", "erica", "restiold", "renoster", "pelargonium", "renoster", "erica", "blombos", "restiold", "renoster", "erica"];
+const HEATH = ["renoster", "twiggy", "erica", "restiold", "renoster", "pelargonium", "twiggy", "erica", "blombos", "restiold", "renoster", "erica"];
 const THICKET = ["blombos", "blombos", "pelargonium", "renoster", "erica"];
 
 // The understory: fynbos shrubs, one instance each, closing the ground
@@ -400,7 +417,7 @@ const THICKET = ["blombos", "blombos", "pelargonium", "renoster", "erica"];
 // grid broken by a patch field, so they clump with gaps between them.
 function understoryLayout(seed, plants, patch) {
   const random = seededRandom(seed ^ 0x3c6ef372);
-  const cell = 0.72;
+  const cell = 0.6;
   // What is already rooted (trunks, rosettes, reeds): shrubs keep clear.
   const taken = new Map();
   const key = (x, z) => `${Math.floor(x / 2)},${Math.floor(z / 2)}`;
@@ -435,8 +452,8 @@ function understoryLayout(seed, plants, patch) {
         for (const p of taken.get(`${cx + dx},${cz + dz}`) ?? []) {
           // Shrub masses may run into each other (a thicket is one mass of
           // many plants); trunks and rosettes keep a little room.
-          const clear = p.kind === "tree" ? 0.25 + p.height * 0.034 : p.kind === "shrub" ? (p.spread ?? 0.4) * 0.55 : 0.35;
-          if (Math.hypot(x - p.x, z - p.z) < clear + r * (p.kind === "shrub" ? 0.5 : 0.75)) return true;
+          const clear = p.kind === "tree" ? 0.25 + p.height * 0.034 : p.kind === "shrub" ? (p.spread ?? 0.4) * 0.4 : 0.35;
+          if (Math.hypot(x - p.x, z - p.z) < clear + r * (p.kind === "shrub" ? 0.4 : 0.75)) return true;
         }
     return false;
   };
@@ -456,14 +473,14 @@ function understoryLayout(seed, plants, patch) {
       const granite = graniteAt(x, z, inland);
       // Clumps and gaps at a few metres: a patch field thins the cover.
       const clump = noise2(x * 0.42 + patch, z * 0.38 - patch) * 0.7 + noise2(x * 1.1 - 3, z * 1.1 + 7) * 0.3;
-      const open = smoothstep(0.14, 0.4, clump);
+      const open = smoothstep(0.06, 0.3, clump);
       // Closed fynbos well inland, sparse at the dune edge with sand and
       // grass between the bushes, rising to closed cover up the slope (by
       // ~18 m inland). Under the crowns
       // it carries on as thicket (shade-tolerant blombos and pelargonium,
       // lower and a little sparser), so the floor between trunks is cover,
       // not bare soil.
-      const cover = Math.max(scrub * 0.8, smoothstep(7, 18, inland) * 0.95) * clear * open * (1 - granite * 0.8) * (1 - shade * 0.12);
+      const cover = Math.max(scrub * 0.9, smoothstep(6, 15, inland)) * clear * open * (1 - granite * 0.7) * (1 - shade * 0.1);
       let species = null;
       if (roll < cover * 0.92) {
         const site = noise2(x * 0.06 + drift, z * 0.05 - drift);
@@ -471,14 +488,19 @@ function understoryLayout(seed, plants, patch) {
         const pick = smoothstep(0.22, 0.78, noise2(x * 0.23 + drift, z * 0.21 + drift * 0.5)) * 0.999;
         const list = site > 0.58 || shade > 0.3 ? THICKET : HEATH;
         species = list[Math.min(list.length - 1, Math.floor(pick * list.length))];
-        if (inland < 10 && random() < 0.6) species = "dune";
+        // Toward the sand: dune scrub, and drifts of cream-headed cushions.
+        if (inland < 12) {
+          const drift2 = noise2(x * 0.19 + drift, z * 0.19 - drift);
+          if (drift2 > 0.52 && random() < 0.8) species = "cushion";
+          else if (inland < 10 && random() < 0.6) species = "dune";
+        }
       }
       // (Sour fig is not grown as a mass: a creeping mat must lie on the
       // sand, so it is painted on the ground: forest.js, groundCover.)
       if (!species) continue;
       const sp = SPECIES[species];
       // Smaller toward the sea wind and in the shade; neighbours alike.
-      const size = (0.75 + noise2(x * 0.5 - drift, z * 0.5) * 0.5) * (0.6 + smoothstep(2.5, 9, inland) * 0.4) * (1 - shade * 0.15);
+      const size = (0.85 + noise2(x * 0.5 - drift, z * 0.5) * 0.7) * (0.6 + smoothstep(2.5, 9, inland) * 0.4) * (1 - shade * 0.15);
       const spread = (sp.spread[0] + random() * (sp.spread[1] - sp.spread[0])) * size;
       if (crowded(x, z, spread)) continue;
       const plant = {
@@ -513,6 +535,10 @@ const HABITS = {
   columnar: { spread: 0.55, flatten: 1.45, lift: 0.85 },
   palm: {},
 };
+// The joined island's columnar trees grow instead as thin trunks under flat
+// crowns laid in two or three tiers (photos 17, 29): spread wide relative
+// to their own girth, the plates thin, the trunk wandering up to them.
+const TIERED = { flatten: 0.6, lift: 0.95, droop: 0.35, center: 0.74, tiers: true };
 const HABIT_CHOICES = [
   "canopy",
   "canopy",
@@ -526,7 +552,7 @@ const HABIT_CHOICES = [
 
 // Seed-derived communities occupy a continuous trait space. These ranges constrain
 // growth, rather than selecting authored species meshes or fixed species recipes.
-function growthTraits(seed) {
+export function growthTraits(seed) {
   const random = seededRandom(seed ^ 0x6a09e667);
   return Array.from({ length: 8 }, () => {
     const slender = random();
@@ -582,23 +608,36 @@ function mix(a, b, t) {
   return a + (b - a) * t;
 }
 
-function growTree(root, plant, traits, crowns, random, wood, clusters, fronds) {
+function growTree(root, plant, traits, crowns, random, wood, clusters, fronds, milkwood = false) {
   const snag = plant.form === "snag";
   if (traits.habit === "palm" && !snag) {
     growPalm(root, plant, traits, random, wood, fronds);
     return;
   }
-  const habit = HABITS[traits.habit] ?? {};
+  const tiered = milkwood && !snag && traits.habit === "columnar";
+  const habit = tiered ? TIERED : HABITS[traits.habit] ?? {};
   const arche = { ...archetype(plant) };
   arche.lift += (plant.habitat?.competition ?? 0) * .3;
   arche.flatten *= .82 + (plant.age ?? .5) * .28;
   if (habit.flatten) arche.flatten = habit.flatten;
   if (habit.droop) arche.droop = habit.droop;
   if (habit.lift) arche.lift = habit.lift;
-  const height = plant.height;
+  if (milkwood && !snag && traits.habit !== "columnar") {
+    // Coastal milkwoods spread wide into low arching domes (photos 25-28).
+    arche.flatten *= 0.86;
+    arche.spread *= 1.12;
+  }
+  // A snag stands shorter than it grew: its top has broken away.
+  const height = snag && milkwood ? plant.height * 0.72 : plant.height;
+  // Separate RNG for milkwood-only additions so each tree's live trunk lean,
+  // colour family and root count stay aligned with live camera corridors.
+  const extraRand = seededRandom((plant.seed ^ 0x9e3779b9) >>> 0 || 1);
+  const barkJitter = random();
   const bark = snag
-    ? hslColour(0.1, 0.04, 0.4 + random() * 0.12)
-    : new THREE.Color(traits.bark).multiplyScalar(0.7 + random() * 0.35);
+    ? hslColour(0.1, 0.04, 0.4 + barkJitter * 0.12)
+    : milkwood
+      ? hslColour(0.085 + extraRand() * 0.025, 0.08 + extraRand() * 0.06, 0.32 + barkJitter * 0.09)
+      : new THREE.Color(traits.bark).multiplyScalar(0.7 + barkJitter * 0.35);
   // Hue families, as a hillside of mixed evergreens reads at a distance:
   // the grove's own deep green, olive, and a silvery grey-green (wild olive,
   // sea guarrie); each tree a little lighter or darker than its neighbour.
@@ -612,58 +651,78 @@ function growTree(root, plant, traits, crowns, random, wood, clusters, fronds) {
   // Flagging: crowns lean away from the prevailing onshore wind, hardest at
   // the exposed edge, plus each individual's own asymmetry.
   const flag = arche.flag * (0.35 + plant.exposure * 0.65);
+  const leanMul = milkwood && !snag ? 1.12 : 1.0;
   const lean = new THREE.Vector3(
-    (random() - 0.4) * 0.42 + PREVAILING.x * flag * 0.3,
+    ((random() - 0.4) * 0.42 + PREVAILING.x * flag * 0.3) * leanMul,
     1,
-    (random() - 0.5) * 0.38 + PREVAILING.z * flag * 0.3,
+    ((random() - 0.5) * 0.38 + PREVAILING.z * flag * 0.3) * leanMul,
   ).multiplyScalar(height);
   const detail = Math.hypot(plant.x - 6, plant.z) < 75;
+  const woodStart = wood.length;
   // The trunk ends inside the crown; colonized branches carry all further
   // height, so no bare mast pokes through the foliage.
   const spine = [root];
-  const trunkRadius = height * 0.034;
+  const trunkRadius = plant.height * (milkwood && !snag ? 0.038 : 0.034);
   const bend = random() * 6.28;
-  for (let i = 1; i <= 6; i++) {
-    const t = i / 6;
-    const point = root.clone().addScaledVector(lean, t * 0.62);
+  const segs = 6;
+  const trunkTopFrac = milkwood && !snag ? 0.58 : 0.62;
+  // (A snag has had decades to lean and twist: it wanders more.)
+  const swayAmp = snag && milkwood ? 0.09 : tiered ? 0.075 : milkwood ? 0.056 : 0.045;
+  for (let i = 1; i <= segs; i++) {
+    const t = i / segs;
+    const tPrev = (i - 1) / segs;
+    const point = root.clone().addScaledVector(lean, t * trunkTopFrac);
     // A smooth S-curve, not a kinked polyline.
     // Pin the tangent at the foot. Previously the first segment jumped
     // sideways by a whole trunk radius, leaving the root flare behind.
-    const bendIn = t*t*(3-2*t);
-    point.x += Math.sin(t * 2.6 + bend) * height * 0.045 * bendIn;
-    point.z += Math.cos(t * 2.1 + bend) * height * 0.038 * bendIn;
+    const bendIn = t * t * (3 - 2 * t);
+    point.x += Math.sin(t * 2.6 + bend) * height * swayAmp * bendIn;
+    point.z += Math.cos(t * 2.1 + bend) * height * (swayAmp * 0.85) * bendIn;
     // Each segment tapers from where the last one ended: one continuous stem.
-    branch(wood, spine[i - 1], point, trunkRadius * (1 - (t - 1 / 6) * 0.55), bark, trunkRadius * (1 - t * 0.55));
+    branch(wood, spine[i - 1], point, trunkRadius * (1 - tPrev * 0.52), bark, trunkRadius * (1 - t * 0.52));
     spine.push(point);
   }
   // Root flare and surface roots: the trunk swells into the soil instead of
   // ending at a line, and a few buttress roots run out and dive under.
   if (!snag || random() < 0.5) {
-    const flareTop = root.clone().lerp(spine[1],0.54);
+    const flareTop = root.clone().lerp(spine[1], milkwood ? 0.60 : 0.54);
     // The flare ends inside the trunk (0.8 of its radius), not flush with
     // it, so it dives under the bark instead of standing proud as a collar
     // where its overlap runs on up the stem.
-    branch(wood, root.clone().add(new THREE.Vector3(0, -0.15, 0)), flareTop, trunkRadius * 1.9, bark, trunkRadius * 0.8);
+    branch(wood, root.clone().add(new THREE.Vector3(0, -0.15, 0)), flareTop, trunkRadius * (milkwood ? 2.0 : 1.9), bark, trunkRadius * (milkwood ? 0.84 : 0.8));
     const roots = 4 + Math.floor(random() * 3);
     for (let r = 0; r < roots; r++) {
       const angle = (r / roots) * Math.PI * 2 + random() * 0.6;
-      const reach = height * (0.07 + random() * 0.08);
+      const reach = height * ((milkwood ? 0.075 : 0.07) + random() * (milkwood ? 0.085 : 0.08));
       const out = new THREE.Vector3(Math.cos(angle), 0, Math.sin(angle));
-      const start = root.clone().add(new THREE.Vector3(0, trunkRadius * 0.6, 0)).addScaledVector(out, trunkRadius * 0.5);
+      const start = root.clone().add(new THREE.Vector3(0, trunkRadius * (milkwood ? 0.28 : 0.6), 0)).addScaledVector(out, trunkRadius * (milkwood ? 0.32 : 0.45));
       const end = root.clone().addScaledVector(out, reach + trunkRadius);
-      end.y = terrainHeight(end.x, end.z) - trunkRadius * 0.5;
-      branch(wood, start, end, trunkRadius * (0.45 + random() * 0.2), bark, trunkRadius * 0.12);
+      end.y = terrainHeight(end.x, end.z) - trunkRadius * (milkwood ? 0.85 : 0.5);
+      const rBase = trunkRadius * (0.45 + random() * 0.22);
+      if (milkwood) {
+        // Hug steep slopes with a kneed root buried cleanly into the soil.
+        const mid = start.clone().lerp(end, 0.5);
+        mid.y = Math.min(mid.y, terrainHeight(mid.x, mid.z) + rBase * 0.12);
+        branch(wood, start, mid, rBase * 0.88, bark, rBase * 0.50);
+        branch(wood, mid, end, rBase * 0.50, bark, trunkRadius * 0.12);
+      } else {
+        branch(wood, start, end, rBase, bark, trunkRadius * 0.12);
+      }
     }
   }
-  const crownR = crownRadius(plant, traits);
-  const crownCenter = spine[6]
+  if (snag && milkwood) {
+    growSnag(spine, trunkRadius, height, bark, random, wood, bend);
+    return;
+  }
+  const crownR = crownRadius(plant, traits) * (tiered ? 1.75 : milkwood && !snag && traits.habit !== "columnar" ? 1.12 : 1.0);
+  const crownCenter = spine[segs]
     .clone()
     .addScaledVector(PREVAILING, flag * crownR * 0.4);
   // A tree at a grove's rim or alone keeps its lower limbs: the crown
   // skirts down toward the ground instead of a lollipop on a bare stem.
   const rim = snag ? 0 : plant.rim ?? 0;
   arche.lift *= 1 - rim * 0.55;
-  crownCenter.y = root.y + height * ((habit.center ?? 0.68) - rim * 0.12);
+  crownCenter.y = root.y + height * ((habit.center ?? (milkwood ? 0.64 : 0.68)) - rim * 0.12);
   const neighbours = crowns.filter(
     (c) =>
       (c.x !== plant.x || c.z !== plant.z) &&
@@ -671,30 +730,94 @@ function growTree(root, plant, traits, crowns, random, wood, clusters, fronds) {
   );
   // Split the leader below the crown. Give the growth solver real
   // branch tips in different lobes instead of a row of points on a pole.
-  const seeds = [spine[6]];
+  const seeds = [spine[segs]];
+  const seedRadii = [trunkRadius * (1 - 0.52)];
+  const seedDirs = [spine[segs].clone().sub(spine[segs - 1]).normalize()];
   if (!snag) {
-    const forkCount = height > 4 || rim > 0.5 ? 3 : 2;
-    for (let j=0; j<forkCount; j++) {
-      const base = spine[3+j];
-      const turn = bend + j*GOLDEN_ANGLE;
-      const spread = crownR*(0.36+0.13*Math.sin(bend+j*3.6));
-      const tip = new THREE.Vector3(
-        crownCenter.x+Math.cos(turn)*spread,
-        crownCenter.y+crownR*arche.flatten*(0.34*j-0.44-rim*0.16),
-        crownCenter.z+Math.sin(turn)*spread);
-      tip.y=Math.max(tip.y,base.y+height*0.055,terrainHeight(tip.x,tip.z)+0.28);
-      const crook=base.clone().lerp(tip,0.48);
-      crook.x+=Math.sin(turn)*spread*0.14;
-      crook.z-=Math.cos(turn)*spread*0.14;
-      crook.y+=0.08*spread;
-      const girth=trunkRadius*(0.51-j*0.066);
-      branch(wood,base,crook,girth,bark,girth*0.77);
-      branch(wood,crook,tip,girth*0.77,bark,girth*0.53);
-      seeds.push(tip);
+    if (milkwood) {
+      // Milkwood primary limbs (photos 25, 26, 28): arch out into an overhead
+      // vault while staying cleanly above the follow-camera corridor (>= 2.1 m).
+      const forkCount = height > 4.2 || rim > 0.45 ? 4 : 3;
+      for (let j = 0; j < forkCount; j++) {
+        const baseIdx = Math.min(segs - 1, 2 + Math.floor((j / Math.max(1, forkCount - 1)) * (segs - 3)));
+        const base = spine[baseIdx];
+        const turn = bend + j * GOLDEN_ANGLE + (extraRand() - 0.5) * 0.32;
+        const lowSweep = j === 0 && height > 4.2;
+        const spread = crownR * (lowSweep ? 0.64 + extraRand() * 0.16 : 0.46 + 0.15 * Math.sin(bend + j * 3.6));
+        const tipX = crownCenter.x + Math.cos(turn) * spread;
+        const tipZ = crownCenter.z + Math.sin(turn) * spread;
+        const tipFloor = terrainHeight(tipX, tipZ);
+        const minClear = height > 3.6 ? (lowSweep ? 2.25 : 2.10) : 1.35;
+        let tipY = crownCenter.y + crownR * arche.flatten * (lowSweep ? -0.18 : 0.26 * (j - 1) - 0.14 - rim * 0.10);
+        tipY = Math.max(tipY, base.y + height * 0.04, tipFloor + minClear);
+        const tip = new THREE.Vector3(tipX, tipY, tipZ);
+        // An arch out of the trunk: it leaves rising at 35-65 degrees and
+        // levels toward its tip (a quadratic curve through a control point
+        // out and up), wandering a little sideways. Only the tip keeps the
+        // camera's clearance: lifting each joint to it stood a short tree's
+        // limbs up as parallel posts joined by level bars.
+        const out = new THREE.Vector3(tip.x - base.x, 0, tip.z - base.z);
+        let reachH = out.length();
+        if (reachH < 1e-3) out.set(Math.cos(turn), 0, Math.sin(turn)); else out.divideScalar(reachH);
+        const climb = tip.y - base.y;
+        // (Steeper than about 65 degrees reads as a post: reach further out.)
+        if (climb > reachH * 2.1) {
+          const more = climb / 2.1 - reachH;
+          tip.addScaledVector(out, more);
+          tip.y = Math.max(tip.y, terrainHeight(tip.x, tip.z) + minClear);
+          reachH += more;
+        }
+        const across = new THREE.Vector3(-out.z, 0, out.x);
+        const ctrl = base.clone()
+          .addScaledVector(out, reachH * (0.42 + extraRand() * 0.16))
+          .addScaledVector(across, reachH * (extraRand() - 0.5) * 0.4);
+        ctrl.y = base.y + Math.max(climb, 0) * (lowSweep ? 0.55 : 0.8) + reachH * (lowSweep ? 0.12 : 0.22);
+        const N = 4;
+        const pts = [base];
+        for (let k = 1; k <= N; k++) {
+          const t = k / N, u = 1 - t;
+          const q = base.clone().multiplyScalar(u * u).addScaledVector(ctrl, 2 * t * u).addScaledVector(tip, t * t);
+          if (k < N) {
+            q.addScaledVector(across, (extraRand() - 0.5) * reachH * 0.14).add(new THREE.Vector3(0, (extraRand() - 0.5) * reachH * 0.08, 0));
+            q.y = Math.max(q.y, terrainHeight(q.x, q.z) + 0.5);
+          }
+          pts.push(q);
+        }
+        const girth = trunkRadius * (0.56 - j * 0.06);
+        for (let k = 0; k < N; k++) {
+          const r0 = girth * (1 - 0.54 * k / N), r1 = girth * (1 - 0.54 * (k + 1) / N);
+          branch(wood, pts[k], pts[k + 1], r0, bark, r1);
+        }
+        seeds.push(tip);
+        seedRadii.push(girth * 0.46);
+        seedDirs.push(tip.clone().sub(pts[N - 1]).normalize());
+      }
+    } else {
+      const forkCount = height > 4 || rim > 0.5 ? 3 : 2;
+      for (let j=0; j<forkCount; j++) {
+        const base = spine[3+j];
+        const turn = bend + j*GOLDEN_ANGLE;
+        const spread = crownR*(0.36+0.13*Math.sin(bend+j*3.6));
+        const tip = new THREE.Vector3(
+          crownCenter.x+Math.cos(turn)*spread,
+          crownCenter.y+crownR*arche.flatten*(0.34*j-0.44-rim*0.16),
+          crownCenter.z+Math.sin(turn)*spread);
+        tip.y=Math.max(tip.y,base.y+height*0.055,terrainHeight(tip.x,tip.z)+0.28);
+        const crook=base.clone().lerp(tip,0.48);
+        crook.x+=Math.sin(turn)*spread*0.14;
+        crook.z-=Math.cos(turn)*spread*0.14;
+        crook.y+=0.08*spread;
+        const girth=trunkRadius*(0.51-j*0.066);
+        branch(wood,base,crook,girth,bark,girth*0.77);
+        branch(wood,crook,tip,girth*0.77,bark,girth*0.53);
+        seeds.push(tip);
+      }
     }
   } else seeds.push(spine[4]);
   colonizeCrown({
     seeds,
+    seedRadii: milkwood ? seedRadii : null,
+    seedDirs: milkwood ? seedDirs : null,
     crownCenter,
     crownR,
     arche,
@@ -702,17 +825,76 @@ function growTree(root, plant, traits, crowns, random, wood, clusters, fronds) {
     flag,
     detail,
     snag,
-    baseRadius: height * 0.02,
+    rim,
+    milkwood,
+    extraRand,
+    baseRadius: height * (milkwood ? 0.022 : 0.02),
     color,
     bark,
     neighbours,
     age: plant.age,
     site: plant.habitat,
     vines: Boolean(habit.vines) && detail,
+    tiers: habit.tiers ? 2 + Math.floor(extraRand() * 2) : 0,
     random,
     wood,
     clusters,
   });
+  // In milkwood mode, tag every wood segment with its tree root xz so
+  // canopyShade is consistent across trunk segments (zero lighting ring seams).
+  if (milkwood) {
+    for (let k = woodStart; k < wood.length; k++) {
+      wood[k].rootX = root.x;
+      wood[k].rootZ = root.z;
+    }
+  }
+}
+
+// A dead tree, standing (photos 17, 27): the trunk broken off where it
+// rotted, a jagged splinter or two above the break, and a few of its old
+// limbs left as stubs: thick, wandering a little, snapped short, the odd
+// one forking once before it breaks. No twigs: they are the first to go.
+function growSnag(spine, trunkRadius, height, bark, random, wood, bend) {
+  const segs = spine.length - 1;
+  const top = spine[segs];
+  const axis = top.clone().sub(spine[segs - 1]).normalize();
+  const rTop = trunkRadius * 0.48;
+  // The break: a short splinter or two off the rim, leaning outward.
+  const splinters = 1 + Math.floor(random() * 2);
+  for (let k = 0; k < splinters; k++) {
+    const a = bend + k * 2.4 + random() * 0.8;
+    const out = new THREE.Vector3(Math.cos(a), 0, Math.sin(a));
+    const foot = top.clone().addScaledVector(out, rTop * 0.45);
+    const tip = foot.clone().addScaledVector(axis, height * (0.04 + random() * 0.05)).addScaledVector(out, rTop * 0.3);
+    branch(wood, foot, tip, rTop * (0.45 - k * 0.12), bark, rTop * 0.06);
+  }
+  // Stubs of the old limbs, up the upper half, each its own way.
+  const stubs = 2 + Math.floor(random() * 3);
+  for (let k = 0; k < stubs; k++) {
+    const i = Math.min(segs - 1, 2 + Math.floor(random() * (segs - 2)));
+    const base = spine[i].clone().lerp(spine[i + 1], random());
+    const a = bend + k * 2.39996 + (random() - 0.5) * 0.9;
+    const el = 0.15 + random() * 0.6;
+    const dir = new THREE.Vector3(Math.cos(a) * Math.cos(el), Math.sin(el), Math.sin(a) * Math.cos(el));
+    const r0 = trunkRadius * (0.32 + random() * 0.18) * (1 - (i / segs) * 0.4);
+    let at = base;
+    let r = r0;
+    const len = height * (0.08 + random() * 0.14);
+    const pieces = 2 + Math.floor(random() * 2);
+    for (let j = 0; j < pieces; j++) {
+      dir.add(new THREE.Vector3((random() - 0.5) * 0.6, (random() - 0.4) * 0.35, (random() - 0.5) * 0.6)).normalize();
+      const next = at.clone().addScaledVector(dir, len / pieces);
+      const rEnd = j === pieces - 1 ? r * 0.62 : r * 0.82;
+      branch(wood, at, next, r, bark, rEnd);
+      // Now and then a fork that broke off sooner.
+      if (j === 0 && random() < 0.4) {
+        const fd = dir.clone().add(new THREE.Vector3(random() - 0.5, 0.5, random() - 0.5)).normalize();
+        branch(wood, next, next.clone().addScaledVector(fd, len * 0.3), rEnd * 0.6, bark, rEnd * 0.35);
+      }
+      at = next;
+      r = rEnd;
+    }
+  }
 }
 
 // A fynbos shrub: a spray of leafy stems, seated in the
@@ -720,6 +902,13 @@ function growTree(root, plant, traits, crowns, random, wood, clusters, fronds) {
 // the slope and away from the sea wind), in its species colour with its own
 // variation in value and hue; old or dry ones go toward straw. Flowering
 // ones carry a few small, muted heads on their upper surface.
+function shootFamilyFor(tone, plant) {
+  if (tone === TONES.silver) return 2;
+  if (tone === TONES.gold || tone === TONES.lime || tone === TONES.rust || tone === TONES.wine) return 1;
+  const h = Math.abs(Math.sin(plant.x * 12.9898 + plant.z * 78.233) * 43758.5453) % 1;
+  return h < 0.5 ? 0 : h < 0.8 ? 3 : 1;
+}
+
 function growMass(plant, random, { masses, flowers }) {
   const sp = SPECIES[plant.species] ?? SPECIES.blombos;
   const spread = plant.spread ?? Math.max(0.35, plant.height * 0.6);
@@ -749,25 +938,55 @@ function growMass(plant, random, { masses, flowers }) {
   // a few silver-green (helichrysum, a silvered renosterbos) among them,
   // still green enough not to read as a boulder.
   const moist = smoothstep(0.25, 0.75, noise2(plant.x * 0.045 + 7, plant.z * 0.05 - 3)) * 2 - 1;
-  const silver = random() < 0.04 ? 1 : 0;
+  // Fynbos is a patchwork, not a lawn (photos 05, 10, 11, 34): beside the
+  // species' own green, patches of a few metres turn silver-grey (felted
+  // helichrysum), gold and lime (leucadendron, new growth), rust and
+  // orange (restio, dry tips) or a dark wine red (old leaves at dusk), and
+  // single bushes break from their patch. Value and hue vary bush by bush.
+  const patchPick = noise2(plant.x * 0.16 + 31, plant.z * 0.16 - 17);
+  // Mostly by drift; one bush in ten breaks from its patch.
+  const pick = random() < 0.1 ? random() : patchPick;
+  let tone = null;
+  if (sp.form === "cushion") tone = null;
+  else if (!plant.understory || plant.dune) tone = pick > 0.72 ? TONES.silver : null;
+  else if (pick < 0.13) tone = TONES.gold;
+  else if (pick < 0.22) tone = TONES.lime;
+  else if (pick > 0.93) tone = TONES.rust;
+  else if (pick > 0.89) tone = TONES.wine;
+  else if (pick > 0.8) tone = TONES.silver;
+  const toneK = tone ? 0.55 + random() * 0.45 : 0;
+  const base = [h, s, l];
+  const [th, ts, tl] = tone ?? base;
+  const mh = h + (th - h) * toneK, ms = s + (ts - s) * toneK, ml = l + (tl - l) * toneK;
   const color = hslColour(
-    // (Dry goes to straw and ochre, never to salmon or stone: hue held at
-    // 0.13.)
-    Math.max(0.13, h + (random() - 0.5) * 0.04 - dry * 0.07 + moist * 0.018 - silver * 0.03),
-    (s * (0.8 + random() * 0.4) + dry * 0.08 + moist * 0.035) * (1 - silver * 0.35),
-    l * (0.78 + random() * 0.44) + dry * 0.05 - moist * 0.03 + silver * 0.05,
+    (mh + (random() - 0.5) * 0.04 - dry * 0.07 + moist * 0.018 + 1) % 1,
+    Math.min(0.45, ms * (0.8 + random() * 0.4) + dry * 0.08 + moist * 0.035),
+    ml * (0.78 + random() * 0.44) + dry * 0.05 - moist * 0.03,
   );
   const squash = 0.85 + random() * 0.3;
   // (forest.js coverFor paints the ground at its foot in this colour.)
   plant.tint = color;
+  // Forms beyond the leafy mass (fynbos-forms.js, the joined frame): a
+  // twig bush keeps only a small leafy heart under its twigs; a silver
+  // bush is felted and carries white buds.
+  const form = sp.form ?? (tone === TONES.silver && plant.understory && !plant.dune && dry < 0.4 ? "felted" : null);
+  const heart = form === "twiggy" ? 0.62 : 1;
   masses.push({
     position: new THREE.Vector3(plant.x, seat, plant.z),
-    scale: new THREE.Vector3(spread * squash, height, spread / squash),
+    scale: new THREE.Vector3(spread * squash * heart, height * (form === "twiggy" ? 0.55 : 1), spread / squash * heart),
     rotation,
     color,
     ground: seat,
+    form,
+    toned: !!tone,
+    twig: form === "twiggy" ? { spread: spread * 1.05, height: height * 1.05 } : null,
     bend: new THREE.Vector3(0, 1, 0),
     materialClass: dry > 0.4 ? "thatch" : "live",
+    // Which grown shoot it is drawn with (shrub-shoots.js FAMILIES), from
+    // its tone: silver felted (photo 10), gold, lime, rust and wine the
+    // coral-tipped kind (photo 08), the rest whorls (06) or cushion (16);
+    // by place, not by the shared random stream.
+    shootFamily: shootFamilyFor(tone, plant),
   });
   if (!sp.flowers || random() > sp.bloom) return;
   const tint = sp.flowers[Math.floor(random() * sp.flowers.length)];
@@ -790,9 +1009,12 @@ function growMass(plant, random, { masses, flowers }) {
 // crown volume and branches grow toward them, so asymmetry, early termination
 // and competition for space emerge from the mechanism instead of injected
 // jitter. Neighbouring crowns steal the points they overlap — crown shyness.
+
 function colonizeCrown(options) {
   const {
     seeds,
+    seedRadii = null,
+    seedDirs = null,
     crownCenter,
     crownR,
     arche,
@@ -800,11 +1022,15 @@ function colonizeCrown(options) {
     flag,
     detail,
     snag,
+    rim = 0,
+    milkwood = false,
+    extraRand = null,
     baseRadius,
     color,
     bark,
     neighbours,
     vines = false,
+    tiers = 0,
     age = .5,
     site = { light: 1, lightX: 0, lightZ: 0 },
     random,
@@ -813,16 +1039,42 @@ function colonizeCrown(options) {
   } = options;
   const pointCount = Math.round((detail ? 150 : 95) * arche.points);
   // Lowest a branch may run above the soil beneath it.
-  // Low enough that crowns reach down toward the ground, not lollipops on stilts.
-  const clearance = Math.max(0.12, crownR * 0.08);
+  // Mature milkwoods keep their lower skirt cleanly above follow-camera
+  // eye height (~1.0-1.6 m) so large leaves never hang right over the lens.
+  const clearance = milkwood && !snag && crownR > 1.35
+    ? Math.max(rim > 0.5 ? 1.65 : 2.0, crownR * 0.24)
+    : Math.max(0.12, crownR * 0.08);
   const px = [];
   const py = [];
   const pz = [];
   for (let i = 0; i < pointCount * 3 && px.length < pointCount; i++) {
-    const u = random() * 2 - 1;
-    const v = random() * 2 - 1;
-    const w = random() * 2 - 1;
-    if (u * u + v * v + w * w > 1) continue;
+    let u = random() * 2 - 1;
+    let v = random() * 2 - 1;
+    let w = random() * 2 - 1;
+    const r2 = u * u + v * v + w * w;
+    if (r2 > 1) continue;
+    // Milkwood crown shell (photos 25, 27, 29): push inner lower attraction
+    // points directly onto the outer dome shell in O(1) (no wasted rejections).
+    if (milkwood && !snag && r2 > 1e-4 && r2 < (rim > 0.5 ? 0.22 : 0.40) && v < 0.28) {
+      const targetR = (rim > 0.5 ? 0.55 : 0.72) + (extraRand ? extraRand() : random()) * 0.24;
+      const push = targetR / Math.sqrt(r2);
+      u *= push;
+      v = Math.max(v * push, -0.15);
+      w *= push;
+    }
+    // Tiered crowns: each point drops onto one of a few thin plates, the
+    // upper ones smaller, each plate a little off the last.
+    if (tiers) {
+      const k = Math.min(tiers - 1, Math.floor(((v + 1) / 2) * tiers));
+      const level = tiers === 1 ? 0 : k / (tiers - 1);
+      const plate = 1 - level * 0.45;
+      u = u * plate + Math.sin(k * 2.7 + crownCenter.x) * 0.18;
+      w = w * plate + Math.cos(k * 1.9 + crownCenter.z) * 0.18;
+      if (u * u + w * w > plate * plate) continue;
+      // Each plate is a shallow dome with some depth, its rim lower: growth
+      // arrives at it on a slant, not as a riser meeting a level bar.
+      v = -0.75 + level * 1.5 + (v - (k + 0.5) / tiers * 2 + 1) * 0.3 - (u * u + w * w) * 0.35;
+    }
     // Ellipsoidal crown, flattened per archetype, sheared downwind (flagging).
     // Break up the ellipsoid into wind-pruned lobes without adding
     // more foliage. A low side and a high side stay fixed per tree.
@@ -849,7 +1101,10 @@ function colonizeCrown(options) {
   }
   const step = crownR / 5.5;
   const influence2 = crownR * crownR * 0.9;
-  const kill2 = step * step * 2.6;
+  // (Growth with heading memory curves past its points before reaching
+  // them: they stop attracting a little sooner, holding the wood and shoot
+  // counts where they were.)
+  const kill2 = step * step * 2.6 * (seedDirs ? 1.3 : 1);
   const cap = detail ? 380 : 220;
   // Flat arrays and a cached nearest node per point keep growth O(points × new
   // nodes): nodes never move, so only fresh nodes can become a point's nearest.
@@ -863,6 +1118,8 @@ function colonizeCrown(options) {
     nz.push(s.z);
     parent.push(-1);
   }
+  // Nodes that have already put out a shoot (growth with heading memory).
+  const grownFrom = [];
   const nearest = new Array(px.length).fill(-1);
   const nearestD2 = new Array(px.length).fill(Infinity);
   let fresh = 0;
@@ -898,13 +1155,47 @@ function colonizeCrown(options) {
     for (const [n, a] of acc) {
       const horizontal = Math.hypot(nx[n] - crownCenter.x, nz[n] - crownCenter.z);
       // Gravity droops long reaches; the prevailing wind keeps pushing growth.
+      const wriggle = milkwood ? 0.52 : 0.35;
       a[1] -= arche.droop * (horizontal / crownR) * 0.8 - arche.lift * 0.25;
-      a[0] += site.lightX * .65 + PREVAILING.x * flag * 0.3 + (random() - 0.5) * 0.35;
-      a[2] += site.lightZ * .65 + PREVAILING.z * flag * 0.3 + (random() - 0.5) * 0.35;
-      const length = Math.hypot(a[0], a[1], a[2]) || 1;
+      a[0] += site.lightX * .65 + PREVAILING.x * flag * 0.3 + (random() - 0.5) * wriggle;
+      a[2] += site.lightZ * .65 + PREVAILING.z * flag * 0.3 + (random() - 0.5) * wriggle;
+      let length = Math.hypot(a[0], a[1], a[2]) || 1;
+      if (seedDirs) {
+        // Growth keeps some of its heading: a shoot bends toward the light
+        // over a few steps, never turning a corner at a node.
+        const p = parent[n];
+        let hx, hy, hz;
+        if (p >= 0) { hx = nx[n] - nx[p]; hy = ny[n] - ny[p]; hz = nz[n] - nz[p]; }
+        else if (seedDirs[n]) ({ x: hx, y: hy, z: hz } = seedDirs[n]);
+        const hl = Math.hypot(hx ?? 0, hy ?? 0, hz ?? 0);
+        if (hl > 1e-6 && grownFrom[n]) {
+          // A later shoot off the same node is a side shoot: it leaves at
+          // an angle (siblings never run up side by side).
+          const c = (a[0] * hx + a[1] * hy + a[2] * hz) / (length * hl);
+          if (c > 0.8) {
+            const k = (c - 0.8) * 2.2 * length / hl;
+            a[0] -= hx * k; a[1] -= hy * k; a[2] -= hz * k;
+            length = Math.hypot(a[0], a[1], a[2]) || 1;
+          }
+        } else if (hl > 1e-6) {
+          // (A scaffold limb's tip holds its heading harder: its first
+          // step off it is the limb running on.)
+          const m = p >= 0 ? 0.5 : 0.7;
+          const keep = m * length / hl;
+          a[0] = a[0] * (1 - m) + hx * keep; a[1] = a[1] * (1 - m) + hy * keep; a[2] = a[2] * (1 - m) + hz * keep;
+          length = Math.hypot(a[0], a[1], a[2]) || 1;
+        }
+        // Nothing climbs dead plumb: a near-vertical step leans its own way.
+        if (a[1] / length > 0.94) {
+          const k = random() * Math.PI * 2;
+          a[0] += Math.cos(k) * length * 0.3; a[2] += Math.sin(k) * length * 0.3;
+          length = Math.hypot(a[0], a[1], a[2]);
+        }
+      }
       const x = nx[n] + (a[0] / length) * step;
       const z = nz[n] + (a[2] / length) * step;
       // Drooping limbs level out above the ground instead of diving into it.
+      if (seedDirs) grownFrom[n] = 1;
       nx.push(x);
       ny.push(Math.max(ny[n] + (a[1] / length) * step, terrainHeight(x, z) + clearance * 0.6));
       nz.push(z);
@@ -932,7 +1223,8 @@ function colonizeCrown(options) {
     childCount[parent[n]]++;
     if (firstChild[parent[n]] < 0) firstChild[parent[n]] = n;
   }
-  for (let pass = 0; pass < 2; pass++) {
+  const smoothPasses = milkwood ? 1 : 2;
+  for (let pass = 0; pass < smoothPasses; pass++) {
     for (let n = seeds.length; n < nx.length; n++) {
       const c = firstChild[n];
       if (childCount[n] !== 1 || c < 0) continue;
@@ -949,7 +1241,16 @@ function colonizeCrown(options) {
     if (hasChild[n] || snag) return 0;
     const lower = (ny[n] - crownCenter.y) / Math.max(.1, crownR * arche.flatten);
     const light = site.light * (.65 + Math.max(0, lower) * .35);
-    return age > .45 && lower < -.25 && light < .5 ? 0 : .65 + light * .7;
+    // Shade thins the lower crown shoot by shoot, the darker and lower the
+    // more, never the whole of it: pruning every shaded lower tip left old
+    // trees in shade as bare grey forks with a few tufts on top.
+    if (age > .45 && lower < -.25 && light < .5) {
+      const dark = (.5 - light) / .5;
+      const low = Math.min(1, (-lower - .25) / .75);
+      const h = Math.sin(n * 12.9898 + crownCenter.x * 78.233 + crownCenter.z * 37.719) * 43758.5453;
+      if (h - Math.floor(h) < dark * (.3 + .45 * low)) return 0;
+    }
+    return .65 + light * .7;
   });
   const tips = foliageDemand(parent, terminal);
   const referenceDemand = Math.max(1, ...seeds.map((_, n) => tips[n]));
@@ -960,8 +1261,11 @@ function colonizeCrown(options) {
   const start = new THREE.Vector3();
   const end = new THREE.Vector3();
   const tipRadius = new Float32Array(nx.length);
-  tipRadius[0] = baseRadius;
-  for (let j=1;j<seeds.length;j++) tipRadius[j]=snag ? baseRadius : baseRadius*1.7*(0.51-(j-1)*0.066)*0.53;
+  tipRadius[0] = seedRadii ? seedRadii[0] : baseRadius;
+  for (let j=1;j<seeds.length;j++) tipRadius[j]=seedRadii ? seedRadii[j] : (snag ? baseRadius : baseRadius*1.7*(0.51-(j-1)*0.066)*0.53);
+  const darkTwigBark = milkwood ? bark.clone().multiplyScalar(0.70) : bark;
+  // The crown's top over the ground under its centre (m).
+  const crownTop = crownCenter.y + crownR * arche.flatten - terrainHeight(crownCenter.x, crownCenter.z);
   const direction = new THREE.Vector3();
   const side = new THREE.Vector3();
   const lean = new THREE.Vector3();
@@ -994,9 +1298,28 @@ function colonizeCrown(options) {
       if (direction.y < 0) reach = Math.min(reach, Math.max(0, (end.y - terrainHeight(end.x, end.z) - 0.06) / -direction.y));
     }
     const tip = end.clone().addScaledVector(direction, reach);
-    branch(wood, start, tip, radius, bark, endRadius);
+    branch(wood, start, tip, radius, milkwood && radius < 0.024 ? darkTwigBark : bark, endRadius);
     if (tips[n] === 0) wood[wood.length - 1].materialClass = "dead";
     if (!leafy) continue;
+    // In milkwood mode, leaves form a shell on the outside of mature crowns
+    // (photos 25, 27, 29), so from below you see a dark branch net against
+    // bright outer leaves and sky. Keep small saplings and rim trees full.
+    if (milkwood && crownR > 1.35) {
+      // Keep large tree-canopy leaf clusters above follow-camera eye height so
+      // no big flat dark polygons hang within ~1 m of the lens (cmp-11, cmp-35).
+      // A low tree keeps the upper part of its crown: the full clearance
+      // stripped every leaf from wide trees under about 3 m.
+      const groundClear = end.y - terrainHeight(end.x, end.z);
+      if (groundClear < Math.min(rim > 0.5 ? 2.15 : 2.35, crownTop * 0.5)) continue;
+      const nodeDepth = Math.hypot(
+        (end.x - crownCenter.x) / crownR,
+        (end.y - crownCenter.y) / (crownR * arche.flatten),
+        (end.z - crownCenter.z) / crownR,
+      );
+      const nodeRelY = (end.y - crownCenter.y) / Math.max(0.1, crownR * arche.flatten);
+      const innerCut = rim > 0.5 ? 0.48 : 0.62;
+      if (nodeDepth < innerCut && nodeRelY < 0.30) continue;
+    }
     // Each cluster is darkened by its depth into the canopy — ambient
     // occlusion baked at placement, since the generator knows where the
     // crown surface is.
@@ -1177,6 +1500,20 @@ function frond(fronds, base, azimuth, tilt, length, width, color) {
     color,
     bend: new THREE.Vector3(Math.cos(azimuth) * 0.4, 1, Math.sin(azimuth) * 0.4).normalize(),
   });
+}
+
+// A tuft seated in a slope (as growMass seats a bush): leaning with half
+// the slope and sunk by the fall across its foot, so its downhill blades
+// meet the soil instead of hovering over it. `jitter` tilts it its own way.
+function seatTuft(x, z, y, size, yaw, jitter = [0, 0]) {
+  const gx = (terrainHeight(x + 0.25, z) - terrainHeight(x - 0.25, z)) / 0.5;
+  const gz = (terrainHeight(x, z + 0.25) - terrainHeight(x, z - 0.25)) / 0.5;
+  const slope = Math.hypot(gx, gz);
+  const up = new THREE.Vector3(-gx * 0.5 + jitter[0], 1, -gz * 0.5 + jitter[1]).normalize();
+  const rotation = new THREE.Euler().setFromQuaternion(
+    new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), up).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), yaw)),
+  );
+  return { y: y - 0.025 - slope * size * 0.3, rotation };
 }
 
 // A grass plant is a tuft: tillers rise from one crown and arch outward
@@ -1598,11 +1935,14 @@ function growTurf(seed, layout, turf, masses = []) {
       0.16 + random() * 0.03 + (1 - sward) * 0.03 + dune * 0.08,
     );
     const size = (0.28 + random() * 0.3) * (1 - dune * 0.2);
+    const tall = size * (0.8 + random() * 0.6);
+    const jx = (random() - 0.5) * 0.2, yaw = random() * 6.28, jz = (random() - 0.5) * 0.2;
+    const seat = seatTuft(x, z, y, size, yaw, [jx, jz]);
     turf.push({
       id: `${seed}:turf:${i}`, materialClass: dune > 0.5 ? "thatch" : "live",
-      position: new THREE.Vector3(x, y - 0.02, z),
-      scale: new THREE.Vector3(size, size * (0.8 + random() * 0.6), size),
-      rotation: new THREE.Euler((random() - 0.5) * 0.2, random() * 6.28, (random() - 0.5) * 0.2),
+      position: new THREE.Vector3(x, seat.y, z),
+      scale: new THREE.Vector3(size, tall, size),
+      rotation: seat.rotation,
       color: colour,
       ground: y,
       bend: new THREE.Vector3(0, 1, 0),

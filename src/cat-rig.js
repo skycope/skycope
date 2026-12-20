@@ -1,17 +1,17 @@
 import * as THREE from "three";
 
 // The cat's skeleton, in the body frame: +z forward, +y up, the origin at
-// mid-back 20 cm above level ground. Bones carry the anatomy that shows
+// mid-back 22 cm above level ground. Bones carry the anatomy that shows
 // through a short coat: a spine that flexes and bends (hips, a lumbar pivot,
 // chest), shoulder blades that roll over the withers as the front legs
 // swing, three-bone legs, a neck and head with a hinged jaw and swivelling
 // ears, a breathing ribcage, the loose belly pouch, and a jointed tail.
 
-export const STAND_HEIGHT = 0.2;
+export const STAND_HEIGHT = 0.22;
 export const PAW_LIFT = 0.0162;
 export const TAIL_BONES = 14;
 export const TAIL_LENGTH = 0.3;
-export const TAIL_ROOT = [0, 0.04, -0.165];
+export const TAIL_ROOT = [0, 0.05, -0.165];
 // The whole cat is modelled at domestic-cat size and drawn this much larger,
 // to hold its own among the island's plants.
 export const CAT_SCALE = 1.4;
@@ -25,10 +25,10 @@ export const HEAD_SCALE = 1.06;
 // three bones (humerus/forearm/pastern, thigh/shin/hock), and `lean`: how far
 // the last bone tilts so the joint above it sits behind the paw.
 export const LEGS = [
-  { name: "lf", side: 1, hip: [0.029, -0.004, 0.152], bones: [0.085, 0.09, 0.036], lean: 0.2, front: true },
-  { name: "rf", side: -1, hip: [-0.029, -0.004, 0.152], bones: [0.085, 0.09, 0.036], lean: 0.2, front: true },
-  { name: "lh", side: 1, hip: [0.027, 0.0, -0.125], bones: [0.1, 0.105, 0.07], lean: 0.12, front: false },
-  { name: "rh", side: -1, hip: [-0.027, 0.0, -0.125], bones: [0.1, 0.105, 0.07], lean: 0.12, front: false },
+  { name: "lf", side: 1, hip: [0.029, -0.004, 0.152], bones: [0.092, 0.097, 0.039], lean: 0.2, front: true },
+  { name: "rf", side: -1, hip: [-0.029, -0.004, 0.152], bones: [0.092, 0.097, 0.039], lean: 0.2, front: true },
+  { name: "lh", side: 1, hip: [0.027, -0.005, -0.125], bones: [0.1, 0.105, 0.07], lean: 0.12, front: false },
+  { name: "rh", side: -1, hip: [-0.027, -0.005, -0.125], bones: [0.1, 0.105, 0.07], lean: 0.12, front: false },
 ];
 
 // Pivots in the body frame (bind pose).
@@ -38,9 +38,9 @@ const CHEST = [0, 0.02, 0.005];
 const RIBS = [0, 0.012, 0.06];
 const POUCH = [0, -0.03, -0.075];
 const NECK = [0, 0.045, 0.158];
-export const HEAD = [0, 0.09, 0.205];
+export const HEAD = [0, 0.096, 0.204];
 const JAW = [0, -0.017, -0.012].map((v) => v * HEAD_SCALE); // head-local
-const EAR = [0.024, 0.03, -0.004].map((v) => v * HEAD_SCALE); // head-local, mirrored
+const EAR = [0.025, 0.022, 0.002].map((v) => v * HEAD_SCALE); // head-local, mirrored
 const SCAPULA = [0.027, 0.05, 0.088]; // top of the blade, mirrored
 
 // Where each neutral paw stands, relative to its hip. Cats walk nearly on a

@@ -103,7 +103,7 @@ export function wispRise(cat) {
 // ---- The light -------------------------------------------------------------
 
 // tone.wgsl's tone_curve, for one colour (tests check the constants agree).
-export const TONE = { gain: 1.6, vibrance: 0.14, overcastBalance: [0.97, 1, 1.045], overcastVibrance: 0.22 };
+export const TONE = { gain: 1.65, filmSat: 1.5, vibrance: 0.14, overcastBalance: [0.97, 1, 1.045], overcastVibrance: 0.22 };
 
 export function toneCurve(hdr, adapt) {
   return toneInto(hdr[0], hdr[1], hdr[2], adapt, [0, 0, 0]);
@@ -122,6 +122,16 @@ function toneInto(r, g, b, adapt, out) {
   r += (0.72 * scotopic - r) * k;
   g += (0.9 * scotopic - g) * k;
   b += (1.35 * scotopic - b) * k;
+  const filmY = r * 0.2126 + g * 0.7152 + b * 0.0722;
+  if (filmY > 1e-6) {
+    const fr = filmY * (Math.max(r, 1e-6) / filmY) ** TONE.filmSat;
+    const fg = filmY * (Math.max(g, 1e-6) / filmY) ** TONE.filmSat;
+    const fb = filmY * (Math.max(b, 1e-6) / filmY) ** TONE.filmSat;
+    const keep = filmY / Math.max(fr * 0.2126 + fg * 0.7152 + fb * 0.0722, 1e-6);
+    r += (fr * keep - r) * (1 - rods);
+    g += (fg * keep - g) * (1 - rods);
+    b += (fb * keep - b) * (1 - rods);
+  }
   const low = Math.min(r, g, b);
   const toe = Math.min(low, 0.1);
   const lift = toe * (0.8 - 4 * toe);

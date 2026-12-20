@@ -186,9 +186,10 @@ export function createWake() {
     // A splash or a footfall. `size` (metres) is the body's that made it:
     // 0 for the cat's own (its rings, in its texels); larger for another
     // body, whose rings go to the sources' pool, sized to it. In still
-    // water either goes to that water.
-    ring(x, z, strength, size = 0) {
-      if (![x, z, strength, size].every(Number.isFinite) || strength <= 0) return;
+    // water either goes to that water. `delay` (s): it starts that much
+    // later (a thrown drop landing).
+    ring(x, z, strength, size = 0, delay = 0) {
+      if (![x, z, strength, size, delay].every(Number.isFinite) || strength <= 0) return;
       const pool = stillAt(x, z);
       if (pool) return pool.ring(x, z, now, Math.min(strength, 2) * (size > 0 ? Math.min(2, Math.sqrt(size / 0.1)) : 1));
       if (size > 0) {
@@ -196,7 +197,7 @@ export function createWake() {
         if (sourceRings.length > WAKE.sourceRings) sourceRings.pop();
         return;
       }
-      rings.unshift([x, z, now, Math.min(strength, 2)]);
+      rings.unshift([x, z, now + Math.max(0, delay), Math.min(strength, 2)]);
       if (rings.length > WAKE.rings) rings.pop();
     },
     // Another body in the water this frame (animal-forms.js waterMark):
@@ -275,7 +276,7 @@ export function createWake() {
       // Three Gaussian widths retain >99.9% of the visible ripple packet;
       // bounds include the expanding foam as well as its advancing front.
       bound[2] = -1;
-      if (body.immersion > 0.01) encloseSource(bound, body.x, body.z, body.half + body.radius + 0.9);
+      if (body.immersion > 0.01) encloseSource(bound, body.x, body.z, body.half + body.radius + 0.9 + 2.2 * Math.min(Math.max(body.speed, 0), 1.2)); // its V (wake.wgsl)
       for (const t of trail) {
         const age = Math.max(0, now - t[2]);
         const foam = 3 * (body.radius * (1 + age * 0.5) + 0.03);

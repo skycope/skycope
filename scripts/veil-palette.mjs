@@ -15,9 +15,11 @@ import { skyAt } from "../src/astronomy.js";
 import { presetWeather } from "../src/weather-panel.js";
 import { arrivalFrom, drawArrival } from "../src/arrival.js";
 
-// Every 1.5° through twilight and the low sun (where the sky changes
-// fastest), every 6° above 12°.
-export const ALTITUDES = [...Array.from({ length: 21 }, (_, k) => -18 + k * 1.5), ...Array.from({ length: 10 }, (_, k) => 18 + k * 6)];
+// Every 0.5° either side of the horizon (where the sky changes fastest;
+// the film-saturated sunset reds moved ~30 sRGB levels between rows 1.5°
+// apart), 1.5° through deep twilight and the low sun, 6° above 12°.
+const span = (from, to, step) => Array.from({ length: Math.round((to - from) / step) }, (_, k) => from + k * step);
+export const ALTITUDES = [...span(-18, -6, 1.5), ...span(-6, 6, 0.5), ...span(6, 13.5, 1.5), ...span(18, 78, 6)];
 const SKY = 5;
 const SEA = 3;
 
@@ -54,7 +56,7 @@ export function palette() {
       });
     }
   const table = skyTable(skyAt(minutes[720].date), null);
-  return { stops: cssStops(table, HOME_VIEW, 1, SKY, SEA).map((s) => Number(s.at.toFixed(4))), rows };
+  return { stops: cssStops(table, HOME_VIEW, 1, SKY, SEA).map((s) => Number(s.at.toFixed(4))), alt: ALTITUDES, rows };
 }
 
 // Under a deck? `?weather=` names a grey preset, or the forecast the veil
@@ -73,11 +75,11 @@ export function greyDay(search, storage) {
 // The inlined script: this visit's arrival (src/arrival.js, drawn here once
 // for the whole page), the sun then, the two nearest rows, mixed.
 export function block() {
-  const { stops, rows } = palette();
+  const { stops, alt, rows } = palette();
   return `<script>
       // The veil's first paint: this moment's sky from a table (scripts/veil-palette.mjs).
       (function () {
-        var P = ${JSON.stringify({ at: stops, ...rows })};
+        var P = ${JSON.stringify({ at: stops, alt, ...rows })};
         ${capeSun.toString()}
         ${greyDay.toString()}
         ${drawArrival.toString()}
@@ -96,9 +98,9 @@ export function block() {
           if (arrival && arrival.deck) grey = arrival.weather === "overcast" || arrival.weather === "rain";
           else try { grey = greyDay(location.search, localStorage); } catch (e) {}
           var rows = P[(grey ? "grey" : "clear") + (sun.morning ? "Morning" : "Evening")];
-          var f = sun.altitude <= 12 ? (sun.altitude + 18) / 1.5 : 20 + (sun.altitude - 12) / 6;
-          f = Math.max(0, Math.min(rows.length - 1.001, f));
-          var i = Math.floor(f), t = f - i;
+          var i = 0;
+          while (i < P.alt.length - 2 && P.alt[i + 1] <= sun.altitude) i++;
+          var t = Math.max(0, Math.min(1, (sun.altitude - P.alt[i]) / (P.alt[i + 1] - P.alt[i])));
           var stops = [];
           for (var k = 0; k < P.at.length; k++) {
             var c = [0, 1, 2].map(function (n) {

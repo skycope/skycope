@@ -25,7 +25,7 @@ export { placesLayout, placeClearance };
 
 export const BUILDERS = { lighthouse: buildLighthouse, wreck: buildWreck, milkwood: buildMilkwood, boat: buildBoat, beacon: buildBeacon, pool: buildPool };
 
-export function createPlaces(group, seed, { light = false, shared } = {}) {
+export function createPlaces(group, seed, { light = false, shared, milkwood = false } = {}) {
   const layout = placesLayout(seed);
   const root = new THREE.Group();
   root.name = "places";
@@ -39,7 +39,7 @@ export function createPlaces(group, seed, { light = false, shared } = {}) {
     const build = BUILDERS[p.kind];
     if (!build) continue;
     // Every builder returns the prop contract (place-kit.js prop()).
-    const b = build(p, materials, { light, seed });
+    const b = build(p, materials, { light, seed, milkwood });
     const lod = new THREE.LOD();
     lod.position.set(p.x, 0, p.z);
     lod.addLevel(b.lod.near, 0);
@@ -74,7 +74,7 @@ export function createPlaces(group, seed, { light = false, shared } = {}) {
   const haloList = allLights.filter((l) => l.kind === "lantern");
   const halos = haloList.length ? haloMesh(haloList) : null;
   if (halos) root.add(halos.mesh);
-  paintGround(group, layout);
+  paintGround(group, layout, { milkwood });
   const eyeWorld = new THREE.Vector3();
   const crownOf = built.find((b) => b.crown);
 
@@ -279,7 +279,7 @@ function lampLights(lamp) {
 // vertex data (forest.js addGround): trodden yards, wet sand round the
 // wreck, leaf litter and deep shade under the milkwood, bare granite on
 // the summit. Scrub and sour-fig paint is cleared where things stand.
-function paintGround(group, layout) {
+function paintGround(group, layout, { milkwood = false } = {}) {
   let mesh = null;
   group.traverse((o) => { if (!mesh && o.isMesh && o.geometry?.attributes?.groundMask) mesh = o; });
   if (!mesh) return;
@@ -292,14 +292,21 @@ function paintGround(group, layout) {
   if (!position || !colour || !shade || !mask) return;
   const c = new THREE.Color();
   const target = new THREE.Color();
-  const stains = layout.flatMap(stainsFor);
+  const stains = layout.flatMap((p) => stainsFor(p, { milkwood }));
   for (let i = 0; i < position.count; i++) {
     const x = position.getX(i);
     const z = position.getZ(i);
     for (const s of stains) {
       const dx = x - s.x, dz = z - s.z;
-      if (Math.abs(dx) > s.r || Math.abs(dz) > s.r) continue;
-      const d = Math.hypot(dx, dz);
+      const maxR = s.organic ? s.r * (1 + s.organic) : s.r;
+      if (Math.abs(dx) > maxR || Math.abs(dz) > maxR) continue;
+      let d = Math.hypot(dx, dz);
+      if (s.organic && d > 0.25) {
+        // Irregular organic rim (never a geometric circle) using deterministic spatial waves.
+        const a = Math.atan2(dz, dx);
+        const wobble = 0.55 * Math.sin(a * 3 + 0.7) + 0.30 * Math.cos(a * 5 - 1.3) + 0.25 * Math.sin(x * 0.38 - z * 0.29);
+        d /= 1 + s.organic * wobble;
+      }
       if (d >= s.r) continue;
       const w = 1 - smooth01(s.r * (s.soft ?? 0.5), s.r, d);
       if (s.colour) {
@@ -321,7 +328,7 @@ function paintGround(group, layout) {
   for (const a of [colour, shade, mask, mask2]) if (a) a.needsUpdate = true;
 }
 
-function stainsFor(p) {
+function stainsFor(p, { milkwood = false } = {}) {
   if (p.kind === "lighthouse") {
     const fx = Math.sin(p.facing), fz = Math.cos(p.facing), rx = Math.cos(p.facing), rz = -Math.sin(p.facing);
     const side = p.side ?? 1;
@@ -353,10 +360,32 @@ function stainsFor(p) {
     return [{ x: p.x, z: p.z, r: 4.2, soft: 0.6, scrub: 0, grass: 0, shade: 0.25 }];
   }
   if (p.kind === "milkwood") {
-    // Deep shade and the tree's own leaf litter under the dome; a trodden
-    // way in under the low side.
+    // Deep shade and the tree's own leaf litter under the dome; in milkwood
+    // mode the carpet banks thickest around the bole/roots, thins organically
+    // across the glade, and gives way to grass at an irregular rim (photo 28).
+    if (milkwood) {
+      return [
+        { x: p.x, z: p.z, r: 13.5, soft: 0.42, organic: 0.24, scrub: 0, grass: 0.52 },
+        {
+          x: p.x, z: p.z, r: 9.8, soft: 0.26, organic: 0.30,
+          colour: "#5b3e30", amount: 0.58, shade: 0.64, litter: 0.68, grass: 0.18, scrub: 0,
+        },
+        {
+          x: p.x, z: p.z, r: 4.8, soft: 0.30, organic: 0.22,
+          colour: "#4e3528", amount: 0.78, shade: 0.76, litter: 0.96, grass: 0.02, scrub: 0,
+        },
+      ];
+    }
     return [
-      { x: p.x, z: p.z, r: 12.5, soft: 0.55, colour: "#3b2f22", amount: 0.7, shade: 0.62, litter: 0.95, grass: 0.05, scrub: 0 },
+      {
+        x: p.x, z: p.z, r: 12.5, soft: 0.55,
+        colour: "#3b2f22",
+        amount: 0.7,
+        shade: 0.62,
+        litter: 0.95,
+        grass: 0.05,
+        scrub: 0,
+      },
       { x: p.x, z: p.z, r: 15, soft: 0.6, scrub: 0, grass: 0.3 },
       { x: p.x, z: p.z, r: 2.6, soft: 0.4, shade: 0.75 },
     ];

@@ -34,9 +34,12 @@ import {
   pincushionGeometry,
   proteaGeometry,
   daisyGeometry,
-  shrubMassGeometry, shootMap,
+  shrubMassGeometry, shootMap, shootNearGeometry, tuftNearGeometry,
   shootGeometry, leafGeometry, spikeGeometry, bellGeometry,
 } from "./plant-forms.js";
+import { shrubShootAtlas, shrubShootWood } from "./shrub-shoots.js";
+import { pincushionHead, pincushionCore, pincushionBushes } from "./pincushion-forms.js";
+import { cushionFlorets, feltedBuds, twigSpray, fynbosForms } from "./fynbos-forms.js";
 
 // Reuse the sky's seeded random bytes. One filtered lookup replaces the
 // 4 / 8 corner hashes per octave on ground / granite, including bark.
@@ -58,7 +61,13 @@ function surfaceNoise(seed) {
 // All assets are procedural.
 // Materials share one uniform set: three wind bands in the vertex stage, and
 // translucency, sun glints and depth-graded fog in the fragment stage.
-export function createForest(scene, seed, { light = false } = {}) {
+// `joinedForms`: the joined frame's plant forms (src/core/pack.js sets it);
+// live keeps its own, so its pictures do not change.
+// `grownShoots` (joined frame only, off by default): shrubs from the grown
+// shoot atlas (shrub-shoots.js) in place of live's shootMap.
+// `pincushions` (joined frame only, off by default): some cushion shrubs
+// carry pincushion heads (pincushion-forms.js).
+export function createForest(scene, seed, { light = false, milkwood = false, joinedForms = false, grownShoots = false, pincushions = false, nearShoots = false, oldFar = false, noNearGrass = false } = {}) {
   const shared = {
     breezeTime: { value: 0 },
     gustTravel: { value: 0 },
@@ -109,14 +118,22 @@ export function createForest(scene, seed, { light = false } = {}) {
   const random = seededRandom(seed);
   // (The rocks are laid out first, so nothing is planted through one.)
   const rockList = placeRocks(seed, rockLayout(random)); // places:
-  const { wood: trunks, leaves, clusters, flowers, turf, fronds, succulents, needles, reeds, masses, layout, habitat, producers = [] } = createVegetation(seed, { avoid: rockFootprints(rockList) });
+  const { wood: trunks, leaves, clusters, flowers, turf, fronds, succulents, needles, reeds, masses, layout, habitat, producers = [] } = createVegetation(seed, { avoid: rockFootprints(rockList), milkwood });
   const rocks = addRocks(scene, random, shared, rockList); // places:
   const surf = createSurf(scene, rocks, shared, { light });
   const obstacles = obstaclesFor(layout, rocks);
   const shade = occlusionField(occludersFor(layout, rocks));
-  const groundCover = coverFor(layout, turf);
-  const groundField = addGround(scene, shared, shade.ground, groundCover, rocks);
-  addGroundDetails(scene, shared, groundDetailData(seed, producers, { light }), shade.ground);
+  const groundCover = coverFor(layout, turf, { milkwood });
+  // Every plant's foot darkens the ground a little (the field's contact
+  // channel): no plant stands on lit bare soil with nothing where it meets
+  // it, and on the wood floor litter gathers against it.
+  const feet = [
+    ...turf.map((t) => ({ x: t.position.x, z: t.position.z, r: 0.25 + t.scale.x * 0.9, k: 0.5 })),
+    ...reeds.map((t) => ({ x: t.position.x, z: t.position.z, r: 0.25 + t.scale.x * 0.6, k: 0.45 })),
+    ...masses.map((m) => ({ x: m.position.x, z: m.position.z, r: 0.2 + Math.max(m.scale.x, m.scale.z) * 1.05, k: 0.7 })),
+  ];
+  const groundField = addGround(scene, shared, shade.ground, groundCover, rocks, { milkwood, feet });
+  addGroundDetails(scene, shared, groundDetailData(seed, producers, { light, milkwood }), shade.ground);
   // Sward, sprigs and fallen leaves round the cat (near-ground.js).
   const nearGround = createNearGround(scene, groundField, (material) =>
     patchMaterial(material, shared, { sway: true, foliage: true, bent: 0.55, pliant: true, rooted: 0.06, sheen: 0.3 }), { light });
@@ -129,7 +146,17 @@ export function createForest(scene, seed, { light = false } = {}) {
   // Wood takes the broad canopy only. The tight shade at each tree's foot
   // falls off within a trunk's own lean, so a stem's segments each took a
   // different share of sky and the trunk was lit in bands.
-  shadeFrom(trunks, 0.6, shade.wood);
+  if (milkwood) {
+    for (const p of trunks) {
+      if (p.shade === undefined) {
+        const sx = p.rootX ?? p.position.x;
+        const sz = p.rootZ ?? p.position.z;
+        p.shade = (1 - shade.wood(sx, sz)) * 0.6;
+      }
+    }
+  } else {
+    shadeFrom(trunks, 0.6, shade.wood);
+  }
   shadeFrom(leaves);
   shadeFrom(clusters, 0.8);
   shadeFrom(turf);
@@ -158,19 +185,53 @@ export function createForest(scene, seed, { light = false } = {}) {
   const woodSize = (w) => w.scale.x;
   const prism = new THREE.CylinderGeometry(1, 1, 1, 3, 1, true);
   const woodEnd = { keep: () => false, px: WOOD_END_PX };
-  addInstances(
-    scene,
-    new THREE.CylinderGeometry(1, 1, 1, 7, 1, true),
-    woodMaterial,
-    trunks.filter((w) => w.scale.x >= TWIG),
-    true,
-    [
-      { geometry: new THREE.CylinderGeometry(1, 1, 1, 5, 1, true), px: WOOD_ROUND_PX },
-      { geometry: prism, px: WOOD_PRISM_PX },
-      woodEnd,
-    ],
-    { size: woodSize, own: true, set: "wood" },
-  );
+  if (milkwood) {
+    // Milkwood trunks & thick limbs (r >= 5.5 cm): fluted, slightly lumpy tube
+    // with tucked joint ends inside the 0.7r overlap so bends show zero seams
+    // and zero pinched waists.
+    const TRUNK_MIN = 0.055;
+    const woodMid5 = new THREE.CylinderGeometry(1, 1, 1, 5, 1, true);
+    addInstances(
+      scene,
+      milkwoodStemGeometry(9, { flute: 0.15, lump: 0.07, tuck: 0.82, shoulder: 0.45 }),
+      woodMaterial,
+      trunks.filter((w) => w.scale.x >= TRUNK_MIN),
+      true,
+      [
+        { geometry: woodMid5, px: WOOD_ROUND_PX },
+        { geometry: prism, px: WOOD_PRISM_PX },
+        woodEnd,
+      ],
+      { size: woodSize, own: true, set: "wood-trunks" },
+    );
+    addInstances(
+      scene,
+      milkwoodStemGeometry(7, { flute: 0.03, lump: 0.02, tuck: 0.86, shoulder: 0.47 }),
+      woodMaterial,
+      trunks.filter((w) => w.scale.x >= TWIG && w.scale.x < TRUNK_MIN),
+      true,
+      [
+        { geometry: woodMid5, px: WOOD_ROUND_PX },
+        { geometry: prism, px: WOOD_PRISM_PX },
+        woodEnd,
+      ],
+      { size: woodSize, own: true, set: "wood" },
+    );
+  } else {
+    addInstances(
+      scene,
+      new THREE.CylinderGeometry(1, 1, 1, 7, 1, true),
+      woodMaterial,
+      trunks.filter((w) => w.scale.x >= TWIG),
+      true,
+      [
+        { geometry: new THREE.CylinderGeometry(1, 1, 1, 5, 1, true), px: WOOD_ROUND_PX },
+        { geometry: prism, px: WOOD_PRISM_PX },
+        woodEnd,
+      ],
+      { size: woodSize, own: true, set: "wood" },
+    );
+  }
   addInstances(
     scene,
     new THREE.CylinderGeometry(1, 1, 1, 4, 1, true),
@@ -206,16 +267,34 @@ export function createForest(scene, seed, { light = false } = {}) {
   // which shrank the bound a tenth and would have moved every level nearer.
   const SHOOT_READS = 1.01;
   const SHOOT_FAR = 1.9;
-  const thinShoots = (share) => ({ geometry: oneLeaf, keep: (c) => !c.inner && shootShare(c) < share, grow: SHOOT_FAR * Math.sqrt(1 / (0.85 * share)) });
-  addInstances(scene, shootGeometry(9, 1), clusterMaterial, clusters, true, [
+  // In the joined frame the far levels keep several smaller cards, grown at
+  // most 1.3 (thinned: 1.3 over the square root of the share kept): one
+  // card grown 1.9 to 2.9 read as a huge flat star at 15-30 m (Opus W).
+  const newFar = joinedForms && !oldFar;
+  const farLeaves = newFar ? shootGeometry(3, 0) : oneLeaf;
+  const farThin = newFar ? shootGeometry(2, 0) : oneLeaf;
+  const FAR_GROW = newFar ? 1.3 : SHOOT_FAR;
+  // Inner shoots go with the first thinning, the outer ones growing over
+  // their 15% of the crown's leaf area as well.
+  const thinShoots = (share, geometry = farThin, grow = FAR_GROW) => ({ geometry, keep: (c) => !c.inner && shootShare(c) < share, grow: grow * Math.sqrt(1 / (0.85 * share)) });
+  // Within a few metres (a shoot over 300 px, at most 240 at once) the joined frame draws each
+  // shoot as twigs ending in whorls of small folded leaves (photos 06, 08);
+  // live keeps its nine-leaf shoot there.
+  // (Off by default: +0.19 ms in the forest view on 18 Dec; ?nearshoots=on.)
+  const near = joinedForms && nearShoots;
+  const nearLevels = near ? [{ geometry: shootGeometry(9, 1), px: 300 }] : [];
+  assignShootShares(clusters);
+  addInstances(scene, near ? shootNearGeometry() : shootGeometry(9, 1), clusterMaterial, clusters, true, [
+    ...nearLevels,
     { geometry: shootGeometry(6, 0), grow: 1.12, px: 117 },
     { geometry: shootGeometry(4, 0), grow: 1.2, px: 58.6 },
     { geometry: shootGeometry(3, 0), grow: 1.35, px: 45 },
-    { geometry: shootGeometry(2, 0), grow: 1.35, px: 30 },
-    { geometry: oneLeaf, grow: SHOOT_FAR, px: 16 },
+    // The joined frame thins from 30 px (live keeps every shoot to 3.5 px).
+    newFar ? { ...thinShoots(0.85, shootGeometry(2, 0), 1.35), px: 30 } : { geometry: shootGeometry(2, 0), grow: 1.35, px: 30 },
+    newFar ? { ...thinShoots(0.7, farLeaves), px: 16 } : { geometry: farLeaves, grow: FAR_GROW, px: 16 },
     { ...thinShoots(0.5), px: THIN_PX },
     { ...thinShoots(0.25), px: THIN_PX / 2 },
-  ], { shadowGrow: SHADOW_GROW, size: (c) => SHOOT_READS * Math.max(c.scale.x, c.scale.y, c.scale.z) });
+  ], { shadowGrow: SHADOW_GROW, size: (c) => SHOOT_READS * Math.max(c.scale.x, c.scale.y, c.scale.z), nearCap: near ? 240 : 0 });
   const bladeMaterial = new THREE.MeshStandardMaterial({
     color: 0xffffff,
     roughness: 0.62,
@@ -246,12 +325,18 @@ export function createForest(scene, seed, { light = false } = {}) {
   // off every tuft is still there, as three wide single-triangle blades: a
   // tuft never comes down to a few pixels on this island (it is a metre
   // across), so none is ever dropped.
-  addInstances(scene, tuftGeometry(20, 3, 2), turfMaterial, turf, false, [
+  // Within a few metres (over 560 px: past that a blade is under two pixels
+  // wide and aliases) a tuft is drawn blade by blade:
+  // keeled, curved, tapered (plant-forms.js tuftNearGeometry); at most 160.
+  const grassNear = joinedForms && !noNearGrass;
+  const nearTuft = grassNear ? [{ geometry: tuftGeometry(20, 3, 2), px: 560 }] : [];
+  addInstances(scene, grassNear ? tuftNearGeometry() : tuftGeometry(20, 3, 2), turfMaterial, turf, false, [
+    ...nearTuft,
     { geometry: tuftGeometry(10, 2), px: 259 },
     { geometry: tuftGeometry(5, 2), grow: 1.15, px: 106 },
     { geometry: tuftGeometry(3, 1), grow: 1.2, px: 50 },
     { keep: () => false, px: END_PX },
-  ]);
+  ], { nearCap: grassNear ? 160 : 0 });
   // Restio clumps share the tufts' pliant, vertex-coloured material.
   addInstances(scene, reedGeometry(18, 1), turfMaterial, reeds, true, [
     { geometry: reedGeometry(14, 0), px: 132 },
@@ -276,17 +361,32 @@ export function createForest(scene, seed, { light = false } = {}) {
   // or more across: on this island it never comes down to a few pixels, so
   // the farthest level (eleven sprays, 22 triangles) is drawn to the far
   // plane.
-  const shootTexture = shootMap();
+  const grown = joinedForms && grownShoots;
+  // (Without grown shoots the joined frame keeps live's shootMap.)
+  const shootTexture = grown ? shrubShootAtlas() : shootMap();
+  const atlas = grown ? { wood: shrubShootWood() } : null;
+  // Grown shoots are olive to grey-green (photos 06, 08), not lime: the
+  // bushes' own colours a little greyer and toward olive.
+  // A bush draws every card from one shoot family (vegetation.js).
+  if (grown) for (const m of masses) m.family = m.shootFamily ?? 0;
+  // (The pull goes the short way round the hue circle: a wine red at 0.99
+  // was pulled through blue to violet. The patchwork's toned bushes keep
+  // most of their colour.)
+  if (grown) for (const m of masses) {
+    const hsl = m.color.getHSL({}, THREE.SRGBColorSpace);
+    const toward = ((0.26 - hsl.h + 1.5) % 1) - 0.5;
+    m.color = m.color.clone().setHSL((hsl.h + toward * (m.toned ? 0.12 : 0.4) + 1) % 1, hsl.s * (m.toned ? 0.92 : 0.8), hsl.l * 1.03, THREE.SRGBColorSpace);
+  }
   const massMaterial = new THREE.MeshStandardMaterial({
     name: "shrubs", color: 0xffffff, roughness: 0.71, vertexColors: true,
     map: shootTexture, alphaTest: .37, side: THREE.DoubleSide,
   });
   massMaterial.addEventListener("dispose", () => shootTexture.dispose());
   patchMaterial(massMaterial, shared, { sway: true, flutter: 0.023, foliage: true, bent: 0.21, rooted: 0.19, sheen: 0.27, mass: true });
-  addInstances(scene, shrubMassGeometry(3), massMaterial, masses, true, [
-    { geometry: shrubMassGeometry(2), px: 613 },
-    { geometry: shrubMassGeometry(1), px: 294 },
-    { geometry: shrubMassGeometry(0), px: 140 },
+  addInstances(scene, shrubMassGeometry(3, { atlas }), massMaterial, masses, true, [
+    { geometry: shrubMassGeometry(2, { atlas }), px: 613 },
+    { geometry: shrubMassGeometry(1, { atlas }), px: 294 },
+    { geometry: shrubMassGeometry(0, { atlas }), px: 140 },
     { keep: () => false, px: END_PX },
   ], { chunk: 20 });
   // Aloe leaves are thick and waxy, not translucent: plain lit, a little
@@ -323,6 +423,42 @@ export function createForest(scene, seed, { light = false } = {}) {
   addInstances(scene, daisyGeometry(), petalMaterial, flowers.daisy, false, [{ geometry: farDaisy, px: 12 }, { ...halfDrift, geometry: farDaisy }, gone], { chunk: 40, set: "daisy" });
   addInstances(scene, proteaGeometry(1), petalMaterial, flowers.protea, true, [{ geometry: proteaGeometry(0), px: 20.2 }, gone], { chunk: 40, set: "protea" });
   addInstances(scene, pincushionGeometry(36, 1), petalMaterial, flowers.pincushion, true, [{ geometry: pincushionGeometry(14, 0), px: 19.9 }, gone], { chunk: 40, set: "pincushion" });
+  if (joinedForms) {
+    // Cream-headed cushions, twig bushes and felted buds (fynbos-forms.js).
+    const forms = fynbosForms(masses, seed);
+    // Everlasting heads sway and bend exactly as the leaves they rise from
+    // (the mass's flutter, bend and rooting): with the petals' own they slid
+    // through the leaf cards and flickered.
+    const floretMaterial = petalMaterial.clone();
+    floretMaterial.name = "florets";
+    patchMaterial(floretMaterial, shared, { sway: true, flutter: 0.023, foliage: true, bent: 0.21, rooted: 0.19, sheen: 0.3 });
+    // Whole heads only within about 2.5 m of a big cushion (px: its bound's
+    // width, 1.65 m radius at the 95th percentile), rosettes to 8 m, domes beyond.
+    forms.florets.forEach((list, v) => addInstances(scene, cushionFlorets(seed * 3 + v, 3), floretMaterial, list, false,
+      [{ geometry: cushionFlorets(seed * 3 + v, 2), px: 1280 }, { geometry: cushionFlorets(seed * 3 + v, 1), px: 400 },
+        { geometry: cushionFlorets(seed * 3 + v, 0), px: 160 }, { ...gone, px: 16 }], { chunk: 20, set: `florets-${v}` }));
+    forms.buds.forEach((list, v) => addInstances(scene, feltedBuds(seed * 3 + v, 1), floretMaterial, list, false,
+      [{ geometry: feltedBuds(seed * 3 + v, 0), px: 400 }, { ...gone, px: 25 }], { chunk: 20, set: `buds-${v}` }));
+    // (Twigs are opaque wood, lit plainly: the petals' translucency and
+    // sheen turned them lilac under a dusk sky.)
+    forms.twigs.forEach((list, v) => addInstances(scene, twigSpray(v + 1, 1), succulentMaterial, list, true,
+      [{ geometry: twigSpray(v + 1, 0), px: 110 }, { ...gone, px: 35 }], { chunk: 20, set: `twigs-${v}` }));
+  }
+  if (joinedForms && pincushions) {
+    // Pincushion cushions (photo 43): heads by kind at four sizes, under a
+    // few pixels half of them grown to keep the drift's colour, then none;
+    // a dark core fills each cushion's foot and heart while it is near
+    // enough for a gap to show.
+    const { heads, cores } = pincushionBushes(masses, seed);
+    const kinds = { bud: { open: 0.2, age: 0.1, seed: 11 }, fresh: { open: 0.9, age: 0.2, seed: 23 }, old: { open: 0.85, age: 0.75, seed: 37 } };
+    for (const [kind, list] of Object.entries(heads)) {
+      const k = kinds[kind];
+      const at = (detail) => pincushionHead({ ...k, detail });
+      const far = at(0);
+      addInstances(scene, at(2), petalMaterial, list, false, [{ geometry: at(1), px: 40 }, { geometry: far, px: 12 }, { ...halfDrift, geometry: far, px: 5 }, { ...gone, px: 2.5 }], { chunk: 40, set: `pincushion-${kind}` });
+    }
+    addInstances(scene, pincushionCore(1, { atlas: grown }), massMaterial, cores, false, [{ geometry: pincushionCore(0, { atlas: grown }), px: 300 }, { ...gone, px: 140 }], { chunk: 20, set: "pincushion-core" });
+  }
   // Candles and bells read at the radius their levels were set by (the old
   // kite raceme's and the old gem's bounds): the drawn rachis and the bell's
   // pedicel would otherwise carry each level further out (the bells' to
@@ -341,6 +477,8 @@ export function createForest(scene, seed, { light = false } = {}) {
     rocks, // solid: the one final rock list (landmark stones included), for critters.js
     // The island's top surface for reflections in the sea (land-field.js).
     landField: landFieldData(clusters),
+    // The ground's masks under the near-ground carpet (the core's own carpet).
+    nearField: groundField,
     // Sky visibility at a coast point (0.3 under dense crowns … 1 open).
     skyVisible: visible,
     surf,
@@ -2251,7 +2389,7 @@ function occludersFor(layout, rocks) {
 // not where a noise field says: litter drifts under each tree, the sand
 // greens and roughens round each tuft, and plants grow out of their own
 // debris instead of standing on bare sand.
-function coverFor(layout, turf) {
+function coverFor(layout, turf, { milkwood = false } = {}) {
   const { size, segments } = GROUND;
   const n = segments + 1;
   const cell = size / segments;
@@ -2297,12 +2435,14 @@ function coverFor(layout, turf) {
       // A fynbos shrub sheds its own dull leaves round its foot: the ground
       // there takes the shrub's colour, darkened, so shrub and soil meet
       // without a line; a little humus right under it.
-      splat(p.x, p.z, p.spread * 1.35, 0.8, grass, p.tint);
-      splat(p.x, p.z, p.spread * 0.8, 0.35, humus);
+      // (Photos 08, 26: litter, twigs and grit at the foot, not a green
+      // ring: less tint, a wider skirt of litter.)
+      splat(p.x, p.z, p.spread * 1.35, 0.5, grass, p.tint);
+      splat(p.x, p.z, p.spread * 1.2, 0.6, humus);
       continue;
     }
     if (p.kind === "tree") {
-      splat(p.x, p.z, Math.min(5, 1 + p.height * 0.4), 0.9, humus);
+      splat(p.x, p.z, milkwood ? Math.min(5.2, 1.15 + p.height * 0.44) : Math.min(5, 1 + p.height * 0.4), milkwood ? 1.25 : 0.9, humus);
       splat(p.x, p.z, 0.6 + p.height * 0.05, 1.2, humus);
     } else if (p.kind === "shrub" || p.kind === "protea" || p.kind === "erica" || p.kind === "fern" || p.kind === "moss") {
       splat(p.x, p.z, 0.4 + p.height * 0.9, 0.8, humus);
@@ -2327,7 +2467,7 @@ function coverFor(layout, turf) {
   };
 }
 
-function addGround(scene, shared, occlusion, cover, rocks = []) {
+function addGround(scene, shared, occlusion, cover, rocks = [], { milkwood = false, feet = [] } = {}) {
   const { size, segments } = GROUND;
   const geometry = new THREE.PlaneGeometry(size, size, segments, segments);
   geometry.rotateX(-Math.PI / 2);
@@ -2360,9 +2500,9 @@ function addGround(scene, shared, occlusion, cover, rocks = []) {
   // So the floor stayed a near-black brown in every light, and blue sky in
   // the shade had nothing to reflect. (The palette is the places lane's;
   // these belong there once it is free.)
-  const litter = new THREE.Color().setRGB(...FLOOR_LINEAR.litter, THREE.LinearSRGBColorSpace);
+  const litter = new THREE.Color().setRGB(...(milkwood ? [0.155, 0.098, 0.072] : FLOOR_LINEAR.litter), THREE.LinearSRGBColorSpace);
   const moss = new THREE.Color(MATERIAL_HEX.moss);
-  const humusColour = new THREE.Color().setRGB(...FLOOR_LINEAR.humus, THREE.LinearSRGBColorSpace);
+  const humusColour = new THREE.Color().setRGB(...(milkwood ? [0.102, 0.062, 0.046] : FLOOR_LINEAR.humus), THREE.LinearSRGBColorSpace);
   const thatch = new THREE.Color();
   const color = new THREE.Color();
   for (let i = 0; i < position.count; i++) {
@@ -2380,11 +2520,11 @@ function addGround(scene, shared, occlusion, cover, rocks = []) {
     color.lerp(dune, smoothstep(2.5, 6.5 + dither, inland) * 0.7);
     color.lerp(litter, smoothstep(5.5, 11 + dither, inland));
     const mossK = smoothstep(8, 16 + dither, inland) * (0.5 + noise2(x * 0.13, z * 0.11) * 0.5);
-    color.lerp(moss, mossK);
     // Under the plants: humus darkens the soil beneath crowns and shrubs;
     // tufts leave thatch in their own colour (a shade darker: the dead and
     // shaded blades at their feet), so turf and ground meet without a seam.
     const { grass, humus, colour: tuftColour } = cover(x, z);
+    color.lerp(moss, milkwood ? mossK * (1 - humus * 0.85) : mossK);
     masks[i * 4 + 2] = humus;
     masks[i * 4 + 3] = grass;
     color.lerp(humusColour, humus * 0.75);
@@ -2428,7 +2568,7 @@ function addGround(scene, shared, occlusion, cover, rocks = []) {
   }
   geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
   geometry.setAttribute("canopyShade", new THREE.BufferAttribute(shades, 1));
-  groundFieldTexture(position, colors, shared);
+  groundFieldTexture(position, colors, shared, feet);
   geometry.computeVertexNormals();
   const n = segments + 1;
   const cover2 = new Float32Array(position.count * 3);
@@ -2541,8 +2681,28 @@ function addGround(scene, shared, occlusion, cover, rocks = []) {
 // ground's albedo luminance (b) and how sandy it is (a, 0 soil, 1 sand).
 // Landmarks and animals read it once per pixel (GROUNDING_GLSL) to sit in
 // the island rather than on it; the ground reads its contact shade.
-function groundFieldTexture(position, colors, shared) {
+function groundFieldTexture(position, colors, shared, feet = []) {
   const n = GROUND.segments + 1;
+  // Plant feet in the contact channel (bakeGroundContact keeps the larger).
+  const cellM = GROUND.size / GROUND.segments;
+  const fx0 = ISLAND.x - GROUND.size / 2, fz0 = ISLAND.z - GROUND.size / 2;
+  const plantContact = new Float32Array(n * n);
+  for (const f of feet) {
+    const reach = f.r + cellM * 0.5;
+    const i0 = Math.max(0, Math.floor((f.x - reach - fx0) / cellM)), i1 = Math.min(n - 1, Math.ceil((f.x + reach - fx0) / cellM));
+    const j0 = Math.max(0, Math.floor((f.z - reach - fz0) / cellM)), j1 = Math.min(n - 1, Math.ceil((f.z + reach - fz0) / cellM));
+    for (let j = j0; j <= j1; j++)
+      for (let i = i0; i <= i1; i++) {
+        const d = Math.hypot(fx0 + i * cellM - f.x, fz0 + j * cellM - f.z);
+        if (d >= reach) continue;
+        const k = j * n + i;
+        // Many feet close together darken more, never past 0.35 (a closed
+        // thicket floor is shaded by its canopy term already: more turned
+        // the shaded forest floor near-black).
+        plantContact[k] = Math.min(0.35, plantContact[k] + f.k * (1 - smoothstep(0, reach, d)) * 0.35);
+      }
+  }
+  shared.plantContact = plantContact;
   const data = new Uint16Array(n * n * 4);
   const half = THREE.DataUtils.toHalfFloat;
   const axis = SAND_GROUND_TINT.map((v, i) => v - SOIL_TINT[i]);
@@ -2554,7 +2714,7 @@ function groundFieldTexture(position, colors, shared) {
     let t = 0;
     for (let c = 0; c < 3; c++) t += (colors[i * 3 + c] / l - SOIL_TINT[c]) * axis[c];
     data[i * 4] = half(position.getY(i));
-    data[i * 4 + 1] = half(0);
+    data[i * 4 + 1] = half(plantContact[i]);
     data[i * 4 + 2] = half(l);
     data[i * 4 + 3] = half(Math.min(1, Math.max(0, t / norm)));
   }
@@ -2627,7 +2787,8 @@ function bakeGroundContact(shared, land, roots) {
           }
         }
     });
-  for (let i = 0; i < n * n; i++) data[i * 4 + 1] = half(contact[i]);
+  const plants = shared.plantContact;
+  for (let i = 0; i < n * n; i++) data[i * 4 + 1] = half(Math.max(contact[i], plants?.length === n * n ? plants[i] : 0));
   texture.needsUpdate = true;
 }
 
@@ -2649,13 +2810,43 @@ function addGroundDetails(scene, shared, details, visible) {
 
 // A stable pseudo-random number per shoot, by position: far levels keep
 // the shoots below a share, so each coarser level keeps a subset of the last.
+function idHash(id) {
+  let h = 2166136261;
+  for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 16777619);
+  // FNV alone leaves ids that differ only in their last characters close
+  // together: a whole tree's shoots fell on one side of a far level's cut.
+  h ^= h >>> 16; h = Math.imul(h, 0x85ebca6b);
+  h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35);
+  h ^= h >>> 16;
+  return (h >>> 0) / 4294967296;
+}
+
+// Each plant's shoots share out the far levels' cuts evenly (rank within the
+// plant, jittered by the shoot's own hash), so thinning to a quarter keeps a
+// quarter of every crown, never all of one and none of the next. The first
+// shoot of a plant always survives. A share already set (vegetation.js,
+// place-milkwood.js) is kept.
+export function assignShootShares(shoots) {
+  const plants = new Map();
+  for (const s of shoots) {
+    if (s.lodShare !== undefined || !s.id) continue;
+    const plant = s.id.split(":").slice(0, -2).join(":");
+    let list = plants.get(plant);
+    if (!list) plants.set(plant, (list = []));
+    list.push(s);
+  }
+  for (const list of plants.values()) {
+    const u = list.map((s) => idHash(s.id));
+    const order = list.map((_, i) => i).sort((a, b) => u[a] - u[b]);
+    order.forEach((i, rank) => {
+      list[i].lodShare = rank === 0 ? u[i] * Math.min(1 / list.length, 0.2) : (rank + u[i]) / list.length;
+    });
+  }
+}
+
 function shootShare(shoot) {
   if (shoot.id) {
-    if (shoot.lodShare === undefined) {
-      let hash = 2166136261;
-      for (let i = 0; i < shoot.id.length; i++) hash = Math.imul(hash ^ shoot.id.charCodeAt(i), 16777619);
-      shoot.lodShare = (hash >>> 0) / 4294967296;
-    }
+    if (shoot.lodShare === undefined) shoot.lodShare = idHash(shoot.id);
     return shoot.lodShare;
   }
   const h = Math.sin(shoot.position.x * 12.9898 + shoot.position.z * 78.233 + shoot.position.y * 37.719) * 43758.5453;
@@ -2719,10 +2910,12 @@ const LOD_EYE = { value: new THREE.Vector3() };
 const LOD_SHADOW_EYE = { value: new THREE.Vector3() };
 const byUrgency = (a, b) => b.urgency - a.urgency;
 let lodSets = 0;
-function addInstances(scene, geometry, material, instances, shadows, far = null, { chunk = CHUNK, shadowGrow = 0, label = material.name, size = null, own = false, set = label } = {}) {
+// `nearCap`: the first level is near-only, at most this many drawn at once
+// (the joined frame caps its slice: src/core/pack.js GEO_FLAG_CAPPED).
+function addInstances(scene, geometry, material, instances, shadows, far = null, { chunk = CHUNK, shadowGrow = 0, label = material.name, size = null, own = false, set = label, nearCap = 0 } = {}) {
   if (!instances.length) return;
   const steps = far ? (Array.isArray(far) ? far : [far]) : [];
-  const levels = [{ geometry, grow: 1, keep: null, px: Infinity }, ...steps.map((level) => ({
+  const levels = [{ geometry, grow: 1, keep: null, px: Infinity, cap: nearCap }, ...steps.map((level) => ({
     geometry: level.geometry ?? geometry,
     grow: level.grow ?? 1,
     keep: level.keep ?? null,
@@ -2738,6 +2931,7 @@ function addInstances(scene, geometry, material, instances, shadows, far = null,
   const lodMaterial = fades ? withLodFade(material) : material;
   const depthMaterial = shadowGrow || fades ? lodDepthMaterial(shadowGrow || 1) : null;
   const tapered = instances[0].taper !== undefined;
+  const families = instances.some((instance) => instance.family !== undefined);
   const coloured = instances.some((instance) => instance.color);
   for (const level of levels) withFlutter(level.geometry);
   levels.forEach((level) => level.geometry.computeBoundingSphere());
@@ -2768,6 +2962,8 @@ function addInstances(scene, geometry, material, instances, shadows, far = null,
     const bend = new Float32Array(n * 3);
     const shade = new Float32Array(n);
     const taper = tapered ? new Float32Array(n) : null;
+    // A grown shrub's shoot family (shrub-shoots.js FAMILIES), as 1 + family.
+    const family = families ? new Float32Array(n) : null;
     const positions = new Float32Array(n * 3);
     const radii = new Float32Array(n);
     const sizes = new Float32Array(n);
@@ -2786,6 +2982,7 @@ function addInstances(scene, geometry, material, instances, shadows, far = null,
       bend[i * 3 + 2] = b.z;
       shade[i] = instance.shade ?? 0;
       if (taper) taper[i] = instance.taper;
+      if (family) family[i] = 1 + (instance.family ?? 0);
       instance.position.toArray(positions, i * 3);
       radii[i] = unitRadius * Math.max(instance.scale.x, instance.scale.y, instance.scale.z);
       sizes[i] = own ? measure(instance) : shared;
@@ -2800,6 +2997,7 @@ function addInstances(scene, geometry, material, instances, shadows, far = null,
       { name: "canopyShade", size: 1, data: shade },
       ...(color ? [{ name: "color", size: 3, data: color }] : []),
       ...(taper ? [{ name: "taper", size: 1, data: taper }] : []),
+      ...(family ? [{ name: "shootFamily", size: 1, data: family }] : []),
     ];
     const lod = createLodChunk({ positions, radii, sizes, kept, fields, levels });
     // (What each instance measures, for the census: tests/qa-census.js.)
@@ -2837,6 +3035,7 @@ function addInstances(scene, geometry, material, instances, shadows, far = null,
       attach("bendNormal", 3);
       attach("canopyShade", 1);
       if (taper) attach("taper", 1);
+      if (family) attach("shootFamily", 1);
       attach("lodFade", 4);
       out.fade = out.lodFade;
       if (color) {
@@ -3108,4 +3307,57 @@ function addRocks(scene, random, shared, rocks = rockLayout(random)) {
   }
   scene.traverse((o) => { if (o.material === material) o.renderOrder = SOLID_ORDER; }); // solid:
   return rocks;
+}
+
+// Fluted, subtly lumpy unit wood segment with buried bevelled ends:
+// the shaft stays at full radius 1.0 all the way to y = ±shoulder (inside the
+// 0.7r joint overlap, so long limbs never pinch into sausage links), while the
+// buried end ring at y = ±0.5 tucks gently inward to hide cut rims on tight
+// bends. Analytical shaft normals ignore the end bevel so there is zero
+// horizontal shading band across joins, and indices wrap cleanly round the tube.
+function milkwoodStemGeometry(radial = 9, { flute = 0.15, lump = 0.07, tuck = 0.82, shoulder = 0.45 } = {}) {
+  const ys = flute > 0.08 ? [-0.5, -shoulder, 0.0, shoulder, 0.5] : [-0.5, -shoulder, shoulder, 0.5];
+  const rings = ys.length;
+  const positions = [];
+  const normals = [];
+  const index = [];
+  const profileR = (y, a, env) =>
+    1.0 + env * (flute * Math.sin(a * 4 + y * 2.4) + flute * 0.5 * Math.cos(a * 3 - y * 3.1 + 0.8) + lump * Math.sin(y * 5.2 + a * 2));
+  const profileDrDa = (y, a, env) =>
+    env * (4 * flute * Math.cos(a * 4 + y * 2.4) - 1.5 * flute * Math.sin(a * 3 - y * 3.1 + 0.8) + 2 * lump * Math.cos(y * 5.2 + a * 2));
+  for (let j = 0; j < rings; j++) {
+    const y = ys[j];
+    const isEnd = j === 0 || j === rings - 1;
+    // Fluting and lumps fade smoothly toward the joint ends so adjacent
+    // segments with different rolls meet with zero radial step.
+    const midEnv = isEnd ? 0 : Math.cos(y * Math.PI);
+    const baseR = isEnd ? tuck : 1.0;
+    for (let i = 0; i < radial; i++) {
+      const a = (i / radial) * Math.PI * 2;
+      const ca = Math.cos(a), sa = Math.sin(a);
+      const r = baseR * profileR(y, a, midEnv);
+      positions.push(ca * r, y, sa * r);
+      // Smooth circumferential normal from the fluted profile (zero axial tilt
+      // from the buried end tuck, preventing dark/bright join rings).
+      const dr = profileDrDa(y, a, midEnv);
+      const tx = -sa * r + ca * dr;
+      const tz = ca * r + sa * dr;
+      const inv = 1 / (Math.hypot(tz, -tx) || 1);
+      normals.push(tz * inv, 0, -tx * inv);
+    }
+  }
+  for (let j = 0; j < rings - 1; j++) {
+    for (let i = 0; i < radial; i++) {
+      const a = j * radial + i;
+      const b = j * radial + ((i + 1) % radial);
+      const c = (j + 1) * radial + i;
+      const d = (j + 1) * radial + ((i + 1) % radial);
+      index.push(a, c, b, b, c, d);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  g.setAttribute("normal", new THREE.Float32BufferAttribute(normals, 3));
+  g.setIndex(index);
+  return g;
 }

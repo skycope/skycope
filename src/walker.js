@@ -1,4 +1,4 @@
-import { groundHeight } from "./terrain.js";
+import { groundHeight, ISLAND } from "./terrain.js";
 import { CAT_SCALE, STAND_HEIGHT, HEAD } from "./cat-rig.js";
 import { ISLAND_WORLD } from "./world.js";
 import { createBlockers, primitiveDistance, smoothMin, STICK } from "./blockers.js";
@@ -96,6 +96,11 @@ const FRAMING = { sit: -0.12, rate: 0.7, accel: 0.12 };
 // not stop it (the lens body keeps off that, see LENS). Each tilt costs
 // its shortening (`length`) and its tilt (`tilt`); the boom is their
 // soft-min blend (`softness`).
+// The joined page's slope view (walker.slopeView): the lens keeps this far
+// over the ground under it (m; walking, running), and the look tilts by
+// `share` of the grade ahead over `reach` m, at most `max` rad, eased at
+// `rate` per s so bumps do not pump it.
+const SLOPE_VIEW = { ground: 0.8, runGround: 0.55, share: 0.3, reach: 2.5, max: 0.15, rate: 1.6 };
 const BOOM = { samples: 8, tilts: [0, 0.3, 0.65, 1.05], top: 1.35, groundNear: 0.05, ground: 0.45, sight: 0.04, sightFar: 0.1, band: 0.12, trunk: 0.4, trunkFollow: 0.1, trunkBand: 0.15, runGround: 0.3, runTop: 0.75, length: 2.4, tilt: 1.0, softness: 0.18, lead: 0.25, followTilt: 0.3, min: 0.9 };
 // How the arm and the tilts follow what the solve asks. In: at once, on a
 // fast spring of bounded acceleration (m/s², rad/s²). Out again: only once
@@ -112,7 +117,8 @@ const ARM = { in: 7, out: 1.6, inAccel: 30, outAccel: 3, sweep: 40, sweepRate: 2
 // them over a soft `band`, the field blended over `blend` where two are
 // near alike. What that changes reaches the lens on springs (`rate` rad/s,
 // `accel` m/s²). It never jumps and never ends a frame inside.
-const LENS = { hard: 0.14, last: 0.06, pad: 0.3, band: 0.25, step: 0.08, blend: 0.3, rate: 18, accel: 20, near: 0.6, climb: 1.5 };
+// squeezeIn, squeezeOut: how fast (1/s) a lens squeezed by leaves is drawn in along its line, and any squeezed lens let back out.
+const LENS = { hard: 0.14, last: 0.06, pad: 0.3, band: 0.25, step: 0.08, blend: 0.3, rate: 18, accel: 20, near: 0.6, climb: 1.5, squeezeIn: 10, squeezeOut: 3 };
 // A stick hides the cat for a moment as the boom passes it; only when it
 // goes on hiding it, with the cat standing still for `still` seconds, does
 // the boom draw in for it. How quickly that builds and fades (1/s).
@@ -153,6 +159,39 @@ export function createWalker(obstacles, sea = null, wake = null, world = ISLAND_
   // are terrain.js's own functions, under the names they always had here.)
   const { ground: groundHeight, shore: shoreDistance, seabed } = world;
   const grid = spatialGrid(obstacles);
+  // Plant crowns (forest.js canopies: { x, y, z, r }) the follow camera's
+  // lens keeps out of when `crowns` is on (the joined page; live leaves it
+  // off): a 4 m hash of each crown, built at first use.
+  const crownRt = { on: false, cells: null };
+  const CROWN_CELL = 4;
+  const CROWN_SHARE = 0.8; // of the sphere: the leaves thin toward its edge
+  function crownCells() {
+    if (crownRt.cells) return crownRt.cells;
+    const cells = new Map();
+    for (const c of obstacles.canopies ?? []) {
+      const r = c.r * CROWN_SHARE;
+      for (let i = Math.floor((c.x - r) / CROWN_CELL); i <= Math.floor((c.x + r) / CROWN_CELL); i++) {
+        for (let j = Math.floor((c.z - r) / CROWN_CELL); j <= Math.floor((c.z + r) / CROWN_CELL); j++) {
+          const k = i * 65536 + j;
+          let list = cells.get(k);
+          if (!list) cells.set(k, (list = []));
+          list.push(c);
+        }
+      }
+    }
+    return (crownRt.cells = cells);
+  }
+  // Distance from (x, y, z) to the nearest crown's surface (Infinity: none).
+  function crownDistance(x, y, z) {
+    const list = crownCells().get(Math.floor(x / CROWN_CELL) * 65536 + Math.floor(z / CROWN_CELL));
+    if (!list) return Infinity;
+    let best = Infinity;
+    for (const c of list) {
+      const d = Math.sqrt((x - c.x) ** 2 + (y - c.y) ** 2 + (z - c.z) ** 2) - c.r * CROWN_SHARE;
+      if (d < best) best = d;
+    }
+    return best;
+  }
   // Still water the places hold (the pool, place-kit.js stillWater): the
   // cat wades in it as in the sea, and the wake ripples it, not the sea.
   const stills = obstacles.waters ?? [];
@@ -193,6 +232,10 @@ export function createWalker(obstacles, sea = null, wake = null, world = ISLAND_
     // motion), and how fast the water is rising round it (m/s).
     flow: [0, 0],
     rising: 0,
+    // Wave-front hit intensity (0..1, decays over ~1.4 s) and seaward backwash
+    // intensity (0..1) while wading, driven on the same wave clock as swash/spray.
+    waveHit: 0,
+    backwash: 0,
     soak: -1,
     shake: 0,
     dryFor: 0,
@@ -268,6 +311,11 @@ export function createWalker(obstacles, sea = null, wake = null, world = ISLAND_
     afloat: 0,
     // The cat's ground velocity, eased (SWING.travel), and where it was.
     travel: { x: 0, z: 0, px: 0, pz: 0 },
+    // The slope view's look tilt (rad), eased.
+    grade: { x: 0, v: 0 }, slopeView: false,
+    // How far out along the line from the pivot the lens may go where it
+    // is squeezed (1: all the way), eased so the lens never jumps.
+    squeeze: { x: 1, v: 0 },
     // What the rig last wrote to camera.yaw, elevation, distance, targetY.
     wrote: [NaN, NaN, NaN, NaN],
     // For the camera's QA (tests/qa-camera.js): the pivot, the boom's point
@@ -280,7 +328,7 @@ export function createWalker(obstacles, sea = null, wake = null, world = ISLAND_
   let target = null;
   // Running state kept in one object, not closure variables: a closure's
   // number is re-boxed on every write (an allocation a frame each).
-  const rt = { jumpUntil: -1, ledgeUntil: -1, blocked: 0, lastDrag: -10, clock: 0, escape: 0, escapeUntil: -1, pinX: 0, pinZ: 0, pinned: 0 };
+  const rt = { jumpUntil: -1, ledgeUntil: -1, blocked: 0, lastDrag: -10, clock: 0, escape: 0, escapeUntil: -1, pinX: 0, pinZ: 0, pinned: 0, wavePushX: 0, wavePushZ: 0, waveHitAt: -10, wavePushOn: false };
   // Where the aim is easing to when it is not simply following: the slow
   // drift of sitting to watch the sky. { yaw, elevation, distance, rate }
   let goal = null;
@@ -325,6 +373,29 @@ export function createWalker(obstacles, sea = null, wake = null, world = ISLAND_
     },
     get ride() {
       return ride;
+    },
+    // The follow camera keeps its lens out of plant crowns (joined page).
+    // The lens higher over the ground under it and the look tilted with the
+    // ground ahead (SLOPE_VIEW); off in the live game.
+    get slopeView() {
+      return rig.slopeView;
+    },
+    set slopeView(v) {
+      rig.slopeView = !!v;
+    },
+    get crowns() {
+      return crownRt.on;
+    },
+    set crowns(v) {
+      crownRt.on = !!v;
+    },
+    // Toggle wading wave-front push & backwash tug (jf.catWavePush).
+    get wavePush() {
+      return rt.wavePushOn;
+    },
+    set wavePush(v) {
+      rt.wavePushOn = !!v;
+      if (!rt.wavePushOn) { rt.wavePushX = rt.wavePushZ = 0; }
     },
     // The water over (x, z): { level (−∞ where dry), flow }.
     water(x, z) {
@@ -638,11 +709,28 @@ export function createWalker(obstacles, sea = null, wake = null, world = ISLAND_
       } else rt.blocked = 0;
       if (launch) cat.air = Math.max(cat.air, 0.001);
       // The swell carries a floating cat back and forth (and the broken
-      // bores carry it in); it surges round wading legs.
+      // bores carry it in); while wading, a wave front pushes briefly and
+      // backwash tugs at the legs — damped whenever the player steers so it
+      // never takes control away for more than a moment.
       if (cat.water > 0.02 && cat.air === 0 && last) {
+        // The old carry, unchanged; the wave front's brief shove rides on top
+        // of it, weakened while the player steers (off in the live game).
         const push = (cat.swim + (1 - cat.swim) * 0.3 * cat.wade) * dt;
-        tryMove(cat.x + last.flowX * push, cat.z + last.flowZ * push, true);
+        let px = last.flowX * push;
+        let pz = last.flowZ * push;
+        if (rt.wavePushOn) {
+          const control = 1 - 0.7 * want;
+          px += rt.wavePushX * control * dt;
+          pz += rt.wavePushZ * control * dt;
+        }
+        if (px !== 0 || pz !== 0) tryMove(cat.x + px, cat.z + pz, true);
       }
+      // Brief wave-front impulse decays within ~0.35 s.
+      const pushDecay = Math.exp(-dt * 5.0);
+      rt.wavePushX *= pushDecay;
+      rt.wavePushZ *= pushDecay;
+      if (Math.abs(rt.wavePushX) < 1e-4) rt.wavePushX = 0;
+      if (Math.abs(rt.wavePushZ) < 1e-4) rt.wavePushZ = 0;
 
       // Water: the level here, and its slope for the body to roll with.
       const bed = here();
@@ -674,6 +762,48 @@ export function createWalker(obstacles, sea = null, wake = null, world = ISLAND_
       cat.waterY = depth > 0 ? water.level : -Infinity;
       cat.wade += (Math.min(1, depth / LEG) - cat.wade) * Math.min(1, dt * 10);
       cat.swim += (smooth(0.22, 0.3, depth) - cat.swim) * Math.min(1, dt * 4);
+      // Wading wave-front impact & backwash state on the shared wave clock.
+      cat.waveHit = Math.max(0, cat.waveHit - dt * 0.72);
+      if (depth > 0.015 && cat.swim < 0.5 && cat.air === 0) {
+        const rush = hyp(water.flowX, water.flowZ);
+        // Seaward unit direction from island centre (positive dot => backwash).
+        const rx = cat.x - ISLAND.x, rz = cat.z - ISLAND.z;
+        const rr = hyp(rx, rz) || 1;
+        const seawardFlow = (water.flowX * rx + water.flowZ * rz) / rr;
+        const bw = clamp(seawardFlow / 0.45, 0, 1) * smooth(0.012, 0.08, depth);
+        cat.backwash += (bw - cat.backwash) * Math.min(1, dt * 8);
+        // A rising bore/wave front hits wading legs or chest.
+        if (rush > 0.1 && (cat.rising > 0.032 || (water.breaking > 0.35 && seawardFlow < -0.1)) && rt.clock - rt.waveHitAt > 1.05) {
+          const effDepth = Math.max(depth, Math.max(cat.rising, 0) * 0.2);
+          const strength = clamp(
+            (Math.max(cat.rising, 0) / 0.14) * 0.55 + (rush / 0.75) * 0.35 + water.breaking * 0.45,
+            0.18,
+            1.35,
+          ) * (0.35 + 0.65 * smooth(0.008, 0.06, effDepth));
+          if (strength > 0.08) {
+            rt.waveHitAt = rt.clock;
+            cat.waveHit = Math.max(cat.waveHit, Math.min(1, strength));
+            // Only a front running up the beach shoves: never out to sea.
+            if (rt.wavePushOn && seawardFlow < 0) {
+              const imp = Math.min(0.65, (0.22 + 0.38 * strength) * (0.45 + 0.55 * cat.wade));
+              rt.wavePushX = (water.flowX / rush) * imp;
+              rt.wavePushZ = (water.flowZ / rush) * imp;
+            }
+            events.push({
+              type: "wave-hit",
+              x: cat.x,
+              y: water.level,
+              z: cat.z,
+              strength,
+              flowX: water.flowX,
+              flowZ: water.flowZ,
+              breaking: water.breaking,
+            });
+          }
+        }
+      } else {
+        cat.backwash += (0 - cat.backwash) * Math.min(1, dt * 8);
+      }
       if (entering && cat.air === 0 && Math.abs(cat.speed) > 1.2) events.push({ type: "splash", speed: Math.abs(cat.speed) });
 
       // Vertical: stick to the ground (or float), or fly a ballistic arc.
@@ -797,6 +927,9 @@ export function createWalker(obstacles, sea = null, wake = null, world = ISLAND_
     cat.vy = 0;
     cat.idle = 0;
     cat.sit = cat.sleepy = cat.look = cat.lookUp = cat.tilt = cat.swish = cat.meowing = 0;
+    cat.waveHit = cat.backwash = 0;
+    rt.wavePushX = rt.wavePushZ = 0;
+    rt.waveHitAt = -10;
     cat.soak = -1;
     cat.dryFor = 0;
     cat.onRock = false;
@@ -1313,7 +1446,7 @@ export function createWalker(obstacles, sea = null, wake = null, world = ISLAND_
     // ground under the lens on a spring (so bumps do not jog it), and a
     // harder one close to the ground; never toward the sea surface.
     const ground = lensGround(x, z);
-    const floorAt = ground > -Infinity ? ground + (afloat ? 0.6 : lerp(0.45, BOOM.runGround, running)) : afloat ? 1.1 : 0.9;
+    const floorAt = ground > -Infinity ? ground + (afloat ? 0.6 : lensClearance(running)) : afloat ? 1.1 : 0.9;
     if (placing) settle(rig.floor, floorAt);
     const floor = spring(rig.floor, floorAt, RIG.floor, dt);
     // (A soft max: the lens settles onto the floor and lifts off it without
@@ -1337,6 +1470,16 @@ export function createWalker(obstacles, sea = null, wake = null, world = ISLAND_
     const dz = tz - camera.z;
     let azimuth = Math.atan2(dx, dz);
     let pitch = Math.atan2(ty - camera.y, hyp(dx, dz)) + LOOK_LIFT * (1 - 0.4 * rig.afloat);
+    if (rig.slopeView) {
+      // The grade where the cat is heading, over a stride long enough that
+      // single stones do not count; none while it stands or swims.
+      const moving = smooth(0.15, 0.6, hyp(rig.travel.x, rig.travel.z)) * (1 - rig.afloat);
+      const hx = Math.sin(cat.heading), hz = Math.cos(cat.heading), R = SLOPE_VIEW.reach;
+      const grade = (groundHeight(cat.x + hx * R, cat.z + hz * R) - groundHeight(cat.x, cat.z)) / R;
+      const goal = placing ? 0 : clamp(Math.atan(grade) * SLOPE_VIEW.share, -SLOPE_VIEW.max, SLOPE_VIEW.max) * moving;
+      if (placing) settle(rig.grade, 0);
+      pitch += spring(rig.grade, goal, SLOPE_VIEW.rate, dt);
+    }
     const share = spring(rig.look, look ? look.share : 0, 3, dt);
     if (look) {
       // The wide shot may choose a different line past an obstacle.
@@ -1367,6 +1510,9 @@ export function createWalker(obstacles, sea = null, wake = null, world = ISLAND_
   // lens. Each sample's height is exact for a boom at `elevation` (the one
   // last aimed), which is near enough; the most of them moves as
   // continuously as the ground does. Pure.
+  function lensClearance(running) {
+    return rig.slopeView ? lerp(SLOPE_VIEW.ground, SLOPE_VIEW.runGround, running) : lerp(BOOM.ground, BOOM.runGround, running);
+  }
   function slopeElevation(tx, ty, tz, yaw, elevation, distance, running = 0) {
     const bx = -Math.sin(yaw), bz = -Math.cos(yaw);
     const N = BOOM.samples;
@@ -1387,7 +1533,7 @@ export function createWalker(obstacles, sea = null, wake = null, world = ISLAND_
       let g = groundHeight(px, pz);
       if (inland < 0) g = Math.max(g, seabed(px, pz, inland));
       const rock = grid.rockHeight(px, pz);
-      let clear = g + BOOM.groundNear + (lerp(BOOM.ground, BOOM.runGround, running) - BOOM.groundNear) * s;
+      let clear = g + BOOM.groundNear + (lensClearance(running) - BOOM.groundNear) * s;
       if (rock > g) clear = Math.max(clear, running > 0.5 && s > 0.75 ? -Infinity : rock + lerp(BOOM.groundNear + (BOOM.ground - BOOM.groundNear) * s, BOOM.sight + (BOOM.sightFar - BOOM.sight) * s, running));
       const rise = (clear - ty) / (distance * s);
       const e = Math.asin(rise < -1 ? -1 : rise > 1 ? 1 : rise);
@@ -1561,11 +1707,12 @@ export function createWalker(obstacles, sea = null, wake = null, world = ISLAND_
     // room anywhere on it, the least buried point no nearer than LENS.near
     // (once it went all the way to the pivot: the view from inside the
     // cat's head, flicking out and back frame to frame).
+    const sx = L.x, sy = L.y, sz = L.z;
+    let bf = 1;
     if (lensField(L.x, L.y, L.z) < LENS.hard * 0.5 || L.y < lensGround(L.x, L.z) + 0.1) {
-      const sx = L.x, sy = L.y, sz = L.z;
       const len = Math.sqrt((sx - tx) ** 2 + (sy - ty) ** 2 + (sz - tz) ** 2);
       const low = Math.min(1, LENS.near / Math.max(len, 1e-6));
-      let best = -Infinity, bf = 1;
+      let best = -Infinity;
       for (let k = 0; k <= 16; k++) {
         const f = 1 - k / 16;
         const x = tx + (sx - tx) * f, y = ty + (sy - ty) * f, z = tz + (sz - tz) * f;
@@ -1573,9 +1720,24 @@ export function createWalker(obstacles, sea = null, wake = null, world = ISLAND_
         if (room >= 0) { bf = f; best = Infinity; break; }
         if (room > best && f >= low) { best = room; bf = f; }
       }
-      L.x = tx + (sx - tx) * bf;
-      L.y = ty + (sy - ty) * bf;
-      L.z = tz + (sz - tz) * bf;
+    }
+    // (Let out slowly: drawn in and let out at once, the squeeze flickered
+    // in and out every few frames under a crown on a slope, the lens
+    // jumping 2 m each way. Drawn in at once for a wall, a trunk or the
+    // ground, never into one; for leaves only, quickly but smoothly.)
+    let soft = false;
+    if (bf < rig.squeeze.x && crownRt.on) {
+      crownRt.on = false;
+      soft = lensField(sx, sy, sz) >= LENS.hard * 0.5 && sy >= lensGround(sx, sz) + 0.1;
+      crownRt.on = true;
+    }
+    if (placing || (bf < rig.squeeze.x && !soft)) settle(rig.squeeze, bf);
+    else spring(rig.squeeze, bf, bf < rig.squeeze.x ? LENS.squeezeIn : LENS.squeezeOut, dt);
+    const sq = Math.min(1, rig.squeeze.x);
+    if (sq < 0.999) {
+      L.x = tx + (sx - tx) * sq;
+      L.y = ty + (sy - ty) * sq;
+      L.z = tz + (sz - tz) * sq;
       const g = lensGround(L.x, L.z);
       if (L.y < g + 0.1) L.y = g + 0.1;
     }
@@ -1659,6 +1821,12 @@ export function createWalker(obstacles, sea = null, wake = null, world = ISLAND_
       const top = trunkTop(t);
       if (y > top) d = hyp(Math.max(d, 0), y - top);
       best = smoothMin(best, d, LENS.blend);
+    }
+    // A crown is soft: the boom slides round or over it as round a trunk,
+    // but a twig (slabs: the march's own thin-solid pass) never stops it.
+    if (crownRt.on && !slabs) {
+      const c = crownDistance(x, y, z);
+      if (c < Infinity) best = Number.isFinite(best) ? smoothMin(best, c, LENS.blend) : c;
     }
     return best;
   }

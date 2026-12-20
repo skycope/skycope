@@ -735,14 +735,44 @@ export function createDust(parent, { water = false, grains = GRAINS, maxPixels =
 // (radians either side; π = all round), at speeds and upward speeds drawn
 // from the ranges, sizes drawn log-uniformly, plus a carried velocity (the
 // body's own), launched over `delay` seconds rather than all in one frame.
+// The WATER shader's drag on a drop of this size (1/s): clumps and mist
+// slow sooner than fine drops.
+const sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+export const sprayDrag = (size) => 0.45 + 0.45 * sstep(0.012, 0.045, size) + 3.5 * sstep(0.1, 0.2, size);
+
+// When a drop thrown from height y0 at upward speed vy falls back through
+// `floor` (seconds after launch), on the WATER shader's flight. Null if it
+// is still up at the end of its life.
+export function sprayLanding(y0, vy, size, floor) {
+  const k = sprayDrag(size);
+  const y = (t) => {
+    const travel = (1 - Math.exp(-k * t)) / k;
+    return y0 + vy * travel - (9.8 * (t - travel)) / k;
+  };
+  let lo = 0.01, hi = 2.2;
+  if (y(hi) > floor) return null;
+  for (let i = 0; i < 18; i++) {
+    const mid = (lo + hi) * 0.5;
+    if (y(mid) > floor) lo = mid;
+    else hi = mid;
+  }
+  return hi;
+}
+
 export function createSpray(parent, { grains = 2048, maxPixels = 64 } = {}) {
   const system = createDust(parent, { water: true, grains, maxPixels });
   const range = ([lo, hi], u = Math.random()) => lo + (hi - lo) * u;
-  return {
+  const spray = {
     points: system.points,
     update: system.update,
+    // landed(x, z, strength, delay): where a thrown drop falls back on the
+    // water, so it rings the surface there (wake.js ring). Set by the owner.
+    landed: null,
     burst(time, { x, y, z, n, dir = [0, 0], spread = Math.PI, speed = [0.3, 1], up = [0.5, 1.5], size = [0.004, 0.012], radius = 0.02, carry = [0, 0], floor = y - 0.02, delay = 0 }) {
       n = Math.round(n);
+      // A few of the larger drops ring the water where they come down: one
+      // per dozen thrown, at most three per burst (wake.js keeps 16 rings).
+      let rings = spray.landed && size[1] > 0.006 ? Math.min(3, Math.ceil(n / 12)) : 0;
       const base = dir[0] || dir[1] ? Math.atan2(dir[1], dir[0]) : 0;
       const logLo = Math.log(size[0]);
       const logHi = Math.log(size[1]);
@@ -752,15 +782,24 @@ export function createSpray(parent, { grains = 2048, maxPixels = 64 } = {}) {
         const sa = Math.sin(a);
         const r = radius * Math.sqrt(Math.random());
         const s = range(speed);
-        system.add(
-          time + Math.random() * delay,
-          x + ca * r, y + 0.004, z + sa * r,
-          ca * s + carry[0], range(up), sa * s + carry[1],
-          Math.exp(logLo + (logHi - logLo) * Math.random()),
-          floor,
-        );
+        const at = Math.random() * delay;
+        const vy = range(up);
+        const sz = Math.exp(logLo + (logHi - logLo) * Math.random());
+        const vx = ca * s + carry[0], vz = sa * s + carry[1];
+        system.add(time + at, x + ca * r, y + 0.004, z + sa * r, vx, vy, vz, sz, floor);
+        if (rings > 0 && sz > 0.006) {
+          const t = sprayLanding(y + 0.004, vy, sz, floor + 0.01);
+          if (t !== null) {
+            rings--;
+            // Horizontal travel under the same drag as the shader's flight.
+            const k = sprayDrag(sz);
+            const travel = (1 - Math.exp(-k * t)) / k;
+            spray.landed(x + ca * r + vx * travel, z + sa * r + vz * travel, Math.min(0.5, 0.12 + sz * 9), at + t);
+          }
+        }
       }
     },
     dispose: system.dispose,
   };
+  return spray;
 }

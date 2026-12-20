@@ -278,3 +278,55 @@ test("even an existing colony yields to the swept path before launch", async () 
   }
   wild.dispose();
 });
+
+// Floating seals (17 Dec): swimmers rode on the surface after bolting, and
+// swam where the drawn bed was 0.3 m under them. On a swell that moves, every
+// swimmer's waterline is the sea's own height under it, its body sits in the
+// water (not on it, outside a leap or a porpoising arc), and nothing goes
+// through the bed the cat walks on.
+test("swimmers sit in the sea they are drawn in, from the rock to open water", async () => {
+  const { islandGround } = await import("../src/footing.js");
+  const group = new THREE.Group();
+  const wild = createWildlife(group, 1847, { obstacles: forest.obstacles });
+  let time = 0;
+  const swell = (x, z) => ({ level: shoreDistance(x, z) < 0 ? 0.12 * Math.sin(0.35 * x + 0.2 * z - 1.3 * time) : -Infinity });
+  const s = wild.seals;
+  const p = wild.penguins;
+  const pose = { x: s.rock.x + Math.cos(0.3) * 3, z: s.rock.z + Math.sin(0.3) * 3, y: 0.6, speed: 0, air: 0, sit: 0, swim: 0 };
+  let swum = 0, worst = 0;
+  const fails = [];
+  const check = (who, i, x, y, z, wl, free, state = "") => {
+    if (wl < -1e3) return;
+    swum++;
+    const level = swell(x, z).level;
+    const off = Math.abs(wl - level);
+    worst = Math.max(worst, off);
+    if (off > 0.03) fails.push(`${who} ${i} waterline ${wl.toFixed(3)} vs sea ${level.toFixed(3)}`);
+    if (!free && y > level + 0.05) fails.push(`${who} ${i} on the water: body ${(y - level).toFixed(2)} m above it`);
+    if (!free && y > islandGround(x, z) + 0.08 && y > level - 0.3 && level - islandGround(x, z) < 0.3) fails.push(`${who} ${i} hovering ${(y - islandGround(x, z)).toFixed(2)} m over the sand in shallow water (${state})`);
+    if (y < islandGround(x, z) - 0.05) fails.push(`${who} ${i} through the bed by ${(islandGround(x, z) - y).toFixed(2)} m`);
+  };
+  // A seal diving off the rock (splash-swim-sheet, 18 Dec) lands in water
+  // deep enough to take the plunge, with a splash.
+  const was = new Map(), landings = [];
+  let splashes = [];
+  for (let f = 0; f < 90 * 30; f++) {
+    time += 1 / 30;
+    if (f === 30 * 30) { pose.x = s.rock.x - 60; pose.z = s.rock.z - 60; pose.y = 0; }
+    wild.update({ dt: 1 / 30, time, night: 0, wind: [3, 1], pose, water: swell, eye: { x: pose.x, y: 2, z: pose.z } });
+    for (const e of wild.events) if (e.type === "splash" && e.source === "seals") splashes.push(time);
+    for (const q of s.seals) {
+      if (was.get(q.i) === "leap" && q.state !== "leap") landings.push({ i: q.i, t: time, depth: swell(q.x, q.z).level - islandGround(q.x, q.z), into: q.state });
+      was.set(q.i, q.state);
+    }
+    for (const q of s.seals) check("seal", q.i, q.x, q.y, q.z, q.waterline, q.arc || q.state === "leap", `${q.state} at ${time.toFixed(1)} s`);
+    const wl = p.mesh?.geometry.attributes.waterline?.array, m = p.mesh?.instanceMatrix.array;
+    if (wl) for (let i = 0; i < p.mesh.count; i++) check("penguin", i, m[i * 16 + 12], m[i * 16 + 13], m[i * 16 + 14], wl[i], false);
+  }
+  assert.ok(swum > 1000, `swimmers seen (${swum})`);
+  for (const l of landings) {
+    if (!(l.depth > 0.45)) fails.push(`seal ${l.i} dived into ${l.depth.toFixed(2)} m of water`);
+    if (!splashes.some((t) => t >= l.t - 0.2 && t <= l.t + 0.5)) fails.push(`seal ${l.i} dived in without a splash`);
+  }
+  assert.deepEqual(fails.slice(0, 8), [], `${fails.length} faults; worst waterline ${worst.toFixed(3)}`);
+});

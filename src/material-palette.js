@@ -4,7 +4,7 @@
 // off-white, not ochre: it matches the seabed sand in ocean.wgsl, and its
 // chromaticity is SAND_TINT there and in land-field.js (tests check).
 export const MATERIAL_HEX = Object.freeze({
-  sand: '#c8bda3', wetSand: '#8d826b', dune: '#b2a582',
+  sand: '#ccbca6', wetSand: '#8f806d', dune: '#b5a385',
   litter: '#4a3a28', moss: '#3a5626', humus: '#3a2d20',
   dryThatch: '#918269', leaf: '#647b43', bark: '#665747',
   waxyLeaf: '#798875', deadGrowth: '#8b7961',

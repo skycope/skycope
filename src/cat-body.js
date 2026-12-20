@@ -30,8 +30,8 @@ export const LOFT = 0.005;
 // corneas. The nose leather (head-local) and its radii; the coat paints the
 // leather and the whiskers grow from the pads relative to these.
 export const MUZZLE = 0.006;
-export const NOSE = [0, -0.0064, 0.0452 + MUZZLE];
-export const NOSE_RADII = [0.0058, 0.0042, 0.0032];
+export const NOSE = [0, -0.0165, 0.0462 + MUZZLE];
+export const NOSE_RADII = [0.0052, 0.0042, 0.0034];
 
 // Two levels of detail, as grid cells (m) for the field surface. Every pass
 // of the body is bound by skinned vertices, not pixels, so each gets the
@@ -96,18 +96,18 @@ function anatomy(rig) {
 
   // Trunk: rump, loin, a slim waist, the deep ribcage and the keel of the
   // chest. Deep and narrow, as a cat is: ~13 cm deep, ~10 cm wide.
-  ell("hips", [0, 0.018, -0.13], [0.04, 0.057, 0.058], { k: 0 });
-  ell("hips", [0, 0.034, -0.077], [0.029, 0.047, 0.064], { k: 0.03 });
-  ell("spine", [0, 0.031, -0.025], [0.031, 0.042, 0.065], { k: 0.022 });
-  ell("ribs", [0, 0.023, 0.035], [0.056, 0.054, 0.076], { k: 0.024 });
-  ell("chest", [0, 0, 0.11], [0.041, 0.048, 0.052], { k: 0.03, comb: [0, -1, -0.2], fur: 1.15 });
+  ell("hips", [0, 0.018, -0.13], [0.036, 0.055, 0.058], { k: 0 });
+  ell("hips", [0, 0.034, -0.077], [0.026, 0.047, 0.064], { k: 0.03 });
+  ell("spine", [0, 0.031, -0.025], [0.027, 0.042, 0.065], { k: 0.022 });
+  ell("ribs", [0, 0.025, 0.035], [0.056, 0.053, 0.076], { k: 0.024 });
+  ell("chest", [0, 0.002, 0.11], [0.04, 0.046, 0.052], { k: 0.03, comb: [0, -1, -0.2], fur: 1.15 });
   // The belly pouch hangs loose in front of the hind legs, and swings. Kept
   // narrower than the gap between the thighs, so a stride never stretches
   // skin from one inner thigh to the other.
-  ell("pouch", [0, -0.018, -0.062], [0.021, 0.026, 0.046], { k: 0.03, comb: [0, -0.2, -1], fur: 1.3 });
+  ell("pouch", [0, -0.014, -0.062], [0.019, 0.022, 0.044], { k: 0.03, comb: [0, -0.2, -1], fur: 1.3 });
   // Neck and ruff.
-  cone("neck", [0, 0.03, 0.136], [0, 0.066, 0.186], 0.036, 0.031, { body: true, sx: 0.8, k: 0.03, comb: [0, -0.4, -1], fur: 1.2 });
-  ell("neck", [0, 0.02, 0.168], [0.028, 0.039, 0.034], { k: 0.03, comb: [0, -1, -0.1], fur: 1.25 });
+  cone("neck", [0, 0.03, 0.136], [0, 0.07, 0.19], 0.034, 0.028, { body: true, sx: 0.8, k: 0.03, comb: [0, -0.4, -1], fur: 1.2 });
+  ell("neck", [0, 0.022, 0.17], [0.026, 0.036, 0.034], { k: 0.03, comb: [0, -1, -0.1], fur: 1.25 });
 
   // Shoulder blades: flat plates on the withers, rolling as the legs swing.
   for (const leg of rig.legs.filter((l) => l.spec.front)) {
@@ -141,7 +141,7 @@ function anatomy(rig) {
       cone(`${n}Upper`, [0, 0, 0], [0, -a, 0], 0.022, 0.014, { k: 0.02, sx: 0.7, region: [0, 0.4, 0, 0], comb: down(`${n}Upper`) });
       // (Set out from the femur: the haunch bulges to the side, and the inner
       // thighs keep clear of each other.)
-      ell(`${n}Upper`, [l.spec.side * 0.007, -a * 0.3, -0.004], [0.019, a * 0.54, 0.048], { axis: true, k: 0.025, region: [0, 0.35, 0, 0], comb: [0, -0.6, -0.8] });
+      ell(`${n}Upper`, [l.spec.side * 0.007, -a * 0.3, -0.004], [0.017, a * 0.54, 0.046], { axis: true, k: 0.025, region: [0, 0.35, 0, 0], comb: [0, -0.6, -0.8] });
       cone(`${n}Lower`, [0, 0, 0], [0, -b, 0], 0.016, 0.01, { k: 0.012, sx: 0.8, region: leg, comb: down(`${n}Lower`), fur: 0.4 });
       ell(`${n}Lower`, [0, -b * 0.3, -0.008], [0.014, b * 0.32, 0.017], { axis: true, k: 0.012, region: leg, comb: down(`${n}Lower`), fur: 0.75 });
       ell(`${n}Foot`, [0, 0.005, -0.008], [0.0075, 0.009, 0.0085], { axis: true, k: 0.008, region: leg, comb: [0, -1, 0], fur: 0.6 });
@@ -162,29 +162,30 @@ function anatomy(rig) {
   // Head (in the head's frame): a round cranium, the brow, broad cheeks,
   // a short muzzle with whisker pads, the nose leather, and the jaw hinged
   // beneath. Eye sockets are carved out for the eyes to sit in.
-  hell("head", [0, 0.01, -0.001], [0.035, 0.034, 0.032], { k: 0.03, region: head, comb: [0, 0.2, -1], fur: 0.6 });
-  hell("head", [0, 0.016, 0.012], [0.029, 0.026, 0.026], { k: 0.016, region: head, comb: [0, 0.5, -0.9], fur: 0.5 });
+  hell("head", [0, 0.003, -0.003], [0.033, 0.027, 0.032], { k: 0.03, region: head, comb: [0, 0.2, -1], fur: 0.6 });
+  hell("head", [0, 0.011, 0.013], [0.028, 0.019, 0.025], { k: 0.016, region: head, comb: [0, 0.5, -0.9], fur: 0.5 });
   for (const side of [1, -1]) {
-    hell("head", [0.022 * side, -0.012, 0.004], [0.024, 0.022, 0.025], { k: 0.014, region: head, comb: [side * 0.9, -0.3, -0.5], fur: 0.85 });
-    hell("head", [0.0082 * side, -0.0185, 0.0375 + MUZZLE], [0.0106, 0.0092, 0.0104], { k: 0.007, region: head, comb: [side, -0.35, -0.25], fur: 0.45, fine: true });
+    hell("head", [0.022 * side, -0.006, -0.002], [0.021, 0.016, 0.024], { k: 0.014, region: head, comb: [side * 0.9, -0.3, -0.5], fur: 0.85 });
+    hell("head", [0.0074 * side, -0.0222, 0.0366 + MUZZLE], [0.0094, 0.0072, 0.0104], { k: 0.007, region: head, comb: [side, -0.35, -0.25], fur: 0.45, fine: true });
   }
-  hell("head", [0, -0.0085, 0.032 + MUZZLE], [0.0125, 0.0118, 0.0148], { k: 0.011, region: head, comb: [0, 0.4, -1], fur: 0.3, fine: true });
+  hell("head", [0, -0.012, 0.032 + MUZZLE], [0.0104, 0.0124, 0.0152], { k: 0.011, region: head, comb: [0, 0.4, -1], fur: 0.3, fine: true });
   hell("head", NOSE, NOSE_RADII, { k: 0.0042, region: head, comb: [0, 0.4, -1], fur: 0, loft: 0.15, fine: true, nose: true });
-  hell("jaw", [0, -0.0235, 0.012], [0.0178, 0.0092, 0.024], { k: 0.01, region: head, comb: [0, -0.3, -1], fur: 0.5, fine: true });
-  hell("jaw", [0, -0.0272, 0.0245 + MUZZLE], [0.0092, 0.0062, 0.0095], { k: 0.006, region: head, comb: [0, -0.4, -1], fur: 0.35, fine: true });
+  hell("jaw", [0, -0.0245, 0.012], [0.0145, 0.0085, 0.024], { k: 0.01, region: head, comb: [0, -0.3, -1], fur: 0.5, fine: true });
+  hell("jaw", [0, -0.027, 0.024 + MUZZLE], [0.0088, 0.0055, 0.0095], { k: 0.006, region: head, comb: [0, -0.4, -1], fur: 0.35, fine: true });
+  // Lids: ridges above and below each globe, longest along the slant of the
+  // eye. The globe shows where it stands proud of them, so the opening's
+  // almond edge is drawn by the depth test, not by mesh resolution.
   for (const side of [1, -1]) {
-    const socket = new THREE.Matrix4()
-      .makeRotationFromEuler(new THREE.Euler(0.05, side * 0.3, side * 0.16, "YXZ"))
-      .invert();
-    hell("head", [0.0184 * side, 0.0084, 0.0346], [0.0099, 0.0099, 0.0086], {
-      sub: true,
-      // Opens with the brow's coat, so the lids stay snug round the globe.
-      loft: 0.6,
-      k: 0.0035,
-      basis: new THREE.Matrix3().setFromMatrix4(socket).elements,
-      region: head,
-      fine: true,
-    });
+    const slant = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(0.05, side * 0.26, side * LID.slant, "YXZ")).invert();
+    for (const [dy, ry, rz] of LID.ridges)
+      hell("head", [0.0172 * side, 0.0038 + dy, LID.z], [LID.length, ry, rz], {
+        k: LID.k,
+        basis: new THREE.Matrix3().setFromMatrix4(slant).elements,
+        region: head,
+        comb: [side, 0, -0.5],
+        fur: 0.3,
+        fine: true,
+      });
   }
 
   // Tail: a root that blends into the rump, then tapering segments, one
@@ -266,11 +267,14 @@ function smin(a, b, k) {
 
 function createField(prims) {
   const each = new Float64Array(prims.length);
-  const primDistance = (p, x, y, z) => {
+  // exact: no bounding-sphere shortcut. (The shortcut jumps where it takes
+  // over, 3 cm out; a normal's finite difference straddling that jump came
+  // out tens of degrees wrong, and those vertices shone as pale flecks.)
+  const primDistance = (p, x, y, z, exact = false) => {
     const dx = x - p.c.x, dy = y - p.c.y, dz = z - p.c.z;
     const bound = Math.sqrt(dx * dx + dy * dy + dz * dz) - p.R;
     const loft = (p.loft ?? p.fur) * LOFT;
-    if (bound > 0.03) return bound - loft;
+    if (bound > 0.03 && !exact) return bound - loft;
     return (p.kind === 0 ? ellipsoidDistance(p, x, y, z) : coneDistance(p, x, y, z)) - loft;
   };
   // Each leg blends smoothly into the trunk, head and tail, but the left
@@ -280,11 +284,11 @@ function createField(prims) {
   // apart. So the field keeps three running blends, the body with its left
   // legs and with its right legs (the same until the first leg), and takes
   // the nearer; the groin is then a crease under the belly.
-  const evaluate = (x, y, z, list = prims, record = false) => {
+  const evaluate = (x, y, z, list = prims, record = false, exact = false) => {
     let left = BIG;
     let right = BIG;
     for (const p of list) {
-      const di = primDistance(p, x, y, z);
+      const di = primDistance(p, x, y, z, exact);
       if (record) each[p.index] = di;
       if (p.sub) {
         left = -smin(-left, di, p.k);
@@ -314,10 +318,10 @@ function createField(prims) {
       for (let i = 1; i < prims.length; i++) if (!prims[i].sub && each[i] < each[best]) best = i;
       return best;
     },
-    gradient(x, y, z, out, list = prims, e = 0.0004) {
-      out[0] = evaluate(x + e, y, z, list) - evaluate(x - e, y, z, list);
-      out[1] = evaluate(x, y + e, z, list) - evaluate(x, y - e, z, list);
-      out[2] = evaluate(x, y, z + e, list) - evaluate(x, y, z - e, list);
+    gradient(x, y, z, out, list = prims, e = 0.0004, exact = false) {
+      out[0] = evaluate(x + e, y, z, list, false, exact) - evaluate(x - e, y, z, list, false, exact);
+      out[1] = evaluate(x, y + e, z, list, false, exact) - evaluate(x, y - e, z, list, false, exact);
+      out[2] = evaluate(x, y, z + e, list, false, exact) - evaluate(x, y, z - e, list, false, exact);
       const l = Math.hypot(out[0], out[1], out[2]) || 1;
       out[0] /= l;
       out[1] /= l;
@@ -505,7 +509,7 @@ function bake(mesh, field, prims, rig) {
   for (let v = 0; v < count; v++) {
     const [x, y, z] = verts[v];
     const list = field.near(x, y, z, 0.06);
-    field.gradient(x, y, z, g, list);
+    field.gradient(x, y, z, g, list, 0.0004, true);
     const each = field.measure(x, y, z);
     let dmin = Infinity;
     for (const p of prims) if (!p.sub) dmin = Math.min(dmin, each[p.index]);
@@ -655,11 +659,14 @@ export function furFlow(position, normal, region, primitiveComb) {
 // Set into the socket so the coat round it meets the cornea: the globe fills
 // its lids without standing proud of the face. The visible cornea is a
 // shallow dome, not a ball: the globe is flattened along its gaze.
-export const EYE_RADIUS = 0.0098 * HEAD_SCALE;
+export const EYE_RADIUS = 0.0086 * HEAD_SCALE;
 const EYE_FLAT = 0.8;
 export function eyeCentre(side) {
-  return [0.0188 * side * HEAD_SCALE, 0.0062 * HEAD_SCALE, 0.0276 * HEAD_SCALE];
+  return [0.0172 * side * HEAD_SCALE, 0.0038 * HEAD_SCALE, 0.0322 * HEAD_SCALE];
 }
+// Lid ridges (head-local m): slant (rad), depth, half length, blend, and
+// for the upper and lower ridge its offset from the eye's centre and radii.
+const LID = { slant: 0.22, z: 0.0318, length: 0.0112, k: 0.003, ridges: [[0.0064, 0.0036, 0.005], [-0.0066, 0.003, 0.0042]] };
 export const EYE_GAZE = { yaw: 0.26, pitch: -0.04 };
 
 function eyes(rig, detail = 1) {
@@ -697,9 +704,9 @@ function eyes(rig, detail = 1) {
 // the inner face pink skin with pale furnishings. coat.xyz = (u across,
 // v up, 1 on the inner face).
 
-export const EAR_HEIGHT = 0.05 * HEAD_SCALE;
+export const EAR_HEIGHT = 0.06 * HEAD_SCALE;
 export function earPose(side) {
-  return new THREE.Euler(-0.1, side * 0.14, -side * 0.3, "YXZ");
+  return new THREE.Euler(0.04, side * 0.45, -side * 0.5, "YXZ");
 }
 
 function ears(rig, detail = 1) {
@@ -711,8 +718,8 @@ function ears(rig, detail = 1) {
     const bone = rig.bones[side > 0 ? "earL" : "earR"];
     const base = bone.getWorldPosition(new THREE.Vector3());
     const pose = new THREE.Matrix4().makeRotationFromEuler(earPose(side));
-    const width = (v) => 0.0195 * HEAD_SCALE * (1 - v) * (1 + 1.2 * v);
-    const cup = (u, v) => -0.0085 * HEAD_SCALE * (1 - u * u) * (1 - 0.55 * v);
+    const width = (v) => 0.026 * HEAD_SCALE * (1 - v) * (1 + 1.2 * v);
+    const cup = (u, v) => -0.016 * HEAD_SCALE * (1 - u * u) * (1 - 0.55 * v);
     const sheets = [];
     for (const inner of [1, 0])
       for (let j = 0; j <= V; j++)

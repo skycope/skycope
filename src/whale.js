@@ -21,40 +21,135 @@ import {
 //   crash  — the fall: a deep boom and long hiss of falling water
 //   slap   — a fluke slap: a sharp crack carried over the water
 //   fluke  — the flukes lifting as it dives: a soft pour of water
+// Seconds between the flukes' lifts, at the least.
+export const FLUKE_GAP = 180;
+// The sounding dive's fluke lift (photos 44, 45): rare, offshore; off,
+// every dive rolls the back under.
+export const WHALE = { flukeLift: true };
+// The sounding dive's length (s); its fluke lift rises over the middle of it.
+export const SOUND_T = 14;
 export const WHALE_EVENTS = ["blow", "breach", "crash", "slap", "fluke"];
 
 const LENGTH = 14;
 
 export function whaleGeometry({ light = false } = {}) {
   const prims = [
-    ellipsoid("body", [0, 0, -0.6], [1.65, 1.75, 4.4], { k: 0 }),
+    ellipsoid("body", [0, 0, -0.6], [1.65, 1.75, 4.4], { k: 0.6 }), // (k 0 left a spiked crease where the tail stock joins)
     ellipsoid("body", [0, 0.05, 2.4], [1.6, 1.65, 2.6], { k: 0.9 }),
     // The bowed lower lips and the narrow, arched upper jaw.
     ellipsoid("head", [0, -0.45, 4.5], [1.3, 1.15, 2.25], { k: 0.6 }),
     capsule("head", [0, 0.75, 2.9], [0, 0.45, 6.6], 0.8, 0.42, { k: 0.7, squash: [0.95, 0.75] }),
-    capsule("tail", [0, 0.15, -4.2], [0, 0.2, -6.9], 1.15, 0.36, { k: 1.0, squash: [1, 0.62] }),
+    // The tail stock narrows side to side into a stalk before the flukes.
+    capsule("tail", [0, 0.15, -4.2], [0, 0.2, -6.85], 1.15, 0.38, { k: 1.0, squash: [0.7, 0.95] }),
   ];
   for (const s of [-1, 1]) {
     const side = s < 0 ? "L" : "R";
     prims.push(
-      capsule(`fluke${side}`, [0, 0.2, -6.8], [s * 2.5, 0.2, -7.75], 0.62, 0.32, { k: 0.35, squash: [1.1, 0.32] }),
       capsule(`flipper${side}`, [s * 1.35, -0.75, 2.0], [s * 2.4, -1.35, 1.2], 0.5, 0.42, { k: 0.3, squash: [1.25, 0.35] }),
     );
   }
   return sculpt({
     prims,
-    cell: light ? 0.2 : 0.16,
-    triangles: light ? 1000 : 1700,
+    extras: [flukeLobe(-1, light), flukeLobe(1, light)],
+    cell: light ? 0.2 : 0.14,
+    triangles: light ? 1000 : 2600,
     blend: 0.4,
     aoRadius: 0.6,
     paint: (p, n, w) => [w.ao, w.ao, w.ao].map((v) => v ** (1 / 2.2)),
     attributes: {
       // x: tail stock (grows toward the flukes), y: flipper (signed),
       // z: flukes, w: head.
-      part: { size: 4, value: (p, n, w) => [clamp((-p[2] - 2.5) / 4.5, 0, 1), w.flipperR - w.flipperL, w.flukeL + w.flukeR, w.head] },
-      tags: { size: 4, value: (p, n, w) => [w.head, w.flukeL + w.flukeR, w.flipperL + w.flipperR, 0] },
+      part: { size: 4, value: (p, n, w) => [clamp((-p[2] - 2.5) / 4.5, 0, 1), w.flipperR - w.flipperL, (w.flukeL ?? 0) + (w.flukeR ?? 0), w.head] },
+      tags: { size: 4, value: (p, n, w) => [w.head, (w.flukeL ?? 0) + (w.flukeR ?? 0), w.flipperL + w.flipperR, 0] },
     },
   });
+}
+
+// One fluke lobe, too thin for the sculpted field (photos 44, 45): a swept
+// wing from the notch at the stalk out to a pointed tip. The leading edge is
+// convex and swept back; the trailing edge bows back and then curves in to
+// the tip, with a deep notch at the middle and a fine scallop along it. The
+// tips droop; the section is a thin foil. Left and right differ a little in
+// span, sweep and droop (nothing mirrored).
+function lobePlan(side, light = false) {
+  const L = side < 0;
+  const span = L ? 2.72 : 2.6;
+  const sweep = L ? 1.75 : 1.6;
+  const droop = L ? 0.56 : 0.46;
+  const bow = L ? 0.17 : 0.13; // the trailing edge's S
+  const NS = light ? 12 : 24;
+  const NU = light ? 5 : 10;
+  const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+  const lead = (t) => -6.62 - sweep * t ** 1.5;
+  // The trailing edge: from the notch out to the tip in a gentle S (bowed
+  // back near the notch, in toward the tip), a deep notch at the middle and
+  // a fine scallop along it; the tip itself rounded off.
+  const trail = (t) => {
+    const notch = -7.55 + 0.3 * (1 - smooth(0, 0.12, t));
+    const tip = lead(1) - 0.6;
+    const line = notch + (tip - notch) * t;
+    const scallop = 0.02 * Math.sin(t * (L ? 23 : 19) + (L ? 0.4 : 1.7)) * (1 - t);
+    return line - bow * Math.sin(2 * Math.PI * t) * (1 - t) ** 0.3 + scallop;
+  };
+  const chord = (t) => Math.max(0.03, (lead(t) - trail(t)) * Math.sqrt(Math.max(0, 1 - t ** 5)));
+  const at = (i, u, top) => {
+    const t = i / NS;
+    const c = chord(t);
+    const x = side * span * t;
+    const z = lead(t) - c * u;
+    // Droop: the outer lobe bends down, most at the tip.
+    const y = 0.2 - droop * t ** 2.2 - 0.05 * u * t;
+    // A foil: round and thick at the leading edge, thinning to a fine
+    // trailing edge; thicker toward the stalk.
+    const tr = 0.17 - 0.06 * t + 0.14 * (1 - smooth(0, 0.3, t));
+    const half = c * tr * 5 * (0.2969 * Math.sqrt(u) - 0.126 * u - 0.3516 * u * u + 0.2843 * u ** 3 - 0.1036 * u ** 4) + 0.003;
+    return [x, y + (top ? half : -half), z];
+  };
+  return { NS, NU, at };
+}
+
+// The flukes' edges for their water (actors-fauna pour): n stations across
+// each lobe, root to tip, left lobe then right; per station the leading and
+// the trailing edge (xyz, 0). The water leaves whichever is lowest.
+export function flukeEdges(n) {
+  const out = new Float32Array(2 * n * 8);
+  let o = 0;
+  for (const side of [-1, 1]) {
+    const { NS, at } = lobePlan(side);
+    for (let k = 0; k < n; k++) {
+      const i = ((k + 0.5) / n) * NS;
+      out.set([...at(i, 0, true), 0, ...at(i, 1, true), 0], o);
+      o += 8;
+    }
+  }
+  return out;
+}
+
+function flukeLobe(side, light) {
+  const L = side < 0;
+  const { NS, NU, at } = lobePlan(side, light);
+  const pos = [];
+  const index = [];
+  for (const top of [true, false]) {
+    const base = pos.length / 3;
+    for (let i = 0; i <= NS; i++) for (let j = 0; j <= NU; j++) {
+      const u = (1 - Math.cos((Math.PI * j) / NU)) / 2; // denser at the edges
+      pos.push(...at(i, u, top));
+    }
+    for (let i = 0; i < NS; i++) for (let j = 0; j < NU; j++) {
+      const a = base + i * (NU + 1) + j, b = a + NU + 1;
+      // Outward winding: top faces up, bottom faces down, either side.
+      const flip = (side > 0) !== top;
+      if (flip) index.push(a, b, a + 1, a + 1, b, b + 1);
+      else index.push(a, a + 1, b, a + 1, b + 1, b);
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  geometry.setIndex(index);
+  // Smooth normals across the top and bottom where they meet at the edges.
+  geometry.computeVertexNormals();
+  return { geometry, colour: [0.92, 0.92, 0.92], weights: { flukeL: L ? 1 : 0, flukeR: L ? 0 : 1, head: 0, flipperL: 0, flipperR: 0 } };
 }
 
 // Black, with irregular white patches on the belly and the pale, crusted
@@ -63,7 +158,8 @@ export function whaleGeometry({ light = false } = {}) {
 export const WHALE_PAINT = `
 vec3 animalPaint( vec3 p, vec3 n, vec4 tags ) {
   vec3 c = srgb( vec3( 0.045, 0.047, 0.055 ) );
-  float belly = ( 1.0 - smoothstep( -0.85, -0.4, n.y ) ) * aaStep( 0.62, vnoise( p * 0.45 + 2.0 ) );
+  // (not on the tail stock and flukes: they are black all over)
+  float belly = ( 1.0 - smoothstep( -0.85, -0.4, n.y ) ) * aaStep( 0.62, vnoise( p * 0.45 + 2.0 ) ) * smoothstep( -4.2, -2.8, p.z );
   c = mix( c, srgb( vec3( 0.7, 0.72, 0.72 ) ), belly );
   // Callosities: lumpy pale patches, warm (whale lice) round the edges.
   float head = smoothstep( 2.6, 3.4, p.z );
@@ -127,6 +223,11 @@ export function createWhale(group, { seed, theta, light = false, spray = null })
     arch: 0,
     flipper: 0,
     waiting: 0,
+    // The flukes lift clear (a sounding dive, a slap, a sail) at most once
+    // in FLUKE_GAP seconds: the rare moment. Other dives roll the back under.
+    flukeAt: -1e9,
+    fluke: false,
+    curl: 0,
     blown: false,
     crashed: false,
   };
@@ -227,7 +328,9 @@ export function createWhale(group, { seed, theta, light = false, spray = null })
         if (w.timer < 0) {
           const chance = 0.12 + Math.min(0.5, w.waiting / 120);
           const r = random();
-          go(r < chance ? "breach" : r < chance + 0.08 ? "slap" : r < chance + 0.12 ? "sail" : "rise");
+          const tail = time - w.flukeAt > FLUKE_GAP;
+          go(r < chance ? "breach" : tail && r < chance + 0.08 ? "slap" : tail && r < chance + 0.12 ? "sail" : "rise");
+          if (w.state === "slap" || w.state === "sail") w.flukeAt = time;
           w.breaths = 2 + Math.floor(random() * 3);
         }
       } else if (w.state === "rise" || w.state === "breathe") {
@@ -236,7 +339,8 @@ export function createWhale(group, { seed, theta, light = false, spray = null })
         const T = 9;
         const k = w.t / T;
         const up = smooth(0, 0.15, k) * (1 - smooth(0.7, 1, k));
-        y = -2.25 + up * 1.4;
+        // Only a low back and the fin clear the water; the swell washes over.
+        y = -2.3 + up * 0.72;
         pitch = 0.1 - 0.22 * smooth(0.1, 0.9, k);
         if (!w.blown && k > 0.12) {
           w.blown = true;
@@ -246,17 +350,34 @@ export function createWhale(group, { seed, theta, light = false, spray = null })
           w.breaths--;
           w.blown = false;
           if (w.breaths > 0) go("breathe");
-          else go("sound");
+          else {
+            go("sound");
+            w.fluke = WHALE.flukeLift && time - w.flukeAt > FLUKE_GAP && random() < 0.7;
+            if (w.fluke) w.flukeAt = time;
+          }
         }
       } else if (w.state === "sound") {
         // The terminal dive: the back arches high and the flukes lift clear.
-        const T = 11;
+        const T = SOUND_T;
         const k = w.t / T;
-        y = -1.3 + Math.sin(Math.PI * clamp(k * 1.2, 0, 1)) * 0.8 - smooth(0.6, 1, k) * 2.5;
-        pitch = 0.15 + smooth(0.1, 0.8, k) * 0.75;
-        arch = -smooth(0.25, 0.7, k) * 1.4;
+        if (w.fluke) {
+          // The back rolls and arches; the body tips down and sinks, and the
+          // tail stock rises slowly until the flukes stand clear, undersides
+          // to the back, lobes drooping (photo 45); then it slides under,
+          // nearly upright, and leaves its slick (photo 44).
+          const up = smooth(0.22, 0.55, k);
+          y = -2.0 - up * 1.7 - smooth(0.68, 1, k) * 7;
+          pitch = 0.15 + smooth(0.04, 0.3, k) * 0.35 + up * 0.42;
+          arch = -smooth(0.04, 0.3, k) * 0.6 * (1 - up) + up * 0.12;
+          w.curl = 0;
+        } else {
+          // Most dives: the back rolls a little higher and slips under.
+          y = -2.4 - smooth(0.4, 1, k) * 3;
+          pitch = 0.15 + smooth(0.1, 0.7, k) * 0.3;
+          arch = -smooth(0.2, 0.6, k) * 0.4;
+        }
         beat = 0;
-        if (!w.blown && k > 0.5) {
+        if (!w.blown && k > 0.5 && w.fluke) {
           w.blown = true;
           say("fluke", 0.6);
           drip(w, level, 6);
@@ -314,7 +435,9 @@ export function createWhale(group, { seed, theta, light = false, spray = null })
       w.arch += (arch - w.arch) * Math.min(1, dt * 1.5);
       w.beat += (beat - w.beat) * Math.min(1, dt * 3);
       if (w.state !== "breach") w.flipper += (0 - w.flipper) * Math.min(1, dt);
-      const visible = w.y > level - 3.5 && de < 240 && geometry.userData.ready;
+      // Deep, but its flukes up: still seen.
+      const fluking = w.state === "sound" && w.fluke && w.t < SOUND_T * 0.9;
+      const visible = (w.y > level - 3.5 || fluking) && de < 240 && geometry.userData.ready;
       mesh.visible = visible;
       if (visible) {
         // The body pitches about its middle, so a nose-up breach rises.

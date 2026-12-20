@@ -104,7 +104,8 @@ export function placeGround(place, surface) {
 
 // sky: the lapse (thread.js): { run(keys, { onDone }), running(), live(),
 // nowMinutes(), liveMinutes() }. reduced(): prefers reduced motion.
-export function createJourney({ state, card, findLine, now, onChange = () => {}, sky = {}, reduced = () => false }) {
+// storage: where the quest keeps the lights lit (quest.js; localStorage by default).
+export function createJourney({ state, card, findLine, now, onChange = () => {}, sky = {}, reduced = () => false, storage = undefined }) {
   const isReduced = reduced;
   const magic = state.magic;
   let quest = null;
@@ -662,7 +663,7 @@ export function createJourney({ state, card, findLine, now, onChange = () => {},
   return {
     // The world is built.
     attach() {
-      quest = createQuest({ seed: state.seed, places: state.landscape?.pois ?? [], magic, home: state.landscape?.home ?? null });
+      quest = createQuest({ seed: state.seed, places: state.landscape?.pois ?? [], magic, home: state.landscape?.home ?? null, ...(storage !== undefined ? { storage } : {}) });
       mind = createWispMind({ seed: state.seed, obstacles: state.landscape?.obstacles, surface: state.walker.surface, swimLimit: SWIM_LIMIT });
       mind.summit = quest.summit;
       state.landscape?.wisp?.follow(magic.wisp, state.walker.surface, magic);

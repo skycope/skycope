@@ -9,7 +9,7 @@ import { globSync } from "node:fs";
 // (Every file in tests/audio renders sound, and is slow too.)
 // Walks and builds over whole islands (1 s or more a file).
 const SLOW = [
-  "animals-solid", "boat", "boat-film", "boat-waterline", "cat", "cat-rocks", "coastal", "interaction", "inventory", "launch-contact",
+  "animals-solid", "boat", "boat-film", "boat-waterline", "cat", "cat-rocks", "coastal", "interaction", "inventory", "joined-gpu", "launch-contact",
   "loading-screen", "movement", "paw-contact", "qa-parts", "solid", "sweep", "vegetation", "water-marks", "waking", "wildlife", "wisp",
 ];
 const all = globSync("tests/**/*.test.js").sort();

@@ -8,10 +8,10 @@ import { MATERIAL_HEX } from "./material-palette.js";
 // changes when the camera, weather or quality changes. Fallen leaves are no
 // longer placed here: the near-ground carpet (near-ground.js) lays them
 // wherever the ground's litter is, round the cat, at no cost elsewhere.
-export function groundDetailData(seed, producers, { light = false } = {}) {
+export function groundDetailData(seed, producers, { light = false, milkwood = false } = {}) {
   const random = seededRandom(seed ^ 0x47e1b39);
   const twigs = [], roots = [], stones = [];
-  const caps = light ? [1100, 700, 800] : [2200, 1400, 1600];
+  const caps = light ? [1100, 700, 800] : [milkwood ? 2600 : 2200, 1400, 1600];
   for (const p of producers) {
     if (shoreDistance(p.x, p.z) < 4) continue;
     const woody = ["tree", "shrub", "protea", "erica"].includes(p.kind);
@@ -24,7 +24,7 @@ export function groundDetailData(seed, producers, { light = false } = {}) {
       const x = p.x + Math.cos(angle) * radius + radius * 0.18;
       const z = p.z + Math.sin(angle) * radius - radius * 0.09;
       if (shoreDistance(x, z) < 3) continue;
-      if (random() < 0.4 && twigs.length < caps[0])
+      if (random() < (milkwood && p.kind === "tree" ? 0.58 : 0.4) && twigs.length < caps[0])
         twigs.push(stick(x, z, 0.004 + random() * 0.006, 0.12 + random() * 0.25, random() * 6.283));
     }
     if (p.kind === "tree" && roots.length < caps[1]) {

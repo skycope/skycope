@@ -41,6 +41,14 @@ fn ripple(out: ptr<function, RockSea>, q: vec2f, front: f32, width: f32, amp: f3
   (*out).variance += 0.5 * (a * k) * (a * k) * (1.0 - keep * keep);
 }
 
+// 1D value noise for the waterline's unevenness (never a regular fringe).
+fn wk_hash1(n: f32) -> f32 { return fract(sin(n * 127.1) * 43758.5453); }
+fn wk_noise1(x: f32) -> f32 {
+  let i = floor(x);
+  let f = fract(x);
+  return mix(wk_hash1(i), wk_hash1(i + 1.0), f * f * (3.0 - 2.0 * f));
+}
+
 // Enter gently and decay before the next packet starts. Wrapping a live
 // ring from its outer edge to its source made the reflection jump.
 fn pulse(phase: f32) -> f32 {
@@ -64,6 +72,11 @@ export fn cat_sea(p: vec2f, pixel: f32, time: f32, wake: texture_2d<f32>) -> Roc
   // standing still. Froth and furrows follow it downstream.
   let flow = flow_bound.xy;
   let rush = length(flow);
+  // A cat paddling at its own pace leaves no white water (photo 40): a
+  // smooth V from the chest and a few rings. Froth comes only when water
+  // rushes past it, a wash through the shallows or a surge, not a swim;
+  // nor bubbles: their pale streaks read as white lines along the flanks.
+  let churned = smoothstep(0.85, 1.7, rush);
   var foam = 0.0;
   var bubbles = 0.0;
 
@@ -86,13 +99,14 @@ export fn cat_sea(p: vec2f, pixel: f32, time: f32, wake: texture_2d<f32>) -> Roc
       let fade = exp(-a / 3.2) * t.w;
       // Churned at the flanks where the legs work, paler down the middle.
       let flank = exp(-(x - 0.85) * (x - 0.85) * 5.0);
-      foam = max(foam, fade * max(flank * 0.62, exp(-x * x * 1.5) * 0.35));
-      bubbles = max(bubbles, fade * exp(-x * x) * 0.85);
+      foam = max(foam, fade * max(flank * 0.62, exp(-x * x * 1.5) * 0.35) * churned);
+      bubbles = max(bubbles, fade * exp(-x * x) * mix(0.03, 0.85, churned));
     }
-    // Each point's ripples; together they draw the wake's V.
+    // Each point's ripples; together they draw the wake's V. Millimetres
+    // high: steeper, their crests caught the sky as long white lines.
     if (age < 4.5) {
       let front = 0.32 * age + radius;
-      ripple(&out, p - t.xy, front, 0.08 + 0.09 * age, 0.005 * t.w * exp(-age / 1.6) * sqrt(0.25 / (0.25 + front)), 42.0, pixel);
+      ripple(&out, p - t.xy, front, 0.1 + 0.12 * age, 0.0042 * t.w * exp(-age / 2.2) * sqrt(0.25 / (0.25 + front)), 26.0, pixel);
     }
     prev = t.xy;
     prev_age = age;
@@ -112,15 +126,58 @@ export fn cat_sea(p: vec2f, pixel: f32, time: f32, wake: texture_2d<f32>) -> Roc
     let out_edge = max(edge, 0.0);
     // Froth clinging at the contact line, fatter with speed.
     let cling = exp(-out_edge / (0.025 + rush * 0.05)) * smoothstep(-0.03, 0.0, edge) * body.w;
-    foam = max(foam, cling * (0.4 + 0.45 * min(rush / 0.6, 1.0)));
-    bubbles = max(bubbles, cling * 0.75);
+    foam = max(foam, cling * 0.85 * churned);
+    bubbles = max(bubbles, cling * mix(0.05, 0.75, churned));
     // Bow wave: water heaped before the chest, drawn down along the flanks.
-    let ahead = smoothstep(-0.3, 0.6, (u - half * 0.4) / (radius + 0.1)) * 1.6 - 0.6;
+    let ahead = smoothstep(-0.3, 0.6, (u - half * 0.4) / (radius + 0.1)) * 1.15 - 0.15; // barely drawn down behind: a ring of slope all round read as a white outline
     // It grows with speed: a trot through the shallows heaps water high.
-    let bump = exp(-out_edge / (0.08 + 0.03 * min(speed, 2.0))) * min(speed, 2.2) * 0.016 * body.w * ahead;
+    let bump = exp(-out_edge / (0.11 + 0.03 * min(speed, 2.0))) * min(speed, 2.2) * 0.016 * body.w * ahead;
     let dir = (fwd * off.x + side * off.y) / max(length(off), 0.001);
     out.height += bump;
     out.slope -= dir * bump / 0.08 * step(0.0, edge);
+    // The V (photo 40): two arms spreading from the chest at about 32
+    // degrees, each a short train of fine ripples (a few centimetres,
+    // longer as they spread), broken along their length, gone a couple of
+    // body lengths behind. Shape only, read in the reflections, and gentle:
+    // a single tall ridge here caught the sun as a hard white line.
+    let behind = half * 0.8 - u;
+    if (behind > 0.0 && speed > 0.05) {
+      let reach = 0.6 + 3.0 * min(speed, 1.2);
+      let arm = radius * 0.8 + behind * 0.62;
+      let w = 0.11 + behind * 0.16;
+      let off_arm = abs(v) - arm;
+      let y = off_arm / w;
+      if (abs(y) < 3.0) {
+        let s_v = select(-1.0, 1.0, v >= 0.0);
+        let brk = 0.35 + 0.65 * wk_noise1(behind * 6.0 + s_v * 13.0 - time * 0.9);
+        let fade_v = exp(-behind / reach) * smoothstep(0.0, 0.1, behind) * smoothstep(0.05, 0.35, speed) * body.w;
+        let a = 0.005 * sqrt(min(speed, 1.2) / 0.5) * fade_v * brk;
+        let k = 6.2832 / (0.15 + 0.09 * behind);
+        let keep = exp(-0.65 * (k * pixel) * (k * pixel));
+        let env = exp(-y * y);
+        let phase = k * off_arm - time * 9.0;
+        let h = a * env * cos(phase) * keep;
+        // d/d|v|; the arm moves out 0.62 m per metre behind (d/d(behind) = -0.62 g).
+        let g = a * keep * (-2.0 * y / w * env * cos(phase) - env * k * sin(phase));
+        out.height += h;
+        out.slope += side * (g * s_v) + fwd * (0.62 * g);
+        out.variance += 0.5 * (a * env * k) * (a * env * k) * (1.0 - keep * keep);
+      }
+    }
+    // A small bow ripple: a few soft crescents running ahead of the chest.
+    let bow = q - fwd * (half + radius * 0.6);
+    let br = length(bow);
+    let bow_ahead = smoothstep(-0.1, 0.5, dot(bow, fwd) / max(br, 0.001));
+    if (bow_ahead > 0.0 && speed > 0.05 && br < 0.5) {
+      let kb = 6.2832 / 0.07;
+      let ab = 0.0028 * sqrt(min(speed, 1.2) / 0.5) * smoothstep(0.05, 0.35, speed) * body.w * bow_ahead
+        * exp(-br / 0.2) * smoothstep(0.0, 0.06, br) * (0.55 + 0.45 * wk_noise1(atan2(bow.y, bow.x) * 3.0 + time * 0.7));
+      let keep_b = exp(-0.65 * (kb * pixel) * (kb * pixel));
+      let ph = kb * br - time * 8.0;
+      out.height += ab * cos(ph) * keep_b;
+      out.slope += bow / max(br, 0.001) * ab * (-kb * sin(ph)) * keep_b;
+      out.variance += 0.5 * (ab * kb) * (ab * kb) * (1.0 - keep_b * keep_b);
+    }
     // Paddling stirs a small, lively chop round the body.
     // Same phase as the forepaws. Two fans peel away from the shoulders.
     for (var j=0; j<2; j++) {
@@ -128,10 +185,14 @@ export fn cat_sea(p: vec2f, pixel: f32, time: f32, wake: texture_2d<f32>) -> Roc
       let stroke = fract(flow_bound.w + f32(j)*0.5 + 0.08);
       let origin = fwd*(half*0.78-stroke*min(speed,1.6)*0.32)+side*signSide*radius;
       let fan = body.w*pulse(stroke)*smoothstep(-0.08,0.09,v*signSide);
-      ripple(&out,q-origin,0.045+stroke*0.42,0.065,0.008*fan,41.0,pixel);
+      // Faint, broken and peeling back from the shoulder, never a full
+      // bright ring round the cat (it read as an outline at a low eye).
+      let qo = q - origin;
+      let peel = smoothstep(0.12, -0.12, dot(qo, fwd)) * (0.2 + 0.8 * wk_noise1(atan2(qo.y, qo.x) * 3.0 + f32(j) * 5.0 + floor(flow_bound.w) * 1.7));
+      ripple(&out,qo,0.045+stroke*0.42,0.065,0.006*fan*peel,41.0,pixel);
       let curl = length(q-origin-side*signSide*stroke*0.16);
-      bubbles = max(bubbles,fan*exp(-curl*11.0));
-      foam = max(foam,fan*exp(-abs(curl-0.078)*29.0)*0.75);
+      bubbles = max(bubbles,fan*exp(-curl*11.0)*mix(0.05,1.0,churned));
+      foam = max(foam,fan*exp(-abs(curl-0.078)*29.0)*0.75*churned);
     }
     out.occlusion = exp(-out_edge / 0.1) * 0.5 * body.w;
     out.edge = edge;
@@ -151,8 +212,10 @@ export fn cat_sea(p: vec2f, pixel: f32, time: f32, wake: texture_2d<f32>) -> Roc
     if (edge > 0.9) { continue; }
     let wet = smoothstep(0.0, 0.03, paw.z);
     let cling = exp(-max(edge, 0.0) / (0.02 + pace * 0.03 + min(pace, 0.6) * 0.05)) * wet;
-    foam = max(foam, cling * (0.55 + 0.25 * min(pace, 1.0)));
-    bubbles = max(bubbles, cling * 0.7);
+    // A paw wading slowly rings the water; a white collar needs a rush.
+    let collar = mix(0.12, 1.0, smoothstep(0.3, 1.2, pace));
+    foam = max(foam, cling * (0.55 + 0.25 * min(pace, 1.0)) * collar);
+    bubbles = max(bubbles, cling * 0.7 * collar);
     // Downstream of the leg (u > 0), a froth furrow widening as it goes.
     let u = dot(q, downstream);
     let v = dot(q, across);
@@ -180,7 +243,11 @@ export fn cat_sea(p: vec2f, pixel: f32, time: f32, wake: texture_2d<f32>) -> Roc
     let extent = max(front + 3.0 * (0.04 + 0.1 * age), spread * 3.0);
     let q2 = dot(q, q);
     if (q2 > extent * extent) { continue; }
-    ripple(&out, q, front, 0.04 + 0.1 * age, 0.009 * s.w * exp(-age / 1.1) * sqrt(0.1 / (0.1 + front)), 50.0, pixel);
+    // A paddle's weak ring is faint and broken round its circle (photo 40).
+    let soft = smoothstep(0.6, 1.0, s.w);
+    let around = atan2(q.y, q.x);
+    let broken = mix(0.15 + 0.6 * wk_noise1(around * 2.5 + f32(k) * 7.3 + s.z * 3.1), 1.0, soft);
+    ripple(&out, q, front, 0.04 + 0.1 * age, 0.009 * s.w * exp(-age / 1.1) * sqrt(0.1 / (0.1 + front)) * broken, 50.0, pixel);
     let r2 = q2 / (spread * spread);
     let burst = exp(-age / (0.7 + 0.3 * min(s.w, 2.0))) * min(s.w, 1.2) * exp(-r2);
     // Froth pushed out to the first crest as it leaves.
@@ -193,12 +260,15 @@ export fn cat_sea(p: vec2f, pixel: f32, time: f32, wake: texture_2d<f32>) -> Roc
     let rim_distance = (radius_now - front - 0.025) / width;
     let ridge = exp(-rim_distance * rim_distance);
     let rim = exp(-age / 0.5) * s.w * ridge * 0.76;
-    let lift = 0.018 * crown * min(s.w, 1.6) * ridge;
+    let lift = 0.018 * crown * min(s.w, 1.6) * ridge * mix(0.2, 1.0, soft);
     let dip = 0.014 * crown * burst;
     out.height += lift - dip;
     out.slope += q * 2.0 * (dip / (spread * spread) - lift * rim_distance / (width * radius_now));
-    foam = max(foam, min(1.0, burst * 0.82 + rim));
-    bubbles = max(bubbles, burst);
+    // A paddle's ring (weak) is ripples only: white only from a real
+    // splash, or it drew a white outline round a swimming cat.
+    let white = soft;
+    foam = max(foam, min(1.0, burst * 0.82 + rim) * white);
+    bubbles = max(bubbles, burst * mix(0.06, 1.0, white));
   }
 
   out.foam = min(foam, 1.0);
@@ -265,7 +335,21 @@ fn hull_edge(q: vec2f) -> f32 {
   return max(side, end);
 }
 
+// Inside the hull's waterline: the boat is dry there, whatever the sea
+// beneath it does (the joined frame draws the hull first; live draws it over).
+export fn hull_dry(p: vec2f, hull: Hull) -> bool {
+  return hull.pose.w > -50.0 && hull_edge(hull_local(p, hull)) < -0.02;
+}
+
 export fn boat_sea(p: vec2f, pixel: f32, time: f32, wake: texture_2d<f32>, hull: Hull) -> RockSea {
+  return boat_sea_parts(p, pixel, time, wake, hull, true, true);
+}
+
+// boat_sea with its two halves switchable: the water at the hull (`at_hull`)
+// and the wake along its path (`along_path`). The sea mesh's wake surface
+// runs each only where its triangle's corners say it can reach
+// (sea-displace.wgsl vertex_wake_bits).
+export fn boat_sea_parts(p: vec2f, pixel: f32, time: f32, wake: texture_2d<f32>, hull: Hull, at_hull: bool, along_path: bool) -> RockSea {
   var out: RockSea;
   out.edge = 99.0;
   var foam = 0.0;
@@ -274,17 +358,26 @@ export fn boat_sea(p: vec2f, pixel: f32, time: f32, wake: texture_2d<f32>, hull:
   let chop = hull.motion.z;
   let fwd = vec2f(sin(hull.pose.z), cos(hull.pose.z));
   let side = vec2f(fwd.y, -fwd.x);
-  if (hull.pose.w > -50.0) {
+  if (at_hull && hull.pose.w > -50.0) {
     let q = hull_local(p, hull);
     let e = hull_edge(q);
     let oe = max(e, 0.0);
     let s = clamp(q.x / BOAT_HALF, -1.0, 1.0);
     // Froth at the waterline: a thin lace at rest, a white collar under way
     // and when the swell works it.
-    let width = 0.03 + 0.05 * min(speed, 2.0) + 0.05 * chop;
+    // Where the lace is and is not: patches along the hull that drift aft
+    // and change, so the rim is torn, never a regular fringe.
+    let along = q.x * 3.1 + select(0.0, 17.0, q.y > 0.0);
+    let patchy = smoothstep(0.25, 0.8, wk_noise1(along - time * 0.35) * 0.65 + wk_noise1(along * 2.7 + time * 0.9) * 0.35);
+    let width = (0.03 + 0.05 * min(speed, 2.0) + 0.05 * chop) * (0.6 + 0.8 * wk_noise1(along * 1.7 + 5.0));
     let cling = exp(-oe / width) * smoothstep(-0.05, 0.0, e);
-    foam = cling * (0.22 + 0.3 * min(speed / 1.5, 1.0) + 0.3 * chop + 0.4 * min(abs(hull.motion.w), 0.5));
-    bubbles = cling * 0.6;
+    let worked = 0.3 * min(speed / 1.5, 1.0) + 0.3 * chop + 0.4 * min(abs(hull.motion.w), 0.5);
+    foam = cling * (0.16 * patchy + worked * mix(0.5, 1.0, patchy));
+    bubbles = cling * 0.6 * mix(0.4, 1.0, patchy);
+    // The water climbs the planking a little (the meniscus) and the hull
+    // shades it: a soft dark line where wood meets water, uneven along it.
+    let meniscus = exp(-oe / 0.025) * step(0.0, e) * (0.004 + 0.003 * wk_noise1(along * 2.3 + time * 0.6));
+    out.height += meniscus;
     // Water heaped against the stem and the forward flanks, drawn down
     // amidships, and the quarter wave rising off the transom.
     let push = min(speed, 2.5);
@@ -296,23 +389,25 @@ export fn boat_sea(p: vec2f, pixel: f32, time: f32, wake: texture_2d<f32>, hull:
     let outward = normalize(side * select(-1.0, 1.0, q.y > 0.0) + fwd * (max(s - 0.4, 0.0) * 2.0 - max(-s - 0.85, 0.0) * 5.0));
     out.height += heap;
     out.slope -= outward * heap / reach * step(0.0, e);
+    out.slope -= outward * meniscus / 0.025;
     // The bow wave breaks white once it is going.
     let bow = fore * exp(-oe / (0.08 + 0.16 * push)) * smoothstep(0.5, 1.5, speed);
     foam = max(foam, bow * 0.85);
     bubbles = max(bubbles, bow);
     // Small rings lapping off the hull as the swell lifts and drops it.
-    let lap = 0.002 + 0.006 * chop + 0.006 * min(abs(hull.motion.w), 0.4);
-    let cycle = fract(time * 0.45);
+    let lap = 0.0035 + 0.006 * chop + 0.006 * min(abs(hull.motion.w), 0.4);
+    // Out of step along the hull, so they leave it in broken arcs.
+    let cycle = fract(time * 0.45 + wk_noise1(along * 0.9) * 0.8);
     if (oe < 1.76 && speed < 1.2) {
       ripple(&out, outward * (oe + 0.3), 0.3 + cycle * 1.4, 0.12, lap * pulse(cycle) * (1.0 - smoothstep(0.3, 1.2, speed)), 30.0, pixel);
     }
     // The hull hides part of the sky from the water at its side.
-    out.occlusion = exp(-oe / 0.2) * 0.5;
+    out.occlusion = max(exp(-oe / 0.25) * 0.55, exp(-oe / (0.05 + 0.09 * wk_noise1(along * 1.3 + 2.0 + time * 0.2))) * step(0.0, e));
     out.edge = e;
   }
   // The wake: the nearest point on the boat's path, how far astern it was
   // left and how far to one side of it this water lies.
-  let n = clamp(i32(hull.count), 0, 9);
+  let n = select(0, clamp(i32(hull.count), 0, 9), along_path);
   if (n > 0) {
     let first = textureLoad(wake, vec2i(BOAT_PATH, 0), 0);
     let afloat = hull.pose.w > -50.0;
@@ -358,8 +453,9 @@ export fn boat_sea(p: vec2f, pixel: f32, time: f32, wake: texture_2d<f32>, hull:
     let overhang2 = max(best - d * d, 0.0);
     let ends = 1.0 - smoothstep(0.0, 0.09 + a * a * 0.006, overhang2);
     let fade = ends * exp(-age / 6.0) * min(strength * 1.4, 1.2) * (1.0 - smoothstep(walked - 1.5, walked + 0.5, a));
-    if (fade > 0.002) {
-      let x = abs(d);
+    // Nothing reaches past three widths of the cusp crests or of the band.
+    let x = abs(d);
+    if (fade > 0.002 && x < max(0.75 + 0.624 * a, 1.8 + 0.36 * a)) {
       let wedge = 0.354 * a + 0.35;
       let cross = select(-1.0, 1.0, d > 0.0) * vec2f(-dir.y, dir.x);
       // Divergent crests at 50° to the track: k = g / (U cos θ)².

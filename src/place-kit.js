@@ -88,7 +88,7 @@ export function between(a, b, width = 1, depth = width, roll = 0) {
 // frame carried along by parallel transport so it never twists. `cap` closes
 // the far end. Returns an indexed geometry with smooth normals, or with
 // `flat` faceted ones (sawn timber, not a log).
-export function sweep(points, radii, radial = 6, { cap = true, roll = 0, oval = null, flat = false } = {}) {
+export function sweep(points, radii, radial = 6, { cap = true, roll = 0, oval = null, flat = false, profile = null } = {}) {
   const n = points.length;
   const positions = [];
   const index = [];
@@ -116,10 +116,12 @@ export function sweep(points, radii, radial = 6, { cap = true, roll = 0, oval = 
     const r = radii[i];
     const ry = Array.isArray(r) ? r[1] : r;
     const rx = Array.isArray(r) ? r[0] : r;
+    const t = n > 1 ? i / (n - 1) : 0;
     for (let k = 0; k < radial; k++) {
       const a2 = (k / radial) * Math.PI * 2 + roll;
-      const ox = Math.cos(a2) * rx * (oval ? oval[0] : 1);
-      const oy = Math.sin(a2) * ry * (oval ? oval[1] : 1);
+      const mult = profile ? profile(t, a2, i) : 1;
+      const ox = Math.cos(a2) * rx * mult * (oval ? oval[0] : 1);
+      const oy = Math.sin(a2) * ry * mult * (oval ? oval[1] : 1);
       positions.push(
         points[i].x + normal.x * ox + binormal.x * oy,
         points[i].y + normal.y * ox + binormal.y * oy,

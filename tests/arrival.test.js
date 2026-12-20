@@ -1,6 +1,6 @@
-// The arrival (src/arrival.js): a visit opens on Cape Town's real hour and
-// weather; with `?arrival=deck` on a drawn hour and weather, never the last
-// visit's; the veil draws it once and the world reads the same draw.
+// The arrival deck (src/arrival.js): a visit opens on a drawn hour and
+// weather, never the last visit's; the veil draws it once and the world
+// reads the same draw; explicit URL parameters switch it off.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -10,8 +10,6 @@ import { capeTime, skyAt } from "../src/astronomy.js";
 import { sceneSeed } from "../src/random.js";
 import { WEATHER_PRESETS } from "../src/weather-panel.js";
 
-const DECK = "?arrival=deck";
-
 const memory = (saved = {}) => {
   const store = { ...saved };
   return { store, getItem: (k) => store[k] ?? null, setItem: (k, v) => (store[k] = String(v)) };
@@ -19,26 +17,12 @@ const memory = (saved = {}) => {
 // A spread of moments through a year, at odd hours.
 const moments = Array.from({ length: 61 }, (_, k) => Date.UTC(2026, 0, 3) + k * 6 * 864e5 + ((k * 7919) % 1440) * 6e4);
 
-test("a plain visit opens live: the real hour, no chosen weather, its own island", () => {
-  for (const now of moments.slice(0, 12)) {
-    const first = arrivalFrom("", memory(), now, 777);
-    assert.deepEqual([first.deck, first.offset, first.at, first.weather, first.seed], [false, 0, now, null, 777]);
-    const head = runHead({ now, search: "", saved: { "skycope.invited": "1" } });
-    assert.deepEqual([head.arrival.deck, head.arrival.offset], [false, 0]);
-    assert.equal(head.stamp, ` · ${capeTime(new Date(now))}`);
-  }
-  // Still back to an island left unfinished.
-  const left = memory({ "skycope.memory": JSON.stringify({ v: 1, visits: 2, islands: [[9, moments[0], 1, 0, 0]] }), "skycope.gifts.9": '["home","boat"]' });
-  const back = arrivalFrom("", left, moments[3], 777);
-  assert.deepEqual([back.seed, back.returned, back.offset], [9, true, 0]);
-});
-
 test("consecutive visits never open on the same hour or the same weather", () => {
   for (const now of moments) {
     const storage = memory({ "skycope.invited": "1" });
     let last = null;
     for (let visit = 0; visit < 25; visit++) {
-      const a = arrivalFrom(DECK, storage, now + visit * 9e5, (visit + 1) * 2654435761 + now);
+      const a = arrivalFrom("", storage, now + visit * 9e5, (visit + 1) * 2654435761 + now);
       assert.ok(a.deck);
       assert.ok(HOURS.includes(a.hour) && WEATHERS.includes(a.weather), `${a.hour} ${a.weather}`);
       assert.ok(WEATHER_PRESETS[a.weather], "every deck weather is a panel preset");
@@ -55,7 +39,7 @@ test("the deck deals every hour and every weather, and each hour lands where it 
   const seen = new Set();
   for (const now of moments)
     for (let s = 1; s < 60; s++) {
-      const a = drawArrival({ search: DECK, now, fresh: s * 40503 + now, last: { hour: "noon", weather: "clear" }, returning: true });
+      const a = drawArrival({ search: "", now, fresh: s * 40503 + now, last: { hour: "noon", weather: "clear" }, returning: true });
       seen.add(a.hour).add(a.weather);
       const sky = skyAt(new Date(a.at));
       const altitude = sky.sunAltitude;
@@ -80,26 +64,26 @@ test("the deck deals every hour and every weather, and each hour lands where it 
 test("the very first visit on a browser opens on a clear morning or noon", () => {
   for (const now of moments)
     for (let s = 1; s < 8; s++) {
-      const a = arrivalFrom(DECK, memory(), now, s * 977 + now);
+      const a = arrivalFrom("", memory(), now, s * 977 + now);
       assert.ok(a.hour === "morning" || a.hour === "noon", a.hour);
       assert.equal(a.weather, "clear");
       assert.ok(skyAt(new Date(a.at)).sunAltitude > 10);
     }
   // Someone who has walked here before is not a first visitor.
   const back = memory({ "skycope.lessons": '["walk"]' });
-  const hours = new Set(Array.from({ length: 40 }, (_, s) => arrivalFrom(DECK, memory(back.store), moments[0], s + 1).hour));
+  const hours = new Set(Array.from({ length: 40 }, (_, s) => arrivalFrom("", memory(back.store), moments[0], s + 1).hour));
   assert.ok(hours.size > 2, "a returning visitor gets the whole deck");
   // Storage that refuses: every visit is a first one, nothing throws.
   const refuses = { getItem() { throw new Error("no"); }, setItem() { throw new Error("no"); } };
-  assert.equal(arrivalFrom(DECK, refuses, moments[0], 7).weather, "clear");
-  assert.equal(arrivalFrom(DECK, null, moments[0], 7).weather, "clear");
+  assert.equal(arrivalFrom("", refuses, moments[0], 7).weather, "clear");
+  assert.equal(arrivalFrom("", null, moments[0], 7).weather, "clear");
   // A record from some other version: ignored, not fatal.
-  assert.ok(arrivalFrom(DECK, memory({ [ARRIVAL_KEY]: '"junk"' }), moments[0], 7).deck);
-  assert.ok(arrivalFrom(DECK, memory({ [ARRIVAL_KEY]: "{broken" }), moments[0], 7).deck);
+  assert.ok(arrivalFrom("", memory({ [ARRIVAL_KEY]: '"junk"' }), moments[0], 7).deck);
+  assert.ok(arrivalFrom("", memory({ [ARRIVAL_KEY]: "{broken" }), moments[0], 7).deck);
 });
 
 test("the same seed after the same visit draws the same arrival", () => {
-  const input = { search: DECK, now: moments[5], fresh: 123456789, last: { hour: "dusk", weather: "rain" }, returning: true };
+  const input = { search: "", now: moments[5], fresh: 123456789, last: { hour: "dusk", weather: "rain" }, returning: true };
   assert.deepEqual(drawArrival(input), drawArrival({ ...input }));
   const other = new Set(Array.from({ length: 30 }, (_, k) => JSON.stringify([drawArrival({ ...input, fresh: k + 1 }).hour, drawArrival({ ...input, fresh: k + 1 }).weather])));
   assert.ok(other.size > 5, "different seeds, different arrivals");
@@ -120,14 +104,14 @@ test("explicit URL parameters win: no deck, the real clock, the URL's seed", () 
   }
   assert.equal(arrivalFrom("?seed=1847", null, 0, 99).seed, 1847);
   assert.equal(arrivalFrom("?seed=0", null, 0, 99).seed, 99, "an invalid seed is a fresh one, as sceneSeed");
-  assert.equal(arrivalFrom(DECK, null, 0, 0).seed, 1);
+  assert.equal(arrivalFrom("", null, 0, 0).seed, 1);
   // Other parameters (perf, sky, magic) keep the deck.
-  assert.ok(arrivalFrom(DECK + "&perf&sky=aurora", null, moments[0], 5).deck);
+  assert.ok(arrivalFrom("?perf&sky=aurora", null, moments[0], 5).deck);
 });
 
 // The <head> script in index.html (scripts/veil-palette.mjs): run it as the
 // page would, with a fixed clock, storage and random number.
-function runHead({ now, search = DECK, saved = {}, fresh = 31337 }) {
+function runHead({ now, search = "", saved = {}, fresh = 31337 }) {
   const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
   const head = html.slice(html.indexOf("<!-- veil palette: begin -->"), html.indexOf("<!-- veil palette: end -->")).replace(/^[^]*?<script>/, "").replace(/<\/script>\s*$/, "");
   const stamp = html.match(/<script>\s*\/\/ The hour in Cape Town[^]*?<\/script>/)[0].replace(/^<script>/, "").replace(/<\/script>$/, "");
@@ -154,7 +138,7 @@ test("the veil's draw is the world's: drawn once in <head>, read by the veil and
     const saved = { "skycope.invited": "1", [ARRIVAL_KEY]: JSON.stringify({ hour: "golden", weather: "cloudy" }), "skycope.memory": JSON.stringify({ visits: 2, hours: { golden: 1, noon: 1 }, weathers: { cloudy: 1, clear: 1 } }) };
     const head = runHead({ now, saved });
     // The same inputs through the module give the same arrival.
-    assert.deepEqual(head.arrival, arrivalFrom(DECK, memory(saved), now, 31337));
+    assert.deepEqual(head.arrival, arrivalFrom("", memory(saved), now, 31337));
     assert.equal(JSON.parse(head.storage.store[ARRIVAL_KEY]).hour, head.arrival.hour, "remembered");
     // The first-paint hour is the arrival's hour.
     assert.equal(head.stamp, ` · ${capeTime(arrivalNow(head.arrival, now))}`);
@@ -240,7 +224,7 @@ test("the deck favours the hours and weathers this browser has seen least", () =
   const count = (withSeen) => {
     const tally = {};
     for (let s = 1; s <= 600; s++) {
-      const a = drawArrival({ search: DECK, now: moments[4], fresh: s * 2246822519, last: { hour: "noon", weather: "rain" }, returning: true, seen: withSeen ? seen : null });
+      const a = drawArrival({ search: "", now: moments[4], fresh: s * 2246822519, last: { hour: "noon", weather: "rain" }, returning: true, seen: withSeen ? seen : null });
       tally[a.hour] = (tally[a.hour] ?? 0) + 1;
       tally[a.weather] = (tally[a.weather] ?? 0) + 1;
     }
@@ -251,7 +235,7 @@ test("the deck favours the hours and weathers this browser has seen least", () =
   assert.ok(favoured.night > plain.night * 1.8, `night ${plain.night} -> ${favoured.night}`);
   assert.ok(favoured.overcast > plain.overcast * 1.5, `overcast ${plain.overcast} -> ${favoured.overcast}`);
   // Seen least, still never the last visit's.
-  const a = drawArrival({ search: DECK, now: moments[4], fresh: 9, last: { hour: "night", weather: "overcast" }, returning: true, seen });
+  const a = drawArrival({ search: "", now: moments[4], fresh: 9, last: { hour: "night", weather: "overcast" }, returning: true, seen });
   assert.ok(a.hour !== "night" && a.weather !== "overcast");
 });
 
@@ -263,14 +247,14 @@ test("a visit returns to the last unfinished island, in a new light each time", 
       "skycope.memory": JSON.stringify({ v: 1, visits: 2, islands: islands.map(island) }),
       ...Object.fromEntries(Object.entries(gifts).map(([seed, g]) => [`skycope.gifts.${seed}`, JSON.stringify(g)])),
     });
-  const visit = (storage, search = DECK, fresh = 777) => arrivalFrom(search, storage, now, fresh);
+  const visit = (storage, search = "", fresh = 777) => arrivalFrom(search, storage, now, fresh);
 
   // Unfinished: the same island, over and over, never the same hour twice running.
   const storage = saved({ 9: ["home", "boat"] });
   const opened = new Set();
   let last = null;
   for (let k = 1; k <= 30; k++) {
-    const a = visit(storage, DECK, k * 2654435761);
+    const a = visit(storage, "", k * 2654435761);
     assert.equal(a.seed, 9);
     assert.equal(a.returned, true);
     assert.notEqual(a.hour, last);

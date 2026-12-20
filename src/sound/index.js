@@ -10,7 +10,7 @@
 // making a node and the context is suspended; a hidden tab suspends it too.
 import { createScore, createReverb, moodFor } from "../score.js";
 import { playCall, CALL_BUS } from "../calls.js";
-import { createMix, DEFAULT_VOLUME } from "./mix.js";
+import { createMix } from "./mix.js";
 import { createCore, prepareNoise } from "./core.js";
 import { listenerFrom, placeSource } from "./space.js";
 import { createBeds } from "./beds.js";
@@ -22,12 +22,10 @@ import { SURFACE } from "./patches.js";
 import { createSurfaceResolver } from "./surface.js";
 import { createFauna, animalPlace } from "./fauna.js";
 
-const PREFS = { sound: "skycope.sound", music: "skycope.music", volume: "skycope.volume" };
+const PREFS = { sound: "skycope.sound", music: "skycope.music" };
 export { WAKING_CUES, STORY_CUES };
 
-// volume: the visitor's level (0…1); remembered in storage. An off-line
-// render (context given) measures the engine itself, at 1.
-export function createSound({ context = null, storage = defaultStorage(), seed = 1, perf = false, volume = context ? 1 : readVolume(storage) } = {}) {
+export function createSound({ context = null, storage = defaultStorage(), seed = 1, perf = false } = {}) {
   let ctx = null;
   let prepared = null;
   let enabled = readPref(storage, PREFS.sound, true);
@@ -69,7 +67,7 @@ export function createSound({ context = null, storage = defaultStorage(), seed =
   }
 
   function build() {
-    mix = createMix(ctx, { on: enabled, volume });
+    mix = createMix(ctx, { on: enabled });
     core = createCore(ctx, mix, { seed, prepared });
     prepared = null;
     // The score: its own reverb (4.8 s), on the music bus; its ceremony
@@ -181,21 +179,6 @@ export function createSound({ context = null, storage = defaultStorage(), seed =
     },
     get enabled() {
       return enabled;
-    },
-    get volume() {
-      return volume;
-    },
-    // The slider by the sound button (0…1): heard at once, remembered.
-    setVolume(next) {
-      const v = Math.min(1, Math.max(0, Number(next)));
-      if (!Number.isFinite(v)) return;
-      volume = v;
-      try {
-        storage?.setItem(PREFS.volume, String(Math.round(v * 100) / 100));
-      } catch {
-        // Remembered for this visit only.
-      }
-      mix?.setVolume(v);
     },
     setEnabled(on) {
       enabled = on;
@@ -506,16 +489,6 @@ function defaultStorage() {
     return globalThis.localStorage ?? null;
   } catch {
     return null;
-  }
-}
-
-function readVolume(storage) {
-  try {
-    const raw = storage?.getItem(PREFS.volume);
-    const v = raw === null || raw === undefined ? NaN : Number(raw);
-    return Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : DEFAULT_VOLUME;
-  } catch {
-    return DEFAULT_VOLUME;
   }
 }
 

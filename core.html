@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Skycope Core — GPU-Driven Island</title>
+    <style>
+      * { box-sizing: border-box; }
+      html, body {
+        margin: 0;
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        background: #8fc4e3;
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      }
+      #core-canvas {
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        display: block;
+      }
+      #hud {
+        position: fixed;
+        top: 10px;
+        left: 10px;
+        z-index: 10;
+        max-width: min(92vw, 760px);
+        padding: 10px 12px;
+        border-radius: 8px;
+        background: rgba(11, 22, 30, 0.82);
+        color: #e6f2f7;
+        font-size: 11px;
+        line-height: 1.45;
+        backdrop-filter: blur(6px);
+      }
+      #hud[hidden] { display: none; }
+      #status { color: #9ad1ea; margin-bottom: 6px; }
+      #cam-buttons { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 6px; }
+      #cam-buttons button {
+        border: 1px solid rgba(154, 209, 234, 0.35);
+        background: rgba(255, 255, 255, 0.06);
+        color: #e6f2f7;
+        font: inherit;
+        padding: 3px 8px;
+        border-radius: 4px;
+        cursor: pointer;
+      }
+      #cam-buttons button.active {
+        background: #2f85a6;
+        border-color: #8fd3f0;
+        color: #fff;
+      }
+      #timings, #counts {
+        margin: 4px 0;
+        white-space: pre;
+        color: #d6eef8;
+      }
+      #switches {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px 10px;
+        margin-top: 6px;
+        padding-top: 6px;
+        border-top: 1px solid rgba(255, 255, 255, 0.12);
+      }
+      #switches label {
+        display: inline-flex;
+        align-items: center;
+        gap: 3px;
+        cursor: pointer;
+        user-select: none;
+      }
+      .keys {
+        margin-top: 6px;
+        color: #8eb2c2;
+        font-size: 10px;
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="core-canvas"></canvas>
+    <div id="hud">
+      <div id="status">Loading…</div>
+      <div id="cam-buttons"></div>
+      <pre id="timings"></pre>
+      <pre id="counts"></pre>
+      <div id="switches"></div>
+      <div class="keys">Keys: 1-4 cameras · Space pause · V view mode · O hiz · F frustum · L lod · W wind · D ditherSplit · P pxScale · H hide HUD</div>
+    </div>
+    <script type="module" src="/src/core/main.js"></script>
+  </body>
+</html>

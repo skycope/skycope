@@ -113,6 +113,34 @@ function vertexHeight(i, j, x, z) {
   return h;
 }
 
+// perf: an upper bound on groundHeight near (x, z): the highest mesh vertex
+// of the 4 x 4-cell block (2 m) holding the point, each block worked out on
+// first use. groundHeight interpolates within one cell's triangle, whose
+// vertices all lie in that block, so it never exceeds this (to rounding).
+// Off the mesh: Infinity (no bound).
+const CEIL_BLOCK = 4;
+const CEIL_BLOCKS = Math.ceil(GROUND.segments / CEIL_BLOCK);
+let ceilCache = null;
+export function groundCeiling(x, z) {
+  const cell = GROUND.size / GROUND.segments;
+  const i = Math.floor((x - ISLAND.x + GROUND.size / 2) / cell);
+  const j = Math.floor((z - ISLAND.z + GROUND.size / 2) / cell);
+  if (!(i >= 0 && j >= 0 && i < GROUND.segments && j < GROUND.segments)) return Infinity;
+  const bi = (i / CEIL_BLOCK) | 0, bj = (j / CEIL_BLOCK) | 0;
+  ceilCache ??= new Float64Array(CEIL_BLOCKS * CEIL_BLOCKS).fill(NaN);
+  const k = bj * CEIL_BLOCKS + bi;
+  let h = ceilCache[k];
+  if (h !== h) {
+    h = -Infinity;
+    const x0 = ISLAND.x - GROUND.size / 2, z0 = ISLAND.z - GROUND.size / 2;
+    for (let vj = bj * CEIL_BLOCK; vj <= Math.min(VERTICES - 1, bj * CEIL_BLOCK + CEIL_BLOCK); vj++)
+      for (let vi = bi * CEIL_BLOCK; vi <= Math.min(VERTICES - 1, bi * CEIL_BLOCK + CEIL_BLOCK); vi++)
+        h = Math.max(h, vertexHeight(vi, vj, x0 + vi * cell, z0 + vj * cell));
+    ceilCache[k] = h;
+  }
+  return h;
+}
+
 // Shared by the walker, the lantern and the procedural layout. Keep the
 // first camera sweep clear even when a seed puts an outcrop on this beach.
 export const HOME_THETA = Math.atan2(-ISLAND.z, 6 - ISLAND.x);

@@ -93,6 +93,8 @@ export function buildHomeLantern(site, { light = false } = {}) {
   hook.y -= ARM;
   const { centre: lamp, globe: glass } = hurricaneLantern(tin, hook, { hang: hook.y - (g + HOME_LANTERN.lamp), segments: 8, colour: TIN });
   const frame = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 });
+  const timber = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 });
+  timber.customProgramCacheKey = () => "places-timber";
   // The globe: salt-hazed glass, cold; lit, the flame behind it warms it
   // from inside (emissive), a small live thing by day and a lamp by night.
   const globeMaterial = new THREE.MeshStandardMaterial({ color: GLASS, roughness: 0.25, metalness: 0, emissive: new THREE.Color(...HOME_LANTERN.colour), emissiveIntensity: 0 });
@@ -102,7 +104,7 @@ export function buildHomeLantern(site, { light = false } = {}) {
   globe.matrixAutoUpdate = false;
   globe.updateMatrix();
   const near = new THREE.Group();
-  near.add(staticMesh(merge([...wood, ...tin]), frame, { cast: !light }), globe);
+  near.add(staticMesh(merge(wood), timber, { cast: !light }), staticMesh(merge(tin), frame, { cast: !light }), globe);
   const world = { x: site.x + lamp.x, y: lamp.y, z: site.z + lamp.z };
   const halos = haloMesh([{ x: world.x, y: world.y, z: world.z, size: 1.3, colour: HOME_LANTERN.colour }]);
   return {
@@ -129,6 +131,7 @@ export function buildHomeLantern(site, { light = false } = {}) {
     dispose() {
       near.traverse((o) => o.geometry?.dispose());
       frame.dispose();
+      timber.dispose();
       globeMaterial.dispose();
       halos.dispose();
     },

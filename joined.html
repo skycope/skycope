@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Skycope joined frame (island core + new sea)</title>
+    <style>
+      html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #8fc4e3; }
+      #joined-canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+      #hud {
+        position: fixed; left: 10px; bottom: 10px; z-index: 10; max-width: calc(100vw - 20px);
+        padding: 6px 10px; border-radius: 6px; background: rgba(11, 22, 30, 0.72); color: #e6f2f7;
+        font: 11px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; pointer-events: none;
+      }
+      #hud[hidden] { display: none; }
+      #help { color: #9ad1ea; }
+      /* The live page's lens falloff (index.html .vignette), composited over
+         the canvas by the page as live does it: without it the joined sky
+         read 6 to 16 levels brighter than live's toward the corners
+         (docs/review/perf/joined-sky-cost.md). */
+      .vignette {
+        position: fixed; inset: 0; z-index: 1; pointer-events: none;
+        background: radial-gradient(ellipse farthest-corner, transparent 0, rgba(0, 0, 0, 0.012) 35%, rgba(0, 0, 0, 0.045) 70%, rgba(0, 0, 0, 0.1) 100%);
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="joined-canvas"></canvas>
+    <div class="vignette" aria-hidden="true"></div>
+    <div id="hud">
+      <div id="help">WASD/arrows walk the cat · Shift run · Space jump · drag turn · wheel zoom · F free camera · 1-6 forest storm shore boat seaback night · P half / quarter / full pixels · M sun maps · R sun refresh · H hide · T colour tuning panel</div>
+      <div id="line"></div>
+    </div>
+    <script type="module" src="/src/joined/main.js"></script>
+  </body>
+</html>

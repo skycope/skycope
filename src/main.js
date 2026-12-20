@@ -58,9 +58,6 @@ import { reviewFixture, applyReviewFixture, storyFixture, applyStoryFixture } fr
 // The loading veil (index.html starts it before this module loads).
 import { loading } from "./loading-screen.js";
 import { HOME_VIEW } from "./loading-sky.js";
-import { within, visibleDeadline } from "./boot-guard.js";
-// index.html's boot watch: each stage is marked, so a stall names its stage.
-const boot = window.__skycopeBoot ?? null;
 // thread: discoveries, score inputs, photo mode, small moments (thread.js).
 import { createThread } from "./thread.js";
 // quality: render sizes and what to shed under load (src/quality.js).
@@ -88,6 +85,7 @@ const WALK_KEYS = new Set([
 
 // Phones and small or low-core machines get a lighter budget throughout.
 const unified = new URLSearchParams(location.search).get("renderer") === "unified";
+const seaMeshMode = new URLSearchParams(location.search).get("sea") === "mesh";
 // Unified experiments (docs/review/performance-pass.md): `&msaa=1` draws the
 // island at one sample; `&grid=land` uses classic's land grid for the
 // shared grid (equal land sharpness) instead of classic's sea grid.
@@ -193,6 +191,7 @@ const state = {
   calm: 0,
   atmosphere: null,
   water: null,
+  seaMesh: null,
   raf: 0,
   targetFps: 0,
   renderFrame: null,
@@ -236,12 +235,9 @@ if (PERF) {
   };
 }
 
-// Anything start() throws ends in the fallback and a plain line, never a
-// veil left up.
-start().catch((error) => useFallback(error));
+start();
 
 async function start() {
-  boot?.mark("main");
   // thread: before the controls, so its keys come first.
   state.thread = createThread({ state, signal: events.signal, reduced: motionPreference, capture: capturePhoto, preview: previewAt, light: LIGHT });
   connectControls();
@@ -302,8 +298,8 @@ function connectControls() {
     () => {
       state.debugMinutes = null;
       toLiveClock();
-      // One button for the live sky: the weather goes back with the hour.
-      state.weatherPanel?.select("live");
+      // The live sky: the arrival's weather goes too (a chosen one stays).
+      if (state.weatherOverride?.arrival) state.weatherPanel?.select("live");
     },
     options,
   );
@@ -322,7 +318,7 @@ function connectControls() {
     () => {
       state.sound.start();
       state.sound.setEnabled(!state.sound.enabled);
-      state.thread.syncSound();
+      soundButton.setAttribute("aria-pressed", String(state.sound.enabled));
     },
     options,
   );
@@ -577,9 +573,8 @@ function updateTime() {
     "aria-valuetext",
     `${capeTime(state.date)} Cape Town time${live ? ", live" : running ? ", this visit's hour" : ", preview"}`,
   );
-  const allLive = live && !state.weatherOverride;
-  liveButton.setAttribute("aria-pressed", String(allLive));
-  liveButton.textContent = allLive ? "live" : "back to live";
+  liveButton.setAttribute("aria-pressed", String(live));
+  liveButton.textContent = live ? "live" : "back to live";
   document.body.dataset.preview = String(!running);
   document.body.dataset.scene = String(Math.round(state.celestial.scene));
   document.querySelector('meta[name="theme-color"]').content = [
@@ -656,33 +651,15 @@ async function startAtmosphere() {
   // up fans for no visible gain.
   // quality: GPU timestamps, where the adapter has them, tell the budget
   // what the sky and sea passes cost (not vsync-quantised frame intervals).
-  // Each wait on the browser has a deadline (boot-guard.js): a stall
-  // rejects naming its stage, and start() hands it to useFallback.
-  boot?.mark("adapter");
-  const adapter = navigator.gpu ? await within(navigator.gpu.requestAdapter({ powerPreference: "low-power" }).catch(() => null), "adapter") : null;
-  let timed = !!adapter?.features.has("timestamp-query");
-  boot?.mark("device");
-  // GPU timestamps are a nicety: a device refused with them is asked for
-  // again without, rather than the island not loading.
-  const device = () => init({ powerPreference: "low-power", ...(timed ? { requiredFeatures: ["timestamp-query"] } : {}) });
-  const gpu = await within(device().catch((error) => {
-    if (!timed) throw error;
-    console.warn("WebGPU device with timestamp-query refused; asking without:", error);
-    timed = false;
-    return device();
-  }), "device", { onLate: (late) => late?.dispose() });
+  const adapter = await navigator.gpu?.requestAdapter({ powerPreference: "low-power" }).catch(() => null);
+  const timed = !!adapter?.features.has("timestamp-query");
+  const gpu = await init({ powerPreference: "low-power", ...(timed ? { requiredFeatures: ["timestamp-query"] } : {}) });
   loading.progress("gpu");
   if (state.disposed) {
     gpu.dispose();
     return;
   }
   state.gpu = gpu;
-  // Lost at any point from here (a compile that takes the device down,
-  // the GPU process restarting) ends in the fallback, not a stuck veil.
-  gpu.gpu.lost.then((info) => {
-    if (!state.disposed && state.gpu === gpu) useFallback(Object.assign(new Error(`WebGPU device lost: ${info.message || info.reason}`), { stage: "device-lost" }));
-  });
-  const gone = () => state.disposed || state.gpu !== gpu;
   state.sizes = currentSizes();
   const output = surface(gpu, canvas, {
     size: state.sizes.sea,
@@ -787,14 +764,16 @@ async function startAtmosphere() {
   state.water = water;
   // Let the loading veil paint before synchronous seeded geometry preparation.
   await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-  boot?.mark("modules");
-  const [{ createLandscape }, world] = await within(Promise.all([
-    import("./landscape.js"), unified ? import("./gpu-world.js") : null,
-  ]), "modules");
+  const [{ createLandscape }, world, seaMeshMod, seaMeshShadersMod] = await Promise.all([
+    import("./landscape.js"),
+    unified ? import("./gpu-world.js") : null,
+    seaMeshMode ? import("./sea-mesh.js") : null,
+    seaMeshMode ? import("./sea-mesh-shaders.js") : null,
+  ]);
   const layer = document.querySelector("#landscape");
   layer.hidden = unified;
   document.body.dataset.pipeline = unified ? "unified" : "classic";
-  if (gone()) return;
+  if (state.disposed) return;
   loading.progress("island");
   state.sound.prepare();
   // Compile both variants behind the veil. A first discovery can happen
@@ -813,9 +792,15 @@ async function startAtmosphere() {
   // Pipeline layouts are fixed before the shore textures are bound.
   // Start the driver work alongside CPU island generation. All variants
   // compile independently and only need to meet before the first draw.
+  if (seaMeshMode && seaMeshMod && seaMeshShadersMod) {
+    state.seaMesh = seaMeshMod.createSeaMesh(gpu, {
+      output,
+      shaders: seaMeshShadersMod.SEA_MESH_SHADERS,
+      resources: { ...waterSet, modes },
+    });
+  }
   let warmup, paused = false, resume;
-  boot?.mark("compile");
-  await within(Promise.all([
+  await Promise.all([
     magicPipelines.sky.compile(skyTarget.write),
     magicPipelines.water.compile({ colors: [output.format] }),
     tablePass.compile(skyTable),
@@ -824,6 +809,7 @@ async function startAtmosphere() {
     wavesPass.compile(wavesTarget),
     foamPass.compile(foamTarget.write),
     water.compile({ colors: [output.format] }),
+    state.seaMesh ? state.seaMesh.compile() : null,
     Promise.resolve().then(() => {
       state.landscape = createLandscape(layer, state.seed, {
         light: LIGHT, worldFactory: unified ? options => world.createGpuWorld(gpu.gpu,{...options,samples:UNIFIED_SAMPLES},noise.createView()) : null,
@@ -842,8 +828,8 @@ async function startAtmosphere() {
       });
       return state.landscape.native?.ready;
     }),
-  ]), "compile");
-  if (gone()) return;
+  ]);
+  if (state.disposed) return;
   // The boulders the sea laps against, from the same seeded layout.
   const shore = createShoreTextures(gpu.gpu, state.landscape.shoreRocks);
   const land = createLandTexture(gpu.gpu, state.landscape.landField);
@@ -871,6 +857,8 @@ async function startAtmosphere() {
   waterSet.coverageLayer = state.landscape.native?.coverage ?? waterSet.worldLayer;
   water.set(waterSet);
   magicPipelines.water.set(waterSet);
+  state.seaMesh?.setStatic(waterSet);
+  state.seaMesh?.setRockData(state.landscape.shoreRocks);
   state.sea = createSea(state.seed, waveModes.data);
   state.walker = createWalker(state.landscape.obstacles, state.sea, state.wake);
   // worlds: the scene host. It swaps state.walker, state.flight and
@@ -895,7 +883,7 @@ async function startAtmosphere() {
   joinWorld();
   state.landscape.resize(window.innerWidth, window.innerHeight, state.sizes.land);
   await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-  if (gone()) return;
+  if (state.disposed) return;
   loading.progress("shaders");
   gpu.onError(useFallback);
   // `?perf`: count WebGPU validation errors nothing else caught, so a
@@ -907,6 +895,9 @@ async function startAtmosphere() {
       canvas.dataset.gpuLastError = String(event.error?.message ?? event.error).slice(0, 200);
     });
   }
+  gpu.gpu.lost.then((info) => {
+    if (!state.disposed && state.gpu === gpu) useFallback(info.message);
+  });
   if (warmup) {
     await Promise.race([warmup, new Promise(resolve => setTimeout(resolve, 400))]);
     paused = true;
@@ -916,7 +907,8 @@ async function startAtmosphere() {
   const gpuClock = clock(gpu);
   // quality: one span per WebGPU pass; their sum is the sky and sea's cost.
   const passTimer = timed ? timer(gpu) : null;
-  const spans = passTimer ? Object.fromEntries(["waves", "foam", "table", "clouds", "sky", "water"].map((name) => [name, passTimer.span(name)])) : null;
+  const spanNames = seaMeshMode ? ["waves", "foam", "table", "clouds", "sky", "water", "seaTransport", "seaSurface"] : ["waves", "foam", "table", "clouds", "sky", "water"];
+  const spans = passTimer ? Object.fromEntries(spanNames.map((name) => [name, passTimer.span(name)])) : null;
   passTimer?.onResults((results) => {
     let total = 0;
     for (const name in results) total += results[name];
@@ -1001,8 +993,14 @@ async function startAtmosphere() {
       cloudHistory: skyTarget.read.colors[1],
     });
     if (stepFoam) foamPass.set({ atmosphere: seaUniforms, foamHistory: foamTarget.read.color });
-    // Between steps the water reads the history last written.
-    waterPass.set({ coverageLayer: state.landscape.native?.coverage ?? waterSet.coverageLayer, worldLayer: state.landscape.native?.view ?? waterSet.worldLayer, atmosphere: seaUniforms, skyTexture: skyTarget.write.color, foamLayer: stepFoam ? foamTarget.write.color : foamTarget.read.color });
+    const activeFoam = stepFoam ? foamTarget.write.color : foamTarget.read.color;
+    const activeWorld = state.landscape.native?.view ?? waterSet.worldLayer;
+    const activeCov = state.landscape.native?.coverage ?? waterSet.coverageLayer;
+    if (state.seaMesh?.enabled) {
+      state.seaMesh.prepare(seaUniforms, { skyTexture: skyTarget.write.color, foamLayer: activeFoam, worldLayer: activeWorld, coverageLayer: activeCov, awake: awake.water });
+    } else {
+      waterPass.set({ coverageLayer: activeCov, worldLayer: activeWorld, atmosphere: seaUniforms, skyTexture: skyTarget.write.color, foamLayer: activeFoam });
+    }
     state.landscape.render({
       celestial: state.celestial,
       cover: state.weather?.cover ?? 0,
@@ -1027,7 +1025,10 @@ async function startAtmosphere() {
     });
     updateIslandTable(islandTable, state.flight, state.celestial);
     const wake = state.wake.pack();
-    if (wake) gpu.gpu.queue.writeTexture({ texture: state.wakeTexture }, wake, { bytesPerRow: WAKE.width * 16 }, [WAKE.width, 1]);
+    if (wake) {
+      gpu.gpu.queue.writeTexture({ texture: state.wakeTexture }, wake, { bytesPerRow: WAKE.width * 16 }, [WAKE.width, 1]);
+      state.seaMesh?.setWakeData(wake);
+    }
     // worlds: each pass only where the world keeps it (scene-host.js
     // passes: all six on the island).
     if (passes.waves) currentFrame.pass(timedPass("waves", wavesTarget), wavesPass);
@@ -1038,7 +1039,10 @@ async function startAtmosphere() {
     }
     if (passes.clouds) currentFrame.pass(timedPass("clouds", cloudTarget), cloudPass);
     if (passes.sky) currentFrame.pass(timedPass("sky", skyTarget.write), skyPass);
-    if (passes.water) currentFrame.pass(timedPass("water", output), waterPass);
+    if (passes.water) {
+      if (state.seaMesh?.enabled) state.seaMesh.encode(currentFrame, { timedPass });
+      else currentFrame.pass(timedPass("water", output), waterPass);
+    }
     skyTarget.swap();
     state.skyFrames++;
     if (stepFoam) {
@@ -1094,13 +1098,6 @@ async function startAtmosphere() {
   };
   document.body.dataset.renderer = "webgpu";
   syncLoop();
-  // The first frame and the veil's lift, in bounded (visible) time.
-  boot?.mark("first-frame");
-  state.firstFrameWatch = visibleDeadline({
-    stage: "first-frame",
-    done: () => state.revealedAt !== undefined || gone(),
-    onStall: (error) => useFallback(error),
-  });
 }
 
 function createUniforms() {
@@ -1562,7 +1559,10 @@ function applySizes() {
   state.sizes = sizes;
   const changed = (key) => !old || old[key][0] !== sizes[key][0] || old[key][1] !== sizes[key][1];
   for (const key of ["land", "sea", "sky"]) if (old && changed(key)) note("resize", { layer: key, from: old[key], to: sizes[key], boundary: !!state.atBoundary });
-  if (changed("sea")) state.output?.resize(sizes.sea);
+  if (changed("sea")) {
+    state.output?.resize(sizes.sea);
+    state.seaMesh?.resize(sizes.sea);
+  }
   if (changed("sky") || changed("cloud")) {
     state.skyTarget?.read.resize(sizes.sky);
     state.skyTarget?.write.resize(sizes.sky);
@@ -1703,16 +1703,7 @@ function tick(timestamp) {
     state.readyFrames = state.frameMsActual > 0 && state.frameMsActual < 42 ? state.readyFrames + 1 : 0;
   }
   state.lastFrame = timestamp;
-  if (state.revealedAt === undefined) {
-    // Behind the veil, a frame that throws ends the load in the fallback
-    // (it would throw again every frame, and the veil would never lift).
-    try {
-      frame(state.gpu, state.renderFrame);
-    } catch (error) {
-      useFallback(error);
-      return;
-    }
-  } else frame(state.gpu, state.renderFrame);
+  frame(state.gpu, state.renderFrame);
   if (showFps) measureCadence(state.frameMsActual);
 }
 
@@ -1742,9 +1733,6 @@ function resetSkyHistory() {
 
 function useFallback(error) {
   cancelAnimationFrame(state.loadingRaf);
-  state.firstFrameWatch?.stop();
-  // After the reveal the veil is gone: the plain line says what happened.
-  if (state.revealedAt !== undefined && !state.disposed) boot?.say("the island stopped drawing");
   loading.fail(error);
   state.thread?.fallback();
   document.body.dataset.renderer = "fallback";

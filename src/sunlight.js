@@ -18,6 +18,11 @@ const GROUND_REFERENCE = 14.5;
 const WEATHER_METER = 0.62;
 // The most the exposure opens under a closed canopy (+0.5 EV).
 const SHELTER_OPEN = 0.42;
+// How far the eye adapts (lightingAt's `eye`): meter is the exponent on the
+// ground's lost illuminance and meterCap its most, cap the most exposure
+// before deep twilight, weather and shelter as
+// WEATHER_METER and SHELTER_OPEN. These are the live game's.
+export const EYE = { cap: 1, meter: 0.4, meterCap: 1.6, weather: WEATHER_METER, shelter: SHELTER_OPEN };
 
 function atmosphereExit(h, mu) {
   const r = EARTH_RADIUS + h;
@@ -137,7 +142,7 @@ function moonScale(moon, phase) {
 // diffuse light, and rain thickens it into gloom. The direct sun stays
 // unattenuated here (clouds' sunlit sides need it); each surface applies the
 // cloud cover to its own direct term.
-export function lightingAt(celestial, weather = null, shelter = 0) {
+export function lightingAt(celestial, weather = null, shelter = 0, eye = EYE) {
   const night = smoothstep(1, 2, celestial.scene);
   const zenith = skyRadiance([0, 1, 0], celestial.sun, 5);
   // Adapt like an eye: hold the zenith steady through the golden hour, then
@@ -147,7 +152,7 @@ export function lightingAt(celestial, weather = null, shelter = 0) {
     (1 - 0.85 * smoothstep(0, -0.105, celestial.sun[1])) *
     (1 - 0.8 * smoothstep(-0.08, -0.2, celestial.sun[1]));
   // Dark adaptation is limited: deep twilight gets darker, not re-amplified.
-  const cap = 1 + 7 * smoothstep(-0.05, -0.21, celestial.sun[1]);
+  const cap = eye.cap + (8 - eye.cap) * smoothstep(-0.05, -0.21, celestial.sun[1]);
   const sun = sunRadiance(celestial.sun);
   // The eye meters the scene, not just the sky: as the sun lowers, the land
   // it lights horizontally dims far faster than the zenith, and the land
@@ -162,8 +167,8 @@ export function lightingAt(celestial, weather = null, shelter = 0) {
   // and the land went muddy just when the blue hour should open it; now
   // 0.72-0.87 through dusk and 0.79 at sunset (was 0.70), day unchanged.
   const meter = Math.min(
-    1.6,
-    Math.pow(Math.max(1, GROUND_REFERENCE / Math.max(ground, 1e-6)), 0.4),
+    eye.meterCap,
+    Math.pow(Math.max(1, GROUND_REFERENCE / Math.max(ground, 1e-6)), eye.meter),
   );
   const adapt = 1 + (meter - 1) * smoothstep(-0.16, 0.03, celestial.sun[1]);
   const cover = weather?.cover ?? 0;
@@ -182,12 +187,12 @@ export function lightingAt(celestial, weather = null, shelter = 0) {
   const skyShare = Math.PI * 1.9 * luminance(zenith);
   const clearGround = luminance(sun) * Math.max(celestial.sun[1], 0) + skyShare;
   const cloudGround = luminance(sun) * Math.max(celestial.sun[1], 0) * (1 - deck) + skyShare * (1 + cover * 0.45) * gloom;
-  const weatherGain = Math.pow(Math.max(1, clearGround / Math.max(cloudGround, 1e-6)), WEATHER_METER * daylight);
+  const weatherGain = Math.pow(Math.max(1, clearGround / Math.max(cloudGround, 1e-6)), eye.weather * daylight);
   // The eye opens under trees. `shelter` (0 open ground … 1 under dense
   // crowns, where the viewer stands; main.js eases it over seconds) gives
   // back up to SHELTER_OPEN of exposure by day, so a wood's interior is
   // seen as someone standing in it sees it, not as a beach camera does.
-  const shelterGain = 1 + SHELTER_OPEN * Math.min(1, Math.max(0, shelter)) * daylight;
+  const shelterGain = 1 + eye.shelter * Math.min(1, Math.max(0, shelter)) * daylight;
   const exposure = Math.min(cap, Math.max(0.08, (target / Math.max(luminance(zenith), 1e-6)) * adapt * weatherGain * shelterGain));
   const moonK = moonScale(celestial.moon, celestial.moonPhase);
   // Moonlit surfaces a little brighter than the sky ratio alone: the eye

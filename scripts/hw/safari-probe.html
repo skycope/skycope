@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Render-bundle probe (Safari)</title>
+<style>
+  body { margin: 12px; background: #222; color: #ddd; font: 13px/1.5 ui-monospace, Menlo, monospace; }
+  canvas { display: block; margin: 8px 0; background: #000; }
+  td { padding: 2px 10px; }
+</style>
+</head>
+<body>
+<!--
+  What the core does per bin: setBindGroup(1, group, [slot * 256]) then
+  drawIndirect(args, slot * 16), with the args written by a compute pass each
+  frame, all replayed from a render bundle. Safari 27 draws that wrong. Each
+  row below isolates one ingredient. Every row should show 8 squares, colours
+  going red -> green -> blue left to right, on its own row. A wrong row says
+  which ingredient WebKit gets wrong.
+-->
+<div>Each row should show 8 squares, red to blue, left to right. Screenshot the whole page.</div>
+<canvas id="c" width="560" height="640"></canvas>
+<table id="legend"></table>
+<pre id="log"></pre>
+<script type="module">
+const log = (s) => { document.getElementById("log").textContent += s + "\n"; };
+const N = 8;
+const ROWS = [
+  ["A", "direct: dynamic offset + drawIndirect (GPU-written args)"],
+  ["B", "bundle: dynamic offset + drawIndirect (GPU-written args)  <- what the core does"],
+  ["C", "bundle: dynamic offset + draw (CPU counts)"],
+  ["D", "bundle: no dynamic offset, slot in firstVertex, drawIndirect (GPU-written args)"],
+  ["E", "bundle: no dynamic offset, slot in firstVertex, drawIndirect (CPU-written args)"],
+  ["F", "bundle: separate bind group per slot (no dynamic offset) + drawIndirect (GPU args)"],
+  ["G", "bundle: dynamic offset + drawIndirect, args rewritten after the bundle was made"],
+  ["H", "direct: no dynamic offset, slot in firstVertex, drawIndirect (GPU-written args)"],
+];
+document.getElementById("legend").innerHTML = ROWS.map(([k, d]) => `<tr><td>${k}</td><td>${d}</td></tr>`).join("");
+try {
+  const adapter = await navigator.gpu.requestAdapter();
+  const device = await adapter.requestDevice();
+  device.addEventListener("uncapturederror", (e) => log("GPU error: " + e.error.message));
+  log(navigator.userAgent);
+  const format = navigator.gpu.getPreferredCanvasFormat();
+  const ctx = document.getElementById("c").getContext("webgpu");
+  ctx.configure({ device, format, alphaMode: "opaque" });
+  const ROWS_N = ROWS.length;
+
+  // Per-slot uniform at 256-byte stride: (row, slot) and a colour.
+  const U = GPUBufferUsage;
+  const binBuf = device.createBuffer({ size: 256 * N * ROWS_N, usage: U.UNIFORM | U.STORAGE | U.COPY_DST });
+  const binData = new Float32Array(64 * N * ROWS_N);
+  for (let r = 0; r < ROWS_N; r++) for (let k = 0; k < N; k++) {
+    const o = (r * N + k) * 64;
+    binData.set([r, k, 0, 0, 1 - k / (N - 1), Math.sin((Math.PI * k) / (N - 1)), k / (N - 1), 1], o);
+  }
+  device.queue.writeBuffer(binBuf, 0, binData);
+  // Packed table (32 B per slot) for the firstVertex form.
+  const tableBuf = device.createBuffer({ size: 32 * N * ROWS_N, usage: U.UNIFORM | U.COPY_DST });
+  const table = new Float32Array(8 * N * ROWS_N);
+  for (let i = 0; i < N * ROWS_N; i++) table.set(binData.subarray(i * 64, i * 64 + 8), i * 8);
+  device.queue.writeBuffer(tableBuf, 0, table);
+
+  const quad = `
+    fn corner(i: u32) -> vec2f {
+      var c = array<vec2f, 6>(vec2f(0,0), vec2f(1,0), vec2f(0,1), vec2f(0,1), vec2f(1,0), vec2f(1,1));
+      return c[i % 6u];
+    }
+    fn place(row: f32, slot: f32, i: u32) -> vec4f {
+      let px = vec2f(20.0 + slot * 66.0, 20.0 + row * 76.0) + corner(i) * 56.0;
+      return vec4f(px.x / 280.0 - 1.0, 1.0 - px.y / 320.0, 0.0, 1.0);
+    }
+    struct Out { @builtin(position) p: vec4f, @location(0) c: vec4f };
+    @fragment fn fs(i: Out) -> @location(0) vec4f { return i.c; }`;
+  const dynMod = device.createShaderModule({ code: `
+    struct Bin { rs: vec4f, color: vec4f };
+    @group(0) @binding(0) var<uniform> bin: Bin;
+    ${quad}
+    @vertex fn vs(@builtin(vertex_index) i: u32) -> Out { return Out(place(bin.rs.x, bin.rs.y, i), bin.color); }` });
+  const fvMod = device.createShaderModule({ code: `
+    struct Bin { rs: vec4f, color: vec4f };
+    @group(0) @binding(0) var<uniform> bins: array<Bin, ${N * ROWS_N}>;
+    ${quad}
+    @vertex fn vs(@builtin(vertex_index) vi: u32) -> Out {
+      let b = bins[vi >> 24u];
+      return Out(place(b.rs.x, b.rs.y, vi & 0xFFFFFFu), b.color);
+    }` });
+  const dynBGL = device.createBindGroupLayout({ entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX, buffer: { type: "uniform", hasDynamicOffset: true } }] });
+  const plainBGL = device.createBindGroupLayout({ entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX, buffer: { type: "uniform" } }] });
+  const pipe = (module, bgl) => device.createRenderPipeline({
+    layout: device.createPipelineLayout({ bindGroupLayouts: [bgl] }),
+    vertex: { module, entryPoint: "vs" }, fragment: { module, entryPoint: "fs", targets: [{ format }] },
+  });
+  const dynPipe = pipe(dynMod, dynBGL);
+  const fvPipe = pipe(fvMod, plainBGL);
+  const plainPipe = pipe(dynMod, plainBGL);
+  const dynBG = device.createBindGroup({ layout: dynBGL, entries: [{ binding: 0, resource: { buffer: binBuf, size: 32 } }] });
+  const fvBG = device.createBindGroup({ layout: plainBGL, entries: [{ binding: 0, resource: { buffer: tableBuf } }] });
+  const perSlotBG = (r) => Array.from({ length: N }, (_, k) => device.createBindGroup({
+    layout: plainBGL, entries: [{ binding: 0, resource: { buffer: binBuf, offset: (r * N + k) * 256, size: 32 } }] }));
+
+  // Indirect args, one block of N per row. GPU-written by a compute pass,
+  // like the core's cull: dynamic-offset rows get (6,1,0,0); firstVertex
+  // rows get (6,1,slot<<24,0).
+  const args = device.createBuffer({ size: 16 * N * ROWS_N, usage: U.INDIRECT | U.STORAGE | U.COPY_DST });
+  const argsCpu = device.createBuffer({ size: 16 * N * ROWS_N, usage: U.INDIRECT | U.COPY_DST });
+  const cpu = new Uint32Array(4 * N * ROWS_N);
+  for (let i = 0; i < N * ROWS_N; i++) cpu.set([6, 1, i << 24, 0], i * 4);
+  device.queue.writeBuffer(argsCpu, 0, cpu);
+  const fill = device.createComputePipeline({ layout: "auto", compute: { entryPoint: "main", module: device.createShaderModule({ code: `
+    @group(0) @binding(0) var<storage, read_write> a: array<vec4u>;
+    @group(0) @binding(1) var<uniform> mode: vec4u;
+    @compute @workgroup_size(64) fn main(@builtin(global_invocation_id) g: vec3u) {
+      let i = g.x;
+      if (i >= arrayLength(&a)) { return; }
+      let row = i / ${N}u;
+      // rows 3 (D) and 7 (H) encode the slot in firstVertex
+      let fv = select(0u, i << 24u, row == 3u || row == 7u);
+      a[i] = vec4u(mode.x, 1u, fv, 0u);
+    }` }) } });
+  const modeBuf = device.createBuffer({ size: 16, usage: U.UNIFORM | U.COPY_DST });
+  const fillBG = device.createBindGroup({ layout: fill.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer: args } }, { binding: 1, resource: { buffer: modeBuf } }] });
+  const runFill = (count) => {
+    device.queue.writeBuffer(modeBuf, 0, new Uint32Array([count, 0, 0, 0]));
+    const e = device.createCommandEncoder();
+    const p = e.beginComputePass(); p.setPipeline(fill); p.setBindGroup(0, fillBG); p.dispatchWorkgroups(Math.ceil(N * ROWS_N / 64)); p.end();
+    device.queue.submit([e.finish()]);
+  };
+
+  const slot = (r, k) => r * N + k;
+  const recDyn = (enc, r, indirect) => {
+    enc.setPipeline(dynPipe);
+    for (let k = 0; k < N; k++) {
+      enc.setBindGroup(0, dynBG, [slot(r, k) * 256]);
+      if (indirect) enc.drawIndirect(args, slot(r, k) * 16); else enc.draw(6);
+    }
+  };
+  const recFv = (enc, r, buf) => {
+    enc.setPipeline(fvPipe);
+    enc.setBindGroup(0, fvBG);
+    for (let k = 0; k < N; k++) enc.drawIndirect(buf, slot(r, k) * 16);
+  };
+  const recPerSlot = (enc, r) => {
+    enc.setPipeline(plainPipe);
+    const groups = perSlotBG(r);
+    for (let k = 0; k < N; k++) { enc.setBindGroup(0, groups[k]); enc.drawIndirect(args, slot(r, k) * 16); }
+  };
+  const bundle = (rec) => { const e = device.createRenderBundleEncoder({ colorFormats: [format] }); rec(e); return e.finish(); };
+
+  // G: bundle recorded while the args are zero, args filled afterwards.
+  runFill(0);
+  await device.queue.onSubmittedWorkDone();
+  const bG = bundle((e) => recDyn(e, 6, true));
+  const bB = bundle((e) => recDyn(e, 1, true));
+  const bC = bundle((e) => recDyn(e, 2, false));
+  const bD = bundle((e) => recFv(e, 3, args));
+  const bE = bundle((e) => recFv(e, 4, argsCpu));
+  const bF = bundle((e) => recPerSlot(e, 5));
+  runFill(6);
+
+  for (let frame = 0; frame < 3; frame++) {
+    const e = device.createCommandEncoder();
+    const pass = e.beginRenderPass({ colorAttachments: [{ view: ctx.getCurrentTexture().createView(), loadOp: "clear", storeOp: "store", clearValue: [0.08, 0.08, 0.08, 1] }] });
+    recDyn(pass, 0, true);
+    pass.executeBundles([bB, bC, bD, bE, bF, bG]);
+    recFv(pass, 7, args);
+    pass.end();
+    device.queue.submit([e.finish()]);
+    await device.queue.onSubmittedWorkDone();
+  }
+  log("drawn: rows A-H");
+} catch (err) {
+  log("failed: " + (err?.message ?? err));
+}
+</script>
+</body>
+</html>

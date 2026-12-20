@@ -1,0 +1,28 @@
+// usage: node same.mjs <root> <view> [tune json]
+import { createHash } from "node:crypto";
+const [root, view = "shore", tuneJson, clockJson] = process.argv.slice(2);
+const vg = await import("vgpu/node");
+const { createJoinedFrame } = await import(`${root}/src/joined/frame.js`);
+const { loadJoinedShaders, createStarsNode } = await import(`${root}/src/joined/shaders-node.js`);
+const W = 320, H = 200;
+const gpu = await vg.init();
+const device = gpu.gpu;
+const stars = await createStarsNode(device);
+const jf = createJoinedFrame(vg, gpu, { shaders: await loadJoinedShaders(), stars, output: [W, H], pixelShare: 1 });
+const tex = device.createTexture({ size: [W, H], format: "bgra8unorm", usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC });
+jf.setView(view);
+if (tuneJson) jf.tune = JSON.parse(tuneJson);
+if (clockJson) jf.clock = JSON.parse(clockJson);
+for (let i = 0; i < 8; i++) jf.render(1 / 60, { targetView: tex.createView() });
+await device.queue.onSubmittedWorkDone();
+const row = 1280;
+const buf = device.createBuffer({ size: row * H, usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST });
+const e = device.createCommandEncoder();
+e.copyTextureToBuffer({ texture: tex }, { buffer: buf, bytesPerRow: row }, [W, H]);
+device.queue.submit([e.finish()]);
+await buf.mapAsync(1);
+const b = new Uint8Array(buf.getMappedRange()).slice();
+let sum = 0; for (let i = 0; i < b.length; i++) sum += b[i];
+if (process.env.OUT) (await import("node:fs")).writeFileSync(process.env.OUT, b);
+console.log(view, tuneJson ?? "-", createHash("sha1").update(b).digest("hex").slice(0, 12), "mean", (sum / b.length).toFixed(2));
+jf.dispose(); stars.dispose(); gpu.dispose();

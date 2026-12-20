@@ -7,7 +7,7 @@ import { skyDomeMean, skyEnvironmentKey } from '../src/sunlight.js';
 
 test('material reflectances use exact sRGB decoding and retain identity', () => {
   const sand = MATERIAL_LINEAR.sand;
-  [0.577580, 0.508881, 0.366253].forEach((expected, c) => assert.ok(Math.abs(sand[c] - expected) < 1e-5));
+  [0.603827, 0.502886, 0.381326].forEach((expected, c) => assert.ok(Math.abs(sand[c] - expected) < 1e-5));
   assert.equal(srgbToLinear(0), 0);
   assert.equal(srgbToLinear(1), 1);
   assert.ok(MATERIAL_LINEAR.moss[1] > MATERIAL_LINEAR.moss[0]);

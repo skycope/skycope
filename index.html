@@ -461,62 +461,6 @@
         opacity: 0.4;
         cursor: default;
       }
-      /* The volume: a thin line and a dot in the round buttons' glass. */
-      .volume {
-        display: flex;
-        align-items: center;
-        height: 36px;
-        padding: 0 12px;
-        box-sizing: border-box;
-        border: 1px solid rgba(255, 255, 255, 0.3);
-        border-radius: 18px;
-        background: rgba(225, 236, 240, 0.14);
-        backdrop-filter: blur(12px);
-        -webkit-backdrop-filter: blur(12px);
-      }
-      .volume:has(input:focus-visible) {
-        outline: 2px solid currentColor;
-        outline-offset: 2px;
-      }
-      #volume {
-        -webkit-appearance: none;
-        appearance: none;
-        width: 64px;
-        height: 34px;
-        margin: 0;
-        background: none;
-        color: inherit;
-        cursor: pointer;
-      }
-      #volume:focus {
-        outline: none;
-      }
-      #volume::-webkit-slider-runnable-track {
-        height: 1px;
-        background: currentColor;
-        opacity: 0.75;
-      }
-      #volume::-moz-range-track {
-        height: 1px;
-        background: currentColor;
-        opacity: 0.75;
-      }
-      #volume::-webkit-slider-thumb {
-        -webkit-appearance: none;
-        width: 10px;
-        height: 10px;
-        margin-top: -4.5px;
-        border: 0;
-        border-radius: 50%;
-        background: currentColor;
-      }
-      #volume::-moz-range-thumb {
-        width: 10px;
-        height: 10px;
-        border: 0;
-        border-radius: 50%;
-        background: currentColor;
-      }
       #sound[aria-pressed="false"] .waves {
         display: none;
       }
@@ -883,19 +827,6 @@
       /* That you can move, without a word (loading-screen.js invite): the
          keys, or a tap ring on touch, in the hint's place until the first
          input. Opacity and transforms only. */
-      /* The plain line (#notice): above the veil, in the invite's voice. */
-      .notice {
-        position: fixed; z-index: 101; left: 50%; bottom: 22vh; transform: translateX(-50%);
-        max-width: min(32rem, calc(100vw - 2rem)); margin: 0; padding: 0.55rem 0.9rem;
-        border-radius: 0.9rem; background: rgba(20, 35, 45, 0.55); color: #f4f7f8;
-        font-size: 0.64rem; line-height: 1.5; text-align: center; letter-spacing: 0.04em;
-        -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
-      }
-      .notice[hidden] { display: none; }
-      .notice button {
-        margin-left: 0.4rem; padding: 0; border: 0; background: none; color: inherit;
-        font: inherit; text-decoration: underline; text-underline-offset: 0.2em; cursor: pointer;
-      }
       .invite {
         position: fixed; z-index: 2; left: 50%; bottom: max(1.8rem, env(safe-area-inset-bottom));
         transform: translateX(-50%); pointer-events: none; opacity: 0; transition: opacity 0.9s ease;
@@ -1114,108 +1045,11 @@
         }
       }
     </style>
-    <!-- boot watch: begin -->
-    <script data-boot-watch>
-      // The loading watch, before any module: whatever stalls or throws on
-      // the way in, the visitor gets the island or a plain line within a
-      // bounded time, and the console names the stage it stopped at. The
-      // app marks each stage (window.__skycopeBoot.mark) and calls done()
-      // when the veil lifts or the fallback takes over. Hidden time does
-      // not count (a background tab draws nothing). The last trace is kept
-      // in localStorage, so the next visit can say where this one stopped.
-      (function (w) {
-        var WARN_MS = 15000, NOTE_MS = 40000, EARLY_MS = 4000, KEY = "skycope.load-trace";
-        var d = w.document, perf = w.performance, now = function () { return perf && perf.now ? perf.now() : Date.now(); };
-        var t0 = now(), at = t0, stage = "page", marks = [], errors = [], warned = false, over = false, shown = null, timer = 0;
-        var store = null;
-        try { store = w.localStorage; } catch (e) {}
-        try {
-          var last = JSON.parse((store && store.getItem(KEY)) || "null");
-          if (last && !last.done) w.console.warn("skycope loading: the last visit stopped at \"" + last.stage + "\" after " + last.s + " s", last);
-        } catch (e) {}
-        var secs = function (ms) { return Math.round(ms / 100) / 10; };
-        var trace = function () { return { stage: stage, s: secs(now() - t0), done: over, marks: marks.slice(), errors: errors.slice(0, 5) }; };
-        var save = function () { try { store && store.setItem(KEY, JSON.stringify(trace())); } catch (e) {} };
-        var say = function (kind, text) {
-          var el = d.querySelector && d.querySelector("#notice");
-          if (!el) return;
-          shown = kind;
-          el.querySelector(".notice-text").textContent = text;
-          el.hidden = false;
-        };
-        var unsay = function () {
-          var el = d.querySelector && d.querySelector("#notice");
-          if (el && shown && shown !== "app") el.hidden = true;
-          if (shown !== "app") shown = null;
-        };
-        var arm = function (ms) { clearTimeout(timer); if (!over) timer = setTimeout(check, ms); };
-        function check() {
-          if (over) return;
-          if (d.hidden) return arm(1000);
-          var idle = now() - at;
-          if (stage === "page" && errors.length && idle >= EARLY_MS) {
-            w.console.warn("skycope loading: the app never started (" + errors[0] + ")", trace());
-            say("start", "the island couldn't start in this browser");
-            return save();
-          }
-          if (idle >= NOTE_MS) {
-            w.console.warn("skycope loading: stalled at \"" + stage + "\" for " + secs(idle) + " s", trace());
-            say("stall", "still loading · this is taking far longer than it should");
-            return save();
-          }
-          if (idle >= WARN_MS && !warned) {
-            warned = true;
-            w.console.warn("skycope loading: no progress for " + secs(idle) + " s, still at \"" + stage + "\"", trace());
-            save();
-          }
-          arm(Math.max(250, (stage === "page" && errors.length ? EARLY_MS : warned ? NOTE_MS : WARN_MS) - idle));
-        }
-        var boot = {
-          mark: function (name) {
-            if (over) return;
-            stage = String(name); at = now(); warned = false;
-            marks.push([stage, secs(at - t0)]);
-            unsay(); save(); arm(WARN_MS);
-          },
-          // The app is in (or its own fallback has the screen): stop watching.
-          done: function (how) {
-            if (over) return;
-            boot.mark(how || "shown");
-            over = true; clearTimeout(timer); unsay(); save();
-            if (perf && perf.mark) try { perf.mark("loading:trace"); } catch (e) {}
-            w.console.info("skycope loading: " + marks.map(function (m) { return m[0] + " " + m[1] + " s"; }).join(" · "));
-          },
-          // The app's own words (main.js useFallback): shown until reload.
-          say: function (text) { say("app", text); },
-          trace: trace,
-        };
-        var failed = function (what) {
-          if (over) return;
-          errors.push(String(what).slice(0, 200));
-          save();
-          if (stage === "page") arm(EARLY_MS);
-        };
-        // Only the page's own scripts count: a missing image, or an
-        // extension's error, is not the app failing to start.
-        var origin = (w.location && w.location.origin) || "";
-        w.addEventListener("error", function (e) {
-          var el = e && e.target;
-          if (el && el.tagName) {
-            if (el.tagName === "SCRIPT" || (el.tagName === "LINK" && el.rel === "modulepreload")) failed("could not load " + (el.src || el.href));
-          } else if (!e.filename || e.filename.indexOf(origin) === 0) failed((e && e.message) || "error");
-        }, true);
-        w.addEventListener("unhandledrejection", function (e) { failed((e && e.reason && (e.reason.message || e.reason)) || "rejection"); });
-        d.addEventListener("visibilitychange", function () { if (!d.hidden && !over) { at = now() - Math.min(now() - at, WARN_MS / 2); arm(1000); } });
-        w.__skycopeBoot = boot;
-        arm(WARN_MS);
-      })(window);
-    </script>
-    <!-- boot watch: end -->
     <!-- veil palette: begin -->
     <script>
       // The veil's first paint: this moment's sky from a table (scripts/veil-palette.mjs).
       (function () {
-        var P = {"at":[0,0.1175,0.2089,0.2742,0.3134,0.3264,0.3274,0.5516,0.7758,1],"clearMorning":["101d30111f321220341321351321361321360d1b2e061423061323061323","101d30111f321220341321351321361321360d1b2e061423061323061323","101d30111f321220341321351321361321360d1b2e061423061323061323","101d30111f321220341321351321361321360d1b2e061423061323061323","101d30111f32121f331220351321361321360d1b2e061423061323061323","0e1b2e0f1d31101e32111f33111f341120340c1a2d061322051322051322","1515290f182c0d1b2e0e1c300e1c300e1d310b192d081529081529081529","342032321a292513250a17290a182a0a182b09172b0a162b08162b08162b","5136415d3635602f2742111b0612230613230716280c1a2d0a1a2d0a1a2d","947575b28068c48152d06825a32a12640d0f4d1728182c41132c41132c41","c7b5b4ecc9aaf5c58cf9af5ffb9559fa8954ec733625455f1d435d1c435d","e3e2e7f6e9d1fae2b3fdcf8cfdba7ffdb27df9a4632c5977215574215474","d7e6f3f1f6e9faf3cdfde0a2fecc95fec693fbba7c2b5f82205b7e205a7e","cbe3f6e7f7f3f4f9ddfdeab1fed69ffecf9dfcc6892961871f5c821e5c82","c0dff8daf4f9eafae8fcf4c1fedfaafed9a7fcd19727628a1d5d861c5d86","b8dbf9d0eefae3faf2fafccffee7b4fee0b0fcdaa426638e1c5d891b5d88","b3d8fac9eafbdefbf9f5fcd7feecbcfee5b8fbe1ae2563901b5e8b1a5e8b","afd6fbc3e6fcd8f7fbf0fcdffdf1c5feeac0fbe7b82463931a5e8d1a5e8d","abd4fbbfe4fcd2f3fcecfce5fdf5cdfeeec6fbebc1236494195e8e195e8e","a8d1fbbbe1fccef0fce9fce9fdf8d1fef0cbfaeec7216293185c8d185c8d","a4cffbb8dffccaedfce6fcecfcfad7fdf3cffaf1cd1f6091175b8b165a8b","9bc9faafd8fcbfe6fcdffcf6f6fce1fcf9dcf8f7dc1b5a8c135586135586","94c4f8a8d4fbb9e1fcdafbfbf2fce7fafbe4f1f6e3185687115282115182","8fc0f7a3d1fbb4defcd5f7fbeefbebf7fbe7edf5e6165383104f7f0f4e7e","8abdf59fcefaafdbfbd0f4fbecfbedf5fbeae9f4e81450800f4c7c0e4c7b","87bbf49cccf9acd9fbcdf2fbeafaeff3faebe6f2e9134f7f0e4b7a0e4b7a","85b9f39acaf9abd8facbf0fbe8faf0f1faede4f1ea134f7f0e4b7b0e4b7a","83b8f298c9f8a9d7fac9effae7faf1f0faeee2f0eb134f7f0e4b7b0e4b7a","81b6f197c8f8a8d6fac8eefae7faf2f0faeee0efeb134e7f0e4b7b0e4b7a","80b5f095c7f7a6d5f9c7edfae6f9f2eff9efdeeeea134e7e0e4b7a0e4b7a","7eb4ef93c6f7a5d4f9c5ecfae5f9f2eef9efdcece9134e7d0e4b7a0e4b79"],"clearEvening":["101d30111f321220341321351321361321360d1b2e061423061323061323","101d30111f321220341321351321361421360e1b2e061423061323061323","101d30111f32122034142035171f34171f35101a2d061423061323061323","101d30111f32141f331d1e332c20342a1e341c162b061423061323061323","111c30181f34222238402e3e542d3b5228393b1c2e061423061323061323","1f21383430464c3f517a51558a45488137415f2531061323051322051322","4b425b6e5c709a7074d9835ddf6849c34f478b3537091429081428071428","55475d735c69926b68bb7552b9583ca641347c2d290b172c09172b08172b","604f5f7d6367977062ba7747bb5a2ead43278230220c1a2d091a2c091a2c","98838dbf9d8fdfae86f5aa5cf88e4bf77b43d5602c182b40122a3f122a3f","cbbec4efd8c4f8d7a9fcc984fdb47cfeab7cf9975525445d1c415b1c415b","e2e5eef6f0defbebc3fddc9effca97ffc397fcb4782c5876215473205373","d7e6f5f1f8eefaf6d5fee6aeffd5a4ffcfa6fdc28a2c5f82215a7e205a7d","cce3f7e8f8f6f5fae1fdeeb9ffdcacffd6acfdcb942a61871f5c821e5c82","c4e0f9dff5faeefbe8fdf4c3ffe1b2ffdbb2fdd29d28628a1d5d861d5d85","bdddfad7f1fbe9fbf0fdfaceffe7baffe1b9fdd9a627638e1c5d891b5d88","b9dbfbd1edfce5fbf7fafcd8ffebc1ffe5bffddfaf2664911b5e8b1a5e8b","b6d9fbcdebfce2fbfbf7fdddfeeec6ffe8c3fde3b52564931a5e8d1a5e8d","b4d8fccae8fdddf8fcf4fde3fef1ccffebc8fde6bc2464951a5e8f195e8e","b2d6fcc8e7fddaf5fcf1fde6fef3cfffedcbfde9c0236293185d8d185c8d","b1d5fbc5e5fdd6f3fdeffde9fef5d3feeecdfdebc5216192175b8c175a8b","afd3fbbee0fdcbecfde7fcf3fdfcdffef4d6fbf2d31e5b8d145686135586","aad0fbb4dafcc1e5fde0fcfaf6fce5fdf9dff8f7df1d5888125282115182","9fc9faabd5fcb9e1fcd9f8fbf1fce9fbfce5f2f6e41b5585104f7f104f7e","95c3f8a4d0fbb3ddfcd3f5fbeefbecf7fbe8ecf5e7175281104d7c0f4c7c","8ebff79fcefaafdbfbcff2fbebfbeef4fbebe8f3e91550800f4c7b0e4b7a","8abdf69dccfaadd9fbccf1fbe9faf0f2faece5f2ea144f800f4b7b0e4b7b","88bbf59bcbf9abd8fbcaeffbe8faf1f1faede3f1eb144f800e4b7b0e4b7b","85b9f499c9f9a9d7fac8eefae7faf2f0faeee1f0eb134f7f0e4b7b0e4b7b","83b7f297c8f8a7d5fac7edfae6f9f2eff9efdfeeea134f7f0e4b7b0e4b7a","80b5f094c6f7a5d4f9c5ecfae5f9f2eef9efdcece9134e7e0e4b7a0e4b79"],"greyMorning":["0b131e0b121d0b121d0b121d0a111d0a111d07101b050f19040f19040f19","0b131e0b121d0b121d0b121d0a111d0a111d07101b050f19040f19040f19","0b131e0b121d0b121d0b121d0a111d0a111d07101b050f19040f19040f19","0b131e0b121d0b121d0b121d0a111d0a111d07101b050f19040f19040f19","0b121e0b121d0b121d0b111d0a111c0a111c07101a040f19040f18040f18","0b121c0b111c0b111c0a111b0a101b0a101b07101a040f19040f18040f18","11131f0f121e0e121d0e121d0e111d0d111c09121d05141e05141e05141e","1a172118151e14121c10111b10111b10111b0a141e051821051822051822","252127272025261d221d161d13131b13121a0c1720061c26051d26051d26","48454b4e484b514849503f40432d3235242b21232e0e2d390c2d390c2d39","6e707877767a7d797a857875937069a26c60785755194150164050164050","868c9791959c9a9c9fa6a09cbd9f8fd7a386a28275214f621d4e611d4e61","a798a1b0a3a8b8abacc5b4aedfbba6f1be9cbc9b88265367205266205266","b09fa4b9aaadc1b3b2cfbeb6e8c8b1f4c9a5c4a791275469215368205368","b6a6a8beb1b2c6bbb8d5c7beecd4bbf5d3b0c9b29b275469215369205369","b8acadc1b7b7c9c1bed8cfc5eedcc4f6dcbacbbba528556a215369205369","bab1b2c3bcbdccc6c4dbd5ccefe2ccf6e2c2cec2ad28566c21546b21546b","c0b9bcc9c5c6d2cfcee2ded7f1e8d5f7e8ccd3ccb92a597022576e22576e","c4c0c4cecccfd7d7d7e7e6e1f2ecddf7ecd5d5d1c32c5b73245971245971","c4c2c7cdced2d7d8dbe6e8e4f1eee1f6eedbd0d0c52c5c74245972245972","c4c4cacdd0d6d7dadee6e9e7f0efe6f4efe1caccc72c5c74245972245972","c3c7d2cdd3ded6dee6e3eaedecefeeeeefedbcc4c92c5d77245a74245a74","c2c9d6ccd5e2d4deeae0e9f0e9eff1eceff1bcc7ce2c5e78255b76255b76","c0c9d8cad5e4d2deebdde8f1e6eef2e9eff2bcc8d02d5f79255c77255c77","bec8d9c8d3e4d0dcecdbe7f1e4edf2e7edf2bac7d12d5f7a255c78255c78","bdc7dac7d3e5cfdcecdae6f2e3ecf3e5edf3bac8d32d607c265d79265e7a","bec9ddc7d4e8cedceed9e6f2e2ecf4e4edf4bbc9d62e637f27607c27607c","becadec7d5e9cedceed8e6f3e1ecf4e4ecf4bbcad730648128617e29627e","becadfc6d4e9cddceed7e5f3e0ebf4e3ecf4bacad73065822963802a6380","bdcadfc5d3e8ccdbeed6e4f2dfeaf4e2ebf4b8c8d63166832a63812b6481","bcc8ddc3d1e6cad9ecd4e3f1dde9f3e0e9f3b4c5d33166832a64812c6481"],"greyEvening":["0b131e0b121d0b121d0b121d0a111d0a111d07101b050f19040f19040f19","0b131e0b121d0b121d0b121d0b111d0b111d08101b050f19040f19040f19","0b131e0b121d0b121d0b121d0b111d0b111d08101b050f19040f19040f19","0b131e0b121d0b121d0c121e0e121e0d121e09101b050f19040f19040f19","0c131e0c131e0e14201316221515221414210d111d040f19040f18040f18","0f1420121723171a2722202c271f2b241c2817131f040f18040f18040f18","1c1d2b2424312e2c373f373f42323a3c2a33291d2705131d05131d05131d","23212b2a272f322c323e32343e2b2e382429261a22061821051821051821","2a262d312c3039313248383359342a5e2d24431f1d061c25051c25051c25","4c4a505a5558695f5d896e5dcf7a4beb753cb358320d2b370c2b370c2b37","73747d8685889d968fd6b590fdb47cffb48afba166183f4e153f4e153f4e","8c929da3a7adbfbeb7f5dcb0ffce9effd1aeffc18f214e611d4d601d4d60","dda6a6f2b9b4f8c5b7fcd3aeffd8aeffdbbcffcea02b5266215266205266","f4b5a4fabeabfcc7b1fed6b1ffdfb6ffe1c2ffd6a9305468215368215368","f9bfa3fcc7abfdcfb2fedcb7ffe4bdffe6c7ffdcb0335568225368215368","fbcaa8fdd1b0fed7b7fee2beffe9c4ffeaccffe2b836576a225369215369","fcd4b0fed9b8fedebffee8c7ffeecbffeed2ffe7bf3b5a6c23546b22546b","fddab9fedfc0fee3c7feeccefff1d2fff0d7ffebc6415f7125576e23566e","fee1c1ffe4c8ffe8cdfeefd5fff3d7fff2daffedcb486577275971255971","fee4c7ffe7cdffead1fef0d8fff4d9fff3daffefcd4c6879275a72255972","ffe8cdffead1ffecd5fef1dafff5dafff3dafeefcf516c7c285a73255a72","fff0ddfff0defef1defdf2e1fdf2e1fdf1e1f7eedf667b882b5c75275b75","fff4e6fef4e6fdf4e8fbf6ebfbf6ebfbf5ebf2f0ea798b96315f78285c77","fef6ebfcf6eefaf7f2f9f9f5f8f8f3f9f7f2e6eaeb788c9939647c2b5e78","fcf7f0f9f7f6f4f6f7f0f5f7f3f6f6f4f6f6d6dfe4668092456b822f607a","f9f7f7edf1f6e8eef6e8f0f6ecf2f6eef3f6cbd6df53748a4b708636647e","eef0f7e2eaf5e0e9f5e2ecf5e8f0f6e9f0f5c5d2dd466e87486f87406b84","e2e8f4dae4f2d9e5f3deeaf5e4eef5e6eef5c0cfdb3d6a853e6b85466f88","d8e0f0d3dff0d4e1f2dbe8f4e2ecf5e4edf5bdccd9386985366884446f89","ced9ebcddaedd0def0d8e6f3e0ebf4e2ebf4b9c9d73568853066833b6b86","c4cfe3c7d4e9ccdaedd5e3f1dee9f3e0eaf3b5c5d43367842d6581336783"]};
+        var P = {"at":[0,0.1175,0.2089,0.2742,0.3134,0.3264,0.3274,0.5516,0.7758,1],"alt":[-18,-16.5,-15,-13.5,-12,-10.5,-9,-7.5,-6,-5.5,-5,-4.5,-4,-3.5,-3,-2.5,-2,-1.5,-1,-0.5,0,0.5,1,1.5,2,2.5,3,3.5,4,4.5,5,5.5,6,7.5,9,10.5,12,18,24,30,36,42,48,54,60,66,72],"clearMorning":["101e31121f331220351321361422371422370e1c2f061424061424061424","101e31121f331220351321361422371422370e1c2f061424061424061424","101e31121f331220351321361422371422370e1c2f061424061424061424","101e31121f331220351321361422371422370e1c2f061424061424061424","101d31111f331220341321361322371422370e1c2f061424061424061424","0e1c30101e32101f341120351120361220360c1b2e061424051323051323","15152c10192f0d1c310e1d330e1e340e1e340b1a3008152c08152c08152c","382036371a2c28132809182f091930091930081930091730081830081830","5936436634336b2d234b0f1a05142905142a06182f0b1c34091c35081c35","734c54884e4392472d842512090822041227071a320f213c0b223d0b223d","855b609f604dad5a34ac3913490618040f24071c341226420d27420d2742","a07374c27d5dd97a3ee85e17b31f087007085a1228162f4c102f4d102f4d","b58d8cdd9b74f09853f77f43f4512fea380eb92b1a1a3959133859123859","c19e9deaae84f5a663fa8f54fa6f52f85d42e0421a1c4062143f61143e61","d0b5b4f2c299f8b877fca166fd8c6ffc8169f564391e4a6e16486e15476d","ddcbcbf5d1aafac788fdb073fe9d7efe967df97b5120527b164f79164f79","e3d7d9f7dab5fbcf91fdb97cfea685fe9f85fb865b205782165480165480","e5e4eaf7e5c4fbd99efec386ffb18cffab8dfc9465205d8b165989155989","e0e6f0f7ebcdfbe0a6fec98bffb791ffb191fc9c6a206090165c8e155c8e","d7e5f4f6f5dbfbe8b2fed090ffbd96ffb897fda4721f6395155e93145e92","cde3f6eff7e4faf0bdfed695ffc298ffbd9afdab771e6499145f96135f95","c8e1f7ebf7e8faf5c4feda98ffc599ffc09bfdaf791d659b136097135f97","c1dff8e4f8eef7facdfde09cffca9bffc49dfdb47c1c659d12609a126099","bdddf9e0f8f2f2fad1fde39fffcc9cffc69efdb87e1b669f12609b11609b","b7dbf9dbf8f8ecfad7fde9a5ffd09effca9ffdbd821a66a111619d11609d","b2d8fad3f5f9e7fbddfdeeaaffd49fffcda1fdc2851966a310619f10619e","afd7facff2fae3fbe1fdf2aeffd6a1ffcfa2fdc5871966a41061a01061a0","abd5fbc9effbdffbe6fcf6b5ffdaa3ffd2a4fdc98b1867a61061a20f61a1","a9d3fbc5edfbddfbeafcf9b9fedca5ffd4a5fdcc8d1867a80f61a30f61a2","a6d2fbc1eafcd9fbeffafcbffee0a7ffd7a7fdd0911767a90f61a40e61a4","a4d0fcbee8fcd7fbf2f7fcc2fee2a9ffd9a8fcd2941767aa0f61a50e61a5","a2cffcbbe6fcd4fbf6f4fcc6fee4acffdcabfcd6981667ac0e61a60e61a6","a1cefcb9e4fcd3fbf9f2fcc9fee6aeffddacfcd89a1667ad0e61a70d61a7","9dcbfcb3dffdcaf6fcebfdd3feedb6fee3b2fcdfa51567b00d61aa0d61aa","9ac8fdafdcfdc4f0fde6fddbfef2bdfee8b8fce5ae1467b20c61ac0c61ac","97c6fdabd9febfecfde1fde1fdf6c3feebbcfbeab51365b10c5fab0b5faa","93c3fda8d6febae8fddefde6fdfac9feefc1fbeebc1163af0b5da90a5da9","8abcfc9ecefdafdffdd4fcf4f4fcd6fdf7cff8f7d10e5daa0857a40857a3","83b7fb97c9fda8d9fdcefbfcedfcdefafcdaf0f7da0c58a507539f07539f","7db3fb92c5fda2d5fdc6f5fce9fce4f5fbdfeaf6e00b55a106509b06509b","78b0fa8dc2fc9dd2fdc1f1fce5fbe7f2fbe2e5f5e409529d064e98064e98","74adf98abffc9acffcbdeffce3fbeaeffbe5e1f3e609519c054d96054c96","72acf988befb98cefcbbedfce1fbeceefbe7dff3e909519c054c97054c96","70aaf986bdfb96ccfcb9ebfce0fbeeecfae9ddf2ea08519c054c97054c97","6ea9f884bbfb95cbfcb7eafbdffaefebfaeadbf1eb08509c054c97054c97","6ca8f882bafb93cafcb5e9fbdefaefeafaead9f0eb08509b054c96054c96","6aa7f780b9fa91c9fbb4e8fbddfaf0e9faead7eeea08509a064c95054c95"],"clearEvening":["101e31121f331220351321361422371422370e1c2f061424061424061424","101e31121f331220351321361422371521370e1c2f061424061424061424","101e31121f33122035142135172035182035101a2e061424061424061424","101e31121f331420341d1f342d21352b1f351d172c061424061424061424","121d31191f35232339423040562e3c54293a3d1c2e061424061424061424","20223a3531484e41537e53568e4648853741622532061424061323051323","4e435f715d74a17174e38358e96543cd4c4292333509152c07152b07152b","594862795d6c9a6a67c87249c75334b33b2d8729250b1831081830081830","654f64856267a26f5dcb7338cf5422be3c1d912b1b0b1c34081c34081c33","7b6174a17672c18463ec8735ef6426e34919ac371b0f213b0b213b0a213b","896e7fb3847ad4936af38f40f6713df2572bc3411b1125410d25400c2540","a08390cc9c8aeca977f89c55fb845dfa7356eb541f152e4b102d4a0f2d4a","b59aa5e4b69ef5b982fba968fd9674fd8b73f76d42193857123656123656","c2aab3eec4aaf7c28afcb273fea180fe9880fa7c531c3e60143c5f133c5e","d2bfc8f3d3b7facd95fdbd7fffad8dffa68efc8c641e486c15466b15456b","ded4ddf6dfc3fbd8a0fec689ffb796ffb199fd9871205179164e77164d77","e3dee8f7e6cafbdea7fecc8effbc9bffb79efd9f7721568016527e16527e","e0e4f1f8eed5fbe5b0fed295ffc3a1ffbea5fea87f215d8a165887165887","dce5f4f8f3dcfbeab6fed599ffc6a4ffc2a9fead8421608f165b8c155b8c","d4e4f6f5f8e4fbefbefeda9dffcaa7ffc6acfeb289206395155e92145e91","cde2f8eef8eafbf5c7fedea0ffcda9ffc9aefeb68c1f6499145f95135f95","c9e1f8ebf8edfbf9ccfee1a2ffcfa9ffcbaffeb98d1e659b136097135f97","c3dff9e6f9f1f7fbd2fee4a6ffd1aaffcdaffebc8f1d659d136099126099","beddfae1f9f6f2fbd6fee8a9ffd4abffcfb0fec0901c669f12609b11609b","badcfadff9f9effbd9feebacffd6abffd1b1fec2911b66a111619c11609c","b6dafbd9f6faebfbdefdeeb0ffd8acffd3b2fec5931a66a311619e10609e","b4d9fbd5f4fae9fbe1fdf0b2ffdaadffd4b2fec7951a67a410619f10619f","b0d7fbd0f2fbe5fbe5fdf4b7ffdcafffd7b3feca971967a61061a10f61a1","aed6fbcdf0fbe4fbe8fdf6baffddb0ffd8b4fecc981967a70f61a20f61a2","acd4fcc9edfce1fcecfdf9bfffe0b1ffdab5fecf9a1867a90f61a40e61a3","aad3fcc7ecfcdffceefdfbc2ffe1b3ffdbb6fed19c1867aa0f61a50e61a4","a9d2fcc4eafcddfcf2fcfdc6ffe3b4ffddb7fed39e1767ac0e61a60e61a6","a7d1fcc2e8fddbfcf5f9fdcaffe5b6ffdeb9fed5a11767ad0e61a70e61a7","a5cffdbee5fdd8fcfcf4fdd1ffe9bbffe2bcfedaa61668b00d61aa0d61a9","a3cdfdbbe2fed2f7fdf0fdd8ffedc0ffe5bffedfac1568b30d61ac0c61ac","a1ccfdb9e0fecef3fdedfdddfeefc3ffe7c0fee2b01466b10c5fab0b5fab","a0cafdb6ddfec9effde9fde2fef2c6ffe9c2fde5b41364b00b5da90a5da9","9ec8fdaed7febde6fedefdeffdfcd3fef0c9fcefc4115eab0958a40857a4","9ac4fda4d0feb1defed5fcf9f4fcdcfdf7d3f9f7d4115ba607549f07539f","8ebdfc9acafda8d8fdcbf8fcedfce2fbfcdcf1f7dd0f58a207519b06509b","83b6fb93c5fda2d4fdc4f3fce8fce6f5fbe1e9f6e20c549f064e98064e98","7cb2fb8ec2fc9dd1fdbfeffce4fbe9f2fbe4e4f4e50a529d064d97054d96","79affa8bc0fc9bcffdbcedfce2fbeceffbe6e1f3e809529d064d97064d97","75adfa89befc98cdfcbaebfce0fbededfbe8def2e909519d064d97064d97","73acf987bdfb96ccfcb8eafbdffaefecfae9dcf1ea09519c064d97054c97","70aaf984bbfb94cbfcb6e9fbdefaefebfaead9f0eb09519c064d97054c96","6ca8f881bafa92c9fbb4e8fbddfaf0eafaead7eeea09509a064c95064c95"],"greyMorning":["0c131f0c131e0b121e0b121d0b121d0b121d08111b051019050f19050f19","0c131f0c131e0b121e0b121d0b121d0b121d08111b051019050f19050f19","0c131f0c131e0b121e0b121d0b121d0b121d08111b051019050f19050f19","0c131f0c131e0b121e0b121d0b121d0b121d08111b051019050f19050f19","0c131e0b121e0b121e0b121d0b121d0b121d08111b051019040f19040f19","0b121e0b121d0b121d0b111d0a111d0a111c07111b04101a04101a04101a","1114220f13210e13200e12200e12200e1220091421051622051622051622","1b182519152215132010121f10121f10111f0a1623041b28041b28041b28","28212b2a20272a1d2420162013131f13131e0b1a2604202d04202d04202d","332c36372c32392a2e3220271917241817230e1f2c062634052634052634","3c353e41363c443437412a2f261c281b1b27112331072a3a062a3a062a3a","4b464f52494e56484a583f404d2b333c242e2124340a3243083243083243","5a5862625c61685d5e6f575672434476393a52323d0d3a4d0a394d0a394d","64636d6c686d736a6b7c6663875551924b44683f440f3f540c3e530c3e53","6f717d79787e817b7d8b7975a16d63b6655485545112465d0f465d0f465d","7a7e8c84868e8d8a8d998a85b58172d17d629b675d144d66114c65114c65","7f86948a8e97949396a2958fbf8d7bdf8b6aa5726416506b12506a12506a","868e9e9198a29c9ea2aca29ccc9e87eb9d76b0806e175571145470145470","8d92a3999ca7a3a3a8b4a9a3d5a78ff0a57cb78873195773155673155673","a695a5afa0aab8a8abc8afa8e7b196f5aa81c592791b5875165775165775","af98a6b8a4acc0acaecfb5acedb89af7b086cc997e1c5976165876165876","b39aa6bba6adc4aeb0d3b8aeeebb9df7b488ce9d811c5977165877165877","b79da7bfa9aec8b2b2d6bcb1f0c0a0f8b98dd1a3851c5978165877165877","b99fa7c1aaafc9b4b3d8bfb3f1c3a3f8bc90d2a6871d5978165878165878","bba2a8c4aeb0ccb7b5dbc3b6f1c8a6f8c194d3ab8b1d5978165978165878","bda5a9c5b0b2cdbab7dcc7b9f2ccaaf8c698d4b08f1d5a79165978165978","bea7aac6b2b3cebcb8ddc9bbf2cfacf9c99bd5b3921d5a79165979165979","bfa9acc7b5b5cfbfbadeccbef2d2b0f9cd9fd5b7961d5a79165979165979","bfabadc7b7b6cfc0bcdfcec0f2d5b3f9d0a2d5b9981d5a7a165979165979","c0adafc7b9b8cfc3bedfd1c3f2d8b7f8d4a7d5bc9c1d5a7a16597a16597a","c0aeb0c7babacfc4c0dfd2c4f2dab9f8d6aad5be9f1d5a7a16597a16597a","c0b1b2c8bcbcd0c6c3e0d5c8f2ddbdf8d9aed5c2a31d5b7b16597a16597a","c1b3b5c9bebfd1c9c5e1d8cbf3dfc0f8dbb1d6c4a61d5b7c165a7b165a7b","c5bbbfcdc7c9d6d2d1e6e1d7f4e6cbf9e3bddaceb31f5e80175c7f175c7f","c9c3c8d1cfd3dadadbe9e8e0f4ecd4f9e9c8dad5bf206184185f83185e83","c8c5ccd0d1d8d9dcdfe8eae5f3eedbf7ecd0d4d3c3206185185f84185f84","c7c6d0cfd3dcd8dee4e6ebe8f2f0e2f6eedaccd0c7206186185f84185f84","c4cadbcdd7e6d4dfece0ebf0ebf0eeeff0edbbc8cf206288186087186087","c1cce0cad7ebd0deefdbe9f2e7f0f2eaf0f2bbcad520638a186089186089","bfcce4c7d6edccddf1d7e7f4e3eef4e6eff4b9cbd920648c19618a19618a","bccbe5c4d4edc9dbf1d4e6f4e0ecf5e3edf4b8cbda20648d19628b19628b","bbcbe6c2d4eec7daf2d2e4f5ddebf5e1ecf5b7cbdc20658f19638d19638d","bbcce9c1d4f0c6daf3d1e4f6dcebf6dfebf6b7cde02167921a65901a6590","bbccebc0d3f1c5d9f4d0e3f6dbeaf6deebf6b7cee12269941b67921b6792","baccebbfd3f1c4d9f4cfe3f6dae9f6ddeaf6b6cee2226a961b68941c6894","b9ccebbed2f0c3d8f3cde2f6d8e8f6dce9f6b4cce1226b971c69951d6995","b8cbeabcd1efc1d6f2cce0f5d7e7f5dae8f5b0c9de236b971c69951e6995"],"greyEvening":["0c131f0c131e0b121e0b121d0b121d0b121d08111b051019050f19050f19","0c131f0c131e0b121e0b121d0b121d0b121d08111b051019050f19050f19","0c131f0c131e0b121e0b121d0b121d0b121d08111b051019050f19050f19","0c131f0c131e0c121e0d131e0e131f0e121e09111c051019050f19050f19","0c131f0d131f0e14211317231616231514220e111d051019040f19040f19","0f1521131825181b2823212d28202d261c2918142104101a04101a04101a","1c1e2e252534302d3a42384246323c402a352c1d2a051521041521041521","2422302d2733352d35433235452a2f3f232a2a1a25041a28041a27041a27","2c2731352c333e323350383069322470291c511d1a041f2c031f2c031f2c","37313c42393f4d404066483c914327a0391c772a1a052433042433042433","3f3a454c44495a4c4b775645b25129c8461c97361b072938052938052938","4f4b555e565b6f605d956d55ea6c2ff56339d14c1c093041073041073041","5e5c6770696d84756fb58765f98552fd866af56a390c384b0a384b0a384b","6867737b767a91837cca9a70fc9567ff9981fa7d540e3d510c3d510c3d51","74768389878ca2978ee5b580ffa87fffaf99fe957011455b0e445b0e445b","7f849296979cb2aa9ff2c58bffb690ffbea9ffa684144b64104a63104a63","848b9b9ca0a6bab4aaf5cc92ffbe99ffc6b1ffaf8d154f69124e68124e68","8b94a5a4aab2c2c1b7f8d59affc6a1ffcdb8ffb89717546f14536f13536f","9299ababafb8cac7bef9d79fffcaa5ffd1bcffbd9c195673145572145572","d89ba5f0afb0f7bdb0fdc89bffceacffd5c1ffc2a21e5774165774165775","f09e9ef8aaa3fbb6a5fec69cffd1afffd7c3ffc6a4215775165876165876","f49f99faaa9efcb6a2fec79dffd2b0ffd9c3ffc8a6235875175876165876","f7a194fbab9afdb79ffec89fffd5b2ffdbc4ffcba7245876175877165877","f9a490fcae98fdb99effcaa1ffd8b4ffddc5ffcea9265876175877165878","faa78ffdb197febb9effcca2ffd9b5ffdec6ffcfaa275976175878165878","fbac8efdb597febf9fffcfa5ffdcb7ffe0c7ffd2ab295976175878165978","fbb08ffdb898fec2a0ffd1a7ffddb8ffe1c7ffd4ac2a5976175978165978","fcb590febd9afec5a2ffd5aaffe0baffe3c8ffd6ae2b5a76175979165979","fcb892fec09cffc8a4ffd7acffe1bbffe4c9ffd8af2c5b76175979165979","fdbc94fec49effcca7ffdaafffe3bdffe5caffdab12d5b77185979165979","fdbf96fec7a0ffcea9ffdbb1ffe5beffe6cbffdcb22e5c7718597916597a","fdc39afecaa4ffd1acffdeb4ffe6c0ffe8ccffdeb42f5c7718597a16597a","fec79effcea8ffd4afffe1b8ffe8c3ffe9ceffe0b7315e79185a7b175a7b","fed0a7ffd5b1ffdbb8ffe6c0ffedc8ffecd2ffe5bd37637d195c7f185c7f","ffd7b2ffdcbaffe0c0ffeac8fff0cdffeed4ffe8c13e68821b5f83195f83","ffdcb9ffe0bfffe3c4ffeccbfff1cfffefd3ffe9c1426b841b5f83195f83","ffe1c0ffe3c5ffe6c8ffeccefff1d0ffefd1ffeac2486f871c6084195f84","ffecd3ffecd3ffecd4feeed6feeed7feedd6f9ebd6607f921f61871a6087","fff1defef0defdf1e1fcf4e5fcf4e5fcf3e4f3f1e7748e9e2464891c6289","fef3e4fdf4e8fbf6eef9f9f3f9f8f1f9f7f0e5eced728fa32c688d1f638b","fdf5ebf9f7f5f3f5f8eef5f8f2f7f7f3f7f6d5e2ea5e849e376e9023658c","f9f7f6eaeff8e3edf8e3eff7e9f2f7ebf2f7c9dae74777983e739529698f","ebeff8dde7f7d9e6f7dbeaf7e3eff7e5eff7c2d6e63771973a7297326e94","dce5f6d2e0f6d1e1f6d6e7f7dfecf7e1edf7bdd3e52e6e972f6f96387399","d1def4cbdbf5cbdef6d2e5f7dceaf7dfebf7b9d0e42a6d98276c9635739a","c7d7f2c5d7f3c7dbf5cfe3f6d9e9f6dce9f6b5cde2266d98226b962d6f98","bfd0eebfd3f1c3d8f3cce1f5d7e7f6dae8f5b1c9de246c971f6a95246c96"]};
         function capeSun(now) {
   var r = Math.PI / 180;
   var g = ((2 * Math.PI) / 365) * ((now - Date.UTC(now.getUTCFullYear(), 0, 1)) / 864e5);
@@ -1267,15 +1101,6 @@
   var draw = seed;
   var returned = o.island > 0 && o.island <= 0xffffffff;
   if (returned) seed = o.island;
-
-  // A visit opens on Cape Town's real hour and weather (Sky, 17 Dec 2026);
-  // `?arrival=deck` deals it an hour and a weather instead.
-  if (params.get("arrival") !== "deck") {
-    return {
-      deck: false, seed: seed, returned: returned, hour: null, weather: null, minutes: null, at: o.now, offset: 0,
-      record: { hour: last ? last.hour || null : null, weather: last ? last.weather || null : null, seed: seed, t: o.now },
-    };
-  }
 
   // xorshift32, as random.js seededRandom, on the draw stirred once.
   var state = (draw ^ 0x9e3779b9) >>> 0 || 1;
@@ -1415,9 +1240,9 @@
           if (arrival && arrival.deck) grey = arrival.weather === "overcast" || arrival.weather === "rain";
           else try { grey = greyDay(location.search, localStorage); } catch (e) {}
           var rows = P[(grey ? "grey" : "clear") + (sun.morning ? "Morning" : "Evening")];
-          var f = sun.altitude <= 12 ? (sun.altitude + 18) / 1.5 : 20 + (sun.altitude - 12) / 6;
-          f = Math.max(0, Math.min(rows.length - 1.001, f));
-          var i = Math.floor(f), t = f - i;
+          var i = 0;
+          while (i < P.alt.length - 2 && P.alt[i + 1] <= sun.altitude) i++;
+          var t = Math.max(0, Math.min(1, (sun.altitude - P.alt[i]) / (P.alt[i + 1] - P.alt[i])));
           var stops = [];
           for (var k = 0; k < P.at.length; k++) {
             var c = [0, 1, 2].map(function (n) {
@@ -1444,9 +1269,6 @@
       </div>
       <p class="quiet">loading</p>
     </div>
-    <!-- A plain line when the island cannot come (index.html boot watch,
-         loading-screen.js fail, main.js useFallback). -->
-    <p id="notice" class="notice" role="alert" hidden><span class="notice-text"></span> <button type="button" onclick="location.reload()">reload</button></p>
     <script>
       // The hour in Cape Town (UTC+2 all year) on the first paint: this
       // visit's arrival hour (src/arrival.js), or the real one.
@@ -1602,10 +1424,6 @@
           <path class="mute" d="M2.5 2.5l11 11" />
         </svg>
       </button>
-      <!-- The sound's level (thread.js): remembered, off while sound is. -->
-      <label class="volume" title="volume">
-        <input id="volume" type="range" min="0" max="100" step="5" value="70" aria-label="Volume" aria-valuetext="70%" />
-      </label>
       <button id="sound" class="round" type="button" aria-pressed="true" aria-label="Sound" title="sound">
         <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true">
           <path d="M2 6h3l4-3v10l-4-3H2z" fill="currentColor" stroke="none" />
@@ -1631,7 +1449,7 @@
       import { loading } from "/src/loading-screen.js";
       // /?audition: every sound cue with a play button (src/sound/audition.js), no world.
       if (new URLSearchParams(location.search).has("audition")) import("/src/sound/audition.js").then((m) => m.mount(document.body));
-      else import("/src/main.js").then(() => loading.progress("start"), (error) => loading.fail(error, "modules"));
+      else import("/src/main.js").then(() => loading.progress("start"), (error) => loading.fail(error));
     </script>
   </body>
 </html>

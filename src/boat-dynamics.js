@@ -101,6 +101,18 @@ export function createBoatDynamics({ sea, bed, solids = null } = {}) {
     // last bump's strength and when (seconds since).
     chop: 0,
     breaking: 0,
+    // Wave-interaction state (all on the shared swell clock):
+    //   bowCurl: low white bow wave peeling into hull lace (0..1, refs 37, 38)
+    //   beamFoam: foam along the windward hull on a beam sea (0..1)
+    //   beamSide: +1 starboard / -1 port (which side faces the beam sea)
+    //   surfCross: wake crossing the breaking surf belt (0..1)
+    //   bowSlapAge / bowSlapStrength: last bow slap into a swell (ref 39)
+    bowCurl: 0,
+    beamFoam: 0,
+    beamSide: 1,
+    surfCross: 0,
+    bowSlapAge: 99,
+    bowSlapStrength: 0,
     grounded: 0,
     bowGrounded: false,
     bump: 0,
@@ -112,7 +124,7 @@ export function createBoatDynamics({ sea, bed, solids = null } = {}) {
   const events = [];
   const good = { x: 0, z: 0, heading: 0 };
   // The last targets of heave, pitch and roll (for the water's own rate).
-  const lastTarget = { y: NaN, p: NaN, r: NaN };
+  const lastTarget = { y: NaN, p: NaN, r: NaN, bowW: NaN };
   // Scratch, reused every step.
   const water = { level: 0, fx: 0, fz: 0, breaking: 0 };
 
@@ -134,10 +146,13 @@ export function createBoatDynamics({ sea, bed, solids = null } = {}) {
     s.vx = s.vz = s.r = s.u = s.v = s.towX = s.towZ = 0;
     s.bowGrounded = false;
     s.slopeX = s.slopeZ = s.chop = s.breaking = 0;
+    s.bowCurl = s.beamFoam = s.surfCross = s.bowSlapStrength = 0;
+    s.beamSide = 1;
+    s.bowSlapAge = 99;
     s.vy = s.vp = s.vr = 0;
     s.y = levelAt(x, z);
     s.level = s.y;
-    lastTarget.y = lastTarget.p = lastTarget.r = NaN;
+    lastTarget.y = lastTarget.p = lastTarget.r = lastTarget.bowW = NaN;
     s.pitch = s.roll = 0;
     s.grounded = 0;
     good.x = x;
@@ -240,6 +255,7 @@ export function createBoatDynamics({ sea, bed, solids = null } = {}) {
   function substep(dt, { dir = null, throttle = 0, hurry = false, moor = null, load = 0, tether = null, brake = 0 } = {}) {
     s.clock += dt;
     s.bumpAge += dt;
+    s.bowSlapAge += dt;
     const fx = Math.sin(s.heading), fz = Math.cos(s.heading);
     const sx = fz, sz = -fx;
     // The water at the hull's middle: its flow carries the boat.
@@ -512,6 +528,51 @@ export function createBoatDynamics({ sea, bed, solids = null } = {}) {
     s.pitch += s.vp * dt;
     s.vr += (15 * (targetR - s.roll) - 2.4 * (s.vr - rateR)) * dt;
     s.roll += s.vr * dt;
+    // Bow slap into a swell, bow curl, beam-sea hull foam and wake crossing
+    // the surf — all computed directly from the 3x3 swell grid on this clock.
+    const bowW = s.water[7];
+    const bowWRate = Number.isFinite(lastTarget.bowW) ? clamp((bowW - lastTarget.bowW) / dt, -4, 4) : 0;
+    lastTarget.bowW = bowW;
+    const wetHull = smooth(0.05, 0.25, s.immersion);
+    const bowVy = s.vy + WATER_GRID.u * s.vp;
+    // Relative vertical closing speed: bow dropping into a rising crest plus
+    // forward way driving the stem into an oncoming upward wave slope.
+    const closing = (bowWRate - bowVy) + Math.max(0, s.u) * Math.max(0, along) * 0.9;
+    const headInto = clamp(s.u / 1.3, 0, 1.3) + smooth(0.03, 0.22, along) * 0.8;
+    const seaEnergy = s.chop + s.breaking * 0.9 + rough * 1.4;
+    if (wetHull > 0.3 && closing > 0.14 && headInto > 0.22 && seaEnergy > 0.16 && s.bowSlapAge > 0.75) {
+      const slapStr = clamp((closing - 0.10) * (0.55 + 0.55 * headInto) * (0.5 + 0.85 * seaEnergy), 0.12, 1.35);
+      s.bowSlapAge = 0;
+      s.bowSlapStrength = slapStr;
+      events.push({
+        type: "bow-slap",
+        x: s.x + fx2 * WATER_GRID.u,
+        y: bowW,
+        z: s.z + fz2 * WATER_GRID.u,
+        strength: slapStr,
+        speed: s.u,
+        fx: fx2,
+        fz: fz2,
+      });
+    }
+    const targetCurl = clamp(
+      smooth(0.32, 1.75, s.u) * 0.75
+      + clamp(along * 2.2, 0, 0.45) * smooth(0.1, 0.8, s.u)
+      + Math.exp(-s.bowSlapAge * 2.4) * s.bowSlapStrength * 0.55,
+      0,
+      1,
+    ) * wetHull;
+    s.bowCurl += (targetCurl - s.bowCurl) * Math.min(1, dt * 6);
+    const rawBeam = clamp(
+      (Math.abs(across) * 4.5 + Math.abs(s.vr) * 0.9 + Math.abs(s.v) * 0.65) * (0.5 + 0.8 * s.chop + 0.5 * s.breaking),
+      0,
+      1,
+    ) * wetHull;
+    s.beamFoam += (rawBeam - s.beamFoam) * Math.min(1, dt * 4.5);
+    if (Math.abs(across) > 0.015) s.beamSide = across > 0 ? -1 : 1;
+    const surfZone = smooth(28, 6, s.offshore);
+    const targetSurf = clamp(surfZone * (0.3 + 0.7 * s.breaking) * smooth(0.15, 1.2, Math.hypot(s.u, s.v) + 0.25 * s.chop), 0, 1) * wetHull;
+    s.surfCross += (targetSurf - s.surfCross) * Math.min(1, dt * 3);
     // Never NaN out to the renderer: fall back to the last good pose.
     if (![s.x, s.z, s.heading, s.vx, s.vz, s.r, s.y, s.vy, s.pitch, s.vp, s.roll, s.vr].every(Number.isFinite)) {
       place(good.x, good.z, good.heading);

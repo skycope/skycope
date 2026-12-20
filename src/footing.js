@@ -1,5 +1,16 @@
-import { groundHeight as islandGround } from "./terrain.js";
+import { groundHeight, shoreDistance } from "./terrain.js";
+import { seabedDepth, shoreAlong } from "./sea-surface.js";
 import { tileHeight, spring } from "./walker.js";
+
+// The bed under (x, z) as the cat's walker has it (walker.js base): sand
+// ashore, and offshore the seabed the sea draws where that is higher than
+// the terrain. On the terrain alone, seals swam in water they took for a
+// metre deep where the drawn bed was 0.3 m under them, and rode high in it.
+export function islandGround(x, z) {
+  const g = groundHeight(x, z);
+  const inland = shoreDistance(x, z);
+  return inland < 0 ? Math.max(g, -seabedDepth(-inland, shoreAlong(x, z))) : g;
+}
 
 // One ground and one way of moving for the island's small animals
 // (critters.js, shore-life.js; seals.js stands on the same surface).

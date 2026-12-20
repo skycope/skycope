@@ -45,6 +45,8 @@ const SHADE_HERB = new THREE.Color("#2e4a26");
 const FIG = [new THREE.Color("#3f5a28"), new THREE.Color("#6a4a2a")];
 const GRASS = new THREE.Color("#556b33");
 const GRASS_FRESH = new THREE.Color("#6f8a3a"); // land-look
+// The same palette for the core's carpet (src/core/cover.js).
+export const NEAR_PALETTE = { LITTER, SPRIG, SHADE_HERB, FIG, GRASS, GRASS_FRESH };
 
 function hash(x, z, k) {
   const n = Math.sin(x * 127.1 + z * 311.7 + k * 74.7) * 43758.5453;
@@ -80,7 +82,10 @@ export function nearCell(field, ix, iz, cell, layer, out = {}) {
     * (1 - sandy * (1 - smoothstep(0.55, 0.72, patch) * smoothstep(0.3, 0.8, m.tufted)));
   const sprig = m.scrub * 0.85 * clumped + m.litter * 0.7 * Math.max(0.35, clumped);
   const fig = m.sourfig * smoothstep(0.32, 0.68, patch);
-  const total = grass + sprig + fig + m.litter * (1 - m.grass * 0.5) * 0.6;
+  // Fallen leaves gather in drifts (under plants, in hollows) and thin out
+  // in the open, not an even confetti (photos 08, 26).
+  const drift = smoothstep(0.2, 0.55, m.litter + (patch - 0.5) * 0.5);
+  const total = grass + sprig + fig + m.litter * (1 - m.grass * 0.5) * 0.6 * drift;
   if (hash(ix, iz, 3 + layer * 7) >= Math.min(1, total) * (1 - m.rocky)) return out;
   const pick = hash(ix, iz, 4 + layer * 7) * total;
   const kind = pick < grass ? NEAR_KIND.grass : pick < grass + sprig ? NEAR_KIND.sprig

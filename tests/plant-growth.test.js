@@ -51,7 +51,10 @@ test('generated plants have finite bounded geometry and stable organ identities'
   }
   assert.equal(plants.producers.length, groundProducers(plants.layout).length);
   // Turf keeps its sward between the fynbos shrubs (none under them).
-  assert.ok(plants.turf.length > 10000);
+  // (Fewer since the understory closed the ground on 18 Dec: grass does
+  // not grow under a shrub; 12.6k tufts with 6.6k shrubs became 8.9k with
+  // 9.8k.)
+  assert.ok(plants.turf.length > 8000);
   assert.ok(plants.masses.length > 3000);
 });
 

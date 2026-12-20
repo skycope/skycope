@@ -11,7 +11,7 @@ import { seededRandom } from "./random.js";
 
 const GOLDEN_ANGLE = 2.39996;
 
-function mesher() {
+export function mesher() {
   const positions = [];
   const colours = [];
   const flutter = [];
@@ -140,17 +140,21 @@ export function tuftGeometry(blades = 24, levels = 3, heads = 0) {
     const across = new THREE.Vector3(-Math.sin(azimuth), 0, Math.cos(azimuth)).multiplyScalar(0.005);
     const stem = [0.62, 0.6, 0.45];
     const phase = random();
+    // A strip, not a needle: a culm tapering to a point vanishes below the
+    // spikelets and leaves the panicle hanging in the air.
     const a = m.vertex(across.clone().negate(), stem, phase, 0);
     const b1 = m.vertex(across.clone(), stem, phase, 0);
-    const t = m.vertex(top, [0.9, 0.85, 0.6], phase, 1);
-    m.tri(a, t, b1);
+    const t1 = m.vertex(top.clone().addScaledVector(across, -0.6), stem, phase, 1);
+    const t2 = m.vertex(top.clone().addScaledVector(across, 0.6), stem, phase, 1);
+    m.tri(a, t1, b1);
+    m.tri(b1, t1, t2);
     for (let s = 0; s < 9; s++) {
       // Spikelets on fine branches down the top of the culm, nodding.
       const angle = azimuth + s * GOLDEN_ANGLE;
       const at = top.clone().lerp(new THREE.Vector3(0, 0, 0), s * 0.022);
-      const hang = new THREE.Vector3(Math.cos(angle) * 0.05, -0.05 - random() * 0.05, Math.sin(angle) * 0.05);
+      const hang = new THREE.Vector3(Math.cos(angle) * 0.022, -0.03 - random() * 0.03, Math.sin(angle) * 0.022);
       const start = at;
-      const side = new THREE.Vector3(-Math.sin(angle), 0, Math.cos(angle)).multiplyScalar(0.005);
+      const side = new THREE.Vector3(-Math.sin(angle), 0, Math.cos(angle)).multiplyScalar(0.0035);
       const straw = [0.95, 0.85, 0.55];
       const p0 = m.vertex(start.clone().sub(side), straw, phase, 1 - s * 0.022);
       const p1 = m.vertex(start.clone().add(side), straw, phase, 1 - s * 0.022);
@@ -159,6 +163,108 @@ export function tuftGeometry(blades = 24, levels = 3, heads = 0) {
     }
   }
   return m.finish();
+}
+
+// The tuft within a few metres (photos 10, 25, 32): each blade folded at a
+// keel, so one half catches the sun and the other lies in its own shade,
+// curving smoothly and tapering to a fine tip; a pale sheath at the foot,
+// green above, and on some a straw or rust tip; a few dead grey blades
+// lying out; seed heads on some culms. The bases close into a tight crown
+// with a dark sheath ring sunk a little into the soil (Opus D: the tuft
+// roots into a clump). Same unit size as tuftGeometry.
+export function tuftNearGeometry(seed = 5, blades = 26) {
+  const random = seededRandom(seed * 131 + 7);
+  const rnd = (a, b) => a + (b - a) * random();
+  const positions = [], colours = [], indices = [], flutter = [], profile = [];
+  const vertex = (p, c, phase, hinge, across, along) => {
+    positions.push(p.x, p.y, p.z); colours.push(c[0], c[1], c[2]); flutter.push(phase, hinge);
+    profile.push(across, along);
+    return positions.length / 3 - 1;
+  };
+  const SHEATH = [0.66, 0.6, 0.42], DEAD = [0.62, 0.58, 0.5], STRAW = [0.86, 0.74, 0.46], RUST = [0.62, 0.36, 0.2];
+  const ROWS = 7;
+  for (let b = 0; b < blades; b++) {
+    const outer = (0.1 + b * 0.41421356237) % 1;
+    const az = b * GOLDEN_ANGLE + rnd(-0.3, 0.3);
+    const dead = random() < 0.1;
+    const lean = dead ? rnd(0.75, 1.0) : 0.05 + Math.pow(outer, 1.3) * 0.7 + rnd(0, 0.15);
+    const height = (dead ? rnd(0.35, 0.6) : rnd(0.5, 1.05)) * (1 - outer * 0.3);
+    const width = rnd(0.008, 0.014);
+    const keel = rnd(0.35, 0.7);           // fold depth, in half-widths
+    const twist = rnd(-1.2, 1.2);
+    const tip = dead ? 0 : random() < 0.28 ? rnd(0.35, 0.8) : 0;
+    const tipColour = random() < 0.4 ? RUST : STRAW;
+    const green = [0.42 * rnd(0.85, 1.1), 0.56 * rnd(0.9, 1.08), 0.3 * rnd(0.8, 1.15)];
+    const phase = random();
+    const out = new THREE.Vector3(Math.cos(az), 0, Math.sin(az));
+    const across0 = new THREE.Vector3(-out.z, 0, out.x);
+    const base = out.clone().multiplyScalar(0.004 + outer * 0.012).setY(-0.05);
+    const at = (t) => base.clone().addScaledVector(out, lean * height * t * t).setY(-0.05 + (height + 0.05) * (t - lean * 0.55 * t * t));
+    const colour = (t) => {
+      const c = dead ? DEAD : green;
+      const sheath = 1 - Math.min(1, t / 0.12);
+      const dry = tip * Math.max(0, (t - (1 - tip)) / Math.max(tip, 1e-3));
+      return [0, 1, 2].map((i) => {
+        let x = c[i] + (SHEATH[i] - c[i]) * sheath;
+        x += (tipColour[i] - x) * Math.min(1, dry * 1.2);
+        return x * (0.62 + 0.38 * Math.min(1, t * 3));
+      });
+    };
+    const rows = [];
+    for (let i = 0; i < ROWS; i++) {
+      const t = i / ROWS;
+      const p = at(t), q = at(Math.min(1, t + 0.02));
+      const dir = q.clone().sub(p).normalize();
+      const a = across0.clone().applyAxisAngle(dir, twist * t);
+      const n = new THREE.Vector3().crossVectors(dir, a).normalize();
+      // Long taper: full width low down, narrowing smoothly to a fine tip.
+      const w = width * Math.pow(1 - t, 0.75) * (t < 0.1 ? 0.6 + 4 * t : 1);
+      const c = colour(t), rib = c.map((x) => x * 1.1);
+      rows.push(
+        vertex(p.clone().addScaledVector(a, -w).addScaledVector(n, keel * w), c, phase, t * t, -1, t),
+        vertex(p, rib, phase, t * t, 0, t),
+        vertex(p.clone().addScaledVector(a, w).addScaledVector(n, keel * w), c, phase, t * t, 1, t),
+      );
+    }
+    const end = vertex(at(1), colour(1), phase, 1, 0, 1);
+    for (let i = 0; i < ROWS - 1; i++) {
+      const r = i * 3, nx = r + 3;
+      for (let k = 0; k < 2; k++) indices.push(rows[r + k], rows[nx + k], rows[r + k + 1], rows[r + k + 1], rows[nx + k], rows[nx + k + 1]);
+    }
+    const l = (ROWS - 1) * 3;
+    indices.push(rows[l], end, rows[l + 1], rows[l + 1], end, rows[l + 2]);
+  }
+  // Seed heads on some tufts: a culm and a loose nodding panicle of a few
+  // spikelets, each wide enough to hold a pixel where the near form is
+  // drawn (a few millimetres: wider reads as flat triangles in the air).
+  // Lit as stems (profile y -1): no lit margin or rim, which made hair-thin
+  // spikelets flash white.
+  const heads = random() < 0.6 ? 1 + Math.floor(rnd(0, 3)) : 0;
+  for (let h = 0; h < heads; h++) {
+    const az = h * 2.1 + rnd(0, 1);
+    const top = new THREE.Vector3(Math.cos(az) * rnd(0.06, 0.2), rnd(1.15, 1.5), Math.sin(az) * rnd(0.06, 0.2));
+    const side = new THREE.Vector3(-Math.sin(az), 0, Math.cos(az)).multiplyScalar(0.007);
+    const phase = random(), stem = [0.56, 0.52, 0.38];
+    const a = vertex(side.clone().negate().setY(-0.03), stem, phase, 0, 0, -1), c = vertex(side.clone().setY(-0.03), stem, phase, 0, 0, -1);
+    const t1 = vertex(top.clone().addScaledVector(side, -0.45), [0.66, 0.58, 0.4], phase, 1, 0, -1);
+    const t2 = vertex(top.clone().addScaledVector(side, 0.45), [0.66, 0.58, 0.4], phase, 1, 0, -1);
+    indices.push(a, t1, c, c, t1, t2);
+    for (let k = 0; k < 7; k++) {
+      const ang = az + k * GOLDEN_ANGLE;
+      const p = top.clone().lerp(new THREE.Vector3(0, 0, 0), k * 0.03);
+      const hang = new THREE.Vector3(Math.cos(ang) * rnd(0.012, 0.026), -rnd(0.03, 0.055), Math.sin(ang) * rnd(0.012, 0.026));
+      const sd = new THREE.Vector3(-Math.sin(ang), 0, Math.cos(ang)).multiplyScalar(0.006);
+      const straw = [0.7 * rnd(0.9, 1.05), 0.6, 0.4];
+      indices.push(vertex(p.clone().sub(sd), straw, phase, 1, 0, -1), vertex(p.clone().add(hang), straw, phase, 1, 0, -1), vertex(p.clone().add(sd), straw, phase, 1, 0, -1));
+    }
+  }
+  const geometry = finish(positions, indices, colours, flutter);
+  geometry.setAttribute("leafProfile", new THREE.Float32BufferAttribute(profile, 2));
+  // Lit blade by blade like the near shoots (shade-foliage.wgsl, flag 8),
+  // with parallel veins (flag 16: no side veins).
+  geometry.setAttribute("nearLeaves", new THREE.Float32BufferAttribute(new Float32Array(positions.length / 3), 1));
+  geometry.setAttribute("grassBlades", new THREE.Float32BufferAttribute(new Float32Array(positions.length / 3), 1));
+  return geometry;
 }
 
 // Restio (Cape reed): a dense clump of fine, leafless culms. The centre
@@ -412,15 +518,26 @@ export function shootMap() {
 // Eleven persistent stems, forking into finer shoots near the eye. Each
 // spray folds about its midrib and then bends along the growth axis.
 // Farther out, fewer and wider fronds occupy the same crown.
-export function shrubMassGeometry(detail = 3) {
+// `atlas` (the joined frame's grown shoots, shrub-shoots.js): each card
+// takes one of the atlas's four shoots, mirrored or not, so the sprays of
+// one bush differ; the wood at the foot samples that shoot's main stem.
+export function shrubMassGeometry(detail = 3, { atlas = null } = {}) {
   const m = mesher(), uv = [], normals = [];
+  const pick = seededRandom(9001);
   const forks = [1, 2, 3, 4][detail];
   const steps = [1, 1, 2, 2][detail];
   const folded = detail >= 2;
   const up = new THREE.Vector3(0, 1, 0);
+  let tile = 0, mirror = false;
   const add = (p, n, u, v, colour, phase, hinge) => {
     normals.push(n);
-    uv.push(u, v);
+    if (atlas) {
+      const uu = mirror ? 1 - u : u;
+      // (The albedo is the texture's left half: its shoot data the right.)
+      // (Rows are shoot families: the cards name the first, the bush's
+      // own family moves them down: common.wgsl shoot_family_uv.)
+      uv.push(((tile & 1) + 0.004 + 0.992 * uu) / 4, (0.002 + 0.99 * v) / 4);
+    } else uv.push(u, v);
     return m.vertex(p, colour, phase, hinge);
   };
   for (let j = 0; j < 11; j++) {
@@ -435,15 +552,23 @@ export function shrubMassGeometry(detail = 3) {
     const joint = foot.clone().lerp(crown, .35);
     const phase = random();
     const outer = out.clone().multiplyScalar(radius).addScaledVector(up, height).normalize();
+    // (Drawn the same at every detail: the card's shoot from its stem.)
+    const tiles = atlas ? [pick(), pick(), pick(), pick()].map((x) => Math.floor(x * 2)) : [0, 0, 0, 0];
+    const mirrors = atlas ? [pick(), pick(), pick(), pick()].map((x) => x < 0.5) : [false, false, false, false];
     if (detail) {
       const wood = [.59, .42, .27];
-      const l = add(foot.clone().addScaledVector(across, -.024), outer, .5, .1, wood, phase, 0);
-      const r = add(foot.clone().addScaledVector(across, .024), outer, .5, .1, wood, phase, 0);
-      const a = add(joint.clone().addScaledVector(across, -.014), outer, .5, .3, wood, phase, 0);
-      const b = add(joint.clone().addScaledVector(across, .014), outer, .5, .3, wood, phase, 0);
+      // The wood samples a stem: the old map's middle, or the main stem's
+      // foot in the first card's shoot.
+      tile = tiles[0]; mirror = false;
+      const wu = atlas ? (mirrors[0] ? 1 - atlas.wood[tiles[0]] : atlas.wood[tiles[0]]) : .5, wv = atlas ? .03 : .1, wv2 = atlas ? .06 : .3;
+      const l = add(foot.clone().addScaledVector(across, -.024), outer, wu, wv, wood, phase, 0);
+      const r = add(foot.clone().addScaledVector(across, .024), outer, wu, wv, wood, phase, 0);
+      const a = add(joint.clone().addScaledVector(across, -.014), outer, wu, wv2, wood, phase, 0);
+      const b = add(joint.clone().addScaledVector(across, .014), outer, wu, wv2, wood, phase, 0);
       m.tri(l, a, r); m.tri(r, a, b);
     }
     for (let f = 0; f < forks; f++) {
+      tile = tiles[f]; mirror = mirrors[f];
       const root = detail ? joint : foot;
       const tip = crown.clone();
       if (f) tip.addScaledVector(across, (f === 1 ? 1 : f === 2 ? -1 : .22) * (.19 + random() * .17))
@@ -680,6 +805,12 @@ export function shootGeometry(leafCount = 14, detail = 1) {
   const out = mesher();
   const origin = new THREE.Vector3(0, 0, 0);
   if (detail) tube(out, origin, new THREE.Vector3(0, 0.74, 0), 0.02, 0, [0.6, 0.55, 0.36], [0.95, 1, 0.7], { cap: true, hinge1: 0.4 });
+  // Where each vertex lies in its leaf (leafProfile): across the blade
+  // (-1 to 1, 0 on the midrib) and along it (0 at the petiole, 1 at the
+  // tip). The twig is marked along = -1. The joined frame lights the margin,
+  // midrib and veins from it (shaders/leaf-light.wgsl); live ignores it.
+  out.profile = [];
+  while (out.profile.length < out.positions.length / 3 * 2) out.profile.push(0, -1);
   const random = seededRandom(7);
   const dir = new THREE.Vector3();
   const side = new THREE.Vector3();
@@ -720,23 +851,144 @@ export function shootGeometry(leafCount = 14, detail = 1) {
     });
   }
   const geometry = finish(out.positions, out.indices, out.colours, out.flutter);
-  // Local coordinates for the far leaf profile. Two triangles per leaf
-  // even when a crown occupies most of the horizon.
-  if (!detail) {
-    const profile = new Float32Array(leafCount * 8);
-    for (let i=0;i<leafCount;i++) profile.set([0,-1,-1,0,1,0,0,1],i*8);
-    geometry.setAttribute("leafProfile",new THREE.BufferAttribute(profile,2));
-  }
+  geometry.setAttribute("leafProfile", new THREE.Float32BufferAttribute(out.profile, 2));
   return geometry;
 }
 
-function smallLeaf(out, { base, dir, side, lift, length, width, widest, droop, curl, fold, detail, shade, hue, dry = false, phase, reach, stalk = null }) {
-  const { positions, colours, indices, flutter } = out;
-  const first = positions.length / 3;
+// A shoot as it is a metre or two from the lens (photos 06, 08): a twig
+// forking into two or three side twigs, each ending in a whorl of small oval
+// leaves; the newest in the middle of a whorl smallest, palest and most
+// upright, the outer ones spreading. Every leaf folded at its midrib, cupped,
+// curled and twisted its own way, its outline a smooth oval in five rows; a
+// few worn at the tip or nicked at the edge, none perfect. The same leafProfile
+// as shootGeometry, so the joined frame draws margin, midrib and veins on it.
+// Covers about the area of shootGeometry(9, 1), which it stands in for.
+export function shootNearGeometry(seed = 7) {
+  const out = mesher();
+  out.profile = [];
+  const stems = () => { while (out.profile.length < out.positions.length / 3 * 2) out.profile.push(0, -1); };
+  const random = seededRandom(seed * 131 + 17);
+  const rnd = (a, b) => a + (b - a) * random();
+  const WOOD = [0.5, 0.42, 0.3], WOOD_YOUNG = [0.78, 0.8, 0.52];
+  const V = (x, y, z) => new THREE.Vector3(x, y, z);
+  // The main twig, bowed a little.
+  const tip = V(rnd(-0.06, 0.06), 0.74, rnd(-0.06, 0.06));
+  const mid = V(rnd(-0.05, 0.05), 0.4, rnd(-0.05, 0.05));
+  tube(out, V(0, 0, 0), mid, 0.02, 0.014, WOOD, WOOD, { cap: true, hinge1: 0.2 });
+  tube(out, mid, tip, 0.014, 0.007, WOOD, WOOD_YOUNG, { hinge0: 0.2, hinge1: 0.45 });
+  stems();
+  const ends = [{ at: tip, dir: tip.clone().sub(mid).normalize(), size: 1 }];
+  const forks = 3 + (random() < 0.5 ? 1 : 0);
+  for (let f = 0; f < forks; f++) {
+    const t = rnd(0.3, 0.62);
+    const from = V(0, 0, 0).lerp(mid, Math.min(1, t / 0.54)).lerp(tip, Math.max(0, (t - 0.54) / 0.46));
+    const az = f * 2.4 + rnd(-0.4, 0.4), out1 = V(Math.cos(az), 0, Math.sin(az));
+    const dir = out1.multiplyScalar(rnd(0.55, 0.85)).add(V(0, 1, 0)).normalize();
+    const len = rnd(0.2, 0.32);
+    const end = from.clone().addScaledVector(dir, len);
+    tube(out, from, end, 0.009, 0.005, WOOD, WOOD_YOUNG, { hinge0: 0.15, hinge1: 0.45 });
+    stems();
+    ends.push({ at: end, dir, size: rnd(0.78, 0.95) });
+  }
+  // A few single leaves up the main twig, in a spiral.
+  for (let i = 0; i < 3; i++) {
+    const t = 0.22 + i * 0.16 + rnd(-0.03, 0.03);
+    const base = V(0, 0, 0).lerp(mid, Math.min(1, t / 0.54)).lerp(tip, Math.max(0, (t - 0.54) / 0.46));
+    const az = i * 2.39996 + rnd(-0.4, 0.4);
+    nearLeaf(out, base, V(0, 1, 0), az, rnd(1.05, 1.3), rnd(0.13, 0.16), 0.1, random);
+  }
+  // The whorls.
+  for (const { at, dir, size } of ends) {
+    const n = 5 + Math.floor(rnd(0, 3));
+    const start = rnd(0, 6.28);
+    for (let k = 0; k < n; k++) {
+      const young = k / (n - 1);                 // 0 outer (oldest) to 1 innermost
+      const az = start + k * 2.39996 + rnd(-0.25, 0.25);
+      const tilt = (1.4 - 0.95 * young) * rnd(0.85, 1.1);
+      const len = size * (0.17 - 0.07 * young) * rnd(0.85, 1.12);
+      nearLeaf(out, at.clone().addScaledVector(dir, -0.012 * (1 - young)), dir, az, tilt, len, young, random);
+    }
+  }
+  const geometry = finish(out.positions, out.indices, out.colours, out.flutter);
+  geometry.setAttribute("leafProfile", new THREE.Float32BufferAttribute(out.profile, 2));
+  // (Marks the near leaves: each lit by its own face, waxy; pack.js flag 8.)
+  geometry.setAttribute("nearLeaves", new THREE.Float32BufferAttribute(new Float32Array(out.positions.length / 3), 1));
+  return geometry;
+}
+
+// One small oval leaf for shootNearGeometry: from `base`, `tilt` radians off
+// the twig's `axis` at azimuth `az`, `length` long; `young` 0 to 1.
+function nearLeaf(out, base, axis, az, tilt, length, young, random) {
+  const rnd = (a, b) => a + (b - a) * random();
+  const ax = axis.clone().normalize();
+  const ref = Math.abs(ax.y) < 0.9 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0);
+  const u = ref.clone().cross(ax).normalize(), w = ax.clone().cross(u);
+  const radial = u.clone().multiplyScalar(Math.cos(az)).addScaledVector(w, Math.sin(az));
+  const dir = ax.clone().multiplyScalar(Math.cos(tilt)).addScaledVector(radial, Math.sin(tilt)).normalize();
+  const side = ax.clone().cross(radial).normalize();
+  // Turned a little about its own midrib.
+  const roll = rnd(-0.35, 0.35);
+  const lift = side.clone().cross(dir).normalize();
+  const sideR = side.clone().multiplyScalar(Math.cos(roll)).addScaledVector(lift, Math.sin(roll));
+  const liftR = sideR.clone().cross(dir).normalize();
+  const width = length * rnd(0.4, 0.54);
+  const widest = rnd(0.5, 0.64);                 // obovate: widest past the middle
+  const fold = rnd(0.16, 0.3), cup = rnd(-0.05, 0.12), droop = rnd(0.05, 0.22) * (1 - young * 0.6);
+  const curl = rnd(-0.18, 0.18), twist = rnd(-0.5, 0.5);
+  const hw = (t) => {
+    if (t <= 0) return 0;
+    const s = t < widest ? Math.sin((t / widest) * Math.PI * 0.5) : Math.pow(Math.cos(((t - widest) / (1 - widest)) * Math.PI * 0.5), 0.7);
+    return Math.pow(Math.max(0, s), 0.8);
+  };
+  // Imperfections: a worn, browned tip or a nick out of one edge.
+  const worn = random() < 0.14, nickAt = random() < 0.16 ? rnd(0.35, 0.8) : -1, nickSide = random() < 0.5 ? -1 : 1;
+  const shade = rnd(0.82, 1.08) * (0.86 + 0.14 * young);
+  const hue = (young - 0.4) * 0.22 + rnd(-0.04, 0.04);
+  const phase = random();
   const point = (t, across) => {
-    const halfWidth = t < widest
-      ? Math.sin((t / widest) * Math.PI * 0.5)
-      : Math.pow(Math.cos(((t - widest) / (1 - widest)) * Math.PI * 0.5), 0.8);
+    let h = hw(t);
+    if (nickAt > 0 && Math.sign(across) === nickSide && Math.abs(t - nickAt) < 0.09) h *= 0.55 + 0.45 * Math.abs(t - nickAt) / 0.09;
+    const tw = twist * t * t;
+    const s = sideR.clone().multiplyScalar(Math.cos(tw)).addScaledVector(liftR, Math.sin(tw));
+    const l = liftR.clone().multiplyScalar(Math.cos(tw)).addScaledVector(sideR, -Math.sin(tw));
+    return base.clone()
+      .addScaledVector(dir, length * t)
+      .addScaledVector(l, -droop * length * t * t + fold * width * Math.abs(across) * h + cup * width * across * across * h)
+      .addScaledVector(s, across * width * h + curl * length * t * t);
+  };
+  const { positions, colours, indices, flutter, profile } = out;
+  const first = positions.length / 3;
+  const push = (t, across, rib) => {
+    const p = point(t, across);
+    positions.push(p.x, p.y, p.z);
+    profile.push(across * hw(t), t);
+    const k = shade * (0.74 + 0.26 * Math.min(1, t * 2.2)) * rib;
+    const sere = worn ? Math.max(0, t - 0.7) / 0.3 : 0;
+    colours.push(k * (1 + hue * 0.8) * (1 + sere * 0.5), k * (1 + hue * 0.25) * (1 + sere * 0.05), k * (1 - hue * 0.9) * (1 - sere * 0.45));
+    flutter.push(phase, t * (0.6 + 0.4 * young));
+  };
+  const rows = [0.12, 0.3, 0.5, 0.7, 0.88];
+  push(0, 0, 1.06);
+  for (const t of rows) { push(t, -1, 0.95); push(t, 0, 1.06); push(t, 1, 1.0); }
+  push(1, 0, 1.08);
+  // Base fan, row strips, tip fan.
+  indices.push(first, first + 1, first + 2, first, first + 2, first + 3);
+  for (let r = 0; r < rows.length - 1; r++) {
+    const a = first + 1 + r * 3, b = a + 3;
+    indices.push(a, b, a + 1, a + 1, b, b + 1, a + 1, b + 1, a + 2, a + 2, b + 1, b + 2);
+  }
+  const last = first + 1 + (rows.length - 1) * 3, end = first + 1 + rows.length * 3;
+  indices.push(last, end, last + 1, last + 1, end, last + 2);
+}
+
+function smallLeaf(out, { base, dir, side, lift, length, width, widest, droop, curl, fold, detail, shade, hue, dry = false, phase, reach, stalk = null }) {
+  const { positions, colours, indices, flutter, profile } = out;
+  const first = positions.length / 3;
+  const halfWidthAt = (t) => t < widest
+    ? Math.sin((t / widest) * Math.PI * 0.5)
+    : Math.pow(Math.cos(((t - widest) / (1 - widest)) * Math.PI * 0.5), 0.8);
+  const point = (t, across) => {
+    const halfWidth = halfWidthAt(t);
     return base
       .clone()
       .addScaledVector(dir, length * t)
@@ -746,8 +998,11 @@ function smallLeaf(out, { base, dir, side, lift, length, width, widest, droop, c
   };
   // `rib`: the midrib (base, middle and tip) is paler than the blade's
   // edges, so each leaf reads as a leaf, not a flat card.
-  const push = (p, t, rib = 1) => {
+  const push = (p, t, rib = 1, across = 0) => {
     positions.push(p.x, p.y, p.z);
+    // In leaf space: across in widths from the midrib, so the midline is
+    // straight in every triangle (it zigzagged in ±1 across the strips).
+    profile?.push(across * halfWidthAt(Math.min(1, Math.max(0, t))), t);
     const k = shade * (0.72 + 0.28 * Math.min(1, t * 2.2)) * rib;
     const sere = dry ? Math.max(0, t - 0.55) / 0.45 : 0;
     colours.push(k * (1 + hue * 0.8) * (1 + sere * 0.6), k * (1 + hue * 0.2) * (1 + sere * 0.15), k * (1 - hue * 0.9) * (1 - sere * 0.4));
@@ -756,8 +1011,8 @@ function smallLeaf(out, { base, dir, side, lift, length, width, widest, droop, c
   };
   if (detail === 0) {
     push(stalk ?? point(0, 0), 0, 1.08);
-    push(point(0.45, -1), 0.45, 0.9);
-    push(point(0.45, 1), 0.45, 0.9);
+    push(point(0.45, -1), 0.45, 0.9, -1);
+    push(point(0.45, 1), 0.45, 0.9, 1);
     push(point(1, 0), 1, 1.06);
     // Split along the midrib, base to tip, so it shades as a line.
     indices.push(first, first + 1, first + 3, first, first + 3, first + 2);
@@ -768,8 +1023,8 @@ function smallLeaf(out, { base, dir, side, lift, length, width, widest, droop, c
   push(point(0,0),0,1.07);
   for(const t of [0.185, widest, 0.82]){
     const twist = 0.028*Math.sin(phase*6.28+t*3);
-    push(point(t-twist,-1), t, 0.95);
-    push(point(t+twist, 1), t, 1.04);
+    push(point(t-twist,-1), t, 0.95, -1);
+    push(point(t+twist, 1), t, 1.04, 1);
   }
   push(point(1,0),1,1.1);
   for (const k of [0,1,2, 1,3,2, 2,3,4, 3,5,4, 4,5,6, 5,7,6]) indices.push(first+k);
@@ -796,7 +1051,7 @@ function blade(out, {
   hue = 0,
   colour = null,
 }) {
-  const { positions, colours, indices } = out;
+  const { positions, colours, indices, profile } = out;
   const first = positions.length / 3;
   // Half-width at t: zero at base and tip, peak at `widest`; `blunt` rounds
   // the tip (1 = elliptic, lower = more pointed).
@@ -816,8 +1071,9 @@ function blade(out, {
       .addScaledVector(side, across * halfWidth(t) + curl * length * t * t);
   };
   const tint = colour ?? [1, 1, 1];
-  const push = (p, t) => {
+  const push = (p, t, across = 0) => {
     positions.push(p.x, p.y, p.z);
+    profile?.push(across * halfWidth(t) / width, t);
     // The base sits in the shoot's shade. Hue shifts swing a leaf toward
     // yellow (young, positive) or blue-green (old, negative).
     const k = shade * (0.78 + 0.22 * Math.min(1, t * 2));
@@ -831,9 +1087,9 @@ function blade(out, {
   const midrib = detail > 0;
   push(point(0, 0), 0);
   for (const t of rows) {
-    push(point(t, -1), t);
+    push(point(t, -1), t, -1);
     if (midrib) push(point(t, 0), t);
-    push(point(t, 1), t);
+    push(point(t, 1), t, 1);
   }
   push(point(1, 0), 1);
   const stride = midrib ? 3 : 2;
@@ -854,7 +1110,7 @@ function blade(out, {
 // A unit leaf from y = -1 (attachment) to 1 (tip) for ferns, palms, aloes and
 // grasses: the same rounded, cupped outline as the shoot leaves.
 export function leafGeometry(detail = 2) {
-  const out = { positions: [], colours: [], indices: [] };
+  const out = { positions: [], colours: [], indices: [], profile: [] };
   blade(out, {
     base: new THREE.Vector3(0, -1, 0),
     dir: new THREE.Vector3(0, 1, 0),
@@ -871,7 +1127,9 @@ export function leafGeometry(detail = 2) {
   // Hinged at the attachment (y = -1), swinging most at the tip.
   const flutter = [];
   for (let i = 1; i < out.positions.length; i += 3) flutter.push(0, (out.positions[i] + 1) / 2);
-  return finish(out.positions, out.indices, out.colours, flutter);
+  const geometry = finish(out.positions, out.indices, out.colours, flutter);
+  geometry.setAttribute("leafProfile", new THREE.Float32BufferAttribute(out.profile, 2));
+  return geometry;
 }
 
 // ---- Flower heads. Unit size, facing +y; instances scale, orient and tint.

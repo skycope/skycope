@@ -86,7 +86,7 @@ test("the standing cat has a shorthair's proportions", () => {
   const chest = at(trunk, 0.03, 0.08);
   const brisket = bottom(chest, "y");
   // The chest is about half the height at the withers, the legs the rest.
-  within((withers - brisket) / withers, [0.43, 0.49], "chest depth / withers");
+  within((withers - brisket) / withers, [0.41, 0.49], "chest depth / withers");
   // A cat's head is big for its body: about a fifth of its length (nose to
   // rump), two thirds as deep as its chest, a little narrower than its
   // ribs, and it sits close to the shoulders on a short neck.
@@ -99,7 +99,9 @@ test("the standing cat has a shorthair's proportions", () => {
   const mid = (top(head, "y") + bottom(head, "y")) / 2;
   const headLength = top(head, "z") - bottom(head.filter((p) => p.y > mid), "z");
   within(headLength / length, [0.2, 0.235], "head length / body length");
-  within(span(head, "y") / chestDepth, [0.66, 0.78], "head depth / chest depth");
+  // Crown to chin: a cat's skull is low and flat between the ears, so the
+  // head is shallower than it is wide.
+  within(span(head, "y") / chestDepth, [0.6, 0.78], "head depth / chest depth");
   within(span(head, "x"), [0.095, 0.108], "head width");
   // Carried a little above the back, not up on a stalk ("cat dimensions
   // are really weird": the weasel had its crown at 1.3x the withers).

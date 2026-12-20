@@ -289,6 +289,7 @@ export function createPenguins(group, { seed, domes, cluster, light = false, blo
   }));
   // A party walking to the sea follows its leader's trail.
   let outing = null;
+  let raft = null; // raftSpot: where a party afloat keeps together
   let outingTimer = 25 + random() * 30;
   let alarmAt = -10;
   const crumbs = [];
@@ -330,7 +331,7 @@ export function createPenguins(group, { seed, domes, cluster, light = false, blo
       // Outings: now and then, when nothing troubles them, a few go to sea.
       outingTimer -= dt;
       if (!outing && outingTimer < 0 && catD > 12 && night < 0.8) {
-        const party = birds.filter((b) => b.mode === "colony").sort(() => random() - 0.5).slice(0, 3 + Math.floor(random() * 3));
+        const party = birds.filter((b) => b.mode === "colony").sort(() => random() - 0.5).slice(0, 4 + Math.floor(random() * 5));
         if (party.length >= 2) {
           outing = { party, leader: party[0] };
           crumbs.length = 0;
@@ -434,7 +435,7 @@ export function createPenguins(group, { seed, domes, cluster, light = false, blo
           b.pace = 0.36;
           if (b.swim > 0.5) {
             b.mode = "sea";
-            b.target = seaSpot(b);
+            b.target = raftSpot(b);
           }
         }
         if (b.mode === "flee") {
@@ -447,8 +448,11 @@ export function createPenguins(group, { seed, domes, cluster, light = false, blo
         if (b.mode === "sea") {
           atSea++;
           b.seaTimer -= dt;
-          b.pace = b.porpoise > 0 ? 1.8 : 0.55;
-          if (b.target && Math.hypot(b.target.x - b.x, b.target.z - b.z) < 0.8) b.target = seaSpot(b);
+          // In the raft they mill, each at its own slow and changing pace
+          // (photo 41: a loose clump of headings, not a file).
+          const inRaft = raft && Math.hypot(raft.x - b.x, raft.z - b.z) < 2.6;
+          b.pace = b.porpoise > 0 ? 1.8 : inRaft ? 0.08 + 0.16 * (0.5 + 0.5 * Math.sin(clock * 0.3 + b.i * 2.7)) : 0.55 * (0.75 + 0.5 * ((b.i * 0.618) % 1));
+          if (b.target && Math.hypot(b.target.x - b.x, b.target.z - b.z) < 0.5) b.target = raftSpot(b);
           // Porpoise now and then, out where it is deep enough.
           if (b.porpoise <= 0 && shoreDistance(b.x, b.z) < -4 && random() < dt * 0.25) b.porpoise = 1;
           if (b.seaTimer < 0 && (b.calm > 3 || dc > 8)) {
@@ -507,8 +511,23 @@ export function createPenguins(group, { seed, domes, cluster, light = false, blo
           pitch = -0.55;
           flip = 0.35;
         } else if (b.swim > 0.5) {
-          pitch = 1.05 + Math.sin(clock * 1.3 + b.i) * 0.1;
-          yaw = Math.sin(clock * 0.5 + b.i * 3) * 0.6;
+          // Head held up off the water, the neck raised from the lying body
+          // (photo 20), bill level.
+          pitch = 1.02 + 0.2 * ((b.i * 0.381) % 1) + Math.sin(clock * 1.3 + b.i) * 0.12;
+          yaw = Math.sin(clock * 0.5 + b.i * 3) * 0.6 + Math.sin(clock * 1.7 + b.i * 5.1) * 0.2;
+          // Rowing at the surface: flippers held out, swept in slow strokes
+          // of uneven pace and reach, each bird its own.
+          b.row = (b.row ?? b.i * 1.3) + dt * (1.5 + 0.8 * Math.sin(clock * 0.23 + b.i * 1.9));
+          flip = 0.5 + 0.5 * Math.max(0, Math.sin(b.row)) ** 2 * (0.65 + 0.35 * Math.sin(b.row * 0.37 + b.i));
+          // Now and then one rolls on its side to preen.
+          if (!(b.rollT > 0) && b.porpoise <= 0 && Math.sin(clock * 0.11 + b.i * 2.3) > 0.996) b.rollT = 2.6;
+          if (b.rollT > 0) {
+            const t = 1 - b.rollT / 2.6;
+            pitch = -0.4 * Math.sin(Math.PI * t);
+            yaw = 0.9 * Math.sin(Math.PI * t) * (b.i % 2 ? 1 : -1);
+            flip = 0.4 + 0.6 * Math.sin(Math.PI * t);
+            jitter = 1;
+          }
         } else if (walking) {
           yaw = Math.sin(clock * 1.1 + b.i) * 0.2;
           pitch = 0.05;
@@ -553,7 +572,8 @@ export function createPenguins(group, { seed, domes, cluster, light = false, blo
         b.flipperWant = flip;
         b.flipper += (b.flipperWant - b.flipper) * Math.min(1, dt * 10);
         b.jitter = jitter;
-        if (b.act !== "stretch" || walking) b.beat = b.swim * (b.porpoise > 0 ? 0.9 : 0.35);
+        // (At the surface it rows, above; the quick beat is for porpoising.)
+        if (b.act !== "stretch" || walking) b.beat = b.swim * (b.porpoise > 0 ? 0.9 : 0.04);
 
         // Move.
         let want = 0;
@@ -699,7 +719,9 @@ export function createPenguins(group, { seed, domes, cluster, light = false, blo
         // One planted half-cycle traverses about 7 cm before scale.
         b.gait += b.swim > 0.5 ? dt * 1.5 : Math.min(dt * 22, stride * Math.PI / (0.07 * b.size));
         let y;
-        let pitchBody = b.swim * Math.PI * 0.47;
+        // Afloat it sits chest up and tail down, not flat (photo 41), each
+        // bird at its own angle.
+        let pitchBody = b.swim * Math.PI * (0.33 + 0.07 * ((b.i * 0.381) % 1));
         if (b.swim > 0.5 && Number.isFinite(level)) {
           // Afloat low, the back awash and the head up; porpoising leaps
           // clear in ballistic arcs, launched from swimming depth. It goes
@@ -709,7 +731,8 @@ export function createPenguins(group, { seed, domes, cluster, light = false, blo
           // upright as it tips forward into a swim, it floats deep, the
           // feet well down (not stood on the surface: QA-18).
           const lie = clamp(Math.sin(b.pitch), 0, 1);
-          const draft = (0.05 + 0.4 * (1 - lie)) * b.size;
+          // Riding low, the back awash, some deeper than others.
+          const draft = (0.075 + 0.04 * ((b.i * 0.618) % 1) + 0.4 * (1 - lie)) * b.size;
           if (!b.afloat) {
             b.afloat = true;
             b.sea.x = b.y - level;
@@ -754,8 +777,13 @@ export function createPenguins(group, { seed, domes, cluster, light = false, blo
         }
         b.pitch += (pitchBody - b.pitch) * Math.min(1, dt * 5);
         // Waddle: the body rocks side to side over each foot.
-        const roll = Math.sin(b.gait) * 0.13 * b.gaitAmp;
-        const yawWobble = Math.sin(b.gait) * 0.06 * b.gaitAmp;
+        let roll = Math.sin(b.gait) * 0.13 * b.gaitAmp;
+        // Afloat: headings drift apart a little; a preening roll.
+        const yawWobble = Math.sin(b.gait) * 0.06 * b.gaitAmp + Math.sin(clock * 0.37 + b.i * 2.1) * 0.22 * b.swim;
+        if (b.rollT > 0) {
+          roll += Math.sin(Math.PI * (1 - b.rollT / 2.6)) * 1.25 * (b.i % 2 ? 1 : -1) * b.swim;
+          b.rollT -= dt;
+        }
         // Swimming, the body lies along the heading: shift the feet back so
         // the bird's middle is where it is.
         const back = Math.sin(b.pitch) * 0.28 * b.size;
@@ -862,6 +890,20 @@ export function createPenguins(group, { seed, domes, cluster, light = false, blo
       if (shoreDistance(px, pz) > 0.7 && !tall(px, pz)) return { x: px, z: pz };
     }
     return null;
+  }
+  // At sea they keep together in a loose raft that drifts: each bird its
+  // own place in it, at its own spacing (photo 41), not strung out alone.
+  function raftSpot(b) {
+    if (!raft || clock > raft.until + 60) {
+      const p = seaSpot(b, 2);
+      raft = { x: p.x, z: p.z, until: clock + 16 + random() * 14 };
+    } else if (clock > raft.until) {
+      // It drifts a little, not off in a file to somewhere new.
+      const p = seaSpot(b, 2);
+      raft = { x: raft.x + (p.x - raft.x) * 0.2, z: raft.z + (p.z - raft.z) * 0.2, until: clock + 16 + random() * 14 };
+    }
+    const a = random() * Math.PI * 2, r = 0.4 + random() * 1.4;
+    return { x: raft.x + Math.cos(a) * r, z: raft.z + Math.sin(a) * r };
   }
   function seaSpot(b, out = 0) {
     const t = entryTheta + (random() - 0.5) * 0.25;

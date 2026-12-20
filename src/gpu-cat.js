@@ -123,21 +123,21 @@ fn cat_head(p: vec3f, agouti: vec3f, stripe: vec3f, cream: vec3f) -> vec3f {
   let x = abs(h.x);
   let front = smoothstep(0.0, 0.025, h.z);
   let forehead = cat_band(fract(x * 82.0 + 0.5 + 0.13 * sin(h.y * 150.0)) - 0.5, 0.24)
-    * smoothstep(0.012, 0.032, h.y) * (1.0 - smoothstep(0.018, 0.035, x));
+    * smoothstep(0.008, 0.026, h.y) * (1.0 - smoothstep(0.018, 0.035, x));
   let mascara = cat_band(h.y - 0.004 + (x - 0.026) * 0.32, 0.004)
     * smoothstep(0.022, 0.03, x);
   let cheek = cat_band(h.y + 0.012 + (x - 0.03) * 0.55, 0.004)
     * smoothstep(0.021, 0.033, x);
-  let ring = cat_band(length(vec2f(x - 0.018, (h.y - 0.006) * 1.3)) - 0.0118, 0.0035);
-  let muzzle = smoothstep(0.027, 0.042, h.z) * (1.0 - smoothstep(-0.023, -0.012, h.y));
-  let chin = 1.0 - smoothstep(-0.031, -0.021, h.y);
+  let ring = cat_band(length(vec2f(x - 0.018, (h.y - 0.0038) * 1.35)) - 0.0122, 0.0035);
+  let muzzle = smoothstep(0.027, 0.042, h.z) * (1.0 - smoothstep(-0.027, -0.016, h.y));
+  let chin = (1.0 - smoothstep(-0.035, -0.026, h.y)) * smoothstep(0.004, 0.02, h.z);
   let tear = cat_band(x - 0.014 + h.y * 0.28, 0.009) * front * (1.0 - smoothstep(-0.012, 0.005, h.y));
   let pale = max(max(muzzle, chin), max(tear*0.62, ring * front * 0.55));
   let dark = max(forehead * 0.8, max(mascara, cheek * 0.86) * smoothstep(-0.023, 0.002, h.z));
-  let pad = vec2f(h.z - 0.03 - ${MUZZLE}, h.y + 0.018);
+  let pad = vec2f(h.z - 0.03 - ${MUZZLE}, h.y + 0.022);
   let pore = length(fract(pad * 360.0 + vec2f(0, 0.5)) - 0.5);
   let dots = (1.0 - smoothstep(0.13, 0.32, pore)) * (1.0 - smoothstep(0.0007, 0.002, length(fwidth(pad))));
-  let whiskers = dots * smoothstep(0.003, 0.006, x) * cat_band(h.y+0.018,0.005) * smoothstep(0.04,0.044,h.z);
+  let whiskers = dots * smoothstep(0.003, 0.006, x) * cat_band(h.y+0.022,0.005) * smoothstep(0.04,0.044,h.z);
   let hair = mix(mix(agouti, cream, pale), stripe, max(dark, whiskers * 0.85));
   let n = h - ${vector(NOSE)};
   let scaled = n / ${vector(NOSE_RADII.map(v => v + LOFT * 0.15))};

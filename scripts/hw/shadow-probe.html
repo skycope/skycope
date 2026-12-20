@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sun depth probe (Safari)</title>
+<style>
+  body { margin: 12px; background: #222; color: #ddd; font: 13px/1.5 ui-monospace, Menlo, monospace; }
+  canvas { display: block; margin: 8px 0; background: #000; }
+  td { padding: 2px 10px; }
+</style>
+</head>
+<body>
+<!--
+  The core's sun map: a depth16unorm 2048x2048x2 array, one layer drawn per
+  refresh from a depth-only render bundle of drawIndirect calls whose
+  firstVertex carries the slot (top 8 bits), with slope bias on solid
+  casters; shading reads it with a "less-equal" comparison sampler. Each
+  column below draws one layer a different way. Every column should be:
+  top tile black on the LEFT half and white on the right (comparison), bottom
+  tile dark grey on the left and white on the right (raw depth).
+-->
+<div>Every column: top tile black left / white right; bottom tile grey left / white right. Screenshot the page.</div>
+<canvas id="c" width="780" height="300"></canvas>
+<table id="legend"></table>
+<pre id="log"></pre>
+<script type="module">
+const log = (s) => { document.getElementById("log").textContent += s + "\n"; };
+const COLS = [
+  ["0", "direct pass, draw"],
+  ["1", "depth-only bundle, draw"],
+  ["2", "depth-only bundle, drawIndirect (CPU args)"],
+  ["3", "depth-only bundle, drawIndirect (GPU args, slot << 24 in firstVertex)  <- the core"],
+  ["4", "as 3 with depthBiasSlopeScale 1.85 and cullMode back"],
+  ["5", "as 3, depth loaded after a separate clear pass (the sliced refresh)"],
+];
+document.getElementById("legend").innerHTML = COLS.map(([k, d]) => `<tr><td>${k}</td><td>${d}</td></tr>`).join("");
+try {
+  const adapter = await navigator.gpu.requestAdapter();
+  const device = await adapter.requestDevice();
+  device.addEventListener("uncapturederror", (e) => log("GPU error: " + e.error.message));
+  log(navigator.userAgent);
+  const format = navigator.gpu.getPreferredCanvasFormat();
+  const ctx = document.getElementById("c").getContext("webgpu");
+  ctx.configure({ device, format, alphaMode: "opaque" });
+  const U = GPUBufferUsage, T = GPUTextureUsage;
+  const N = COLS.length, S = 128;
+  const maps = device.createTexture({ size: [S, S, N], format: "depth16unorm", usage: T.RENDER_ATTACHMENT | T.TEXTURE_BINDING });
+  const layer = (i) => maps.createView({ dimension: "2d", baseArrayLayer: i, arrayLayerCount: 1 });
+
+  // Slot table: slot 1 is the caster (left half at depth 0.25); slot 0 is
+  // a decoy (whole tile at depth 0.0) that a wrong slot would draw.
+  const table = device.createBuffer({ size: 2 * 16, usage: U.UNIFORM | U.COPY_DST });
+  device.queue.writeBuffer(table, 0, new Float32Array([-1, 1, 0.0, 0, -1, 0, 0.25, 0]));
+  const mod = device.createShaderModule({ code: `
+    @group(0) @binding(0) var<uniform> slots: array<vec4f, 2>; // x0, x1, depth
+    @vertex fn vs(@builtin(vertex_index) vi: u32) -> @builtin(position) vec4f {
+      let s = slots[vi >> 24u];
+      var c = array<vec2f, 6>(vec2f(0,0), vec2f(1,0), vec2f(0,1), vec2f(0,1), vec2f(1,0), vec2f(1,1));
+      let k = c[(vi & 0xFFFFFFu) % 6u];
+      // Counter-clockwise from the front: survives cullMode "back".
+      return vec4f(mix(s.x, s.y, k.x), mix(-1.0, 1.0, k.y), s.z, 1.0);
+    }` });
+  const bgl = device.createBindGroupLayout({ entries: [{ binding: 0, visibility: GPUShaderStage.VERTEX, buffer: { type: "uniform" } }] });
+  const bg = device.createBindGroup({ layout: bgl, entries: [{ binding: 0, resource: { buffer: table } }] });
+  const pipe = (bias) => device.createRenderPipeline({
+    layout: device.createPipelineLayout({ bindGroupLayouts: [bgl] }),
+    vertex: { module: mod, entryPoint: "vs" },
+    primitive: { topology: "triangle-list", frontFace: "ccw", cullMode: bias ? "back" : "none" },
+    depthStencil: { format: "depth16unorm", depthWriteEnabled: true, depthCompare: "less", depthBiasSlopeScale: bias ? 1.85 : 0 },
+  });
+  const plain = pipe(false), biased = pipe(true);
+
+  const cpuArgs = device.createBuffer({ size: 16, usage: U.INDIRECT | U.COPY_DST });
+  device.queue.writeBuffer(cpuArgs, 0, new Uint32Array([6, 1, 1 << 24, 0]));
+  const gpuArgs = device.createBuffer({ size: 16, usage: U.INDIRECT | U.STORAGE });
+  const fill = device.createComputePipeline({ layout: "auto", compute: { entryPoint: "main", module: device.createShaderModule({ code: `
+    @group(0) @binding(0) var<storage, read_write> a: array<u32, 4>;
+    @compute @workgroup_size(1) fn main() { a[0] = 6u; a[1] = 1u; a[2] = 1u << 24u; a[3] = 0u; }` }) } });
+  const fillBG = device.createBindGroup({ layout: fill.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer: gpuArgs } }] });
+
+  const bundle = (p, rec) => {
+    const e = device.createRenderBundleEncoder({ colorFormats: [], depthStencilFormat: "depth16unorm" });
+    e.setPipeline(p); e.setBindGroup(0, bg); rec(e); return e.finish();
+  };
+  const b1 = bundle(plain, (e) => e.draw(6, 1, 1 << 24));
+  const b2 = bundle(plain, (e) => e.drawIndirect(cpuArgs, 0));
+  const b3 = bundle(plain, (e) => e.drawIndirect(gpuArgs, 0));
+  const b4 = bundle(biased, (e) => e.drawIndirect(gpuArgs, 0));
+
+  const enc = device.createCommandEncoder();
+  const cp = enc.beginComputePass(); cp.setPipeline(fill); cp.setBindGroup(0, fillBG); cp.dispatchWorkgroups(1); cp.end();
+  const depthPass = (i, load = false) => enc.beginRenderPass({ colorAttachments: [],
+    depthStencilAttachment: { view: layer(i), depthLoadOp: load ? "load" : "clear", depthClearValue: 1, depthStoreOp: "store" } });
+  { const p = depthPass(0); p.setPipeline(plain); p.setBindGroup(0, bg); p.draw(6, 1, 1 << 24); p.end(); }
+  { const p = depthPass(1); p.executeBundles([b1]); p.end(); }
+  { const p = depthPass(2); p.executeBundles([b2]); p.end(); }
+  { const p = depthPass(3); p.executeBundles([b3]); p.end(); }
+  { const p = depthPass(4); p.executeBundles([b4]); p.end(); }
+  { const p = depthPass(5); p.end(); const q = depthPass(5, true); q.executeBundles([b3]); q.end(); }
+
+  // Show: comparison (ref 0.5, less-equal) on top, raw depth below.
+  const show = device.createShaderModule({ code: `
+    @group(0) @binding(0) var maps: texture_depth_2d_array;
+    @group(0) @binding(1) var cmp: sampler_comparison;
+    @vertex fn vs(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f {
+      var p = array<vec2f, 3>(vec2f(-1.0, -1.0), vec2f(3.0, -1.0), vec2f(-1.0, 3.0));
+      return vec4f(p[i], 0.0, 1.0);
+    }
+    @fragment fn fs(@builtin(position) pos: vec4f) -> @location(0) vec4f {
+      let col = i32(floor((pos.x - 4.0) / 130.0));
+      let x = pos.x - 4.0 - f32(col) * 130.0;
+      let row = select(0, 1, pos.y >= 150.0);
+      let y = pos.y - 10.0 - f32(row) * 140.0;
+      if (col < 0 || col >= ${N} || x >= 128.0 || y < 0.0 || y >= 128.0) { return vec4f(0.13, 0.13, 0.13, 1.0); }
+      let uv = vec2f(x, y) / 128.0;
+      if (row == 0) {
+        let lit = textureSampleCompareLevel(maps, cmp, uv, col, 0.5);
+        return vec4f(vec3f(lit), 1.0);
+      }
+      let d = textureLoad(maps, vec2i(vec2f(x, y)), col, 0);
+      return vec4f(vec3f(d), 1.0);
+    }` });
+  const showPipe = device.createRenderPipeline({ layout: "auto", vertex: { module: show, entryPoint: "vs" }, fragment: { module: show, entryPoint: "fs", targets: [{ format }] } });
+  const cmp = device.createSampler({ compare: "less-equal", minFilter: "linear", magFilter: "linear" });
+  const showBG = device.createBindGroup({ layout: showPipe.getBindGroupLayout(0), entries: [
+    { binding: 0, resource: maps.createView({ dimension: "2d-array" }) }, { binding: 1, resource: cmp }] });
+  const rp = enc.beginRenderPass({ colorAttachments: [{ view: ctx.getCurrentTexture().createView(), loadOp: "clear", storeOp: "store", clearValue: [0.13, 0.13, 0.13, 1] }] });
+  rp.setPipeline(showPipe); rp.setBindGroup(0, showBG); rp.draw(3); rp.end();
+  device.queue.submit([enc.finish()]);
+  await device.queue.onSubmittedWorkDone();
+  log("drawn: columns 0-5");
+} catch (err) {
+  log("failed: " + (err?.message ?? err));
+}
+</script>
+</body>
+</html>
